@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">OmniEnglish AI</string>
+    <string name="offline_title">Không thể kết nối máy chủ OmniEnglish AI</string>
+    <string name="offline_subtitle">Hãy đảm bảo FastAPI server đang chạy trên cổng 8088 (Emulator dùng http://10.0.2.2:8088 hoặc nhập IP LAN của máy tính).</string>
+    <string name="retry_button">Thử kết nối lại</string>
+    <string name="save_url_button">Lưu URL &amp; Kết nối</string>
+    <string name="reset_url_button">Mặc định Emulator (10.0.2.2:8088)</string>
+    <string name="server_url_hint">http://192.168.1.100:8088</string>
+    <string name="bg_audio_channel_name">Phát âm thanh nền</string>
+    <string name="bg_audio_channel_desc">Giữ YouTube Premium, edge-tts và bài nghe chạy mượt khi tắt màn hình hoặc chuyển ứng dụng.</string>
+    <string name="bg_audio_notification_title">OmniEnglish AI — Đang phát âm thanh nền</string>
+    <string name="bg_audio_notification_text">YouTube Premium &amp; Bài luyện nghe đang hoạt động</string>
+    <string name="bg_audio_stop_action">Dừng phát nền</string>
+</resources>

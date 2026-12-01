@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="vi" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0B0F19" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="/manifest.json" />
+  <title>OmniEnglish AI — Studio IELTS, TOEIC, Aptis, IPA & YouTube AI</title>
+
+  <!-- Fonts: Plus Jakarta Sans + JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind Play CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Lucide Icons & Chart.js CDNs -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <!-- YouTube IFrame Player API -->
+  <script src="https://www.youtube.com/iframe_api"></script>
+
+  <!-- Studio Styles -->
+  <link rel="stylesheet" href="/css/studio.css" />
+</head>
+<body class="min-h-screen antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
+  <!-- Ambient Aurora Glow -->
+  <div class="aurora-bg" aria-hidden="true">
+    <div class="aurora-blob aurora-blob-1"></div>
+    <div class="aurora-blob aurora-blob-2"></div>
+    <div class="aurora-blob aurora-blob-3"></div>
+  </div>
+
+  <!-- Confetti Canvas -->
+  <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-[100] hidden"></canvas>
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="sidebar-backdrop" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-30 hidden lg:hidden"></div>
+
+  <div class="relative z-10 flex min-h-screen">
+    <!-- Left Sidebar (248px collapsible) -->
+    <aside id="sidebar" class="studio-sidebar flex flex-col shrink-0 h-screen sticky top-0 select-none">
+      <!-- Brand Header -->
+      <div class="h-16 px-4 flex items-center justify-between border-b border-[var(--border-glass)]">
+        <div class="flex items-center gap-2.5 overflow-hidden">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 via-violet-500 to-cyan-500 flex items-center justify-center text-white shadow-lg shadow-indigo-500/30 shrink-0">
+            <i data-lucide="sparkles" class="w-5 h-5"></i>
+          </div>
+          <div class="sidebar-brand-text whitespace-nowrap">
+            <div class="text-sm font-extrabold tracking-tight text-theme-primary leading-none">OmniEnglish AI</div>
+            <div class="text-[11px] font-medium text-theme-muted mt-0.5">IELTS • TOEIC • Aptis</div>
+          </div>
+        </div>
+        <button id="btn-collapse-sidebar" title="Thu gọn thanh bên" class="hidden lg:flex w-7 h-7 rounded-lg items-center justify-center hover:bg-[var(--bg-hover)] text-theme-muted hover:text-theme-primary transition">
+          <i data-lucide="panel-left-close" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Navigation Links (8 Clean Views) -->
+      <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-1.5" aria-label="Điều hướng chính">
+        <div class="sidebar-section-title px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-theme-muted">Không gian học tập</div>
+
+        <button class="nav-item active" data-view="dashboard" title="Trang chủ & Lộ trình">
+          <i data-lucide="compass" class="w-4 h-4 shrink-0 text-indigo-400"></i>
+          <span class="sidebar-label truncate">Trang chủ & Lộ trình</span>
+        </button>
+
+        <button class="nav-item" data-view="ipa" title="IPA, Phonics & Spelling Lab">
+          <i data-lucide="audio-waveform" class="w-4 h-4 shrink-0 text-cyan-400"></i>
+          <span class="sidebar-label truncate">IPA, Phonics & Spelling</span>
+        </button>
+
+        <button class="nav-item" data-view="youtube" title="YouTube Studio (1,500+ Video)">
+          <i data-lucide="play-circle" class="w-4 h-4 shrink-0 text-rose-400"></i>
+          <span class="sidebar-label truncate">YouTube Studio (1,500+)</span>
+        </button>
+
+        <button class="nav-item" data-view="vocab" title="Từ vựng SRS & Arena">
+          <i data-lucide="layers" class="w-4 h-4 shrink-0 text-emerald-400"></i>
+          <span class="sidebar-label truncate">Từ vựng SRS & Arena</span>
+        </button>
+
+        <button class="nav-item" data-view="grammar" title="Ngữ pháp A1–C2 (60+)">
+          <i data-lucide="book-open-check" class="w-4 h-4 shrink-0 text-amber-400"></i>
+          <span class="sidebar-label truncate">Ngữ pháp A1–C2 (60+)</span>
+        </button>
+
+        <div class="sidebar-section-title px-2 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-theme-muted">Lộ trình & Phòng thi</div>
+
+        <button class="nav-item" data-view="tracks" title="Lộ trình 4 Kỹ năng (120 Bài)">
+          <i data-lucide="graduation-cap" class="w-4 h-4 shrink-0 text-violet-400"></i>
+          <span class="sidebar-label truncate">Lộ trình 4 KN (120 Bài)</span>
+        </button>
+
+        <button class="nav-item" data-view="exams" title="Phòng thi IELTS / TOEIC / Aptis">
+          <i data-lucide="award" class="w-4 h-4 shrink-0 text-cyan-400"></i>
+          <span class="sidebar-label truncate">IELTS • TOEIC • Aptis</span>
+        </button>
+
+        <button class="nav-item" data-view="analytics" title="Phân tích & Điểm yếu">
+          <i data-lucide="line-chart" class="w-4 h-4 shrink-0 text-indigo-400"></i>
+          <span class="sidebar-label truncate">Phân tích & Điểm yếu</span>
+        </button>
+      </nav>
+
+      <!-- Sidebar Footer Quick Tip -->
+      <div class="sidebar-footer-card p-3 border-t border-[var(--border-glass)]">
+        <div class="surface-subtle rounded-xl p-3 text-xs">
+          <div class="flex items-center justify-between font-bold text-theme-primary mb-1">
+            <span>Mẹo học nhanh</span>
+            <kbd class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">Ctrl+K</kbd>
+          </div>
+          <p class="text-theme-muted leading-relaxed">Bấm vào bất kỳ từ nào để xem âm tiết, phonics, nghe UK/US/Đọc chậm & lưu SRS.</p>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Top Bar (whitespace-nowrap) -->
+      <header id="topbar" class="studio-topbar h-16 px-4 lg:px-6 flex items-center justify-between gap-3 sticky top-0 whitespace-nowrap">
+        <div class="flex items-center gap-3 min-w-0">
+          <button id="btn-mobile-menu" class="lg:hidden p-2 rounded-xl surface-subtle text-theme-primary" aria-label="Mở menu">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+          </button>
+
+          <!-- Spotlight Search Trigger -->
+          <button id="btn-open-spotlight" class="flex items-center gap-2.5 px-3.5 py-2 rounded-xl surface-subtle hover:border-[var(--border-accent)] text-sm text-theme-muted hover:text-theme-primary transition min-w-0 flex-1 max-w-xs sm:w-64 md:w-72 justify-between">
+            <span class="flex items-center gap-2 truncate">
+              <i data-lucide="search" class="w-4 h-4 text-indigo-400 shrink-0"></i>
+              <span class="truncate">Tra 261k+ từ, âm tiết, IPA...</span>
+            </span>
+            <kbd class="hidden sm:inline-flex items-center gap-0.5 font-mono text-[11px] px-1.5 py-0.5 rounded border border-[var(--border-strong)] bg-[var(--bg-elevated-solid)] text-theme-muted">Ctrl K</kbd>
+          </button>
+        </div>
+
+        <!-- Right Controls -->
+        <div class="flex items-center gap-2 shrink-0 whitespace-nowrap">
+          <!-- Streak & XP Badge -->
+          <div class="flex items-center gap-2 px-3 py-1.5 rounded-xl surface-subtle text-xs font-bold whitespace-nowrap">
+            <span class="flex items-center gap-1 text-amber-400" title="Chuỗi ngày học liên tiếp">
+              <span>🔥</span>
+              <span id="topbar-streak">1</span>
+              <span class="hidden sm:inline">ngày</span>
+            </span>
+            <span class="opacity-30">|</span>
+            <span class="flex items-center gap-1 text-indigo-400" title="Tổng điểm kinh nghiệm">
+              <i data-lucide="zap" class="w-3.5 h-3.5"></i>
+              <span id="topbar-xp">0 XP</span>
+            </span>
+            <span id="topbar-level" class="hidden md:inline-flex px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 font-mono text-[10px] whitespace-nowrap">Lv.1</span>
+          </div>
+
+          <!-- AI Router Modal Trigger -->
+          <button id="btn-open-ai-modal" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl surface-subtle hover:border-[var(--border-accent)] text-xs font-semibold text-theme-primary transition whitespace-nowrap" title="Cấu hình AI Router (Ollama / Groq / Gemini)">
+            <i data-lucide="cpu" class="w-4 h-4 text-cyan-400"></i>
+            <span class="hidden md:inline">AI Router</span>
+          </button>
+
+          <!-- Theme Toggle -->
+          <button id="btn-toggle-theme" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl surface-subtle hover:border-[var(--border-accent)] text-xs font-semibold text-theme-primary transition whitespace-nowrap" title="Đổi giao diện Aurora Midnight / Clean Daylight">
+            <i id="theme-icon" data-lucide="sun" class="w-4 h-4 text-amber-400"></i>
+            <span id="theme-label" class="hidden xl:inline">Aurora</span>
+          </button>
+
+          <!-- Sound SFX Mute Toggle -->
+          <button id="btn-toggle-sfx" class="p-2 rounded-xl surface-subtle hover:border-[var(--border-accent)] text-theme-secondary hover:text-theme-primary transition whitespace-nowrap" title="Bật/Tắt hiệu ứng âm thanh SFX">
+            <i id="sfx-icon" data-lucide="volume-2" class="w-4 h-4 text-emerald-400"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- Active View Container (8 Views) -->
+      <main id="main-content" class="flex-1 p-4 lg:p-6 max-w-[1440px] w-full mx-auto">
+        <section id="view-dashboard" class="view-section space-y-6"></section>
+        <section id="view-ipa" class="view-section hidden space-y-6"></section>
+        <section id="view-youtube" class="view-section hidden space-y-6"></section>
+        <section id="view-vocab" class="view-section hidden space-y-6"></section>
+        <section id="view-grammar" class="view-section hidden space-y-6"></section>
+        <section id="view-tracks" class="view-section hidden space-y-6"></section>
+        <section id="view-exams" class="view-section hidden space-y-6"></section>
+        <section id="view-analytics" class="view-section hidden space-y-6"></section>
+      </main>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL 1: GLOBAL CTRL+K SPOTLIGHT DRAWER (261k+ with Syllables & 3 Audio)
+       ===================================================================== -->
+  <div id="spotlight-modal" class="fixed inset-0 z-50 hidden items-start justify-center pt-14 px-4 modal-backdrop">
+    <div class="glass-card w-full max-w-2xl overflow-hidden shadow-2xl border border-[var(--border-strong)]" role="dialog" aria-modal="true" aria-label="Tìm kiếm từ vựng nhanh">
+      <div class="flex items-center gap-3 px-4 py-3.5 border-b border-[var(--border-glass)]">
+        <i data-lucide="search" class="w-5 h-5 text-indigo-400 shrink-0"></i>
+        <input id="spotlight-input" type="text" autocomplete="off" placeholder="Gõ từ tiếng Anh, nghĩa tiếng Việt hoặc tag (#ielts, #toeic, #c1)..." class="w-full bg-transparent text-theme-primary placeholder:text-theme-muted focus:outline-none text-sm sm:text-base" />
+        <kbd class="font-mono text-[11px] px-2 py-0.5 rounded surface-subtle text-theme-muted">ESC</kbd>
+      </div>
+      <div class="px-4 py-2 border-b border-[var(--border-glass)] flex flex-wrap items-center justify-between gap-2 text-xs text-theme-muted bg-[var(--bg-subtle)]">
+        <span id="spotlight-meta">Tìm kiếm FTS5 tức thì trên 261,000+ mục từ</span>
+        <div class="flex items-center gap-2">
+          <span>Lưu vào bộ thẻ:</span>
+          <select id="spotlight-deck-select" class="studio-input px-2 py-1 text-xs"></select>
+        </div>
+      </div>
+      <div id="spotlight-results" class="max-h-[450px] overflow-y-auto divide-y divide-[var(--border-glass)] p-2"></div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL 2: CLICK-ANY-WORD FLOATING DICTIONARY CARD (Syllables + Phonics + 3 Audio)
+       ===================================================================== -->
+  <div id="word-popup" class="fixed z-[60] hidden w-80 sm:w-[400px] glass-card p-4 shadow-2xl border border-[var(--border-accent)]">
+    <div class="flex items-start justify-between gap-2 mb-2">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2 flex-wrap">
+          <h4 id="wp-word" class="text-lg font-extrabold text-theme-primary">word</h4>
+          <span id="wp-pos" class="text-xs font-mono text-indigo-400"></span>
+          <span id="wp-cefr" class="badge-cefr cefr-B2 whitespace-nowrap">B2</span>
+        </div>
+        <div id="wp-syllables" class="text-xs font-mono font-bold text-cyan-400 mt-0.5 hidden"></div>
+        <div id="wp-ipa" class="text-xs font-mono text-theme-muted mt-0.5"></div>
+      </div>
+      <button id="wp-close-btn" class="p-1 rounded-lg hover:bg-[var(--bg-hover)] text-theme-muted shrink-0" aria-label="Đóng">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <!-- 3 Audio Buttons: UK / US / Slow Syllable Breakdown -->
+    <div class="flex flex-wrap items-center gap-1.5 mb-2.5">
+      <button id="wp-uk-btn" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full surface-subtle hover:border-[var(--border-accent)] text-xs font-bold text-theme-primary transition whitespace-nowrap" title="Nghe giọng Anh-Anh (UK)">
+        <span>🇬🇧 UK</span>
+      </button>
+      <button id="wp-us-btn" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full surface-subtle hover:border-[var(--border-accent)] text-xs font-bold text-theme-primary transition whitespace-nowrap" title="Nghe giọng Anh-Mỹ (US)">
+        <span>🇺🇸 US</span>
+      </button>
+      <button id="wp-slow-btn" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-cyan-500/15 border border-cyan-500/35 text-cyan-400 hover:bg-cyan-500/25 text-xs font-bold transition whitespace-nowrap" title="Đọc chậm -35% tách âm tiết">
+        <span>🐢 Đọc chậm tách âm tiết</span>
+      </button>
+    </div>
+
+    <div id="wp-body" class="space-y-2 text-xs sm:text-sm">
+      <div id="wp-phonics" class="hidden p-2 rounded-xl bg-indigo-500/10 border border-indigo-500/25 text-[11px] font-mono text-indigo-300"></div>
+      <div id="wp-meaning-vi" class="font-semibold text-emerald-400"></div>
+      <div id="wp-def-en" class="text-theme-secondary leading-relaxed"></div>
+      <div id="wp-example" class="p-2.5 rounded-xl surface-subtle text-xs italic text-theme-muted"></div>
+      <div id="wp-synonyms" class="flex flex-wrap gap-1 pt-1"></div>
+    </div>
+
+    <div class="mt-3 pt-2.5 border-t border-[var(--border-glass)] flex items-center justify-between gap-2">
+      <select id="wp-deck-select" class="studio-input px-2 py-1 text-xs flex-1"></select>
+      <button id="wp-add-srs-btn" class="btn-primary-gradient px-3 py-1.5 text-xs flex items-center gap-1 shrink-0 whitespace-nowrap">
+        <i data-lucide="plus" class="w-3.5 h-3.5"></i> + SRS
+      </button>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL 3: AI ROUTER & SYSTEM CONFIG MODAL
+       ===================================================================== -->
+  <div id="ai-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop">
+    <div class="glass-card w-full max-w-xl p-6 space-y-5 border border-[var(--border-strong)] max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-cyan-500/20 text-cyan-400 flex items-center justify-center">
+            <i data-lucide="cpu" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-extrabold text-theme-primary">Cấu hình Bộ Não AI & Chấm Điểm</h3>
+            <p class="text-xs text-theme-muted">Hỗ trợ Ollama Offline, Groq/OpenRouter, Gemini & Chấm lỗi 0ms Offline</p>
+          </div>
+        </div>
+        <button id="btn-close-ai-modal" class="p-1.5 rounded-lg hover:bg-[var(--bg-hover)] text-theme-muted">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3 text-sm">
+        <div>
+          <label class="block text-xs font-bold text-theme-secondary mb-1">Chế độ AI ưu tiên</label>
+          <select id="ai-provider" class="studio-input w-full px-3 py-2 text-sm">
+            <option value="offline">Chế độ Offline NLP Examiner (0ms, không tốn token)</option>
+            <option value="ollama">Local Ollama (4GB VRAM: qwen2.5:3b, deepseek-r1, gemma4)</option>
+            <option value="groq">Groq Cloud API (Llama-3.3-70B tốc độ cao)</option>
+            <option value="openrouter">OpenRouter (DeepSeek Chat / Qwen3)</option>
+            <option value="huggingface">HuggingFace Inference Router</option>
+            <option value="gemini">Google Gemini API</option>
+            <option value="openai">Custom OpenAI-Compatible Endpoint</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-theme-secondary mb-1">Ollama Base URL</label>
+            <input id="ai-ollama-url" type="text" placeholder="http://localhost:11434" class="studio-input w-full px-3 py-2 text-xs font-mono" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-theme-secondary mb-1 flex items-center justify-between">
+              <span>Ollama Model</span>
+              <button id="btn-refresh-ollama" type="button" class="text-[11px] text-indigo-400 hover:underline">Quét model</button>
+            </label>
+            <input id="ai-ollama-model" list="ollama-model-list" type="text" placeholder="qwen2.5:3b" class="studio-input w-full px-3 py-2 text-xs font-mono" />
+            <datalist id="ollama-model-list"></datalist>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-theme-secondary mb-1">Cloud Base URL (Groq / OpenRouter)</label>
+            <input id="ai-cloud-url" type="text" placeholder="https://api.groq.com/openai/v1" class="studio-input w-full px-3 py-2 text-xs font-mono" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-theme-secondary mb-1">Cloud Model</label>
+            <input id="ai-cloud-model" type="text" placeholder="llama-3.3-70b-versatile" class="studio-input w-full px-3 py-2 text-xs font-mono" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-theme-secondary mb-1">API Key (Groq / OpenRouter / Gemini — tuỳ chọn)</label>
+          <input id="ai-api-key" type="password" placeholder="sk-... hoặc AIza..." class="studio-input w-full px-3 py-2 text-xs font-mono" />
+        </div>
+
+        <div id="db-proof-box" class="surface-subtle rounded-xl p-3 text-xs space-y-1">
+          <div class="font-bold text-theme-primary flex items-center gap-1.5">
+            <i data-lucide="database" class="w-3.5 h-3.5 text-emerald-400"></i>
+            <span>Trạng thái Cơ sở dữ liệu SQLite</span>
+          </div>
+          <div id="db-proof-content" class="text-theme-muted font-mono">Đang kiểm tra...</div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border-glass)]">
+        <button id="btn-cancel-ai-modal" class="px-4 py-2 rounded-xl surface-subtle text-xs font-semibold text-theme-secondary">Đóng</button>
+        <button id="btn-save-ai-settings" class="btn-primary-gradient px-5 py-2 text-xs">Lưu cấu hình</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL 4: YOUTUBE MODE SELECTOR & INTERACTIVE PLAYER MODAL
+       ===================================================================== -->
+  <div id="yt-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-2 sm:p-4 modal-backdrop">
+    <div id="yt-modal-box" class="glass-card w-full max-w-6xl max-h-[94vh] overflow-y-auto border border-[var(--border-strong)] p-4 sm:p-6"></div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL 5: TARGETED WEAK-TOPIC DRILL MODAL
+       ===================================================================== -->
+  <div id="drill-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop">
+    <div id="drill-modal-box" class="glass-card w-full max-w-2xl max-h-[90vh] overflow-y-auto border border-[var(--border-strong)] p-6"></div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-[90] flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+  <!-- Modular Application Scripts -->
+  <script src="/js/sfx.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/dashboard.js"></script>
+  <script src="/js/ipa_lab.js"></script>
+  <script src="/js/youtube.js"></script>
+  <script src="/js/vocab_srs.js"></script>
+  <script src="/js/grammar.js"></script>
+  <script src="/js/tracks.js"></script>
+  <script src="/js/exams.js"></script>
+  <script src="/js/analytics.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>
