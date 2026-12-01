@@ -1,8 +1,6 @@
 .venv/
 android_app/
 tools/
-data/audio_cache/
-database.db
 __pycache__/
 *.pyc
 *.log
