@@ -531,23 +531,44 @@
       }
     });
 
+    const loadTesseract = () => new Promise((resolve) => {
+      if (window.Tesseract) return resolve(window.Tesseract);
+      const s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+      s.onload = () => resolve(window.Tesseract || null);
+      s.onerror = () => resolve(null);
+      document.head.appendChild(s);
+    });
+
     const uploadBlob = async (blob, filename = 'ocr_capture.jpg') => {
       const resBox = document.getElementById('ocr-result-box');
-      if (resBox) resBox.innerHTML = `<div class="p-4 text-center text-xs text-theme-muted">Đang quét OCR & đối chiếu 261k từ điển...</div>`;
+      if (resBox) resBox.innerHTML = `<div class="p-4 text-center text-xs text-theme-muted">Đang nhận diện chữ tiếng Anh từ ảnh (Client OCR + RAM)...</div>`;
       try {
+        let clientExtracted = '';
+        try {
+          const Tess = await loadTesseract();
+          if (Tess && typeof Tess.recognize === 'function') {
+            const ret = await Tess.recognize(blob, 'eng');
+            clientExtracted = (ret?.data?.text || '').trim();
+          }
+        } catch (_) {}
+
         const fd = new FormData();
         fd.append('file', blob, filename);
+        if (clientExtracted) fd.append('extracted_text', clientExtracted);
         const data = await window.OmniAPI.upload('/api/ocr/scan', fd);
-        const words = data.words || data.matches || data.extracted_words || [];
-        const rawText = data.text || data.raw_text || '';
+        const words = data.matched_vocab || data.words || data.matches || data.extracted_words || [];
+        const rawText = data.extracted_text || data.text || data.raw_text || '';
+        const noticeVi = data.notice_vi || '';
 
         if (resBox) {
           resBox.innerHTML = `
             <div class="p-4 rounded-2xl surface-subtle space-y-3">
               <div class="flex items-center justify-between gap-2">
-                <span class="text-xs font-bold text-emerald-400">Tìm thấy ${words.length} từ vựng</span>
+                <span class="text-xs font-bold text-emerald-500">Tìm thấy ${words.length} từ vựng</span>
                 ${words.length ? `<button id="ocr-add-all-btn" class="btn-primary-gradient px-3 py-1 text-[11px]">+ Lưu tất cả vào SRS</button>` : ''}
               </div>
+              ${noticeVi ? `<div class="text-[11px] text-theme-muted">${escapeHtml(noticeVi)}</div>` : ''}
               ${rawText ? `<div class="p-2.5 rounded-xl bg-[var(--bg-elevated-solid)] border border-[var(--border-glass)] text-xs text-theme-secondary leading-relaxed">${wrapClickableWords(rawText)}</div>` : ''}
               <div class="flex flex-wrap gap-1.5">
                 ${words.map((w) => {

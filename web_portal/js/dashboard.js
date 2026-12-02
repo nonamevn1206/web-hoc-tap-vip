@@ -553,7 +553,7 @@
 
       box.querySelectorAll('.pl-radio').forEach((inp) => {
         inp.addEventListener('change', () => {
-          answers[inp.dataset.qid] = inp.value;
+          answers[inp.dataset.qid] = Number(inp.dataset.idx);
         });
       });
 

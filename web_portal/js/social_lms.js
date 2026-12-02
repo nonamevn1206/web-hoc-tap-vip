@@ -220,8 +220,10 @@
       <div class="space-y-4 flex-1 flex flex-col">
         <div class="flex items-center justify-between gap-3 pb-3 border-b border-[var(--border-glass)]">
           <div>
-            <div class="text-xs font-mono text-emerald-400 flex items-center gap-1.5">
-              <span class="ws-dot online"></span> Đang kết nối WS /ws/voice/${escapeHtml(String(roomId))}
+            <div class="text-xs font-mono text-emerald-400 flex items-center gap-2 flex-wrap">
+              <span class="ws-dot online"></span>
+              <span>Đang kết nối WS /ws/voice/${escapeHtml(String(roomId))}</span>
+              <span id="vr-participants" class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 font-semibold">1 người đang trong phòng</span>
             </div>
             <h3 class="text-base font-extrabold text-theme-primary mt-0.5">${escapeHtml(activeVoiceRoom.name)}</h3>
           </div>

@@ -326,12 +326,40 @@
     if (!box || !currentLesson) return;
 
     const sentences = currentLesson.sentences || [];
+    const vid = currentLesson.video_id || currentLesson.id;
     if (!sentences.length) {
-      box.innerHTML = `<div class="p-6 text-rose-400 text-sm">Video này chưa có câu phụ đề nào.</div>`;
+      box.innerHTML = `
+        <div class="space-y-4">
+          <div class="flex items-center justify-between gap-3">
+            <div>
+              <h3 class="text-base sm:text-lg font-bold text-theme-primary">${escapeHtml(currentLesson.title || vid)}</h3>
+              <p class="text-xs text-theme-muted mt-0.5">${escapeHtml(currentLesson.notice_vi || 'Video này chưa có phụ đề tự động trên máy chủ cloud. Bạn vẫn có thể xem trực tiếp hoặc dán phụ đề tiếng Anh để luyện nghe/nói.')}</p>
+            </div>
+            <button onclick="window.OmniYouTube.closeModal()" class="p-2 rounded-xl surface-subtle text-theme-muted"><i data-lucide="x" class="w-4 h-4"></i></button>
+          </div>
+          <div class="aspect-video w-full rounded-2xl overflow-hidden bg-black border border-[var(--border-glass)]">
+            <iframe class="w-full h-full" src="https://www.youtube.com/embed/${encodeURIComponent(vid)}?rel=0" title="YouTube Player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+          </div>
+          <div class="p-4 rounded-2xl surface-subtle space-y-2.5">
+            <label class="block text-xs font-bold text-theme-primary">Dán nhanh phụ đề hoặc đoạn văn tiếng Anh để kích hoạt Dictation & Shadowing:</label>
+            <textarea id="yt-manual-sub-input" rows="4" placeholder="Dán từng câu tiếng Anh (mỗi dòng 1 câu)..." class="studio-input w-full p-3 text-xs sm:text-sm"></textarea>
+            <div class="flex justify-end">
+              <button id="yt-apply-manual-sub" class="btn-primary-gradient px-4 py-2 text-xs">Tạo bài tập từ văn bản này →</button>
+            </div>
+          </div>
+        </div>
+      `;
+      document.getElementById('yt-apply-manual-sub')?.addEventListener('click', () => {
+        const raw = document.getElementById('yt-manual-sub-input')?.value?.trim() || '';
+        const lines = raw.split(/[\n.!?]+/).map((s) => s.trim()).filter((s) => s.length >= 4);
+        if (!lines.length) return toast('Hãy dán ít nhất 1 câu tiếng Anh!', 'warning');
+        currentLesson.sentences = lines.map((text, idx) => ({ idx, start_sec: idx * 4, duration_sec: 4, text, cefr: 'B1' }));
+        currentSentenceIdx = 0;
+        launchPlayerMode(mode);
+      });
+      renderLucide();
       return;
     }
-
-    const vid = currentLesson.video_id || currentLesson.id;
 
     box.innerHTML = `
       <div class="space-y-4">

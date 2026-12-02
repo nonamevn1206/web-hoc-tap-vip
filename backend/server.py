@@ -75,6 +75,8 @@ JWT_ALGO = "HS256"
 _RO_DB_SEMAPHORE = asyncio.Semaphore(32)
 _YT_RAM_CACHE: OrderedDict[str, dict[str, Any]] = OrderedDict()
 _YT_RAM_CACHE_MAX = 200
+_LOOKUP_RAM_CACHE: OrderedDict[str, dict[str, Any]] = OrderedDict()
+_LOOKUP_RAM_CACHE_MAX = 1000
 
 DEFAULT_SETTINGS: dict[str, str] = {
     "ai_provider": "offline",
@@ -609,7 +611,7 @@ class CloudSyncPayload(BaseModel):
 
 
 class PlacementSubmitPayload(BaseModel):
-    answers: dict[str, int] = Field(default_factory=dict)
+    answers: dict[str, int | str] = Field(default_factory=dict)
 
 
 class StudyLogPayload(BaseModel):
@@ -869,7 +871,11 @@ async def submit_placement(payload: PlacementSubmitPayload, request: Request) ->
         ans = payload.answers.get(qid)
         if ans is None:
             continue
-        ok = int(ans) == int(q["answer_index"])
+        if isinstance(ans, int) or str(ans).strip().isdigit():
+            ok = int(ans) == int(q["answer_index"])
+        else:
+            corr_opt = str(q["options"][int(q["answer_index"])]).strip().lower()
+            ok = str(ans).strip().lower() == corr_opt
         if ok:
             score += 1
         results.append(
@@ -1152,7 +1158,7 @@ async def lookup_word(word: str, request: Request) -> dict[str, Any]:
             SELECT *
             FROM vocab
             WHERE lower(word) = ?
-            ORDER BY enriched DESC, CASE WHEN meaning_vi != '' THEN 0 ELSE 1 END, id ASC
+            ORDER BY CASE WHEN meaning_vi != '' THEN 0 WHEN meaning_en != '' THEN 1 ELSE 2 END, enriched DESC, id ASC
             LIMIT 1
             """,
             (clean_word,),
@@ -1165,8 +1171,15 @@ async def lookup_word(word: str, request: Request) -> dict[str, Any]:
     )
     in_srs = 1 if in_srs_row else 0
 
+    cached_lookup = _LOOKUP_RAM_CACHE.get(clean_word)
+    if cached_lookup is not None:
+        _LOOKUP_RAM_CACHE.move_to_end(clean_word)
+        res = dict(cached_lookup)
+        res["in_srs"] = in_srs
+        return res
+
     # Live RAM enrichment if missing IPA/definition (never writes to read-only curriculum DB)
-    need_fetch = row is None or (not row["ipa_uk"] and not row["audio_uk_url"] and not row["audio_us_url"]) or row["enriched"] == 0
+    need_fetch = row is None or (not row["ipa_uk"] and not row["audio_uk_url"] and not row["audio_us_url"]) or not row["meaning_en"] or row["enriched"] == 0
     live_patch: dict[str, Any] = {}
     if need_fetch and " " not in clean_word:
         try:
@@ -1215,6 +1228,24 @@ async def lookup_word(word: str, request: Request) -> dict[str, Any]:
                             "meaning_en": def_en,
                             "example": ex_en,
                         }
+                # Fallback to Wiktionary REST API if definition still missing
+                if not live_patch.get("meaning_en"):
+                    rw = await client.get(
+                        f"https://en.wiktionary.org/api/rest_v1/page/definition/{clean_word}",
+                        headers={"User-Agent": "OmniEnglishAI/9.0"},
+                    )
+                    if rw.status_code == 200:
+                        wdata = rw.json().get("en") or []
+                        if isinstance(wdata, list) and wdata:
+                            item0 = wdata[0]
+                            defs0 = item0.get("definitions") or []
+                            raw_def = re.sub(r"<[^>]+>", "", str((defs0[0] or {}).get("definition") or "")).strip() if defs0 else ""
+                            if raw_def:
+                                syl, phon = phonics.quick_syllables_and_phonics(clean_word)
+                                live_patch.setdefault("syllables", syl)
+                                live_patch.setdefault("phonics_breakdown", phon)
+                                live_patch.setdefault("pos", str(item0.get("partOfSpeech") or "word").lower())
+                                live_patch["meaning_en"] = raw_def
         except Exception:
             pass
 
@@ -1249,6 +1280,11 @@ async def lookup_word(word: str, request: Request) -> dict[str, Any]:
     res = _serialize_vocab(row)
     res["found"] = True
     res["in_srs"] = in_srs
+    if res.get("meaning_en") or res.get("meaning_vi") or res.get("ipa_uk"):
+        _LOOKUP_RAM_CACHE[clean_word] = dict(res)
+        _LOOKUP_RAM_CACHE.move_to_end(clean_word)
+        while len(_LOOKUP_RAM_CACHE) > _LOOKUP_RAM_CACHE_MAX:
+            _LOOKUP_RAM_CACHE.popitem(last=False)
     return res
 
 
@@ -1743,9 +1779,14 @@ async def get_youtube_lesson_detail(vid: str, request: Request) -> dict[str, Any
             lesson = dict(_YT_RAM_CACHE[yt_id])
             sentences = lesson.get("sentences", [])
         else:
-            segs = await asyncio.to_thread(fetch_youtube_transcript_segments_sync, yt_id)
+            transcript_notice = ""
+            try:
+                segs = await asyncio.to_thread(fetch_youtube_transcript_segments_sync, yt_id)
+            except HTTPException as exc:
+                segs = []
+                transcript_notice = str(exc.detail or "Video chưa có phụ đề tự động; bạn vẫn có thể phát trực tiếp hoặc dán phụ đề thủ công.")
             sentences = segs
-            last_end = int(round(segs[-1]["start_sec"] + segs[-1]["duration_sec"])) if segs else 0
+            last_end = int(round(segs[-1]["start_sec"] + segs[-1]["duration_sec"])) if segs else int((row_dict or {}).get("duration_sec") or 0)
             lesson = dict(row_dict) if row_dict else {
                 "id": 0,
                 "video_id": yt_id,
@@ -1753,17 +1794,21 @@ async def get_youtube_lesson_detail(vid: str, request: Request) -> dict[str, Any
                 "channel_name": "YouTube Creator",
                 "thumbnail_url": f"https://i.ytimg.com/vi/{yt_id}/hqdefault.jpg",
                 "tags": "#daily",
-                "cefr": estimate_cefr(" ".join(x["text"] for x in segs[:20])),
+                "cefr": estimate_cefr(" ".join(x["text"] for x in segs[:20])) if segs else "B1",
                 "duration_sec": last_end,
                 "last_sentence_idx": 0,
                 "best_dictation_score": 0,
                 "best_shadowing_score": 0,
             }
-            lesson["has_transcript"] = 1
+            lesson["has_transcript"] = 1 if segs else 0
             lesson["sentence_count"] = len(segs)
             lesson["sentences"] = segs
             lesson["segments"] = segs
-            _put_yt_ram_cache(yt_id, lesson)
+            if transcript_notice:
+                lesson["transcript_unavailable"] = True
+                lesson["notice_vi"] = transcript_notice
+            else:
+                _put_yt_ram_cache(yt_id, lesson)
 
     # Overlay cloud progress for user
     prog = await cloud_db.query_one(
@@ -1807,7 +1852,12 @@ async def import_youtube(payload: YoutubeImportPayload, request: Request) -> dic
             detail = await get_youtube_lesson_detail(single_vid, request)
             return {**detail, "imported_count": 1, "created": False, "video_id": single_vid}
 
-        segs = await asyncio.to_thread(fetch_youtube_transcript_segments_sync, single_vid)
+        import_notice = ""
+        try:
+            segs = await asyncio.to_thread(fetch_youtube_transcript_segments_sync, single_vid)
+        except HTTPException as exc:
+            segs = []
+            import_notice = str(exc.detail or "Video chưa có phụ đề tự động; vẫn có thể phát trực tiếp.")
         title = (existing or {}).get("title") or f"YouTube Lesson ({single_vid})"
         channel = (existing or {}).get("channel_name") or "YouTube Creator"
         thumb = (existing or {}).get("thumbnail_url") or f"https://i.ytimg.com/vi/{single_vid}/hqdefault.jpg"
@@ -1831,17 +1881,20 @@ async def import_youtube(payload: YoutubeImportPayload, request: Request) -> dic
             "channel_name": channel,
             "thumbnail_url": thumb,
             "tags": tag,
-            "cefr": overall_cefr,
+            "cefr": overall_cefr if segs else "B1",
             "duration_sec": last_end,
-            "has_transcript": 1,
+            "has_transcript": 1 if segs else 0,
             "sentence_count": len(segs),
             "last_sentence_idx": 0,
             "best_dictation_score": 0,
             "best_shadowing_score": 0,
             "sentences": segs,
             "segments": segs,
+            "transcript_unavailable": not bool(segs),
+            "notice_vi": import_notice,
         }
-        _put_yt_ram_cache(single_vid, lesson_obj)
+        if segs:
+            _put_yt_ram_cache(single_vid, lesson_obj)
         await cloud_db.execute(
             """
             INSERT INTO user_progress(user_id, kind, item_key, completed, best_score, meta_json, updated_at)
@@ -2664,21 +2717,51 @@ async def ai_evaluate(payload: AiEvaluatePayload, request: Request) -> dict[str,
 
 
 @app.post("/api/ocr/scan")
-async def ocr_scan(request: Request, file: UploadFile = File(...)) -> dict[str, Any]:
+async def ocr_scan(
+    request: Request,
+    file: UploadFile | None = File(None),
+    extracted_text: str = Form(""),
+) -> dict[str, Any]:
     uid = resolve_user_id(request)
     settings = await _get_user_settings(uid)
-    image_bytes = await file.read()  # Pure RAM bytes, zero disk write
-    if len(image_bytes) > 10 * 1024 * 1024:
-        raise HTTPException(status_code=413, detail="Ảnh vượt quá giới hạn 10 MB.")
 
-    # First extract text & tokens via ai_engine, then match against read-only vocab
-    res = await ai_engine.ocr_extract_bytes(image_bytes=image_bytes, filename=file.filename or "scan.jpg", settings=settings)
+    client_text = (extracted_text or "").strip()
+    if client_text:
+        raw_tokens = re.findall(r"[A-Za-z][A-Za-z'\-]{2,24}", client_text)
+        seen_t: set[str] = set()
+        tokens: list[str] = []
+        for tok in raw_tokens:
+            low = tok.lower().strip("-'")
+            if len(low) >= 3 and low not in seen_t:
+                seen_t.add(low)
+                tokens.append(low)
+            if len(tokens) >= 60:
+                break
+        res: dict[str, Any] = {
+            "ok": True,
+            "filename": file.filename if file else "camera_ocr.txt",
+            "byte_size": len(client_text.encode("utf-8")),
+            "ocr_mode": "browser_tesseract_ram",
+            "extracted_text": client_text,
+            "tokens": tokens,
+            "matched_vocab": [],
+            "notice_vi": f"Đã quét {len(tokens)} từ tiếng Anh và đối chiếu trực tiếp với kho 261k+ từ.",
+        }
+    else:
+        if file is None:
+            raise HTTPException(status_code=400, detail="Cần chọn ảnh hoặc cung cấp văn bản OCR.")
+        image_bytes = await file.read()  # Pure RAM bytes, zero disk write
+        if len(image_bytes) > 10 * 1024 * 1024:
+            raise HTTPException(status_code=413, detail="Ảnh vượt quá giới hạn 10 MB.")
+        res = await ai_engine.ocr_extract_bytes(image_bytes=image_bytes, filename=file.filename or "scan.jpg", settings=settings)
+
     tokens = res.get("tokens") or []
+    matched_vocab: list[dict[str, Any]] = []
     if tokens:
         def _match(conn: sqlite3.Connection) -> list[dict[str, Any]]:
             placeholders = ",".join("?" for _ in tokens)
             rows = conn.execute(
-                f"SELECT * FROM vocab WHERE lower(word) IN ({placeholders}) ORDER BY enriched DESC, CASE WHEN meaning_vi != '' THEN 0 ELSE 1 END, id ASC",
+                f"SELECT * FROM vocab WHERE lower(word) IN ({placeholders}) ORDER BY CASE WHEN meaning_vi != '' THEN 0 WHEN meaning_en != '' THEN 1 ELSE 2 END, enriched DESC, id ASC",
                 tokens,
             ).fetchall()
             seen_w: set[str] = set()
@@ -2690,7 +2773,13 @@ async def ocr_scan(request: Request, file: UploadFile = File(...)) -> dict[str, 
                     matched.append(_serialize_vocab(r))
             return matched
 
-        res["matched_vocab"] = await run_ro_db(_match)
+        matched_vocab = await run_ro_db(_match)
+
+    res["matched_vocab"] = matched_vocab
+    res["words"] = matched_vocab
+    res["matches"] = matched_vocab
+    res["text"] = res.get("extracted_text", "")
+    res["raw_text"] = res.get("extracted_text", "")
     return res
 
 

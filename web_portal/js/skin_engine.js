@@ -131,7 +131,7 @@
       particleRaf = null;
     }
     const canvas = document.getElementById(canvasId);
-    if (!canvas) return;
+    if (!canvas || canvas.dataset.orbitalManaged === '1') return;
 
     const ctx = canvas.getContext('2d');
     if (!ctx) return;

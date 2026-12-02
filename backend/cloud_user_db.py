@@ -300,7 +300,7 @@ class CloudUserDB:
                 self._turso_url = pipeline_url
                 self._turso_token = turso_tok
                 self.url_masked = _mask_url(turso_raw)
-                limits = httpx.Limits(max_connections=100, max_keepalive_connections=40)
+                limits = httpx.Limits(max_connections=100, max_keepalive_connections=15, keepalive_expiry=15.0)
                 client = httpx.AsyncClient(
                     timeout=15.0,
                     limits=limits,
@@ -409,7 +409,31 @@ class CloudUserDB:
             )
         reqs.append({"type": "close"})
 
-        resp = await self._http_client.post(self._turso_url, json={"requests": reqs})
+        resp: httpx.Response | None = None
+        last_exc: Exception | None = None
+        for attempt in range(2):
+            try:
+                resp = await self._http_client.post(self._turso_url, json={"requests": reqs})
+                break
+            except (httpx.TransportError, httpx.TimeoutException) as exc:
+                last_exc = exc
+                if attempt == 0:
+                    try:
+                        await self._http_client.aclose()
+                    except Exception:
+                        pass
+                    self._http_client = httpx.AsyncClient(
+                        timeout=15.0,
+                        limits=httpx.Limits(max_connections=100, max_keepalive_connections=15, keepalive_expiry=15.0),
+                        headers={
+                            "Authorization": f"Bearer {self._turso_token}",
+                            "Content-Type": "application/json",
+                        },
+                    )
+                    continue
+                raise RuntimeError(f"Turso transport error: {exc}") from exc
+        if resp is None:
+            raise RuntimeError(f"Turso transport error: {last_exc}")
         if resp.status_code >= 400:
             raise RuntimeError(f"Turso HTTP {resp.status_code}: {resp.text[:250]}")
 

@@ -889,32 +889,29 @@ def _detect_image_mime(image_bytes: bytes, filename: str) -> str:
 
 
 def _extract_printable_english_from_bytes(image_bytes: bytes, filename: str) -> str:
-    """Inspect in-memory BytesIO for embedded UTF-8/PNG text chunks or readable ASCII English lines."""
-    stream = io.BytesIO(image_bytes)
-    raw = stream.read()
-    # If caller uploaded a plain text / SVG / HTML snippet or image with tEXt chunks
+    """Inspect in-memory BytesIO ONLY for plain-text/SVG/tEXt English chunks; ignore compressed binary raster bytes."""
+    raw = io.BytesIO(image_bytes).read()
+    # Skip binary raster scanning if header is PNG/JPEG/WEBP/GIF unless readable PNG tEXt/iTXt chunks exist
+    is_binary_img = raw.startswith((b"\x89PNG", b"\xff\xd8\xff", b"GIF8", b"RIFF"))
+    if is_binary_img:
+        text_chunks = re.findall(rb"(?:tEXt|iTXt|zTXt)([A-Za-z0-9 ,.;:'\"?!\-\n]{6,200})", raw)
+        if not text_chunks:
+            return ""
+        raw = b" ".join(text_chunks)
+
     chunks = re.findall(rb"[A-Za-z][A-Za-z0-9 ,.;:'\"?!\-]{4,160}", raw)
-    # Filter out common binary headers like PNG/IHDR/IDAT/JFIF/Exif/Adobe
-    noise = {"ihdr", "idat", "iend", "jfif", "exif", "adobe", "http", "xmlns", "srgb", "gama", "phys"}
+    noise = {"ihdr", "idat", "idatx", "iend", "jfif", "exif", "adobe", "http", "https", "xmlns", "srgb", "gama", "phys", "iccp", "text", "itxt"}
     kept: list[str] = []
     for c in chunks:
         s = c.decode("ascii", errors="ignore").strip()
-        words = re.findall(r"[A-Za-z]{2,}", s)
-        if not words:
+        words = re.findall(r"[A-Za-z]{3,}", s)
+        if len(words) < 2 or any(w.lower() in noise for w in words):
             continue
-        if all(w.lower() in noise for w in words):
-            continue
-        # Require at least one vowel-containing real-looking English word
-        if any(re.search(r"[aeiouyAEIOUY]", w) and len(w) >= 3 for w in words):
+        if any(re.search(r"[aeiouyAEIOUY]", w) for w in words):
             kept.append(s)
         if len(kept) >= 20:
             break
-    if kept:
-        return " ".join(kept)
-    # Fallback to readable stem words from filename if meaningful
-    stem = os.path.splitext(os.path.basename(filename or ""))[0]
-    fn_words = [w for w in re.findall(r"[A-Za-z]{3,}", stem) if w.lower() not in {"img", "image", "photo", "scan", "screenshot", "capture", "png", "jpg", "jpeg"}]
-    return " ".join(fn_words)
+    return " ".join(kept)
 
 
 async def ocr_extract_bytes(
