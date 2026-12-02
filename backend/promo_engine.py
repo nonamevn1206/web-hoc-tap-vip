@@ -219,47 +219,54 @@ def evaluate_promo_code(code_raw: str, uid: str, cfg: dict[str, Any]) -> dict[st
 
     # 1. Kiểm tra mã ngẫu nhiên cá nhân của từng tài khoản
     for owner_id, pv in (cfg.get("personal_vouchers") or {}).items():
-Hãy thận trọng khi sử dụng mã.
-if str(pv.get("code") or "").upper() == code:
-if owner_id != uid:
-return {"valid": False, "reason_vi": "⛔ Mã may mắn này thuộc sở hữu độc quyền của tài khoản khác!"}
-if pv.get("redeemed"):
-return {"valid": False, "reason_vi": "Mã may mắn này bạn đã sử dụng rồi!"}
-exp_dt = parse_iso_vn(pv.get("expires_at"))
-if exp_dt and now > exp_dt:
-return {"valid": False, "reason_vi": "Mã may mắn 48h đã hết hạn!"}
-return {"valid": True, "source": "personal", **pv}
-# 2. Kiểm tra mã nâng cao có hẹn giờ do Admin tạo (admin_promos_v2)
-for ap in (cfg.get("admin_promos_v2") or []):
-if str(ap.get("code") or "").upper() == code:
-exp_dt = parse_iso_vn(ap.get("expires_at"))
-if exp_dt and now > exp_dt:
-return {"valid": False, "reason_vi": "Mã khuyến mãi này đã hết thời gian hiệu lực!"}
-max_u = int(ap.get("max_uses") or 0)
-used_u = int(ap.get("used_count") or 0)
-if max_u > 0 and used_u >= max_u:
-return {"valid": False, "reason_vi": "Mã khuyến mãi này đã hết lượt sử dụng!"}
-return {"valid": True, "source": "admin_v2", **ap}
-# 3. Kiểm tra mã Tự động Ngày Lễ trong năm
-for hp in detect_auto_holiday_promos(now):
-if hp["code"].upper() == code:
-return {"valid": True, "source": "holiday", **hp}
-# 4. Tương thích bảng promo_codes đơn giản cũ
-legacy = (cfg.get("promo_codes") or {}).get(code)
-if legacy:
-return {"valid": True, "source": "legacy", "code": code, "type": "discount", "discount_pct": int(legacy), "trial_plan": "", "trial_days": 0}
-return {"valid": False, "reason_vi": "Mã ưu đãi không tồn tại hoặc đã hết hạn!"}
+        if str(pv.get("code") or "").upper() == code:
+            if owner_id != uid:
+                return {"valid": False, "reason_vi": "⛔ Mã may mắn này thuộc sở hữu độc quyền của tài khoản khác!"}
+            if pv.get("redeemed"):
+                return {"valid": False, "reason_vi": "Mã may mắn này bạn đã sử dụng rồi!"}
+            exp_dt = parse_iso_vn(pv.get("expires_at"))
+            if exp_dt and now > exp_dt:
+                return {"valid": False, "reason_vi": "Mã may mắn 48h đã hết hạn!"}
+            return {"valid": True, "source": "personal", **pv}
+
+    # 2. Kiểm tra mã nâng cao có hẹn giờ do Admin tạo (admin_promos_v2)
+    for ap in (cfg.get("admin_promos_v2") or []):
+        if str(ap.get("code") or "").upper() == code:
+            exp_dt = parse_iso_vn(ap.get("expires_at"))
+            if exp_dt and now > exp_dt:
+                return {"valid": False, "reason_vi": "Mã khuyến mãi này đã hết thời gian hiệu lực!"}
+            max_u = int(ap.get("max_uses") or 0)
+            used_u = int(ap.get("used_count") or 0)
+            if max_u > 0 and used_u >= max_u:
+                return {"valid": False, "reason_vi": "Mã khuyến mãi này đã hết lượt sử dụng!"}
+            return {"valid": True, "source": "admin_v2", **ap}
+
+    # 3. Kiểm tra mã Tự động Ngày Lễ trong năm
+    for hp in detect_auto_holiday_promos(now):
+        if hp["code"].upper() == code:
+            return {"valid": True, "source": "holiday", **hp}
+
+    # 4. Tương thích bảng promo_codes đơn giản cũ
+    legacy = (cfg.get("promo_codes") or {}).get(code)
+    if legacy:
+        return {"valid": True, "source": "legacy", "code": code, "type": "discount", "discount_pct": int(legacy), "trial_plan": "", "trial_days": 0}
+
+    return {"valid": False, "reason_vi": "Mã ưu đãi không tồn tại hoặc đã hết hạn!"}
+
+
 FEATURE_TIER_REQUIREMENTS = {
-"exam_full_cbt": "pro",
-"ai_redpen_unlimited": "pro",
-"lumix_voice_unlimited": "pro",
-"classroom_teacher_ai": "promax",
-"arena_1v1_vip": "promax",
+    "exam_full_cbt": "pro",
+    "ai_redpen_unlimited": "pro",
+    "lumix_voice_unlimited": "pro",
+    "classroom_teacher_ai": "promax",
+    "arena_1v1_vip": "promax",
 }
+
+
 def check_tier_permission(effective_plan: str, feature_key: str) -> tuple[bool, str]:
-rank = {"free": 0, "pro": 1, "promax": 2}
-req = FEATURE_TIER_REQUIREMENTS.get(feature_key, "free")
-if rank.get(effective_plan, 0) >= rank.get(req, 0):
-return True, ""
-need_name = "Zopalish ProMax" if req == "promax" else "Zopalish Pro"
-return False, f"Tính năng này dành riêng cho thành viên gói {need_name}. Hãy nâng cấp hoặc săn Mã May Mắn để mở khóa ngay!"
+    rank = {"free": 0, "pro": 1, "promax": 2}
+    req = FEATURE_TIER_REQUIREMENTS.get(feature_key, "free")
+    if rank.get(effective_plan, 0) >= rank.get(req, 0):
+        return True, ""
+    need_name = "Zopalish ProMax" if req == "promax" else "Zopalish Pro"
+    return False, f"Tính năng này dành riêng cho thành viên gói {need_name}. Hãy nâng cấp hoặc săn Mã May Mắn để mở khóa ngay!"
