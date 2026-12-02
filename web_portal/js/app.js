@@ -367,7 +367,7 @@
         if (!window.isExamLocked) openSpotlight();
       }
       else if (e.key === 'Escape') {
-        closeSpotlight(); closeWordPopup(); closeMobileSheet(); window.OmniYouTube?.closeModal?.();
+        closeSpotlight(); closeWordPopup(); closeMobileSheet();
         ['drill-modal', 'auth-modal', 'placement-modal', 'qr-modal', 'ocr-modal'].forEach((mid) => {
           const m = document.getElementById(mid);
           if (m && !m.classList.contains('hidden')) { m.classList.add('hidden'); m.classList.remove('flex'); }

@@ -83,6 +83,7 @@ async def resolve_artwork_and_audio(yt_id: str = "", title: str = "", artist: st
                         "quiet": True,
                         "no_warnings": True,
                         "skip_download": True,
+                        "cachedir": False,
                         "socket_timeout": 5,
                     }
                     with yt_dlp.YoutubeDL(opts) as ydl:

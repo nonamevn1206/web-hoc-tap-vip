@@ -85,6 +85,7 @@
     if (!silent) {
       window.dispatchEvent(new CustomEvent('omni:skin-changed', { detail: meta }));
     }
+    window.OmniCustomBg?.applySavedBg?.();
   }
 
   function isDark() {
@@ -116,6 +117,20 @@
         if (av === 'vocab' && window.OmniVocab) window.OmniVocab.renderVocabView();
         if (av === 'analytics' && window.OmniAnalytics) window.OmniAnalytics.renderAnalyticsView();
       });
+    });
+
+    document.getElementById('btn-skin-custom-studio')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      dd.classList.add('hidden');
+      window.OmniSFX?.play?.('click');
+      window.OmniCustomBg?.openStudio?.();
+    });
+
+    document.getElementById('btn-custom-bg-studio')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      dd.classList.add('hidden');
+      window.OmniSFX?.play?.('click');
+      window.OmniCustomBg?.openStudio?.();
     });
 
     document.addEventListener('click', (e) => {

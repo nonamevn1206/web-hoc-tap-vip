@@ -4,7 +4,7 @@ OmniEnglish AI V9.0 — Free External Cloud User Database Adapter (`CloudUserDB`
 Supports 200+ concurrent async users with zero-config priority fallback:
   1. Turso Free Cloud SQLite via HTTP v2 Pipeline (`TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`)
   2. Neon / Supabase Postgres via `asyncpg` (`DATABASE_URL`)
-  3. Zero-config local WAL SQLite fallback (`/tmp/cloud_users.db` on Linux, temp dir on Windows)
+  3. Cloud host WAL SQLite fallback (`/tmp/hot_users.db` on Linux, RAM on Windows)
 """
 from __future__ import annotations
 
@@ -12,8 +12,8 @@ import asyncio
 import os
 import re
 import sys
-import tempfile
-from datetime import date, datetime, timedelta
+import sqlite3
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -275,6 +275,13 @@ POSTGRES_SCHEMA_STATEMENTS: list[str] = [
     for s in SQLITE_SCHEMA_STATEMENTS
 ]
 
+VAULT_TABLES = (
+    "users", "user_decks", "srs_cards", "user_progress", "exam_attempts",
+    "weak_topics", "study_activity", "classrooms", "classroom_members",
+    "custom_assessments", "assessment_submissions", "community_posts",
+    "user_notes", "app_settings",
+)
+
 
 class CloudUserDB:
     """Async multi-user Cloud Database adapter (Turso HTTP v2 -> Postgres -> Local WAL SQLite)."""
@@ -362,11 +369,7 @@ class CloudUserDB:
                         await self._pg_pool.close()
                         self._pg_pool = None
 
-            # Priority 3: Zero-Config Automatic Hot SQLite Vault (/tmp/hot_users.db or Windows temp)
-            if os.name == "nt":
-                fallback_path = str(Path(tempfile.gettempdir()) / "zopalish_hot_users.db")
-            else:
-                fallback_path = "/tmp/hot_users.db"
+            fallback_path = ":memory:" if os.name == "nt" else "/tmp/hot_users.db"
 
             self._sqlite_path = fallback_path
             self.url_masked = fallback_path
@@ -408,11 +411,47 @@ class CloudUserDB:
             "url_masked": self.url_masked,
             "error": self.error,
             "tiers": {
-                "tier1_hot_sqlite": "/tmp/hot_users.db" if os.name != "nt" else "temp/zopalish_hot_users.db",
-                "tier2_turso_sync": bool(self._turso_url and self._turso_token),
+                "tier1_hot_sqlite": self._sqlite_path or None,
+                "tier2_turso_sync": self.backend == "turso" and self.connected,
                 "tier3_scoped_gdrive_vault": gdrive_ready,
             },
         }
+
+    async def _vault_snapshot(self) -> bytes:
+        """Export allowlisted tables from one committed database snapshot."""
+        archive = sqlite3.connect(":memory:")
+        try:
+            columns = {}
+            queries = []
+            for table in VAULT_TABLES:
+                ddl = next(s for s in SQLITE_SCHEMA_STATEMENTS if f"CREATE TABLE IF NOT EXISTS {table} (" in s)
+                archive.execute(ddl)
+                fields = [r[1] for r in archive.execute(f"PRAGMA table_info({table})")]
+                columns[table] = fields
+                queries.append(f"SELECT {', '.join(fields)} FROM {table}")
+            if self.backend == "turso":
+                statements = [(sql, []) for sql in ("BEGIN", *queries, "COMMIT")]
+                records = [result["rows"] for result in (await self._turso_batch(statements))[1:-1]]
+            elif self.backend == "postgres":
+                async with self._pg_pool.acquire() as conn:
+                    async with conn.transaction(isolation="repeatable_read", readonly=True):
+                        records = [await conn.fetch(sql) for sql in queries]
+            else:
+                async with self._write_lock:
+                    await self._sqlite_conn.execute("BEGIN")
+                    try:
+                        records = [await self._sqlite_conn.execute_fetchall(sql) for sql in queries]
+                    finally:
+                        await self._sqlite_conn.rollback()
+            for table, rows in zip(VAULT_TABLES, records, strict=True):
+                fields = columns[table]
+                placeholders = ", ".join("?" for _ in fields)
+                archive.executemany(f"INSERT INTO {table} VALUES ({placeholders})",
+                                    ([row[key] for key in fields] for row in rows))
+            archive.commit()
+            return archive.serialize()
+        finally:
+            archive.close()
 
     async def backup_to_scoped_gdrive_vault(self) -> bool:
         """
@@ -422,10 +461,7 @@ class CloudUserDB:
         """
         sa_raw = os.environ.get("GDRIVE_SERVICE_ACCOUNT_JSON", "").strip()
         folder_id = os.environ.get("GDRIVE_FOLDER_ID", "").strip()
-        if not sa_raw or not folder_id:
-            return False
-        # Only snapshot SQLite/user state if local hot SQLite file exists; skip cleanly otherwise
-        if not self._sqlite_path or not os.path.exists(self._sqlite_path):
+        if os.name == "nt" or not sa_raw or not folder_id or not self.connected:
             return False
         try:
             import json as _json
@@ -436,8 +472,8 @@ class CloudUserDB:
             creds = service_account.Credentials.from_service_account_info(
                 sa_info, scopes=["https://www.googleapis.com/auth/drive.file"]
             )
-            creds.refresh(GoogleAuthRequest())
-            data_bytes = Path(self._sqlite_path).read_bytes()
+            await asyncio.to_thread(creds.refresh, GoogleAuthRequest())
+            data_bytes = await self._vault_snapshot()
             meta = _json.dumps({"name": "zopalish_hot_users_backup.db", "parents": [folder_id]})
             boundary = "===zopalish_vault==="
             body = (
@@ -687,10 +723,15 @@ class CloudUserDB:
                 pass
         existing_cfg = await self.get_system_setting("commercial_config", None)
         if existing_cfg is None:
+            start = datetime.now(timezone.utc)
             await self.set_system_setting(
                 "commercial_config",
                 {
                     "free_trial_promax_enabled": True,
+                    "global_trial_enabled": True,
+                    "global_trial_days": 14,
+                    "global_trial_start": start.isoformat(),
+                    "global_trial_end": (start + timedelta(days=14)).isoformat(),
                     "promo_codes": {"ZOPA2026": 20, "VIPPRO": 30},
                     "bank_info": {
                         "bank_id": "",
@@ -701,6 +742,16 @@ class CloudUserDB:
                     },
                 },
             )
+        elif "global_trial_enabled" not in existing_cfg:
+            from backend import promo_engine
+            row = await self.query_one("SELECT updated_at FROM system_settings WHERE key = ?", ("commercial_config",))
+            start = promo_engine.parse_iso((row or {}).get("updated_at")) or datetime.now(timezone.utc)
+            existing_cfg.update(
+                global_trial_enabled=bool(existing_cfg.get("free_trial_promax_enabled", False)),
+                global_trial_days=14, global_trial_start=start.isoformat(),
+                global_trial_end=(start + timedelta(days=14)).isoformat(),
+            )
+            await self.set_system_setting("commercial_config", existing_cfg)
 
     async def get_system_setting(self, key: str, default: Any = None) -> Any:
         import json as _json
@@ -802,136 +853,184 @@ class CloudUserDB:
         return updated
 
     async def merge_cloud_sync(self, user_id: str, snapshot: dict[str, Any]) -> dict[str, Any]:
-        """Idempotently merge browser IndexedDB snapshot into CloudUserDB."""
+        """Idempotently merge browser IndexedDB snapshot into CloudUserDB, or pull-only on user switch."""
         prof = await self.ensure_user(user_id)
         uid = prof["id"]
-        stmts: list[tuple[str, list[Any]]] = []
+        pull_only = bool(snapshot.get("pull_only"))
+        source_uid = str(snapshot.get("source_user_id") or "").strip()
 
-        # 1. Profile / CEFR / XP max-merge
-        client_prof = snapshot.get("profile") or {}
-        if isinstance(client_prof, dict):
-            merged_xp = max(int(prof.get("xp") or 0), int(client_prof.get("xp") or 0))
-            merged_streak = max(int(prof.get("streak_days") or 1), int(client_prof.get("streak_days") or 1))
-            merged_level = max(int(prof.get("level") or 1), 1 + (merged_xp // 250))
-            cefr = str(client_prof.get("cefr_level") or prof.get("cefr_level") or "B1")
-            target_exam = str(client_prof.get("target_exam") or prof.get("target_exam") or "IELTS")
-            stmts.append(
-                (
-                    "UPDATE users SET xp = ?, streak_days = ?, level = ?, cefr_level = ?, target_exam = ? WHERE id = ?",
-                    [merged_xp, merged_streak, merged_level, cefr, target_exam, uid],
-                )
-            )
+        if not pull_only and (not source_uid or source_uid == uid):
+            stmts: list[tuple[str, list[Any]]] = []
 
-        # 2. SRS cards merge
-        cards = snapshot.get("srs_cards") or []
-        if isinstance(cards, list):
-            for c in cards[:300]:
-                if not isinstance(c, dict):
-                    continue
-                word = str(c.get("word") or "").strip().lower()
-                if not word:
-                    continue
-                vocab_id = int(c.get("vocab_id") or 0)
-                deck_id = int(c.get("deck_id") or 1)
-                ef = float(c.get("ease_factor") or 2.5)
-                interval = int(c.get("interval") or 0)
-                reps = int(c.get("repetitions") or 0)
-                next_rev = str(c.get("next_review_date") or date.today().isoformat())
-                status = str(c.get("status") or "learning")
-                last_rev = str(c.get("last_reviewed_at") or "")
+            # 1. Profile / CEFR / XP max-merge
+            client_prof = snapshot.get("profile") or {}
+            if isinstance(client_prof, dict):
+                merged_xp = max(int(prof.get("xp") or 0), int(client_prof.get("xp") or 0))
+                merged_streak = max(int(prof.get("streak_days") or 1), int(client_prof.get("streak_days") or 1))
+                merged_level = max(int(prof.get("level") or 1), 1 + (merged_xp // 250))
+                cefr = str(client_prof.get("cefr_level") or prof.get("cefr_level") or "B1")
+                target_exam = str(client_prof.get("target_exam") or prof.get("target_exam") or "IELTS")
                 stmts.append(
                     (
-                        """
-                        INSERT INTO srs_cards(user_id, deck_id, vocab_id, word, ease_factor, interval, repetitions, next_review_date, status, last_reviewed_at)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                        ON CONFLICT(user_id, word) DO UPDATE SET
-                            ease_factor = CASE WHEN excluded.repetitions >= srs_cards.repetitions THEN excluded.ease_factor ELSE srs_cards.ease_factor END,
-                            interval = CASE WHEN excluded.interval > srs_cards.interval THEN excluded.interval ELSE srs_cards.interval END,
-                            repetitions = CASE WHEN excluded.repetitions > srs_cards.repetitions THEN excluded.repetitions ELSE srs_cards.repetitions END,
-                            next_review_date = CASE WHEN excluded.repetitions >= srs_cards.repetitions THEN excluded.next_review_date ELSE srs_cards.next_review_date END,
-                            status = CASE WHEN excluded.repetitions >= srs_cards.repetitions THEN excluded.status ELSE srs_cards.status END
-                        """,
-                        [uid, deck_id, vocab_id, word, ef, interval, reps, next_rev, status, last_rev],
+                        "UPDATE users SET xp = ?, streak_days = ?, level = ?, cefr_level = ?, target_exam = ? WHERE id = ?",
+                        [merged_xp, merged_streak, merged_level, cefr, target_exam, uid],
                     )
                 )
 
-        # 3. User progress merge
-        progress_list = snapshot.get("user_progress") or []
-        if isinstance(progress_list, list):
-            for p in progress_list[:400]:
-                if not isinstance(p, dict):
-                    continue
-                kind = str(p.get("kind") or "").strip()
-                item_key = str(p.get("item_key") or "").strip()
-                if not kind or not item_key:
-                    continue
-                completed = 1 if p.get("completed") else 0
-                best_score = float(p.get("best_score") or 0)
-                meta = p.get("meta_json")
-                if not isinstance(meta, str):
-                    import json
-                    meta = json.dumps(meta or {}, ensure_ascii=False)
-                stmts.append(
-                    (
-                        """
-                        INSERT INTO user_progress(user_id, kind, item_key, completed, best_score, meta_json, updated_at)
-                        VALUES (?, ?, ?, ?, ?, ?, ?)
-                        ON CONFLICT(user_id, kind, item_key) DO UPDATE SET
-                            completed = MAX(user_progress.completed, excluded.completed),
-                            best_score = MAX(user_progress.best_score, excluded.best_score),
-                            meta_json = excluded.meta_json,
-                            updated_at = excluded.updated_at
-                        """,
-                        [uid, kind, item_key, completed, best_score, meta, datetime.now().strftime("%Y-%m-%d %H:%M:%S")],
-                    )
-                )
-
-        # 4. Notes merge (dedup by word_or_title)
-        notes = snapshot.get("notes") or []
-        if isinstance(notes, list):
-            existing_notes = await self.query_all(
-                "SELECT id, word_or_title FROM user_notes WHERE user_id = ?", (uid,)
-            )
-            by_title = {str(n["word_or_title"]).lower(): int(n["id"]) for n in existing_notes}
-            for n in notes[:200]:
-                if not isinstance(n, dict):
-                    continue
-                title = str(n.get("word_or_title") or "").strip()
-                if not title:
-                    continue
-                content = str(n.get("content") or "")
-                tags = str(n.get("tags") or "")
-                now_s = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-                if title.lower() in by_title:
+            # 2. SRS cards merge
+            cards = snapshot.get("srs_cards") or []
+            if isinstance(cards, list):
+                for c in cards[:300]:
+                    if not isinstance(c, dict):
+                        continue
+                    word = str(c.get("word") or "").strip().lower()
+                    if not word:
+                        continue
+                    vocab_id = int(c.get("vocab_id") or 0)
+                    deck_id = int(c.get("deck_id") or 1)
+                    ef = float(c.get("ease_factor") or 2.5)
+                    interval = int(c.get("interval") or 0)
+                    reps = int(c.get("repetitions") or 0)
+                    next_rev = str(c.get("next_review_date") or date.today().isoformat())
+                    status = str(c.get("status") or "learning")
+                    last_rev = str(c.get("last_reviewed_at") or "")
                     stmts.append(
                         (
-                            "UPDATE user_notes SET content = ?, tags = ?, updated_at = ? WHERE id = ? AND user_id = ?",
-                            [content, tags, now_s, by_title[title.lower()], uid],
-                        )
-                    )
-                else:
-                    stmts.append(
-                        (
-                            "INSERT INTO user_notes(user_id, word_or_title, content, tags, updated_at) VALUES (?, ?, ?, ?, ?)",
-                            [uid, title, content, tags, now_s],
+                            """
+                            INSERT INTO srs_cards(user_id, deck_id, vocab_id, word, ease_factor, interval, repetitions, next_review_date, status, last_reviewed_at)
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            ON CONFLICT(user_id, word) DO UPDATE SET
+                                ease_factor = CASE WHEN excluded.repetitions >= srs_cards.repetitions THEN excluded.ease_factor ELSE srs_cards.ease_factor END,
+                                interval = CASE WHEN excluded.interval > srs_cards.interval THEN excluded.interval ELSE srs_cards.interval END,
+                                repetitions = CASE WHEN excluded.repetitions > srs_cards.repetitions THEN excluded.repetitions ELSE srs_cards.repetitions END,
+                                next_review_date = CASE WHEN excluded.repetitions >= srs_cards.repetitions THEN excluded.next_review_date ELSE srs_cards.next_review_date END,
+                                status = CASE WHEN excluded.repetitions >= srs_cards.repetitions THEN excluded.status ELSE srs_cards.status END
+                            """,
+                            [uid, deck_id, vocab_id, word, ef, interval, reps, next_rev, status, last_rev],
                         )
                     )
 
-        if stmts:
-            await self.execute_batch(stmts)
+            # 3. User progress merge
+            progress_list = snapshot.get("user_progress") or []
+            if isinstance(progress_list, list):
+                for p in progress_list[:400]:
+                    if not isinstance(p, dict):
+                        continue
+                    kind = str(p.get("kind") or "").strip()
+                    item_key = str(p.get("item_key") or "").strip()
+                    if not kind or not item_key:
+                        continue
+                    completed = 1 if p.get("completed") else 0
+                    best_score = float(p.get("best_score") or 0)
+                    meta = p.get("meta_json")
+                    if not isinstance(meta, str):
+                        meta = json.dumps(meta or {}, ensure_ascii=False)
+                    stmts.append(
+                        (
+                            """
+                            INSERT INTO user_progress(user_id, kind, item_key, completed, best_score, meta_json, updated_at)
+                            VALUES (?, ?, ?, ?, ?, ?, ?)
+                            ON CONFLICT(user_id, kind, item_key) DO UPDATE SET
+                                completed = MAX(user_progress.completed, excluded.completed),
+                                best_score = MAX(user_progress.best_score, excluded.best_score),
+                                meta_json = excluded.meta_json,
+                                updated_at = excluded.updated_at
+                            """,
+                            [uid, kind, item_key, completed, best_score, meta, datetime.now().strftime("%Y-%m-%d %H:%M:%S")],
+                        )
+                    )
 
-        # Return fresh consolidated state
+            # 4. Notes merge (dedup by word_or_title)
+            notes = snapshot.get("notes") or []
+            if isinstance(notes, list):
+                existing_notes = await self.query_all(
+                    "SELECT id, word_or_title FROM user_notes WHERE user_id = ?", (uid,)
+                )
+                by_title = {str(n["word_or_title"]).lower(): int(n["id"]) for n in existing_notes}
+                for n in notes[:200]:
+                    if not isinstance(n, dict):
+                        continue
+                    title = str(n.get("word_or_title") or "").strip()
+                    if not title:
+                        continue
+                    content = str(n.get("content") or "")
+                    tags = str(n.get("tags") or "")
+                    now_s = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                    if title.lower() in by_title:
+                        stmts.append(
+                            (
+                                "UPDATE user_notes SET content = ?, tags = ?, updated_at = ? WHERE id = ? AND user_id = ?",
+                                [content, tags, now_s, by_title[title.lower()], uid],
+                            )
+                        )
+                    else:
+                        stmts.append(
+                            (
+                                "INSERT INTO user_notes(user_id, word_or_title, content, tags, updated_at) VALUES (?, ?, ?, ?, ?)",
+                                [uid, title, content, tags, now_s],
+                            )
+                        )
+
+            if stmts:
+                await self.execute_batch(stmts)
+
+        # Return fresh authoritative cloud state for uid
         fresh_prof = await self.ensure_user(uid)
+        safe_prof = {
+            k: v
+            for k, v in fresh_prof.items()
+            if k not in ("password_hash", "reset_code", "reset_code_exp")
+        }
         fresh_cards = await self.query_all("SELECT * FROM srs_cards WHERE user_id = ? ORDER BY id DESC LIMIT 300", (uid,))
         fresh_prog = await self.query_all("SELECT * FROM user_progress WHERE user_id = ?", (uid,))
         fresh_notes = await self.query_all("SELECT * FROM user_notes WHERE user_id = ? ORDER BY updated_at DESC LIMIT 200", (uid,))
         return {
             "ok": True,
             "backend": self.backend,
-            "profile": {k: v for k, v in fresh_prof.items() if k != "password_hash"},
+            "pull_only": pull_only or (bool(source_uid) and source_uid != uid),
+            "user": safe_prof,
+            "profile": safe_prof,
             "srs_cards": fresh_cards,
             "user_progress": fresh_prog,
             "notes": fresh_notes,
+        }
+
+    async def delete_user_cascade(self, user_id: str) -> dict[str, Any]:
+        """Delete a user and all owned rows across every user-scoped table."""
+        uid = (user_id or "").strip()
+        if not uid:
+            return {"ok": False, "deleted_user_id": "", "errors": ["empty user_id"]}
+
+        user_tables = (
+            ("srs_cards", "user_id"),
+            ("user_decks", "user_id"),
+            ("user_progress", "user_id"),
+            ("exam_attempts", "user_id"),
+            ("weak_topics", "user_id"),
+            ("study_activity", "user_id"),
+            ("user_notes", "user_id"),
+            ("app_settings", "user_id"),
+            ("classroom_members", "user_id"),
+            ("assessment_submissions", "user_id"),
+            ("community_posts", "user_id"),
+            ("classrooms", "teacher_id"),
+        )
+        cleared: list[str] = []
+        errors: list[str] = []
+        for table, col in user_tables:
+            try:
+                await self.execute(f"DELETE FROM {table} WHERE {col} = ?", (uid,))
+                cleared.append(table)
+            except Exception as exc:
+                errors.append(f"{table}: {exc}")
+
+        await self.execute("DELETE FROM users WHERE id = ?", (uid,))
+        cleared.append("users")
+        return {
+            "ok": True,
+            "deleted_user_id": uid,
+            "tables_cleared": cleared,
+            "warnings": errors,
         }
 
 

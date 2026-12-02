@@ -1,221 +1,543 @@
+/* ==========================================================================
+   Zopalish V20 — Holiday Promos, Personal 48h Lucky Box ("Túi Mù"),
+   14-Day Global Trial Countdown, Tier Guard & Admin Promo Engine
+   ========================================================================== */
 (function () {
-function fmtDateVi(iso) {
-if (!iso) return 'Không giới hạn';
-const d = new Date(iso);
-if (isNaN(d.getTime())) return iso.slice(0, 16);
-return d.toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' });
-}
-async function mountCustomerPromoWidget() {
-const pricingHost = document.getElementById('ws-pricing') || document.querySelector('[data-view="pricing"]');
-if (!pricingHost) return;
-let bar = document.getElementById('zopa-smart-promo-hub');
-if (!bar) {
-bar = document.createElement('div');
-bar.id = 'zopa-smart-promo-hub';
-bar.className = 'mb-6 space-y-4';
-pricingHost.prepend(bar);
-}
-try {
-const data = await window.OmniAPI.get('/api/promos/active');
-window.ZOPA_ACCESS = data;
-const gt = data.global_trial || {};
-const holidays = data.holiday_promos || [];
-const pubAdmin = data.public_admin_promos || [];
-const pv = data.personal_voucher;
-const allEvents = [...holidays, ...pubAdmin];
-bar.innerHTML = ${gt.active ?
+  'use strict';
 
+  const { escapeHtml, toast, confetti, renderLucide } = window.OmniUI || {
+    escapeHtml: (s) => String(s || ''),
+    toast: () => {},
+    confetti: () => {},
+    renderLucide: () => {},
+  };
 
-🎁 Sự kiện mở cửa dùng thử
-Đang mở khóa miễn phí 100% đặc quyền Zopalish ProMax cho toàn bộ thành viên!
-Tự động kết thúc & chuyển về giới hạn gói tiêu chuẩn lúc: ${fmtDateVi(gt.ends_at)}
-:
+  let countdownTimerId = null;
 
-🔒 Gói hiện tại của bạn: ${data.user_access?.effective_plan || 'FREE'} ${data.user_access?.plan_expires_at ? (Hạn đến: ${fmtDateVi(data.user_access.plan_expires_at)}) : ''}
+  function clearCountdowns() {
+    if (countdownTimerId) {
+      clearInterval(countdownTimerId);
+      countdownTimerId = null;
+    }
+  }
 
-`}
-🎲 TÚI MÙ NHÂN PHẨM CÁ NHÂN
-Mỗi tài khoản 1 mã độc quyền
+  function formatCountdown(targetIso) {
+    if (!targetIso) return '';
+    const endMs = Date.parse(targetIso);
+    if (!Number.isFinite(endMs)) return '';
+    const diff = endMs - Date.now();
+    if (diff <= 0) return 'Đã hết hạn';
+    const d = Math.floor(diff / 86400000);
+    const h = Math.floor((diff % 86400000) / 3600000);
+    const m = Math.floor((diff % 3600000) / 60000);
+    const s = Math.floor((diff % 60000) / 1000);
+    const pad = (n) => String(n).padStart(2, '0');
+    return d > 0 ? `${d} ngày ${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(h)}:${pad(m)}:${pad(s)}`;
+  }
 
-${pv ? `
+  function startCountdownLoop(rootEl) {
+    clearCountdowns();
+    const tick = () => {
+      if (!rootEl || !document.body.contains(rootEl)) {
+        clearCountdowns();
+        return;
+      }
+      rootEl.querySelectorAll('[data-countdown-iso]').forEach((el) => {
+        const iso = el.getAttribute('data-countdown-iso') || '';
+        el.textContent = formatCountdown(iso) || 'Đang mở';
+      });
+    };
+    tick();
+    countdownTimerId = setInterval(tick, 1000);
+  }
 
-${pv.rarity || 'LUCKY'}
-${pv.label_vi}
-${pv.type === 'trial' ? <button data-redeem-trial="${pv.code}" class="px-3 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:opacity-90">Kích hoạt ${pv.trial_days} ngày ngay →</button> : <button onclick="navigator.clipboard.writeText('${pv.code}'); alert('Đã sao chép mã ${pv.code}! Hãy bấm Chọn Gói bên dưới và dán mã vào ô thanh toán.');" class="px-3 py-1 rounded-lg bg-indigo-600 text-white text-xs font-bold">Sao chép mã giảm ${pv.discount_pct}%</button>}
+  function applyPromoCodeToInput(code, autoNotify = true) {
+    const clean = String(code || '').trim().toUpperCase();
+    if (!clean) return;
+    const inp = document.getElementById('pricing-promo-input');
+    if (inp) {
+      inp.value = clean;
+      inp.focus();
+    }
+    try {
+      navigator.clipboard?.writeText(clean);
+    } catch (_) {}
+    if (autoNotify) {
+      toast(`Đã sao chép & điền mã ${clean} vào ô kích hoạt!`, 'success');
+    }
+  }
 
-⏳ Hết hạn sau 48h: ${fmtDateVi(pv.expires_at)} (Tài khoản khác không thể dùng mã này)
+  function isTrialVoucher(v) {
+    if (!v) return false;
+    return v.type === 'trial' || v.kind === 'trial_days' || Number(v.trial_days || 0) > 0;
+  }
 
-:
-Thử vận may dành riêng cho tài khoản của bạn! Cơ hội nổ hũ Sale 50% – 75%, tặng 20 ngày Pro hoặc độc đắc 1 tháng Full ProMax miễn phí!
-🎁 Bốc Mã May Mắn Của Riêng Tôi
-`}
-🎉 SỰ KIỆN & LỄ HỘI TỰ ĐỘNG
-Nhập mã trải nghiệm hoặc săn sale
+  async function syncUserAfterTrialRedeem(res) {
+    if (res && res.user) {
+      try {
+        localStorage.setItem('omni_auth_user', JSON.stringify(res.user));
+      } catch (_) {}
+      window.OmniRouter?.syncAdminNavVisibility?.();
+    }
+    await window.OmniVault?.pullFromCloudOnly?.();
+  }
 
+  async function handleRedeemOrApplyCode(codeRaw, onRefresh) {
+    const code = String(codeRaw || '').trim().toUpperCase();
+    if (!code) {
+      toast('Vui lòng nhập mã ưu đãi hoặc mã dùng thử.', 'warning');
+      return;
+    }
+    try {
+      const res = await window.OmniAPI.post('/api/promos/redeem-trial', { code });
+      if (res && (res.redeemed || res.ok || res.trial_activated)) {
+        await syncUserAfterTrialRedeem(res);
+        window.OmniSFX?.play?.('success');
+        confetti?.();
+        toast(res.message_vi || `Kích hoạt thành công ưu đãi ${code}!`, 'success');
+        if (typeof onRefresh === 'function') await onRefresh();
+        else await window.OmniModulesV12?.renderPricingView?.();
+        return;
+      }
+      if (res && (res.is_discount || res.kind === 'percent' || res.type === 'discount')) {
+        applyPromoCodeToInput(code, false);
+        toast(res.message_vi || `Mã ${code} là mã giảm giá — chọn gói nâng cấp để áp dụng ngay!`, 'info');
+        window.OmniModulesV12?.openCheckoutModal?.('promax', code);
+        return;
+      }
+      toast(res?.message_vi || `Đã áp dụng mã ${code}.`, 'info');
+    } catch (err) {
+      const msg = String(err?.message || '');
+      if (msg.toLowerCase().includes('giảm giá') || msg.toLowerCase().includes('discount')) {
+        applyPromoCodeToInput(code, false);
+        toast(msg, 'info');
+        window.OmniModulesV12?.openCheckoutModal?.('promax', code);
+      } else {
+        toast(msg || 'Mã ưu đãi không hợp lệ hoặc đã hết hạn.', 'error');
+      }
+    }
+  }
 
-${allEvents.length ? allEvents.map(ev => `
+  function renderLuckyCardHtml(voucher) {
+    if (!voucher || !voucher.code) {
+      return `
+        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 min-w-0">
+          <div class="space-y-1.5 min-w-0">
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-700 border border-amber-500/30 whitespace-nowrap">
+              <span>🎁 TÚI MÙ ƯU ĐÃI ĐỘC QUYỀN</span>
+            </div>
+            <h3 class="text-base sm:text-lg font-bold text-theme-primary">Thử vận may — Săn Voucher 30%–75% hoặc 30 ngày ProMax!</h3>
+            <p class="text-xs text-theme-muted">Mỗi tài khoản nhận 1 mã ngẫu nhiên độc quyền có hiệu lực trong 48 giờ. Tài khoản khác không thể dùng chung.</p>
+          </div>
+          <button id="lucky-spin-btn" type="button" class="btn-primary-gradient px-5 py-2.5 rounded-full text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 shadow-md hover:scale-[1.02] transition-transform">
+            Mở Túi Mù Ngay ✨
+          </button>
+        </div>
+      `;
+    }
 
+    const trialVoucher = isTrialVoucher(voucher);
+    const redeemed = Boolean(voucher.redeemed);
+    return `
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 min-w-0">
+        <div class="space-y-2 min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-indigo-600 text-white whitespace-nowrap">${escapeHtml(voucher.rarity || 'GIFT 🎁')}</span>
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 border border-emerald-500/25 whitespace-nowrap">🔒 Độc quyền tài khoản</span>
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-mono bg-amber-500/15 text-amber-700 whitespace-nowrap">
+              ⏳ <span data-countdown-iso="${escapeHtml(voucher.expires_at || '')}">48h</span>
+            </span>
+          </div>
+          <div class="text-sm sm:text-base font-bold text-theme-primary">${escapeHtml(voucher.label_vi || 'Quà tặng may mắn của riêng bạn!')}</div>
+          <div class="flex flex-wrap items-center gap-2">
+            <code class="px-3 py-1 rounded-xl bg-[var(--bg-elevated-solid)] hairline-border font-mono text-xs sm:text-sm font-extrabold text-indigo-600 select-all">${escapeHtml(voucher.code)}</code>
+            <button type="button" id="lucky-copy-btn" data-code="${escapeHtml(voucher.code)}" class="px-3 py-1.5 rounded-full surface-subtle text-xs font-semibold text-theme-primary hover:border-carbon transition whitespace-nowrap">
+              Sao chép mã
+            </button>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          ${trialVoucher
+            ? (redeemed
+              ? `<span class="px-4 py-2 rounded-full bg-emerald-500/15 text-emerald-700 text-xs font-bold whitespace-nowrap">✓ Đã kích hoạt</span>`
+              : `<button type="button" id="lucky-redeem-trial-btn" data-code="${escapeHtml(voucher.code)}" class="btn-primary-gradient px-4 py-2.5 rounded-full text-xs font-bold whitespace-nowrap">Kích hoạt dùng thử</button>`)
+            : `<button type="button" id="lucky-apply-discount-btn" data-code="${escapeHtml(voucher.code)}" class="btn-primary-gradient px-4 py-2.5 rounded-full text-xs font-bold whitespace-nowrap">Dùng mã giảm ${Number(voucher.discount_pct || 0)}%</button>`
+          }
+        </div>
+      </div>
+    `;
+  }
 
-${ev.badge || 'ƯU ĐÃI'}:
- ${ev.title}
-Hạn: ${fmtDateVi(ev.expires_at)}
+  async function renderPricingPromoWidgets(container) {
+    if (!container) return;
+    let data = {};
+    try {
+      data = await window.OmniAPI.get('/api/promos/active');
+    } catch (_) {
+      data = {};
+    }
 
-${ev.type === 'trial' ? <button data-redeem-trial="${ev.code}" class="px-2.5 py-1 rounded bg-emerald-600 text-white font-bold text-[11px]">Nhận ngay</button> : <button onclick="navigator.clipboard.writeText('${ev.code}');" class="px-2 py-1 rounded border text-[11px] font-semibold">Copy</button>}
+    const gt = data.global_trial || {
+      enabled: Boolean(data.global_trial_active ?? data.free_trial_promax_enabled),
+      ends_at: data.global_trial_ends_at || data.free_trial_ends_at || '',
+      days: data.global_trial_days || 14,
+    };
+    const holidayPromos = data.holiday_promos || data.holidays || [];
+    const customPromos = (data.admin_promos || data.custom_promos || []).filter((p) => p && p.code);
+    const allPromos = [...holidayPromos, ...customPromos];
+    let personalVoucher = data.personal_voucher || data.lucky_voucher || null;
+    const effMeta = data.effective_plan_meta || {};
 
+    container.innerHTML = `
+      <div class="space-y-4 min-w-0">
+        ${gt.enabled ? `
+          <div class="luxury-card p-4 sm:p-5 border border-emerald-500/35 bg-gradient-to-r from-emerald-500/12 via-indigo-500/10 to-cyan-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
+            <div class="space-y-1 min-w-0">
+              <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-600 text-white whitespace-nowrap">
+                <span>⚡ TRẢI NGHIỆM PROMAX MIỄN PHÍ ${Number(gt.days || 14)} NGÀY</span>
+              </div>
+              <div class="text-sm sm:text-base font-bold text-theme-primary">
+                Toàn bộ tính năng AI Red-Pen, Phòng thi IELTS/TOEIC &amp; Lumix Voice đang mở khóa cho bạn!
+              </div>
+              ${effMeta.effective_plan ? `<div class="text-xs text-theme-secondary">Gói hiệu lực hiện tại: <strong class="uppercase text-emerald-700">${escapeHtml(effMeta.effective_plan)}</strong></div>` : ''}
+            </div>
+            ${gt.ends_at ? `
+              <div class="px-3.5 py-2 rounded-2xl bg-[var(--bg-elevated-solid)]/90 hairline-border text-center shrink-0">
+                <div class="text-[10px] uppercase tracking-wider text-theme-muted font-mono">Đếm ngược kết thúc</div>
+                <div class="text-sm font-extrabold font-mono text-indigo-600" data-countdown-iso="${escapeHtml(gt.ends_at)}">--:--:--</div>
+              </div>
+            ` : ''}
+          </div>
+        ` : ''}
 
-).join('') : Các dịp lễ lớn (12/12, Giáng Sinh, Tết, 30/4, 2/9, 20/11...) hệ thống sẽ tự động tung mã giảm 50%–75% tại đây!} </div> <div class="flex gap-2 pt-1"> <input id="direct-trial-code-inp" type="text" placeholder="Nhập mã tặng ngày dùng thử (VD: NOELPRO20)..." class="studio-input flex-1 px-3 py-1.5 text-xs uppercase" /> <button id="btn-redeem-direct-trial" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold shrink-0">Kích hoạt</button> </div> </div> </div> ;
-document.getElementById('btn-spin-lucky-voucher')?.addEventListener('click', async () => {
-try {
-await window.OmniAPI.post('/api/promos/spin-lucky', {});
-await mountCustomerPromoWidget();
-} catch (err) {
-alert(err?.message || 'Vui lòng đăng nhập tài khoản trước khi quay mã may mắn!');
-}
-});
-const redeemFn = async (code) => {
-if (!code) return;
-try {
-const r = await window.OmniAPI.post('/api/promos/redeem-trial', { code });
-alert(r.message_vi || 'Kích hoạt thành công!');
-location.reload();
-} catch (err) {
-alert(err?.message || 'Không thể kích hoạt mã này!');
-}
-};
-bar.querySelectorAll('[data-redeem-trial]').forEach(b => b.addEventListener('click', () => redeemFn(b.dataset.redeemTrial)));
-document.getElementById('btn-redeem-direct-trial')?.addEventListener('click', () => {
-redeemFn(document.getElementById('direct-trial-code-inp')?.value?.trim());
-});
-} catch (e) {
-console.warn('Promo widget load skipped:', e);
-}
-}
-async function mountAdminPromoManager() {
-const adminHost = document.getElementById('ws-admin');
-if (!adminHost || adminHost.offsetParent === null) return;
-if (document.getElementById('zopa-admin-promo-scheduler')) return;
-try {
-const ov = await window.OmniAPI.get('/api/admin/overview');
-const cfg = ov.commercial_config || {};
-const promos = cfg.admin_promos_v2 || [];
-const users = ov.users || [];
-const panel = document.createElement('div');
-panel.id = 'zopa-admin-promo-scheduler';
-panel.className = 'luxury-card p-6 mt-6 space-y-5 border-2 border-indigo-500/25';
-panel.innerHTML = `
+        <!-- Lucky Box ("Túi Mù Ưu Đãi Độc Quyền") -->
+        <div id="lucky-box-card" class="luxury-card p-4 sm:p-5 border border-indigo-500/30 bg-gradient-to-br from-indigo-500/[0.07] via-transparent to-amber-500/[0.06] min-w-0">
+          ${renderLuckyCardHtml(personalVoucher)}
+        </div>
 
+        <!-- Active Holiday & Special Promos -->
+        ${allPromos.length ? `
+          <div class="space-y-2.5 min-w-0">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-sm font-bold text-theme-primary flex items-center gap-1.5">
+                <span>🎉</span>
+                <span>Ưu Đãi Lễ Hội &amp; Sự Kiện Đang Diễn Ra (${allPromos.length})</span>
+              </h2>
+              <span class="text-[11px] text-theme-muted">Chạm vào thẻ để điền mã</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 min-w-0">
+              ${allPromos.map((p) => {
+                const isTrial = isTrialVoucher(p);
+                return `
+                  <div class="holiday-promo-card luxury-card p-3.5 sm:p-4 space-y-2.5 cursor-pointer hover:border-indigo-500/50 transition min-w-0" data-promo-code="${escapeHtml(p.code)}">
+                    <div class="flex items-center justify-between gap-2 min-w-0">
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/12 text-indigo-700 truncate">${escapeHtml(p.badge || '🎁 ƯU ĐÃI')}</span>
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${isTrial ? 'bg-emerald-500/15 text-emerald-700' : 'bg-rose-500/15 text-rose-600'} whitespace-nowrap shrink-0">
+                        ${isTrial ? `+${Number(p.trial_days || 14)} ngày ${String(p.trial_plan || 'pro').toUpperCase()}` : `-${Number(p.discount_pct || 0)}%`}
+                      </span>
+                    </div>
+                    <div class="text-xs font-semibold text-theme-primary line-clamp-2">${escapeHtml(p.title || p.label_vi || p.code)}</div>
+                    <div class="flex items-center justify-between gap-2 pt-1">
+                      <code class="px-2.5 py-1 rounded-lg surface-subtle font-mono text-xs font-bold text-indigo-600">${escapeHtml(p.code)}</code>
+                      ${isTrial
+                        ? `<button type="button" class="promo-quick-redeem-btn px-3 py-1 rounded-full bg-emerald-600 text-white text-[11px] font-bold hover:bg-emerald-700 whitespace-nowrap" data-code="${escapeHtml(p.code)}">Kích hoạt</button>`
+                        : `<button type="button" class="promo-quick-fill-btn px-3 py-1 rounded-full surface-subtle text-[11px] font-bold text-theme-primary hover:border-carbon whitespace-nowrap" data-code="${escapeHtml(p.code)}">Dùng mã</button>`
+                      }
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        ` : ''}
 
-⏱️ Quản Lý Hẹn Giờ Khuyến Mãi, Mã Giảm Giá & Dùng Thử User
-Hẹn giờ tự động kết thúc 2 tuần dùng thử ProMax chung, tạo mã giảm % / tặng ngày trải nghiệm và cấp thử gói có thời hạn cho từng User.
-1. Hẹn giờ Đợt Mở Khóa ProMax Toàn Bộ User (Mặc định 14 ngày)
-Bật mở khóa ProMax toàn sàn
-Đặt đúng 14 ngày từ hôm nay
-Lưu hẹn giờ toàn sàn
-Khi hết giờ (hoặc bỏ tích ô trên), toàn bộ tài khoản Free sẽ lập tức bị khóa các tính năng Pro / ProMax.
-2. Tạo Mã Giảm Giá (50%, 75%...) Hoặc Mã Trải Nghiệm (Pro 20 ngày, ProMax 30 ngày)
+        <!-- Direct Promo / Trial Activation Input Bar -->
+        <div class="luxury-card p-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 min-w-0">
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="text-base">🎟️</span>
+            <span class="text-xs font-bold text-theme-primary whitespace-nowrap">Nhập mã ưu đãi / Dùng thử:</span>
+          </div>
+          <div class="flex flex-1 items-center gap-2 min-w-0">
+            <input id="pricing-promo-input" type="text" placeholder="VD: NOELPRO20 hoặc mã Túi Mù..." class="studio-input flex-1 min-w-0 px-3.5 py-2 text-xs font-mono uppercase" />
+            <button id="pricing-promo-apply-btn" type="button" class="px-4 py-2 rounded-full bg-carbon text-white text-xs font-bold hover:opacity-90 transition whitespace-nowrap shrink-0">
+              Kích hoạt
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
 
+    const bindLuckyActions = () => {
+      document.getElementById('lucky-spin-btn')?.addEventListener('click', async (e) => {
+        const btn = e.currentTarget;
+        btn.disabled = true;
+        btn.textContent = 'Đang mở Túi Mù...';
+        try {
+          const spinRes = await window.OmniAPI.post('/api/promos/spin-lucky', {});
+          personalVoucher = spinRes.voucher || spinRes.personal_voucher || spinRes;
+          const card = document.getElementById('lucky-box-card');
+          if (card) {
+            card.innerHTML = renderLuckyCardHtml(personalVoucher);
+            bindLuckyActions();
+            startCountdownLoop(container);
+          }
+          window.OmniSFX?.play?.('success');
+          confetti?.();
+          toast('Chúc mừng! Bạn vừa mở được mã ưu đãi độc quyền!', 'success');
+        } catch (err) {
+          toast(err.message || 'Không thể mở Túi Mù lúc này.', 'error');
+          btn.disabled = false;
+          btn.textContent = 'Mở Túi Mù Ngay ✨';
+        }
+      });
 
+      document.getElementById('lucky-copy-btn')?.addEventListener('click', (e) => {
+        applyPromoCodeToInput(e.currentTarget.dataset.code, true);
+      });
 
-Giảm % tiền
-Tặng ngày dùng thử
+      document.getElementById('lucky-redeem-trial-btn')?.addEventListener('click', async (e) => {
+        const code = e.currentTarget.dataset.code;
+        await handleRedeemOrApplyCode(code, () => window.OmniModulesV12?.renderPricingView?.());
+      });
 
+      document.getElementById('lucky-apply-discount-btn')?.addEventListener('click', (e) => {
+        const code = e.currentTarget.dataset.code;
+        applyPromoCodeToInput(code, false);
+        window.OmniModulesV12?.openCheckoutModal?.('promax', code);
+      });
+    };
 
+    bindLuckyActions();
 
-Áp cho gói Pro
-Áp cho gói ProMax
+    container.querySelectorAll('.holiday-promo-card').forEach((card) => {
+      card.addEventListener('click', (ev) => {
+        if (ev.target.closest('button')) return;
+        applyPromoCodeToInput(card.dataset.promoCode, true);
+      });
+    });
 
+    container.querySelectorAll('.promo-quick-fill-btn').forEach((btn) => {
+      btn.addEventListener('click', () => applyPromoCodeToInput(btn.dataset.code, true));
+    });
 
-+ Tạo / Cập nhật mã
+    container.querySelectorAll('.promo-quick-redeem-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        await handleRedeemOrApplyCode(btn.dataset.code, () => window.OmniModulesV12?.renderPricingView?.());
+      });
+    });
 
+    document.getElementById('pricing-promo-apply-btn')?.addEventListener('click', async () => {
+      const code = document.getElementById('pricing-promo-input')?.value?.trim() || '';
+      await handleRedeemOrApplyCode(code, () => window.OmniModulesV12?.renderPricingView?.());
+    });
 
-${promos.map(p => `
+    startCountdownLoop(container);
+    renderLucide?.();
+  }
 
-—
-${p.type === 'trial' ? Tặng ${p.trial_days} ngày ${p.trial_plan.toUpperCase()} : Giảm ${p.discount_pct}%}
- • Hết hạn: ${fmtDateVi(p.expires_at)} • Đã dùng: ${p.used_count || 0}
+  async function renderAdminPromoControl(container, opts = {}) {
+    if (!container) return;
+    let activeData = {};
+    try {
+      activeData = await window.OmniAPI.get('/api/promos/active');
+    } catch (_) {
+      activeData = {};
+    }
 
-Xóa mã
+    const gt = activeData.global_trial || {
+      enabled: Boolean(activeData.global_trial_active ?? activeData.free_trial_promax_enabled),
+      ends_at: activeData.global_trial_ends_at || activeData.free_trial_ends_at || '',
+      days: activeData.global_trial_days || 14,
+    };
+    const customPromos = activeData.admin_promos || activeData.custom_promos || [];
+    const users = Array.isArray(opts.users) ? opts.users : [];
 
-`).join('') || 'Chưa có mã hẹn giờ thủ công nào (Mã tự động Lễ Tết vẫn đang tự chạy ngầm!).'}
+    container.innerHTML = `
+      <div class="luxury-card p-5 sm:p-6 border border-indigo-500/30 bg-indigo-500/[0.03] space-y-5 min-w-0">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-theme-primary">🎯 Điều Khiển Khuyến Mãi, Dùng Thử 14 Ngày &amp; Cấp Gói</h2>
+            <p class="text-xs text-theme-muted mt-0.5">Hẹn lịch mở khóa ProMax toàn sàn, tạo mã giảm giá/dùng thử và tặng ngày trải nghiệm cho từng học viên.</p>
+          </div>
+          ${gt.enabled && gt.ends_at ? `<span class="px-3 py-1 rounded-full text-xs font-mono font-bold bg-emerald-500/15 text-emerald-700 whitespace-nowrap">Còn <span data-countdown-iso="${escapeHtml(gt.ends_at)}">--</span></span>` : ''}
+        </div>
 
-3. Cấp Thử Gói Có Hẹn Giờ Tự Thu Hồi Cho Từng Học Viên
+        <!-- 1. Global Trial Scheduler -->
+        <div class="p-4 rounded-2xl surface-subtle space-y-3 min-w-0">
+          <div class="text-xs font-bold uppercase tracking-wider text-indigo-600">1. Lịch Dùng Thử ProMax Toàn Hệ Thống</div>
+          <div class="flex flex-wrap items-center gap-3">
+            <label class="inline-flex items-center gap-2 text-xs font-semibold text-theme-primary cursor-pointer">
+              <input id="adm-pe-global-enabled" type="checkbox" class="w-4 h-4 accent-indigo-600" ${gt.enabled ? 'checked' : ''} />
+              <span>Bật dùng thử ProMax toàn cầu</span>
+            </label>
+            <div class="flex items-center gap-1.5">
+              <span class="text-xs text-theme-muted">Số ngày:</span>
+              <input id="adm-pe-global-days" type="number" min="1" max="365" value="${Number(gt.days || 14)}" class="studio-input w-20 px-2.5 py-1.5 text-xs font-mono" />
+            </div>
+            <button id="adm-pe-global-apply" type="button" class="px-3.5 py-1.5 rounded-full bg-carbon text-white text-xs font-bold hover:opacity-90 whitespace-nowrap">Áp dụng</button>
+            <button id="adm-pe-global-14d" type="button" class="px-3.5 py-1.5 rounded-full bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 whitespace-nowrap">🚀 Bắt đầu 14 ngày ngay</button>
+          </div>
+        </div>
 
+        <!-- 2. Custom Promo Creator & List -->
+        <div class="p-4 rounded-2xl surface-subtle space-y-3 min-w-0">
+          <div class="text-xs font-bold uppercase tracking-wider text-indigo-600">2. Tạo &amp; Quản Lý Mã Ưu Đãi Riêng</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
+            <input id="adm-pe-code" type="text" placeholder="MÃ (VD: VIP50)" class="studio-input px-3 py-1.5 text-xs font-mono uppercase" />
+            <select id="adm-pe-kind" class="studio-input px-2.5 py-1.5 text-xs">
+              <option value="percent">Giảm giá (%)</option>
+              <option value="trial_days">Tặng ngày dùng thử</option>
+            </select>
+            <input id="adm-pe-pct" type="number" min="1" max="100" value="50" placeholder="% giảm" class="studio-input px-3 py-1.5 text-xs font-mono" />
+            <input id="adm-pe-tdays" type="number" min="1" max="365" value="14" placeholder="Số ngày thử" class="studio-input px-3 py-1.5 text-xs font-mono hidden" />
+            <select id="adm-pe-tplan" class="studio-input px-2.5 py-1.5 text-xs hidden">
+              <option value="pro">Gói Pro</option>
+              <option value="promax">Gói ProMax</option>
+            </select>
+            <button id="adm-pe-add-promo" type="button" class="btn-primary-gradient px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap">+ Tạo mã</button>
+          </div>
 
-${users.map(u => <option value="${u.id}">${u.email || u.username} (${u.plan || 'free'})</option>).join('')}
+          ${customPromos.length ? `
+            <div class="space-y-2 pt-1">
+              ${customPromos.map((cp) => {
+                const isTrial = isTrialVoucher(cp);
+                return `
+                  <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[var(--bg-elevated-solid)] hairline-border text-xs">
+                    <div class="flex flex-wrap items-center gap-2 min-w-0">
+                      <code class="font-mono font-bold text-indigo-600">${escapeHtml(cp.code)}</code>
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isTrial ? 'bg-emerald-500/15 text-emerald-700' : 'bg-blue-500/15 text-blue-700'}">
+                        ${isTrial ? `Dùng thử ${Number(cp.trial_days || 0)}d (${escapeHtml(cp.trial_plan || 'pro')})` : `Giảm ${Number(cp.discount_pct || 0)}%`}
+                      </span>
+                    </div>
+                    <button type="button" class="adm-pe-del-promo px-2.5 py-1 rounded-full bg-rose-500/15 text-rose-600 hover:bg-rose-600 hover:text-white text-[11px] font-bold transition" data-code="${escapeHtml(cp.code)}">Xóa</button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          ` : `<div class="text-xs text-theme-muted">Chưa có mã tùy chỉnh nào (mã Ngày Lễ &amp; Túi Mù vẫn tự động hoạt động).</div>`}
+        </div>
 
+        <!-- 3. Grant Trial to Specific User -->
+        <div class="p-4 rounded-2xl surface-subtle space-y-3 min-w-0">
+          <div class="text-xs font-bold uppercase tracking-wider text-indigo-600">3. Tặng Gói Dùng Thử Cho Học Viên Cụ Thể</div>
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+            ${users.length ? `
+              <select id="adm-pe-grant-uid" class="studio-input px-2.5 py-1.5 text-xs sm:col-span-2">
+                ${users.map((u) => `<option value="${escapeHtml(u.id)}">${escapeHtml(u.display_name || u.username)} (${escapeHtml(u.email || u.id)})</option>`).join('')}
+              </select>
+            ` : `
+              <input id="adm-pe-grant-uid" type="text" placeholder="User ID (vd: u_...)" class="studio-input px-3 py-1.5 text-xs font-mono sm:col-span-2" />
+            `}
+            <select id="adm-pe-grant-plan" class="studio-input px-2.5 py-1.5 text-xs">
+              <option value="pro">Pro</option>
+              <option value="promax" selected>ProMax</option>
+            </select>
+            <div class="flex items-center gap-2">
+              <input id="adm-pe-grant-days" type="number" min="1" max="365" value="14" class="studio-input w-20 px-2.5 py-1.5 text-xs font-mono" />
+              <button id="adm-pe-grant-btn" type="button" class="flex-1 px-3 py-1.5 rounded-full bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 whitespace-nowrap">Cấp thử</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
 
-Mở ProMax
-Mở Pro
-Hạ về Free ngay
+    const kindSel = document.getElementById('adm-pe-kind');
+    const pctInp = document.getElementById('adm-pe-pct');
+    const tDaysInp = document.getElementById('adm-pe-tdays');
+    const tPlanSel = document.getElementById('adm-pe-tplan');
+    const syncKindFields = () => {
+      const isTrial = kindSel?.value === 'trial_days';
+      pctInp?.classList.toggle('hidden', isTrial);
+      tDaysInp?.classList.toggle('hidden', !isTrial);
+      tPlanSel?.classList.toggle('hidden', !isTrial);
+    };
+    kindSel?.addEventListener('change', syncKindFields);
+    syncKindFields();
 
+    document.getElementById('adm-pe-global-apply')?.addEventListener('click', async () => {
+      const enabled = Boolean(document.getElementById('adm-pe-global-enabled')?.checked);
+      const days = Math.max(1, Number(document.getElementById('adm-pe-global-days')?.value || 14));
+      try {
+        await window.OmniAPI.post('/api/admin/promo-engine', { action: 'set_global_trial', enabled, days });
+        toast(enabled ? `Đã bật dùng thử ProMax ${days} ngày toàn hệ thống!` : 'Đã tắt dùng thử toàn hệ thống.', 'success');
+        await renderAdminPromoControl(container, opts);
+      } catch (err) { toast(err.message, 'error'); }
+    });
 
-ngày (0 = vĩnh viễn)
-Áp dụng cho User này
+    document.getElementById('adm-pe-global-14d')?.addEventListener('click', async () => {
+      try {
+        await window.OmniAPI.post('/api/admin/promo-engine', { action: 'set_global_trial', enabled: true, days: 14 });
+        toast('Đã kích hoạt dùng thử 14 ngày ProMax toàn hệ thống!', 'success');
+        await renderAdminPromoControl(container, opts);
+      } catch (err) { toast(err.message, 'error'); }
+    });
 
+    document.getElementById('adm-pe-add-promo')?.addEventListener('click', async () => {
+      const code = (document.getElementById('adm-pe-code')?.value || '').trim().toUpperCase();
+      const kind = kindSel?.value || 'percent';
+      const discount_pct = Number(pctInp?.value || 0);
+      const trial_days = Number(tDaysInp?.value || 14);
+      const trial_plan = tPlanSel?.value || 'pro';
+      if (!code) { toast('Vui lòng nhập mã ưu đãi.', 'warning'); return; }
+      try {
+        await window.OmniAPI.post('/api/admin/promo-engine', {
+          action: 'add_custom_promo',
+          code,
+          kind,
+          type: kind === 'trial_days' ? 'trial' : 'discount',
+          discount_pct: kind === 'trial_days' ? 100 : discount_pct,
+          trial_days: kind === 'trial_days' ? trial_days : 0,
+          trial_plan: kind === 'trial_days' ? trial_plan : '',
+        });
+        toast(`Đã tạo mã ưu đãi ${code}!`, 'success');
+        await renderAdminPromoControl(container, opts);
+      } catch (err) { toast(err.message, 'error'); }
+    });
 
-`;
-adminHost.appendChild(panel);
-document.getElementById('adm-gt-14d')?.addEventListener('click', () => {
-const d = new Date(Date.now() + 14 * 86400000);
-const pad = n => String(n).padStart(2, '0');
-document.getElementById('adm-gt-end').value = ${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T23:59;
-});
-document.getElementById('adm-gt-save')?.addEventListener('click', async () => {
-const enabled = document.getElementById('adm-gt-enabled').checked;
-const rawEnd = document.getElementById('adm-gt-end').value;
-await window.OmniAPI.post('/api/admin/promo-engine', { action: 'set_global_trial', enabled, ends_at: rawEnd ? ${rawEnd}:00+07:00 : '' });
-alert('✅ Đã lưu hẹn giờ đợt dùng thử toàn sàn!');
-panel.remove(); mountAdminPromoManager();
-});
-document.getElementById('adm-pm-add')?.addEventListener('click', async () => {
-const code = document.getElementById('adm-pm-code').value.trim();
-const type = document.getElementById('adm-pm-type').value;
-const val = Number(document.getElementById('adm-pm-val').value || 50);
-const plan = document.getElementById('adm-pm-plan').value;
-const rawExp = document.getElementById('adm-pm-exp').value;
-if (!code) return alert('Hãy nhập tên mã!');
-await window.OmniAPI.post('/api/admin/promo-engine', {
-action: 'upsert_promo',
-code, type,
-discount_pct: type === 'discount' ? val : 100,
-trial_plan: plan,
-trial_days: type === 'trial' ? val : 0,
-expires_at: rawExp ? ${rawExp}:00+07:00 : '',
-title: type === 'trial' ? Tặng ${val} ngày gói ${plan.toUpperCase()} : Giảm ${val}% nâng cấp tài khoản,
-public: true
-});
-panel.remove(); mountAdminPromoManager();
-});
-panel.querySelectorAll('[data-del-promo]').forEach(b => b.addEventListener('click', async () => {
-await window.OmniAPI.post('/api/admin/promo-engine', { action: 'delete_promo', code: b.dataset.delPromo });
-panel.remove(); mountAdminPromoManager();
-}));
-document.getElementById('adm-u-grant')?.addEventListener('click', async () => {
-const user_id = document.getElementById('adm-u-id').value;
-const plan = document.getElementById('adm-u-plan').value;
-const days = Number(document.getElementById('adm-u-days').value || 0);
-await window.OmniAPI.post('/api/admin/promo-engine', { action: 'grant_user_trial', user_id, plan, days });
-alert(✅ Đã cập nhật gói ${plan.toUpperCase()} (${days ? days + ' ngày' : 'vĩnh viễn'}) cho học viên!);
-});
-} catch (e) {}
-}
-// Guard khóa tính năng cao cấp khi hết hạn dùng thử và gói là Free
-window.ZopalishRequireTier = async function (featureKey) {
-try {
-const res = await window.OmniAPI.get(/api/access/check?feature=${encodeURIComponent(featureKey)});
-if (!res.allowed) {
-alert(🔒 ${res.message_vi});
-document.querySelector('[data-route="pricing"], [href="#pricing"]')?.click();
-return false;
-}
-return true;
-} catch (_) {
-return true;
-}
-};
-setInterval(() => {
-mountCustomerPromoWidget();
-mountAdminPromoManager();
-}, 1800);
-document.addEventListener('DOMContentLoaded', () => setTimeout(mountCustomerPromoWidget, 600));
+    container.querySelectorAll('.adm-pe-del-promo').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const code = btn.dataset.code;
+        if (!code) return;
+        try {
+          await window.OmniAPI.post('/api/admin/promo-engine', { action: 'delete_custom_promo', code });
+          toast(`Đã xóa mã ${code}.`, 'info');
+          await renderAdminPromoControl(container, opts);
+        } catch (err) { toast(err.message, 'error'); }
+      });
+    });
+
+    document.getElementById('adm-pe-grant-btn')?.addEventListener('click', async () => {
+      const user_id = (document.getElementById('adm-pe-grant-uid')?.value || '').trim();
+      const plan = document.getElementById('adm-pe-grant-plan')?.value || 'promax';
+      const days = Math.max(1, Number(document.getElementById('adm-pe-grant-days')?.value || 14));
+      if (!user_id) { toast('Vui lòng chọn tài khoản.', 'warning'); return; }
+      try {
+        await window.OmniAPI.post('/api/admin/promo-engine', { action: 'grant_user_trial', user_id, plan, days });
+        toast(`Đã cấp ${days} ngày gói ${plan.toUpperCase()} cho tài khoản!`, 'success');
+        await window.OmniModulesV12?.renderAdminView?.();
+      } catch (err) { toast(err.message, 'error'); }
+    });
+
+    startCountdownLoop(container);
+    renderLucide?.();
+  }
+
+  window.ZopalishRequireTier = async function ZopalishRequireTier(feature) {
+    try {
+      const res = await window.OmniAPI.get(`/api/access/check?feature=${encodeURIComponent(feature || '')}`);
+      if (res && res.allowed === false) {
+        toast(res.reason_vi || res.message_vi || 'Tính năng này yêu cầu nâng cấp gói thành viên.', 'warning');
+        return false;
+      }
+      return true;
+    } catch (_) {
+      return true;
+    }
+  };
+
+  window.ZopalishPromo = {
+    renderPricingPromoWidgets,
+    renderAdminPromoControl,
+    applyPromoCodeToInput,
+  };
 })();

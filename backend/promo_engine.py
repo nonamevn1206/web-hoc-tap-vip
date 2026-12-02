@@ -1,272 +1,628 @@
+"""
+OmniEnglish AI — Promotional Engine, Holiday Calendar, Personal Lucky Box,
+14-Day Global Trial & 3-Tier Access Guard (Free / Pro / ProMax).
+"""
 from __future__ import annotations
-import hashlib, random, secrets
+
+import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
 VN_TZ = timezone(timedelta(hours=7))
 
-def now_vn() -> datetime:
-    return datetime.now(VN_TZ)
+TIER_RANK: dict[str, int] = {
+    "free": 0,
+    "pro": 1,
+    "promax": 2,
+}
 
-def detect_auto_holiday_promos(dt: datetime | None = None) -> list[dict[str, Any]]:
-    d = dt or now_vn()
-    m, day, y = d.month, d.day, d.year
-    events: list[dict[str, Any]] = []
+FEATURE_TIER_MATRIX: dict[str, str] = {
+    # Free tier
+    "vocab_lookup": "free",
+    "ipa_studio": "free",
+    "youtube_basic": "free",
+    "stories_podcasts": "free",
+    "srs_local": "free",
+    "ai_clinic_basic": "free",
+    "exam_daily_limited": "free",
+    "k12_basic": "free",
+    # Pro tier
+    "exam_unlimited": "pro",
+    "ai_writing_unlimited": "pro",
+    "ai_speaking_unlimited": "pro",
+    "lumix_voice": "pro",
+    "srs_cloud_sync": "pro",
+    "study_guides_pro": "pro",
+    "ielts_bootcamp": "pro",
+    # ProMax tier
+    "classroom_teacher": "promax",
+    "docx_pdf_ai_grading": "promax",
+    "lumix_ultra_low_latency": "promax",
+    "forecast_vault_vip": "promax",
+    "battle_1v1_unlimited": "promax",
+    "mentor_1v1": "promax",
+}
 
-    # 1. Ngày Đôi Siêu Sale hàng tháng (1/1, 2/2 ... 10/10, 11/11, 12/12 - mở trước 3 ngày đến hết ngày đôi + 1)
-    if abs(day - m) <= 2 or (m == 12 and 1 <= day <= 13):
-        code = f"SIEUSALE{m:02d}{m:02d}"
-        pct = 75 if m in (11, 12) else 50
-        end_d = min(28, m + 1 if m < 12 else 13)
-        events.append({
-            "code": code,
-            "type": "discount",
-            "discount_pct": pct,
-            "trial_plan": "",
-            "trial_days": 0,
-            "badge": f"🔥 SIÊU SALE {m:02d}/{m:02d}",
-            "title": f"Đại Tiệc Ngày Đôi {m:02d}/{m:02d} — Giảm sốc {pct}%!",
-            "expires_at": f"{y}-{m:02d}-{end_d:02d}T23:59:59+07:00",
-            "auto_holiday": True,
-        })
-
-    # 2. Giáng Sinh & Lễ Hội Cuối Năm (14/12 -> 27/12)
-    if m == 12 and 14 <= day <= 27:
-        events.extend([
-            {
-                "code": f"XMAS75",
-                "type": "discount",
-                "discount_pct": 75,
-                "trial_plan": "",
-                "trial_days": 0,
-                "badge": "🎄 GIÁNG SINH AN LÀNH",
-                "title": "Ưu đãi mùa Giáng Sinh — Sale 75% nâng cấp Pro & ProMax",
-                "expires_at": f"{y}-12-27T23:59:59+07:00",
-                "auto_holiday": True,
-            },
-            {
-                "code": "NOELPRO20",
-                "type": "trial",
-                "discount_pct": 100,
-                "trial_plan": "pro",
-                "trial_days": 20,
-                "badge": "🎁 QUÀ GIÁNG SINH",
-                "title": "Tặng miễn phí 20 ngày trải nghiệm Zopalish Pro",
-                "expires_at": f"{y}-12-26T23:59:59+07:00",
-                "auto_holiday": True,
-            },
-        ])
-
-    # 3. Tết Dương Lịch (28/12 -> 05/01)
-    if (m == 12 and day >= 28) or (m == 1 and day <= 5):
-        ny = y + 1 if m == 12 else y
-        events.append({
-            "code": f"NEWYEAR{ny}",
-            "type": "trial",
-            "discount_pct": 100,
+_LUCKY_WEIGHTS: list[tuple[int, dict[str, Any]]] = [
+    (
+        5,
+        {
+            "kind": "trial",
             "trial_plan": "promax",
             "trial_days": 30,
-            "badge": "🎆 CHÀO NĂM MỚI",
-            "title": f"Lì xì đầu năm {ny}: Mở khóa 1 tháng ProMax hoặc Sale 75%",
-            "expires_at": f"{ny}-01-05T23:59:59+07:00",
-            "auto_holiday": True,
-        })
-
-    # 4. Tết Nguyên Đán / Mùa Xuân (20/01 -> 20/02)
-    if (m == 1 and day >= 20) or (m == 2 and day <= 20):
-        events.append({
-            "code": f"LIXITET{y}",
-            "type": "discount",
-            "discount_pct": 75,
+            "discount_pct": 0,
+            "rarity": "mythic",
+            "badge": "SIÊU HIẾM 5%",
+            "title_vi": "Hộp Quà Huyền Thoại: 30 Ngày Zopalish ProMax Miễn Phí",
+        },
+    ),
+    (
+        10,
+        {
+            "kind": "trial",
+            "trial_plan": "pro",
+            "trial_days": 20,
+            "discount_pct": 0,
+            "rarity": "legendary",
+            "badge": "HIẾM 10%",
+            "title_vi": "Hộp Quà Vàng: 20 Ngày Zopalish Pro Miễn Phí",
+        },
+    ),
+    (
+        15,
+        {
+            "kind": "discount",
             "trial_plan": "",
             "trial_days": 0,
-            "badge": "🧧 LÌ XÌ TẾT VIỆT",
-            "title": "Khai bút đầu xuân — Lì xì giảm 75% học tiếng Anh cả năm",
-            "expires_at": f"{y}-02-20T23:59:59+07:00",
-            "auto_holiday": True,
-        })
+            "discount_pct": 75,
+            "rarity": "epic",
+            "badge": "CỰC PHẨM 15%",
+            "title_vi": "Voucher Giảm 75% Khi Nâng Cấp Pro / ProMax",
+        },
+    ),
+    (
+        32,
+        {
+            "kind": "discount",
+            "trial_plan": "",
+            "trial_days": 0,
+            "discount_pct": 50,
+            "rarity": "rare",
+            "badge": "ƯU ĐÃI 32%",
+            "title_vi": "Voucher Giảm 50% Khi Nâng Cấp Pro / ProMax",
+        },
+    ),
+    (
+        38,
+        {
+            "kind": "discount",
+            "trial_plan": "",
+            "trial_days": 0,
+            "discount_pct": 30,
+            "rarity": "common",
+            "badge": "QUÀ TẶNG 38%",
+            "title_vi": "Voucher Giảm 30% Khi Nâng Cấp Pro / ProMax",
+        },
+    ),
+]
 
-    # 5. Quốc tế Phụ nữ 8/3, Đại lễ 30/4-1/5, Mùa thi THPT Tháng 6, Quốc khánh 2/9 & Khai giảng 5/9, 20/10, Nhà giáo 20/11
-    special_windows = [
-        (3, 5, 10, "WOMEN50", "discount", 50, "", 0, "🌸 MỪNG 8/3", "Ưu đãi ngày Quốc tế Phụ nữ — Giảm 50%"),
-        (4, 27, 30, "DAILE75", "discount", 75, "", 0, "🇻🇳 ĐẠI LỄ 30/4 - 1/5", "Mừng Đại lễ Giải phóng — Sale lớn 75%"),
-        (5, 1, 4, "DAILE75", "discount", 75, "", 0, "🇻🇳 ĐẠI LỄ 30/4 - 1/5", "Mừng Đại lễ 30/4 - 1/5 — Sale lớn 75%"),
-        (6, 1, 30, "VUOTVUIMON", "trial", 100, "pro", 20, "🎓 TIẾP SỨC MÙA THI", "Tiếp sức mùa thi THPT & IELTS — Tặng 20 ngày Pro"),
-        (9, 1, 8, "KHAIGIANG75", "discount", 75, "", 0, "🇻🇳 QUỐC KHÁNH 2/9 & KHAI GIẢNG", "Mùa tựu trường rực rỡ — Giảm 75% toàn sàn"),
-        (10, 18, 22, "PHUNUVN50", "discount", 50, "", 0, "💐 MỪNG 20/10", "Tri ân Phụ nữ Việt Nam — Giảm ngay 50%"),
-        (11, 17, 23, "NHAGIAO30", "trial", 100, "promax", 30, "👩‍🏫 TRI ÂN 20/11", "Mừng ngày Nhà giáo Việt Nam — Tặng 1 tháng ProMax"),
-    ]
-    for sm, sd1, sd2, scode, stype, spct, splan, sdays, sbadge, stitle in special_windows:
-        if m == sm and sd1 <= day <= sd2:
-            events.append({
-                "code": scode,
-                "type": stype,
-                "discount_pct": spct,
-                "trial_plan": splan,
-                "trial_days": sdays,
-                "badge": sbadge,
-                "title": stitle,
-                "expires_at": f"{y}-{sm:02d}-{sd2:02d}T23:59:59+07:00",
-                "auto_holiday": True,
-            })
-    return events
 
-def parse_iso_vn(ts: str | None) -> datetime | None:
-    if not ts:
+def now_vn() -> datetime:
+    """Return current datetime in Vietnam timezone (UTC+7)."""
+    return datetime.now(VN_TZ)
+
+
+def iso_utc(dt: datetime | None = None) -> str:
+    """Format a datetime as UTC ISO-8601 string with trailing Z."""
+    if dt is None:
+        target = datetime.now(timezone.utc)
+    elif dt.tzinfo is None:
+        target = dt.replace(tzinfo=timezone.utc)
+    else:
+        target = dt.astimezone(timezone.utc)
+    return target.replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def parse_iso(raw: Any) -> datetime | None:
+    """Parse an ISO-8601 timestamp string into an aware UTC datetime."""
+    if not raw:
         return None
-    s = str(ts).strip()
+    s = str(raw).strip()
     if not s:
         return None
+    if s.endswith("Z"):
+        s = s[:-1] + "+00:00"
     try:
-        dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+        dt = datetime.fromisoformat(s)
         if dt.tzinfo is None:
-            dt = dt.replace(tzinfo=VN_TZ)
-        return dt.astimezone(VN_TZ)
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc)
     except Exception:
         return None
 
-def is_global_trial_active(cfg: dict[str, Any]) -> tuple[bool, str]:
-    enabled = bool(cfg.get("free_trial_promax_enabled", True))
-    ends_at = str(cfg.get("free_trial_ends_at") or "").strip()
-    if not ends_at:
-        # Mặc định cài sẵn đúng 14 ngày (2 tuần) tính từ lần khởi chạy hiện tại
-        default_end = (now_vn() + timedelta(days=14)).strftime("%Y-%m-%dT23:59:59+07:00")
-        cfg["free_trial_ends_at"] = default_end
-        ends_at = default_end
-    if not enabled:
-        return False, ends_at
-    dt_end = parse_iso_vn(ends_at)
-    if dt_end and now_vn() > dt_end:
-        return False, ends_at
-    return True, ends_at
 
-def resolve_effective_plan(user_row: dict[str, Any] | None, cfg: dict[str, Any]) -> dict[str, Any]:
-    global_on, global_ends = is_global_trial_active(cfg)
-    if not user_row:
-        eff = "promax" if global_on else "free"
-        return {"effective_plan": eff, "raw_plan": "free", "plan_expires_at": global_ends if global_on else "", "via_global_trial": global_on}
+def _as_vn(dt: datetime | None) -> datetime:
+    if dt is None:
+        return now_vn()
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=VN_TZ)
+    return dt.astimezone(VN_TZ)
 
-    role = str(user_row.get("role") or "student").lower()
-    if role == "admin":
-        return {"effective_plan": "promax", "raw_plan": "promax", "plan_expires_at": "", "via_global_trial": False}
 
-    raw_plan = str(user_row.get("plan") or "free").lower()
-    user_exp_map = cfg.get("user_plan_expiries") or {}
-    uid = str(user_row.get("id") or "")
-    u_exp_str = str(user_row.get("plan_expires_at") or user_exp_map.get(uid) or "").strip()
-    if raw_plan in ("pro", "promax") and u_exp_str:
-        dt_u = parse_iso_vn(u_exp_str)
-        if dt_u and now_vn() > dt_u:
-            raw_plan = "free"
-            u_exp_str = ""
+def _as_utc(dt: datetime | None) -> datetime:
+    if dt is None:
+        return datetime.now(timezone.utc)
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
 
-    if global_on and raw_plan != "promax":
-        return {"effective_plan": "promax", "raw_plan": raw_plan, "plan_expires_at": global_ends, "via_global_trial": True}
-    return {"effective_plan": raw_plan, "raw_plan": raw_plan, "plan_expires_at": u_exp_str, "via_global_trial": False}
 
-def get_or_roll_personal_lucky_voucher(uid: str, cfg: dict[str, Any]) -> dict[str, Any]:
-    uid_clean = (uid or "guest").strip()
-    vault = cfg.setdefault("personal_vouchers", {})
-    existing = vault.get(uid_clean)
-    now = now_vn()
-    if existing:
-        exp_dt = parse_iso_vn(existing.get("expires_at"))
-        if exp_dt and now <= exp_dt and not existing.get("redeemed"):
-            return existing
+def get_active_holiday_promos(cfg: dict[str, Any] | None = None, dt: datetime | None = None) -> list[dict[str, Any]]:
+    """Return active Vietnam/International holiday promos for the given VN date."""
+    cfg_d = cfg or {}
+    disabled = {str(x).strip().upper() for x in (cfg_d.get("disabled_holiday_codes") or []) if str(x).strip()}
+    vn_dt = _as_vn(dt)
+    m, d = vn_dt.month, vn_dt.day
 
-    # Quay thưởng ngẫu nhiên riêng cho từng tài khoản (gắn chặt user_id, tài khoản khác không dùng ké được!)
-    rng = random.SystemRandom()
-    roll = rng.random() * 100.0
-    suffix = hashlib.sha1(f"{uid_clean}-{now.strftime('%Y%W')}-{secrets.token_hex(2)}".encode()).hexdigest()[:5].upper()
+    promos: list[dict[str, Any]] = []
 
-    if roll < 5.0:
-        # 5% Nổ Hũ Độc Đắc: 1 tháng ProMax miễn phí
-        reward = {"type": "trial", "discount_pct": 100, "trial_plan": "promax", "trial_days": 30, "rarity": "LEGENDARY 💎", "label_vi": "NỔ HŨ ĐỘC ĐẮC: Tặng 1 tháng Full ProMax miễn phí!"}
-        prefix = "JACKPOT"
-    elif roll < 15.0:
-        # 10% Siêu Hên: 20 ngày Pro miễn phí
-        reward = {"type": "trial", "discount_pct": 100, "trial_plan": "pro", "trial_days": 20, "rarity": "EPIC 🔥", "label_vi": "SIÊU MAY MẮN: Tặng 20 ngày trải nghiệm Zopalish Pro!"}
-        prefix = "PRO20"
-    elif roll < 30.0:
-        # 15% Giảm sâu 75%
-        reward = {"type": "discount", "discount_pct": 75, "trial_plan": "", "trial_days": 0, "rarity": "EPIC 🌟", "label_vi": "NHÂN PHẨM ĐỈNH CAO: Giảm sốc 75% gói Pro / ProMax!"}
-        prefix = "LUCKY75"
-    elif roll < 62.0:
-        # 32% Giảm 50%
-        reward = {"type": "discount", "discount_pct": 50, "trial_plan": "", "trial_days": 0, "rarity": "RARE ✨", "label_vi": "QUÀ TẶNG MAY MẮN: Giảm ngay 50% nâng cấp tài khoản!"}
-        prefix = "LUCKY50"
-    else:
-        # 38% Giảm 30%
-        reward = {"type": "discount", "discount_pct": 30, "trial_plan": "", "trial_days": 0, "rarity": "GIFT 🎁", "label_vi": "MÃ ƯU ĐÃI RIÊNG: Giảm 30% dành riêng cho tài khoản của bạn!"}
-        prefix = "ZOPA30"
+    def _add(
+        code: str,
+        title_vi: str,
+        kind: str = "discount",
+        discount_pct: int = 0,
+        trial_plan: str = "",
+        trial_days: int = 0,
+        badge: str = "LỄ HỘI",
+    ) -> None:
+        if code in disabled:
+            return
+        promos.append(
+            {
+                "code": code,
+                "title_vi": title_vi,
+                "kind": kind,
+                "discount_pct": discount_pct,
+                "trial_plan": trial_plan,
+                "trial_days": trial_days,
+                "badge": badge,
+                "source": "holiday",
+            }
+        )
 
-    voucher = {
-        "code": f"{prefix}-{suffix}",
-        "owner_uid": uid_clean,
-        "created_at": now.isoformat(),
-        "expires_at": (now + timedelta(hours=48)).strftime("%Y-%m-%dT%H:%M:%S+07:00"),
-        "redeemed": False,
-        **reward,
+    if m == d:
+        _add("SIEUSALE", f"Siêu Sale Ngày Đôi {d}/{m} — Giảm 75%", "discount", 75, badge=f"SALE {d}/{m}")
+
+    if m == 12 and 20 <= d <= 27:
+        _add("XMAS75", "Giáng Sinh An Lành — Giảm 75% Mọi Gói", "discount", 75, badge="NOEL 75%")
+        _add("NOELPRO20", "Quà Giáng Sinh — 20 Ngày Zopalish Pro Miễn Phí", "trial", 0, "pro", 20, badge="FREE 20 NGÀY")
+
+    if (m == 12 and d >= 28) or (m == 1 and d <= 5):
+        _add("NEWYEAR", "Chào Năm Mới — Giảm 75% Nâng Cấp", "discount", 75, badge="NEW YEAR 75%")
+
+    if (m == 1 and d >= 15) or (m == 2 and d <= 22):
+        _add("LIXITET", "Lì Xì Tết Nguyên Đán — Giảm 75%", "discount", 75, badge="TẾT 75%")
+
+    if m == 3 and 6 <= d <= 10:
+        _add("WOMEN50", "Quốc Tế Phụ Nữ 8/3 — Giảm 50%", "discount", 50, badge="8/3 -50%")
+
+    if (m == 4 and d >= 28) or (m == 5 and d <= 3):
+        _add("DAILE75", "Đại Lễ 30/4 - 1/5 — Giảm 75%", "discount", 75, badge="ĐẠI LỄ 75%")
+
+    if m == 6 and 1 <= d <= 15:
+        _add("VUOTVUIMON", "Tiếp Sức Mùa Thi Vượt Vũ Môn — Giảm 50%", "discount", 50, badge="MÙA THI 50%")
+
+    if (m == 8 and d >= 29) or (m == 9 and d <= 5):
+        _add("KHAIGIANG75", "Mừng Quốc Khánh & Khai Giảng — Giảm 75%", "discount", 75, badge="2/9 -75%")
+
+    if m == 10 and 18 <= d <= 22:
+        _add("PHUNUVN50", "Ngày Phụ Nữ Việt Nam 20/10 — Giảm 50%", "discount", 50, badge="20/10 -50%")
+
+    if m == 11 and 17 <= d <= 22:
+        _add("NHAGIAO30", "Tri Ân Nhà Giáo Việt Nam 20/11 — Giảm 30%", "discount", 30, badge="20/11 -30%")
+
+    return promos
+
+
+def is_global_trial_active(cfg: dict[str, Any] | None, now: datetime | None = None) -> bool:
+    """Check whether the 14-day global trial (or legacy ProMax trial toggle) is active."""
+    cfg_d = cfg or {}
+    now_utc = _as_utc(now)
+
+    if "global_trial_enabled" in cfg_d:
+        if not bool(cfg_d.get("global_trial_enabled")):
+            return False
+        start_dt = parse_iso(cfg_d.get("global_trial_start"))
+        end_dt = parse_iso(cfg_d.get("global_trial_end"))
+        days = max(1, int(cfg_d.get("global_trial_days") or 14))
+        if start_dt and not end_dt:
+            end_dt = start_dt + timedelta(days=days)
+        if start_dt and now_utc < start_dt:
+            return False
+        return end_dt is not None and now_utc < end_dt
+
+    return False
+
+
+def get_global_trial_info(cfg: dict[str, Any] | None, now: datetime | None = None) -> dict[str, Any]:
+    """Return structured metadata for the active global trial window."""
+    cfg_d = cfg or {}
+    now_utc = _as_utc(now)
+    active = is_global_trial_active(cfg_d, now_utc)
+    days = max(1, int(cfg_d.get("global_trial_days") or 14))
+    start_dt = parse_iso(cfg_d.get("global_trial_start"))
+    end_dt = parse_iso(cfg_d.get("global_trial_end"))
+    if start_dt and not end_dt:
+        end_dt = start_dt + timedelta(days=days)
+    remaining_hours = 0.0
+    if active and end_dt:
+        remaining_hours = max(0.0, round((end_dt - now_utc).total_seconds() / 3600.0, 1))
+    return {
+        "active": active,
+        "enabled": active,
+        "days": days,
+        "start": iso_utc(start_dt) if start_dt else None,
+        "end": iso_utc(end_dt) if end_dt else None,
+        "ends_at": iso_utc(end_dt) if end_dt else None,
+        "remaining_hours": remaining_hours,
+        "remaining_days": round(remaining_hours / 24.0, 1) if remaining_hours else (days if active and not end_dt else 0),
     }
-    vault[uid_clean] = voucher
-    return voucher
-
-def evaluate_promo_code(code_raw: str, uid: str, cfg: dict[str, Any]) -> dict[str, Any]:
-    code = (code_raw or "").strip().upper()
-    if not code:
-        return {"valid": False, "reason_vi": ""}
-    now = now_vn()
-
-    # 1. Kiểm tra mã ngẫu nhiên cá nhân của từng tài khoản
-    for owner_id, pv in (cfg.get("personal_vouchers") or {}).items():
-        if str(pv.get("code") or "").upper() == code:
-            if owner_id != uid:
-                return {"valid": False, "reason_vi": "⛔ Mã may mắn này thuộc sở hữu độc quyền của tài khoản khác!"}
-            if pv.get("redeemed"):
-                return {"valid": False, "reason_vi": "Mã may mắn này bạn đã sử dụng rồi!"}
-            exp_dt = parse_iso_vn(pv.get("expires_at"))
-            if exp_dt and now > exp_dt:
-                return {"valid": False, "reason_vi": "Mã may mắn 48h đã hết hạn!"}
-            return {"valid": True, "source": "personal", **pv}
-
-    # 2. Kiểm tra mã nâng cao có hẹn giờ do Admin tạo (admin_promos_v2)
-    for ap in (cfg.get("admin_promos_v2") or []):
-        if str(ap.get("code") or "").upper() == code:
-            exp_dt = parse_iso_vn(ap.get("expires_at"))
-            if exp_dt and now > exp_dt:
-                return {"valid": False, "reason_vi": "Mã khuyến mãi này đã hết thời gian hiệu lực!"}
-            max_u = int(ap.get("max_uses") or 0)
-            used_u = int(ap.get("used_count") or 0)
-            if max_u > 0 and used_u >= max_u:
-                return {"valid": False, "reason_vi": "Mã khuyến mãi này đã hết lượt sử dụng!"}
-            return {"valid": True, "source": "admin_v2", **ap}
-
-    # 3. Kiểm tra mã Tự động Ngày Lễ trong năm
-    for hp in detect_auto_holiday_promos(now):
-        if hp["code"].upper() == code:
-            return {"valid": True, "source": "holiday", **hp}
-
-    # 4. Tương thích bảng promo_codes đơn giản cũ
-    legacy = (cfg.get("promo_codes") or {}).get(code)
-    if legacy:
-        return {"valid": True, "source": "legacy", "code": code, "type": "discount", "discount_pct": int(legacy), "trial_plan": "", "trial_days": 0}
-
-    return {"valid": False, "reason_vi": "Mã ưu đãi không tồn tại hoặc đã hết hạn!"}
 
 
-FEATURE_TIER_REQUIREMENTS = {
-    "exam_full_cbt": "pro",
-    "ai_redpen_unlimited": "pro",
-    "lumix_voice_unlimited": "pro",
-    "classroom_teacher_ai": "promax",
-    "arena_1v1_vip": "promax",
-}
+def resolve_effective_plan(
+    user: dict[str, Any] | None,
+    cfg: dict[str, Any] | None,
+    now: datetime | None = None,
+) -> tuple[str, dict[str, Any]]:
+    """Compute effective tier ('free'|'pro'|'promax') and provenance metadata."""
+    u = user or {}
+    cfg_d = cfg or {}
+    now_utc = _as_utc(now)
+    uid = str(u.get("id") or "guest")
+    role = str(u.get("role") or "student").lower()
+    base_plan = str(u.get("plan") or "free").lower()
+    if base_plan not in TIER_RANK:
+        base_plan = "free"
+
+    global_info = get_global_trial_info(cfg_d, now_utc)
+
+    if role == "admin":
+        return "promax", {
+            "source": "admin",
+            "base_plan": base_plan,
+            "expires_at": None,
+            "global_trial_active": global_info["active"],
+            "label_vi": "Quản trị viên (ProMax Vĩnh Viễn)",
+        }
+
+    best_plan = base_plan
+    source = "base_plan"
+    expires_iso: str | None = None
+
+    expiries = cfg_d.get("user_plan_expiries") or {}
+    if isinstance(expiries, dict) and uid in expiries:
+        entry = expiries.get(uid)
+        exp_plan = "pro"
+        exp_dt: datetime | None = None
+        exp_src = "personal_trial"
+        if isinstance(entry, dict):
+            cand_p = str(entry.get("plan") or "pro").lower()
+            exp_plan = cand_p if cand_p in TIER_RANK else "pro"
+            exp_dt = parse_iso(entry.get("expires_at"))
+            exp_src = str(entry.get("source") or "personal_trial")
+        elif isinstance(entry, str):
+            exp_dt = parse_iso(entry)
+        if exp_dt and exp_dt > now_utc:
+            if TIER_RANK.get(exp_plan, 0) >= TIER_RANK.get(best_plan, 0):
+                best_plan = exp_plan
+                source = exp_src
+                expires_iso = iso_utc(exp_dt)
+
+    if global_info["active"] and TIER_RANK["promax"] > TIER_RANK.get(best_plan, 0):
+        best_plan = "promax"
+        source = "global_trial"
+        expires_iso = global_info["end"]
+
+    label_map = {
+        "base_plan": f"Gói {best_plan.upper()} hiện tại",
+        "global_trial": f"Dùng thử toàn hệ thống {global_info['days']} ngày (ProMax)",
+        "personal_trial": f"Dùng thử đặc quyền {best_plan.upper()}",
+        "admin_grant": f"Admin cấp trải nghiệm {best_plan.upper()}",
+    }
+    return best_plan, {
+        "source": source,
+        "base_plan": base_plan,
+        "expires_at": expires_iso,
+        "global_trial_active": global_info["active"],
+        "label_vi": label_map.get(source, f"Gói {best_plan.upper()}"),
+    }
 
 
-def check_tier_permission(effective_plan: str, feature_key: str) -> tuple[bool, str]:
-    rank = {"free": 0, "pro": 1, "promax": 2}
-    req = FEATURE_TIER_REQUIREMENTS.get(feature_key, "free")
-    if rank.get(effective_plan, 0) >= rank.get(req, 0):
-        return True, ""
-    need_name = "Zopalish ProMax" if req == "promax" else "Zopalish Pro"
-    return False, f"Tính năng này dành riêng cho thành viên gói {need_name}. Hãy nâng cấp hoặc săn Mã May Mắn để mở khóa ngay!"
+def _pick_weighted_lucky_prize() -> dict[str, Any]:
+    roll = secrets.randbelow(100)
+    acc = 0
+    for weight, prize in _LUCKY_WEIGHTS:
+        acc += weight
+        if roll < acc:
+            return dict(prize)
+    return dict(_LUCKY_WEIGHTS[-1][1])
+
+
+def get_or_roll_personal_lucky_voucher(
+    uid: str,
+    cfg: dict[str, Any],
+    force_reroll: bool = False,
+    now: datetime | None = None,
+) -> tuple[dict[str, Any], bool]:
+    """
+    Get existing valid 48h personal lucky voucher for `uid`, or roll a new one
+    strictly bound to `owner_uid == uid`.
+    """
+    now_utc = _as_utc(now)
+    vouchers = cfg.setdefault("personal_vouchers", {})
+    if not isinstance(vouchers, dict):
+        vouchers = {}
+        cfg["personal_vouchers"] = vouchers
+
+    existing = vouchers.get(uid)
+    if isinstance(existing, dict) and existing.get("owner_uid") == uid and not force_reroll:
+        exp_dt = parse_iso(existing.get("expires_at"))
+        if exp_dt and exp_dt > now_utc:
+            return existing, False
+
+    prize = _pick_weighted_lucky_prize()
+    code = f"BOX{secrets.token_hex(3).upper()}"
+    voucher: dict[str, Any] = {
+        "code": code,
+        "owner_uid": uid,
+        "kind": prize["kind"],
+        "discount_pct": int(prize["discount_pct"]),
+        "trial_plan": prize["trial_plan"],
+        "trial_days": int(prize["trial_days"]),
+        "rarity": prize["rarity"],
+        "badge": prize["badge"],
+        "title_vi": prize["title_vi"],
+        "created_at": iso_utc(now_utc),
+        "expires_at": iso_utc(now_utc + timedelta(hours=48)),
+        "used": False,
+        "used_at": None,
+    }
+    vouchers[uid] = voucher
+    return voucher, True
+
+
+def evaluate_promo_code(
+    code: str,
+    uid: str,
+    cfg: dict[str, Any] | None,
+    target_plan: str = "pro",
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Validate personal lucky vouchers, holiday promos, custom promos, and legacy promo_codes."""
+    cfg_d = cfg or {}
+    now_utc = _as_utc(now)
+    code_up = (code or "").strip().upper()
+    plan_norm = "promax" if str(target_plan).strip().lower() == "promax" else "pro"
+
+    if not code_up:
+        return {
+            "valid": False,
+            "code": "",
+            "kind": "none",
+            "discount_pct": 0,
+            "trial_plan": "",
+            "trial_days": 0,
+            "source": "",
+            "message_vi": "",
+        }
+
+    # 1. Personal Lucky Box vouchers (strictly owner-bound)
+    vouchers = cfg_d.get("personal_vouchers") or {}
+    if isinstance(vouchers, dict):
+        for v_owner, v in vouchers.items():
+            if not isinstance(v, dict):
+                continue
+            if str(v.get("code") or "").strip().upper() == code_up:
+                owner = str(v.get("owner_uid") or v_owner)
+                if owner != uid:
+                    return {
+                        "valid": False,
+                        "code": code_up,
+                        "kind": "none",
+                        "discount_pct": 0,
+                        "trial_plan": "",
+                        "trial_days": 0,
+                        "source": "personal_lucky",
+                        "message_vi": "Mã hộp quà cá nhân này thuộc về tài khoản khác, không thể dùng chéo.",
+                    }
+                if v.get("used"):
+                    return {
+                        "valid": False,
+                        "code": code_up,
+                        "kind": "none",
+                        "discount_pct": 0,
+                        "trial_plan": "",
+                        "trial_days": 0,
+                        "source": "personal_lucky",
+                        "message_vi": "Mã hộp quà cá nhân này đã được sử dụng.",
+                    }
+                exp_dt = parse_iso(v.get("expires_at"))
+                if exp_dt and exp_dt <= now_utc:
+                    return {
+                        "valid": False,
+                        "code": code_up,
+                        "kind": "none",
+                        "discount_pct": 0,
+                        "trial_plan": "",
+                        "trial_days": 0,
+                        "source": "personal_lucky",
+                        "message_vi": "Mã hộp quà cá nhân đã hết hạn 48 giờ. Hãy quay hộp quà mới!",
+                    }
+                kind = str(v.get("kind") or "discount")
+                pct = int(v.get("discount_pct") or 0)
+                t_plan = str(v.get("trial_plan") or "")
+                t_days = int(v.get("trial_days") or 0)
+                msg = (
+                    f"Áp dụng hộp quà cá nhân: Miễn phí {t_days} ngày {t_plan.upper()}!"
+                    if kind == "trial"
+                    else f"Áp dụng hộp quà cá nhân {code_up}: Giảm {pct}%!"
+                )
+                return {
+                    "valid": True,
+                    "code": code_up,
+                    "kind": kind,
+                    "discount_pct": pct,
+                    "trial_plan": t_plan,
+                    "trial_days": t_days,
+                    "source": "personal_lucky",
+                    "message_vi": msg,
+                }
+
+    # 2. Auto-holiday promos
+    for hp in get_active_holiday_promos(cfg_d, now_utc):
+        if hp["code"] == code_up:
+            kind = hp["kind"]
+            pct = int(hp.get("discount_pct") or 0)
+            t_plan = str(hp.get("trial_plan") or "")
+            t_days = int(hp.get("trial_days") or 0)
+            msg = (
+                f"Ưu đãi mùa lễ {code_up}: Nhận {t_days} ngày {t_plan.upper()} miễn phí!"
+                if kind == "trial"
+                else f"Ưu đãi mùa lễ {code_up}: Giảm {pct}% học phí!"
+            )
+            return {
+                "valid": True,
+                "code": code_up,
+                "kind": kind,
+                "discount_pct": pct,
+                "trial_plan": t_plan,
+                "trial_days": t_days,
+                "source": "holiday",
+                "message_vi": msg,
+            }
+
+    # 3. Admin custom promos
+    custom_raw = cfg_d.get("custom_promos") or {}
+    custom_entry: dict[str, Any] | None = None
+    if isinstance(custom_raw, dict):
+        cand = custom_raw.get(code_up)
+        if isinstance(cand, dict):
+            custom_entry = cand
+    elif isinstance(custom_raw, list):
+        for item in custom_raw:
+            if isinstance(item, dict) and str(item.get("code") or "").strip().upper() == code_up:
+                custom_entry = item
+                break
+
+    if custom_entry is not None:
+        if not bool(custom_entry.get("enabled", True)):
+            return {
+                "valid": False,
+                "code": code_up,
+                "kind": "none",
+                "discount_pct": 0,
+                "trial_plan": "",
+                "trial_days": 0,
+                "source": "custom_promo",
+                "message_vi": f"Mã ưu đãi {code_up} hiện đang tạm khóa.",
+            }
+        exp_dt = parse_iso(custom_entry.get("expires_at"))
+        if exp_dt and exp_dt <= now_utc:
+            return {
+                "valid": False,
+                "code": code_up,
+                "kind": "none",
+                "discount_pct": 0,
+                "trial_plan": "",
+                "trial_days": 0,
+                "source": "custom_promo",
+                "message_vi": f"Mã ưu đãi {code_up} đã hết hạn.",
+            }
+        applies_to = custom_entry.get("applies_to")
+        if isinstance(applies_to, list) and applies_to and plan_norm not in [str(x).lower() for x in applies_to]:
+            return {
+                "valid": False,
+                "code": code_up,
+                "kind": "none",
+                "discount_pct": 0,
+                "trial_plan": "",
+                "trial_days": 0,
+                "source": "custom_promo",
+                "message_vi": f"Mã {code_up} không áp dụng cho gói {plan_norm.upper()}.",
+            }
+        kind = str(custom_entry.get("kind") or "discount")
+        pct = max(0, min(100, int(custom_entry.get("discount_pct") or 0)))
+        t_plan = str(custom_entry.get("trial_plan") or "pro").lower()
+        t_days = max(0, int(custom_entry.get("trial_days") or 0))
+        msg = (
+            f"Mã {code_up}: Mở khóa {t_days} ngày {t_plan.upper()} miễn phí!"
+            if kind == "trial"
+            else f"Áp dụng mã {code_up}: Giảm {pct}%!"
+        )
+        return {
+            "valid": True,
+            "code": code_up,
+            "kind": kind,
+            "discount_pct": pct,
+            "trial_plan": t_plan if kind == "trial" else "",
+            "trial_days": t_days if kind == "trial" else 0,
+            "source": "custom_promo",
+            "message_vi": msg,
+        }
+
+    # 4. Legacy promo_codes dict {CODE: pct}
+    promo_map = cfg_d.get("promo_codes") or {}
+    if isinstance(promo_map, dict) and code_up in promo_map:
+        pct = max(0, min(100, int(promo_map.get(code_up) or 0)))
+        return {
+            "valid": True,
+            "code": code_up,
+            "kind": "discount",
+            "discount_pct": pct,
+            "trial_plan": "",
+            "trial_days": 0,
+            "source": "promo_codes",
+            "message_vi": f"Áp dụng mã {code_up}: Giảm {pct}%!",
+        }
+
+    return {
+        "valid": False,
+        "code": code_up,
+        "kind": "none",
+        "discount_pct": 0,
+        "trial_plan": "",
+        "trial_days": 0,
+        "source": "",
+        "message_vi": f"Mã ưu đãi '{code_up}' không hợp lệ hoặc chưa đến thời gian áp dụng.",
+    }
+
+
+def check_tier_permission(effective_plan: str, feature: str) -> dict[str, Any]:
+    """Evaluate Free / Pro / ProMax permission matrix for a given feature."""
+    eff = str(effective_plan or "free").strip().lower()
+    if eff not in TIER_RANK:
+        eff = "free"
+    feat = str(feature or "").strip().lower()
+    required = FEATURE_TIER_MATRIX.get(feat)
+    if required is None:
+        if feat.startswith("promax"):
+            required = "promax"
+        elif feat.startswith("pro"):
+            required = "pro"
+        else:
+            required = "free"
+
+    allowed = TIER_RANK[eff] >= TIER_RANK[required]
+    reason_vi = (
+        f"Đã mở khóa tính năng '{feat}' với gói {eff.upper()}."
+        if allowed
+        else f"Tính năng '{feat}' yêu cầu gói Zopalish {required.upper()} trở lên (hiện tại: {eff.upper()})."
+    )
+    return {
+        "ok": True,
+        "allowed": allowed,
+        "feature": feat,
+        "effective_plan": eff,
+        "required_plan": required,
+        "reason_vi": reason_vi,
+    }

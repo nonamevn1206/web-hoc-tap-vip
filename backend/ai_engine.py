@@ -13,12 +13,16 @@ OmniEnglish AI V11 — Real Groq Examiner Engine (llama-3.3-70b-versatile) + 261
 from __future__ import annotations
 
 import base64
+import copy
+import hashlib
 import io
 import json
 import os
 import re
 import sqlite3
 import sys
+import time
+from collections import OrderedDict
 from pathlib import Path
 from typing import Any, Callable
 
@@ -36,19 +40,22 @@ DEFAULT_DB_PATH = PROJECT_ROOT / "data" / "omni_english.db"
 
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 GROQ_MODEL_CANDIDATES = (
-    "openai/gpt-oss-120b",
-    "qwen/qwen3.8-27b",
-    "llama-3.3-70b-versatile",
     "openai/gpt-oss-20b",
+    "qwen/qwen3.8-27b",
+    "openai/gpt-oss-120b",
 )
 GROQ_FAST_VOICE_CANDIDATES = (
-    "llama-3.1-8b-instant",
     "openai/gpt-oss-20b",
     "qwen/qwen3.8-27b",
-    "openai/gpt-oss-120b",
+    "allam-2-7b",
 )
 GROQ_MODEL = GROQ_MODEL_CANDIDATES[0]
 _UNAVAILABLE_MODELS: set[str] = set()
+_ENV_LOADED = False
+
+_AI_CACHE: OrderedDict[str, tuple[float, dict[str, Any]]] = OrderedDict()
+_AI_CACHE_MAX = 256
+_AI_CACHE_TTL_SEC = 1800.0
 
 _PROCTOR_REFUSAL_VI = (
     "Ê đang trong phòng thi nghiêm túc nha, tui làm giám thị chứ hỏng nhắc bài đâu! "
@@ -61,6 +68,10 @@ _CHEAT_ASK_RE = re.compile(
 
 
 def _load_local_env() -> None:
+    global _ENV_LOADED
+    if _ENV_LOADED:
+        return
+    _ENV_LOADED = True
     if not ENV_PATH.exists():
         return
     try:
@@ -81,7 +92,8 @@ _load_local_env()
 
 
 def _get_groq_key() -> str:
-    _load_local_env()
+    if not _ENV_LOADED:
+        _load_local_env()
     return os.environ.get("GROQ_API_KEY", "").strip()
 
 
@@ -113,10 +125,60 @@ def _get_groq_client() -> httpx.AsyncClient:
     global _shared_groq_client
     if _shared_groq_client is None or _shared_groq_client.is_closed:
         _shared_groq_client = httpx.AsyncClient(
-            timeout=25.0,
-            limits=httpx.Limits(max_connections=40, max_keepalive_connections=10, keepalive_expiry=15.0),
+            timeout=httpx.Timeout(18.0, connect=4.0),
+            limits=httpx.Limits(max_connections=60, max_keepalive_connections=20, keepalive_expiry=60.0),
         )
     return _shared_groq_client
+
+
+def _supports_reasoning_effort(model_name: str) -> bool:
+    m = (model_name or "").lower()
+    return ("gpt-oss" in m) or ("qwen3" in m)
+
+
+def _make_cache_key(prefix: str, payload: Any) -> str:
+    raw = json.dumps(payload, sort_keys=True, ensure_ascii=False, default=str)
+    return f"{prefix}:{hashlib.sha256(raw.encode('utf-8')).hexdigest()}"
+
+
+def _ai_cache_get(cache_key: str) -> dict[str, Any] | None:
+    entry = _AI_CACHE.get(cache_key)
+    if entry is None:
+        return None
+    ts, val = entry
+    if (time.monotonic() - ts) > _AI_CACHE_TTL_SEC:
+        _AI_CACHE.pop(cache_key, None)
+        return None
+    _AI_CACHE.move_to_end(cache_key)
+    out = copy.deepcopy(val)
+    out["cached"] = True
+    return out
+
+
+def _ai_cache_set(cache_key: str, value: dict[str, Any]) -> None:
+    if not isinstance(value, dict) or value.get("error") or value.get("ok") is False:
+        return
+    _AI_CACHE[cache_key] = (time.monotonic(), copy.deepcopy(value))
+    _AI_CACHE.move_to_end(cache_key)
+    while len(_AI_CACHE) > _AI_CACHE_MAX:
+        _AI_CACHE.popitem(last=False)
+
+
+async def warmup_groq_connection() -> bool:
+    """Pre-warm DNS/TLS/keep-alive pool to Groq API at server startup."""
+    key = _get_groq_key()
+    if not key:
+        return False
+    try:
+        client = _get_groq_client()
+        resp = await client.get(
+            "https://api.groq.com/openai/v1/models",
+            headers={"Authorization": f"Bearer {key}"},
+            timeout=4.0,
+        )
+        return resp.status_code == 200
+    except Exception:
+        return False
 
 
 def _round_band(val: float) -> float:
@@ -374,6 +436,7 @@ async def _call_groq_json(system_prompt: str, user_prompt: str, json_mode: bool 
     client = _get_groq_client()
 
     ordered_models = [GROQ_MODEL] + [m for m in GROQ_MODEL_CANDIDATES if m != GROQ_MODEL]
+    ordered_models = [m for m in ordered_models if m not in _UNAVAILABLE_MODELS] or list(GROQ_MODEL_CANDIDATES)
     last_err = ""
     for model_name in ordered_models:
         body: dict[str, Any] = {
@@ -387,6 +450,8 @@ async def _call_groq_json(system_prompt: str, user_prompt: str, json_mode: bool 
         }
         if json_mode:
             body["response_format"] = {"type": "json_object"}
+        if _supports_reasoning_effort(model_name):
+            body["reasoning_effort"] = "low"
         try:
             resp = await client.post(
                 GROQ_URL,
@@ -396,16 +461,31 @@ async def _call_groq_json(system_prompt: str, user_prompt: str, json_mode: bool 
             if resp.status_code == 200:
                 GROQ_MODEL = model_name
                 return str(resp.json()["choices"][0]["message"]["content"])
-            if resp.status_code == 400 and json_mode:
-                body.pop("response_format", None)
-                resp2 = await client.post(
-                    GROQ_URL,
-                    headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
-                    json=body,
-                )
-                if resp2.status_code == 200:
-                    GROQ_MODEL = model_name
-                    return str(resp2.json()["choices"][0]["message"]["content"])
+            if resp.status_code == 400:
+                if "reasoning_effort" in body:
+                    body.pop("reasoning_effort", None)
+                    resp2 = await client.post(
+                        GROQ_URL,
+                        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+                        json=body,
+                    )
+                    if resp2.status_code == 200:
+                        GROQ_MODEL = model_name
+                        return str(resp2.json()["choices"][0]["message"]["content"])
+                    resp = resp2
+                if resp.status_code == 400 and json_mode and "response_format" in body:
+                    body.pop("response_format", None)
+                    resp3 = await client.post(
+                        GROQ_URL,
+                        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+                        json=body,
+                    )
+                    if resp3.status_code == 200:
+                        GROQ_MODEL = model_name
+                        return str(resp3.json()["choices"][0]["message"]["content"])
+                    resp = resp3
+            if resp.status_code == 404:
+                _UNAVAILABLE_MODELS.add(model_name)
             last_err = f"Groq HTTP {resp.status_code}: {resp.text[:220]}"
             if resp.status_code in (404, 400):
                 continue
@@ -424,6 +504,11 @@ async def check_errors(
     gate = validate_english_input(text, mode="check-errors", db_path=db_path)
     if not gate["is_valid"]:
         return _build_band_zero_response("check-errors", text, gate)
+
+    cache_key = _make_cache_key("check_errors", {"text": text.strip(), "style": target_style, "prompt": prompt.strip()})
+    cached = _ai_cache_get(cache_key)
+    if cached is not None:
+        return cached
 
     sys_p = (
         "You are a strict Cambridge IELTS Examiner & Red-Pen Proofreader. "
@@ -483,7 +568,7 @@ async def check_errors(
     b_after = _round_band(float(parsed.get("band_after") or 8.0))
     fb_vi = str(parsed.get("feedback_vi") or "").strip()
 
-    return {
+    result = {
         "engine": f"Groq ({GROQ_MODEL})",
         "mode": "check-errors",
         "is_valid": True,
@@ -500,6 +585,8 @@ async def check_errors(
         "feedback_vi": fb_vi,
         "examiner_summary_vi": fb_vi,
     }
+    _ai_cache_set(cache_key, result)
+    return result
 
 
 async def evaluate_submission(
@@ -524,6 +611,21 @@ async def evaluate_submission(
     if not gate["is_valid"]:
         return _build_band_zero_response(m, answer, gate)
 
+    eval_cache_key = _make_cache_key(
+        "evaluate",
+        {
+            "mode": m,
+            "prompt": prompt.strip(),
+            "answer": answer.strip(),
+            "task_type": str(ctx.get("task_type") or "task2"),
+            "part": str(ctx.get("part") or "Part 2"),
+            "duration_sec": int(ctx.get("duration_sec") or 45),
+        },
+    )
+    cached_eval = _ai_cache_get(eval_cache_key)
+    if cached_eval is not None:
+        return cached_eval
+
     if m == "speaking":
         part = str(ctx.get("part") or "Part 2")
         duration_sec = max(1, int(ctx.get("duration_sec") or 45))
@@ -542,7 +644,7 @@ async def evaluate_submission(
         gra = _round_band(float(parsed.get("band_gra") or 5.0))
         pr = _round_band(float(parsed.get("band_pr") or 5.0))
         ov = _round_band(float(parsed.get("band_overall") or ((fc + lr + gra + pr) / 4.0)))
-        return {
+        sp_result = {
             "engine": f"Groq ({GROQ_MODEL})",
             "mode": "speaking",
             "is_valid": True,
@@ -561,6 +663,8 @@ async def evaluate_submission(
             "upgraded_transcript": parsed.get("upgraded_transcript") or "",
             "natural_fillers": ["To be perfectly honest,", "From my perspective,", "That's an intriguing point —"],
         }
+        _ai_cache_set(eval_cache_key, sp_result)
+        return sp_result
 
     # Writing / Grammar evaluation via Groq
     task_type = str(ctx.get("task_type") or "task2")
@@ -580,7 +684,7 @@ async def evaluate_submission(
     lr = _round_band(float(parsed.get("band_lr") or 5.0))
     gra = _round_band(float(parsed.get("band_gra") or 5.0))
     ov = _round_band(float(parsed.get("band_overall") or ((ta + cc + lr + gra) / 4.0)))
-    return {
+    wr_result = {
         "engine": f"Groq ({GROQ_MODEL})",
         "mode": m,
         "is_valid": True,
@@ -601,6 +705,8 @@ async def evaluate_submission(
         "improvements_vi": parsed.get("improvements_vi") or [],
         "examiner_summary_vi": parsed.get("examiner_summary_vi") or "",
     }
+    _ai_cache_set(eval_cache_key, wr_result)
+    return wr_result
 
 
 async def mascot_chat(
@@ -642,6 +748,20 @@ async def mascot_chat(
         )
     usr_p = f"Ngữ cảnh màn hình hiện tại: {ctx_snippet}\nLịch sử gần đây:\n{hist_txt}\nNgười học hỏi: {message}"
 
+    chat_cache_key = _make_cache_key(
+        "mascot_chat",
+        {
+            "message": (message or "").strip(),
+            "view": ctx.get("view"),
+            "title": ctx.get("title") or ctx.get("active_text"),
+            "hist": [(h.get("role"), str(h.get("content", ""))[:160]) for h in (history or [])[-4:]],
+            "exam_locked": is_locked,
+        },
+    )
+    cached_chat = _ai_cache_get(chat_cache_key)
+    if cached_chat is not None:
+        return cached_chat
+
     try:
         raw = await _call_groq_json(sys_p, usr_p, json_mode=True, max_tokens=600)
         parsed = _extract_json_block(raw) or {}
@@ -649,13 +769,15 @@ async def mascot_chat(
         mood = str(parsed.get("mood") or "combo").strip().lower()
         if mood not in ("idle", "thinking", "combo", "gibberish"):
             mood = "combo"
-        return {
+        chat_res = {
             "ok": True,
             "engine": f"Groq ({GROQ_MODEL})",
             "reply_vi": reply,
             "mood": mood,
             "tip_vocab": str(parsed.get("tip_vocab") or "").strip(),
         }
+        _ai_cache_set(chat_cache_key, chat_res)
+        return chat_res
     except Exception as exc:
         return {
             "ok": False,
@@ -774,66 +896,73 @@ async def stream_mascot_voice_chunks(
             ordered_models = list(GROQ_MODEL_CANDIDATES)
         for model_name in ordered_models:
             buf = ""
-            try:
-                async with client.stream(
-                    "POST",
-                    GROQ_URL,
-                    headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
-                    json={
-                        "model": model_name,
-                        "temperature": 0.4,
-                        "max_tokens": 55,
-                        "stream": True,
-                        "messages": messages,
-                    },
-                    timeout=10.0,
-                ) as resp:
-                    if resp.status_code != 200:
-                        if resp.status_code == 404:
-                            _UNAVAILABLE_MODELS.add(model_name)
-                        if resp.status_code in (400, 404):
-                            continue
-                        break
-                    GROQ_MODEL = model_name
-                    first_flush_done = False
-                    async for raw_line in resp.aiter_lines():
-                        if not raw_line or not raw_line.startswith("data:"):
-                            continue
-                        data_str = raw_line[5:].strip()
-                        if data_str == "[DONE]":
+            stream_body: dict[str, Any] = {
+                "model": model_name,
+                "temperature": 0.35,
+                "max_tokens": 70,
+                "stream": True,
+                "messages": messages,
+            }
+            if _supports_reasoning_effort(model_name):
+                stream_body["reasoning_effort"] = "low"
+            for attempt in range(2):
+                buf = ""
+                try:
+                    async with client.stream(
+                        "POST",
+                        GROQ_URL,
+                        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+                        json=stream_body,
+                        timeout=10.0,
+                    ) as resp:
+                        if resp.status_code != 200:
+                            if resp.status_code == 400 and "reasoning_effort" in stream_body and attempt == 0:
+                                stream_body.pop("reasoning_effort", None)
+                                continue
+                            if resp.status_code == 404:
+                                _UNAVAILABLE_MODELS.add(model_name)
                             break
-                        try:
-                            ev = json.loads(data_str)
-                            delta = str(ev["choices"][0]["delta"].get("content") or "")
-                        except Exception:
-                            continue
-                        if not delta:
-                            continue
-                        buf += delta
-                        full_chunks.append(delta)
-                        # Clause-level zero-latency flush: punctuation [,.;?!:\n] OR first 5 words
-                        m_split = re.search(r"^(.{8,}?[,.;!?\n:])(\s+.*)$", buf, flags=re.S)
-                        if m_split:
-                            ready = m_split.group(1).strip()
-                            buf = m_split.group(2)
-                        elif not first_flush_done and len(buf.split()) >= 5 and buf.endswith(" "):
-                            ready = buf.strip()
-                            buf = ""
-                        else:
-                            ready = ""
-                        if ready:
-                            first_flush_done = True
-                            for seg in _split_bilingual_segments(ready):
+                        GROQ_MODEL = model_name
+                        first_flush_done = False
+                        async for raw_line in resp.aiter_lines():
+                            if not raw_line or not raw_line.startswith("data:"):
+                                continue
+                            data_str = raw_line[5:].strip()
+                            if data_str == "[DONE]":
+                                break
+                            try:
+                                ev = json.loads(data_str)
+                                delta = str(ev["choices"][0]["delta"].get("content") or "")
+                            except Exception:
+                                continue
+                            if not delta:
+                                continue
+                            buf += delta
+                            full_chunks.append(delta)
+                            # Clause-level zero-latency flush: punctuation [,.;!?\n:] OR first 4 words
+                            m_split = re.search(r"^(.{6,}?[,.;!?\n:])(\s+.*)$", buf, flags=re.S)
+                            if m_split:
+                                ready = m_split.group(1).strip()
+                                buf = m_split.group(2)
+                            elif not first_flush_done and len(buf.split()) >= 4 and buf.endswith(" "):
+                                ready = buf.strip()
+                                buf = ""
+                            else:
+                                ready = ""
+                            if ready:
+                                first_flush_done = True
+                                for seg in _split_bilingual_segments(ready):
+                                    streamed_any = True
+                                    yield json.dumps({"segment": seg["segment"], "lang": seg["lang"], "done": False}, ensure_ascii=False) + "\n"
+                        if buf.strip():
+                            for seg in _split_bilingual_segments(buf):
                                 streamed_any = True
                                 yield json.dumps({"segment": seg["segment"], "lang": seg["lang"], "done": False}, ensure_ascii=False) + "\n"
-                    if buf.strip():
-                        for seg in _split_bilingual_segments(buf):
-                            streamed_any = True
-                            yield json.dumps({"segment": seg["segment"], "lang": seg["lang"], "done": False}, ensure_ascii=False) + "\n"
-                    if streamed_any:
                         break
-            except Exception:
-                continue
+                except Exception:
+                    break
+            if streamed_any:
+                break
 
     if not streamed_any:
         fallback_vi = "Mình đang lắng nghe bạn đây! Hãy thử nói một câu tiếng Anh để mình sửa ngay nhé."

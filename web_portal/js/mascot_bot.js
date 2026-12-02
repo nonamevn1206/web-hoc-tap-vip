@@ -75,6 +75,11 @@
   let microReactionBuffers = [];
   let prewarmStarted = false;
   let playbackGeneration = 0;
+  let orbPulseUntil = 0;
+
+  function triggerOrbPulse(ms = 460) {
+    orbPulseUntil = performance.now() + ms;
+  }
 
   function ensureAudioGraph() {
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -280,11 +285,11 @@
     if (!silent) showWhisper('Đã tắt Micro Lumix', 1400);
   }
 
-  async function fetchSegmentBuffer(text, lang) {
+  async function fetchSegmentBuffer(text, lang, signal) {
     const accent = lang === 'vi' ? 'VI' : 'US';
     const url = `/api/audio/stream?text=${encodeURIComponent(text)}&accent=${accent}&rate=%2B8%25`;
     try {
-      const resp = await fetch(url);
+      const resp = await fetch(url, signal ? { signal } : undefined);
       if (!resp.ok) return null;
       return await resp.arrayBuffer();
     } catch (_) {
@@ -301,11 +306,13 @@
 
   async function askLumixVoice(transcript) {
     if (!transcript || !voiceActive) return;
+    bargeInStopAudio();
     const gen = playbackGeneration;
     const locked = Boolean(window.isExamLocked);
 
     if (locked && CHEAT_ASK_RE.test(transcript)) {
       mood = 'gibberish';
+      triggerOrbPulse(420);
       showWhisper(PROCTOR_REFUSAL_TEXT, 3200);
       if (proctorDecoded) {
         await playDecodedImmediate(proctorDecoded, gen);
@@ -325,6 +332,7 @@
       const hit = matchLocalVoiceRoute(transcript);
       if (hit) {
         mood = 'speaking';
+        triggerOrbPulse(420);
         showWhisper(hit.reply, 2000);
         window.OmniRouter?.go?.(hit.route);
         const ab = await fetchSegmentBuffer(hit.reply, 'vi');
@@ -337,21 +345,31 @@
       }
     }
 
-    // 0ms instant micro-reaction ack in RAM while Groq streams first tokens
+    // 0ms instant micro-reaction ack + orb pulse while LLM streams first clause
+    triggerOrbPulse(480);
     playInstantMicroAck(gen);
     mood = 'thinking';
-    showWhisper(locked ? 'Giám thị đang phản hồi...' : 'Lumix đang trả lời...', 0);
+    showWhisper(locked ? '⚡ Giám thị đang phản hồi...' : '⚡ Lumix đang trả lời...', 0);
 
-    streamAbortCtrl = new AbortController();
+    const ctrl = new AbortController();
+    streamAbortCtrl = ctrl;
     const audioPromiseQueue = [];
     let streamDone = false;
     let fullReply = '';
+    let queueWake = null;
+    const wakeQueue = () => {
+      if (queueWake) {
+        const fn = queueWake;
+        queueWake = null;
+        fn();
+      }
+    };
 
     const pumpAudio = (async () => {
       const ac = ensureAudioGraph();
       while ((audioPromiseQueue.length > 0 || !streamDone) && gen === playbackGeneration && voiceActive) {
         if (audioPromiseQueue.length === 0) {
-          await new Promise((r) => setTimeout(r, 18));
+          await new Promise((r) => { queueWake = r; });
           continue;
         }
         const entry = audioPromiseQueue.shift();
@@ -378,7 +396,7 @@
           context: getActiveContext(),
           history: history.slice(-6),
         }),
-        signal: streamAbortCtrl.signal,
+        signal: ctrl.signal,
       });
 
       if (resp.ok && resp.body) {
@@ -397,12 +415,13 @@
             try {
               const ev = JSON.parse(trimmed);
               if (ev.segment) {
-                // Parallel prefetch TTS the millisecond clause arrives
+                // Parallel prefetch TTS the millisecond clause arrives & wake pump immediately
                 audioPromiseQueue.push({
                   segment: ev.segment,
                   lang: ev.lang || 'vi',
-                  bufPromise: fetchSegmentBuffer(ev.segment, ev.lang || 'vi'),
+                  bufPromise: fetchSegmentBuffer(ev.segment, ev.lang || 'vi', ctrl.signal),
                 });
+                wakeQueue();
               }
               if (ev.done && ev.full_text) fullReply = ev.full_text;
             } catch (_) {}
@@ -412,7 +431,9 @@
     } catch (_) {
       // Barge-in abort or transient failure
     } finally {
+      if (streamAbortCtrl === ctrl) streamAbortCtrl = null;
       streamDone = true;
+      wakeQueue();
     }
 
     await pumpAudio;
@@ -461,12 +482,15 @@
       submitted = true;
       if (silenceTimer) clearTimeout(silenceTimer);
       try { rec.onend = null; rec.stop(); } catch (_) {}
+      triggerOrbPulse(480);
+      mood = 'thinking';
+      showWhisper(window.isExamLocked ? '⚡ Giám thị đang phản hồi...' : '⚡ Đang xử lý tức thì...', 0);
       askLumixVoice(said);
     };
 
     rec.onresult = (e) => {
-      // Full Barge-in if user starts speaking while audio plays
-      if (currentSource) bargeInStopAudio();
+      // Full Barge-in if user starts speaking while audio plays or stream is in-flight
+      if (currentSource || streamAbortCtrl) bargeInStopAudio();
       let interim = '';
       for (let i = e.resultIndex; i < e.results.length; i += 1) {
         const t = e.results[i][0].transcript;
@@ -577,6 +601,10 @@
       amp = Math.max(amp, 0.2 + 0.14 * Math.sin(now * 0.008));
     } else if (mood === 'thinking') {
       amp = Math.max(amp, 0.3 + 0.12 * Math.cos(now * 0.012));
+    }
+    if (now < orbPulseUntil) {
+      const pulseFrac = Math.max(0, (orbPulseUntil - now) / 480);
+      amp = Math.max(amp, 0.38 + 0.45 * pulseFrac);
     }
 
     const baseR = 25 + amp * 5.5 + (isHesitating ? 2 : 0);

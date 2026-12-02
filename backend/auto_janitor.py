@@ -54,7 +54,7 @@ def _purge_scratch_tmp_files(max_age_sec: int = EPHEMERAL_TTL_SEC) -> int:
             low = entry.name.lower()
             if ".db" in low or ".sqlite" in low or ".wal" in low or ".shm" in low:
                 continue
-            if not (low.endswith(".tmp") or low.startswith("omni_tmp_") or low.startswith("zopalish_tmp_")):
+            if not low.startswith(("omni_tmp_", "zopalish_tmp_")):
                 continue
             try:
                 if now - entry.stat().st_mtime > max_age_sec:

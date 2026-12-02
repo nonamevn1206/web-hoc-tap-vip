@@ -7,8 +7,7 @@
     </base-config>
 
     <domain-config cleartextTrafficPermitted="false">
-        <domain includeSubdomains="true">web-hoc-tap-vip.onrender.com</domain>
-        <domain includeSubdomains="true">onrender.com</domain>
+        <domain includeSubdomains="true">zopalish.id.vn</domain>
         <trust-anchors>
             <certificates src="system" />
         </trust-anchors>

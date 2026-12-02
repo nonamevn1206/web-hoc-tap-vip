@@ -245,8 +245,32 @@ class MainActivity : AppCompatActivity() {
                 view: WebView?,
                 request: WebResourceRequest?
             ): Boolean {
-                // Keep app routes, Google OAuth, and YouTube embeds inside WebView
-                return false
+                val uri = request?.url ?: return false
+                val scheme = uri.scheme?.lowercase(Locale.ROOT) ?: return false
+                // Keep app routes, Google/Facebook OAuth, and YouTube embeds inside WebView
+                if (scheme == "http" || scheme == "https" || scheme == "about" || scheme == "blob" || scheme == "data") {
+                    return false
+                }
+                if (scheme == "intent") {
+                    return try {
+                        val intent = Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME)
+                        val fallbackUrl = intent.getStringExtra("browser_fallback_url")
+                        if (intent.resolveActivity(packageManager) != null) {
+                            startActivity(intent)
+                        } else if (!fallbackUrl.isNullOrBlank()) {
+                            view?.loadUrl(fallbackUrl)
+                        }
+                        true
+                    } catch (_: Exception) {
+                        true
+                    }
+                }
+                return try {
+                    startActivity(Intent(Intent.ACTION_VIEW, uri))
+                    true
+                } catch (_: Exception) {
+                    true
+                }
             }
 
             override fun onPageStarted(
@@ -415,7 +439,9 @@ class MainActivity : AppCompatActivity() {
         val originHost = origin.host?.lowercase(Locale.ROOT) ?: return false
         val originScheme = origin.scheme?.lowercase(Locale.ROOT) ?: return false
 
-        if (originScheme == "https" && originHost == PRODUCTION_HOST) {
+        if (originScheme == "https" &&
+            (originHost == PRODUCTION_HOST || originHost.endsWith(".$PRODUCTION_HOST"))
+        ) {
             return true
         }
 
@@ -428,7 +454,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun launchFileChooserInternal(fileChooserParams: WebChromeClient.FileChooserParams?): Boolean {
-        val acceptTypes = fileChooserParams?.acceptTypes.orEmpty()
+        val acceptTypes: Array<String> =
+            fileChooserParams?.acceptTypes?.filterNotNull()?.toTypedArray() ?: emptyArray()
         val mimeTypes = resolveMimeTypes(acceptTypes)
         val wantsImageOrAny = acceptsImageOrAny(acceptTypes, mimeTypes)
 
@@ -920,7 +947,7 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         const val DEFAULT_SERVER_URL = "https://zopalish.id.vn"
-        private const val PRODUCTION_HOST = "web-hoc-tap-vip.onrender.com"
+        private const val PRODUCTION_HOST = "zopalish.id.vn"
 
         internal const val PREFS_NAME = "omni_english_prefs"
         internal const val KEY_BACKGROUND_AUDIO = "background_audio_enabled"

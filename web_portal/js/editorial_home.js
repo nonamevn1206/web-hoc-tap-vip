@@ -410,6 +410,8 @@
     runUpgradeAnalysis();
   }
 
+  let clinicReqSeq = 0;
+
   async function runUpgradeAnalysis() {
     const inp = document.getElementById('upgrade-input');
     const out = document.getElementById('upgrade-output');
@@ -418,7 +420,22 @@
     const raw = (inp?.value || '').trim();
     if (!raw || !out) return;
 
-    if (btn) { btn.disabled = true; btn.textContent = 'Đang chấm Groq...'; }
+    const mySeq = ++clinicReqSeq;
+    if (btn) { btn.disabled = true; btn.textContent = 'Đang chấm nhanh...'; }
+    if (badge) {
+      badge.className = 'font-mono text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-600 animate-pulse';
+      badge.textContent = 'Đang chấm...';
+    }
+    out.innerHTML = `
+      <div class="p-4 rounded-2xl bg-[var(--bg-subtle)] hairline-border space-y-2.5 animate-pulse">
+        <div class="flex items-center gap-2 text-xs font-semibold text-indigo-600">
+          <span class="w-2 h-2 rounded-full bg-indigo-500 animate-ping"></span>
+          <span>⚡ Groq AI đang soi lỗi ngữ pháp &amp; nâng cấp từ vựng tức thì...</span>
+        </div>
+        <div class="h-3.5 w-3/4 rounded-full bg-black/10"></div>
+        <div class="h-3.5 w-1/2 rounded-full bg-black/10"></div>
+      </div>
+    `;
     window.OmniMascot?.setMood?.('thinking', '', 0);
 
     try {
@@ -427,6 +444,7 @@
         target_style: currentUpgradeStyle,
         prompt: 'General English & IELTS Error Clinic',
       });
+      if (mySeq !== clinicReqSeq) return;
 
       if (res.is_valid === false) {
         if (badge) {
@@ -497,10 +515,11 @@
         window.OmniTTS?.playNeuralTts?.(upgraded, 'US', 0.96);
       });
     } catch (err) {
+      if (mySeq !== clinicReqSeq) return;
       out.innerHTML = `<div class="text-xs text-rose-500">Lỗi phân tích Groq: ${escapeHtml(err.message)}</div>`;
       window.OmniMascot?.setMood?.('idle', '', 0);
     } finally {
-      if (btn) { btn.disabled = false; btn.textContent = 'Chấm lỗi & Nâng cấp'; }
+      if (mySeq === clinicReqSeq && btn) { btn.disabled = false; btn.textContent = 'Chấm lỗi & Nâng cấp'; }
     }
   }
 
@@ -654,20 +673,28 @@
 
   /* ---------------- 7. Overview Hydration, Cert & QR ---------------- */
   const DAILY_GOALS = [
-    { id: 0, text: 'Ôn 15 thẻ từ vựng học thuật C1', done: true },
+    { id: 0, text: 'Ôn 15 thẻ từ vựng học thuật C1', done: false },
     { id: 1, text: 'Luyện 5 cặp âm IPA + Video khẩu hình', done: false },
     { id: 2, text: 'Kiểm tra lỗi với Groq Red-Pen Clinic', done: false },
     { id: 3, text: 'Hoàn thành 1 bài thi IELTS / TOEIC 3 Cấp', done: false },
   ];
 
+  function getChecklistStorageKey() {
+    return window.OmniVault?.scopedKey?.('omni_daily_goals_done') || 'omni_daily_goals_done';
+  }
+
   function loadSavedChecklist() {
     try {
-      const saved = JSON.parse(localStorage.getItem('omni_daily_goals_done') || '[]');
-      if (Array.isArray(saved) && saved.length) DAILY_GOALS.forEach((g) => { g.done = saved.includes(g.id); });
-    } catch (_) {}
+      const saved = JSON.parse(localStorage.getItem(getChecklistStorageKey()) || '[]');
+      const arr = Array.isArray(saved) ? saved : [];
+      DAILY_GOALS.forEach((g) => { g.done = arr.includes(g.id); });
+    } catch (_) {
+      DAILY_GOALS.forEach((g) => { g.done = false; });
+    }
   }
 
   function renderChecklist() {
+    loadSavedChecklist();
     const box = document.getElementById('daily-checklist');
     if (!box) return;
     const doneCount = DAILY_GOALS.filter((x) => x.done).length;
@@ -688,7 +715,7 @@
         const item = DAILY_GOALS.find((x) => x.id === Number(btn.dataset.goalId));
         if (!item) return;
         item.done = !item.done;
-        localStorage.setItem('omni_daily_goals_done', JSON.stringify(DAILY_GOALS.filter((x) => x.done).map((x) => x.id)));
+        localStorage.setItem(getChecklistStorageKey(), JSON.stringify(DAILY_GOALS.filter((x) => x.done).map((x) => x.id)));
         window.OmniSFX?.play(item.done ? 'success' : 'click');
         renderChecklist();
         if (item.done) window.OmniAPI.post('/api/study/log', { skill: 'daily_goal', minutes_spent: 5, xp_earned: 15 }).catch(() => {});
@@ -716,6 +743,8 @@
   }
 
   async function hydrateHubDashboard() {
+    renderChecklist();
+    renderCefrRoadmapHub();
     try {
       const dash = await window.OmniAPI.get('/api/analytics/dashboard');
       window.OmniState.dashboardData = dash;
@@ -792,7 +821,7 @@
     const modal = document.getElementById('qr-modal');
     const box = document.getElementById('qr-modal-box');
     if (!modal || !box) return;
-    const shareUrl = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1' ? window.location.origin : 'https://zopalish.id.vn';
+    const shareUrl = 'https://zopalish.id.vn';
     const qrImg = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(shareUrl)}`;
     box.innerHTML = `
       <div class="space-y-4 text-center">
@@ -934,6 +963,7 @@
     const d = CEFR_ROADMAP_DATA[roadmapSelectedLevel];
     const activeGlobal = window.OmniState?.globalCefr || '';
     const isGlobalApplied = activeGlobal === roadmapSelectedLevel;
+    const existingPills = hub.querySelector('#cefr-roadmap-pills');
 
     hub.innerHTML = `
       <section class="rounded-[26px] p-5 sm:p-7 backdrop-blur-2xl bg-[var(--bg-elevated-solid)]/80 hairline-border apple-shadow space-y-5">
@@ -947,7 +977,7 @@
             <h2 class="text-xl sm:text-2xl font-bold tracking-tight text-theme-primary">Chọn Trình Độ Để Xem Lộ Trình &amp; Đồng Bộ Toàn Hệ Thống</h2>
           </div>
 
-          <div class="liquid-pill-group flex-wrap gap-1 max-w-full" id="cefr-roadmap-pills">
+          <div class="liquid-pill-group cefr-pill-row gap-1" id="cefr-roadmap-pills">
             ${levels.map((lvl) => {
               const item = CEFR_ROADMAP_DATA[lvl];
               const act = roadmapSelectedLevel === lvl;
@@ -1033,15 +1063,24 @@
       </section>
     `;
 
+    if (existingPills) {
+      const scrollLeft = existingPills.scrollLeft;
+      hub.querySelector('#cefr-roadmap-pills').replaceWith(existingPills);
+      existingPills.scrollLeft = scrollLeft;
+    }
     window.OmniUI.mountLiquidPills?.(hub);
     setTimeout(() => window.OmniUI.mountLiquidPills?.(hub), 70);
 
     hub.querySelectorAll('.roadmap-pill-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      const selected = btn.dataset.roadmapLvl === roadmapSelectedLevel;
+      btn.classList.toggle('is-active', selected);
+      btn.classList.toggle('text-theme-muted', !selected);
+      btn.setAttribute('aria-pressed', String(selected));
+      btn.onclick = () => {
         window.OmniSFX?.play?.('click');
         roadmapSelectedLevel = btn.dataset.roadmapLvl || 'B1';
         renderCefrRoadmapHub();
-      });
+      };
     });
 
     document.getElementById('roadmap-apply-cefr-btn')?.addEventListener('click', () => {
@@ -1076,9 +1115,7 @@
 
   window.addEventListener('zopalish:cefr-change', (e) => {
     const next = e?.detail?.cefr || '';
-    if (next && CEFR_ROADMAP_DATA[next]) {
-      roadmapSelectedLevel = next;
-    }
+    roadmapSelectedLevel = (next && CEFR_ROADMAP_DATA[next]) ? next : 'B1';
     renderCefrRoadmapHub();
   });
 
@@ -1100,6 +1137,8 @@
   window.OmniEditorial = {
     initEditorialHome,
     hydrateHubDashboard,
+    loadSavedChecklist,
+    renderChecklist,
     renderCefrRoadmapHub,
     setCinemaAccent,
     toggleCinemaSpeech,

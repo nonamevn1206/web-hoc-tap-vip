@@ -93,11 +93,13 @@
   let prevSkinBeforeCbt = null;
   let lastAiEval = null;
 
-  const EXAM_SESSION_KEY = 'zopalish_active_exam_session_v1';
+  function getExamSessionKey() {
+    return window.OmniVault?.scopedKey?.('zopalish_exam_sess_v1') || 'zopalish_active_exam_session_v1';
+  }
 
   function loadExamSession() {
     try {
-      const raw = localStorage.getItem(EXAM_SESSION_KEY);
+      const raw = localStorage.getItem(getExamSessionKey());
       if (!raw) return null;
       const obj = JSON.parse(raw);
       if (!obj || typeof obj !== 'object' || !obj.exam || !Number.isFinite(Number(obj.endTimestampMs))) return null;
@@ -111,7 +113,7 @@
     try {
       const cur = loadExamSession() || {};
       const next = { ...cur, ...patch, updatedAtMs: Date.now() };
-      localStorage.setItem(EXAM_SESSION_KEY, JSON.stringify(next));
+      localStorage.setItem(getExamSessionKey(), JSON.stringify(next));
       return next;
     } catch (_) {
       return null;
@@ -119,7 +121,7 @@
   }
 
   function clearExamSession() {
-    try { localStorage.removeItem(EXAM_SESSION_KEY); } catch (_) {}
+    try { localStorage.removeItem(getExamSessionKey()); } catch (_) {}
     activeEndTimestampMs = 0;
     activeStartedAtMs = 0;
     autoSubmitting = false;
@@ -187,6 +189,7 @@
       const SYSTEMS = [
         {
           id: 'IELTS',
+          officialSample: 'https://ielts.org/take-a-test/preparation-resources/sample-test-questions',
           title: 'Cambridge IELTS',
           badge: 'Band 5.0–9.0',
           desc: 'Listening Sec 1–4 • Academic Reading Passage 1–3 • Writing Task 1–2 • Speaking',
@@ -195,6 +198,7 @@
         },
         {
           id: 'TOEIC',
+          officialSample: 'https://www.ets.org/toeic/test-takers/prepare.html',
           title: 'ETS TOEIC L&R',
           badge: 'Parts 1–7',
           desc: 'Photos, Q-Response, Conversations, Talks, Incomplete Sentences, Text Completion & Reading',
@@ -203,6 +207,7 @@
         },
         {
           id: 'APTIS',
+          officialSample: 'https://www.britishcouncil.org/exam/english/aptis/prepare-general',
           title: 'Aptis ESOL',
           badge: 'A1–C2 CEFR',
           desc: 'British Council Core Grammar & Vocab • Reading • Listening • Writing • Speaking',
@@ -254,7 +259,7 @@
 
             <div class="pt-3 border-t border-[var(--border-glass)] flex items-center justify-between gap-2">
               <div class="text-[11px] font-mono text-theme-muted truncate max-w-[155px]" title="${escapeHtml(ex.source_provenance || '')}">
-                ${ex.best_score != null ? `Kỷ lục: <strong class="text-emerald-600">${ex.best_score}</strong>` : escapeHtml(ex.source_provenance || 'Official Format')}
+                ${ex.best_score != null ? `Kỷ lục: <strong class="text-emerald-600">${ex.best_score}</strong>` : escapeHtml(ex.source_provenance || 'Đề luyện tập')}
               </div>
               <button class="ex-start-btn btn-primary-gradient px-4 py-2 text-xs whitespace-nowrap" data-id="${ex.id}">
                 ${currentExamType ? 'Làm lẻ Part →' : 'Vào thi →'}
@@ -385,6 +390,7 @@
           <div>
             <div class="font-mono text-[11px] uppercase tracking-wider text-theme-muted">Cấp 2 / Chọn Bộ đề (Volume) &amp; Phần thi (Skill / Part)</div>
             <h2 class="text-xl font-bold text-theme-primary mt-0.5">${escapeHtml(sysMeta.title)} (${filtered.length} đề phù hợp)</h2>
+            ${sysMeta.officialSample ? `<a href="${sysMeta.officialSample}" target="_blank" rel="noopener" class="text-sm text-indigo-600 underline">Đề mẫu chính thức ↗</a>` : ''}
           </div>
 
           <!-- Volume Filter Row -->

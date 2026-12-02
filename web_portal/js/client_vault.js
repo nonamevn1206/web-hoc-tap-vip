@@ -10,6 +10,7 @@
   const GUEST_KEY = 'omni_guest_id';
   const TOKEN_KEY = 'omni_jwt_token';
   const USER_KEY = 'omni_auth_user';
+  const VAULT_OWNER_KEY = 'zopalish_vault_owner_uid';
 
   let dbPromise = null;
   let cloudStatusTimer = null;
@@ -42,6 +43,10 @@
     const u = getAuthUser();
     if (u && u.id) return String(u.id);
     return getOrCreateGuestId();
+  }
+
+  function scopedKey(base) {
+    return `${base}:${getActiveUserId()}`;
   }
 
   function getAuthHeaders() {
@@ -121,6 +126,34 @@
         resolve(false);
       }
     });
+  }
+
+  async function idbClear(storeName) {
+    const db = await openVaultDb();
+    if (!db) return false;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(storeName, 'readwrite');
+        tx.objectStore(storeName).clear();
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+      } catch (_) {
+        resolve(false);
+      }
+    });
+  }
+
+  async function clearLocalUserVault() {
+    await Promise.all([
+      idbClear('profile'),
+      idbClear('srs_cards'),
+      idbClear('progress'),
+      idbClear('notes'),
+      idbClear('pending_sync_queue'),
+    ]);
+    if (window.OmniState) {
+      window.OmniState.profile = null;
+    }
   }
 
   async function saveProfileSnapshot(profile) {
@@ -239,7 +272,107 @@
     }
   }
 
+  async function applyCloudSnapshotToLocal(data, uid) {
+    if (!data || typeof data !== 'object') return;
+    if (data.user) {
+      try { localStorage.setItem(USER_KEY, JSON.stringify(data.user)); } catch (_) {}
+      updateUserBadge();
+      window.OmniRouter?.syncAdminNavVisibility?.();
+    }
+    const profileObj = data.profile || (data.user ? {
+      xp: data.user.xp ?? 0,
+      level: data.user.level ?? 1,
+      streak_days: data.user.streak_days ?? 1,
+      total_minutes: data.user.total_minutes ?? 0,
+      display_name: data.user.display_name || data.user.username || '',
+    } : null);
+    if (profileObj) {
+      await saveProfileSnapshot(profileObj);
+      if (window.OmniState) window.OmniState.profile = { ...profileObj };
+      window.OmniUI?.updateTopbarProfile?.(profileObj);
+    }
+    if (Array.isArray(data.srs_cards)) {
+      await saveSrsSnapshot(data.srs_cards);
+    }
+    if (Array.isArray(data.user_progress)) {
+      for (const p of data.user_progress) {
+        if (!p) continue;
+        let meta = {};
+        try { meta = p.meta_json ? (typeof p.meta_json === 'string' ? JSON.parse(p.meta_json) : p.meta_json) : {}; } catch (_) {}
+        await saveProgressLocal(p.kind || 'general', p.item_key || p.key || '', p.completed ?? 1, p.best_score ?? 0, meta);
+      }
+    }
+    if (Array.isArray(data.notes)) {
+      for (const n of data.notes) {
+        if (n) await saveNoteLocal(n);
+      }
+    }
+    if (uid) {
+      try { localStorage.setItem(VAULT_OWNER_KEY, uid); } catch (_) {}
+    }
+    await idbPut('meta', { key: 'last_sync', at: new Date().toISOString() });
+  }
+
+  function refreshActiveUserUi(reRenderView = false) {
+    try {
+      const scopedCefr = localStorage.getItem(scopedKey('zopalish_cefr')) || '';
+      if (window.OmniState) {
+        window.OmniState.globalCefr = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'].includes(scopedCefr.toUpperCase())
+          ? scopedCefr.toUpperCase()
+          : '';
+      }
+      window.dispatchEvent(new CustomEvent('zopalish:cefr-change', { detail: { cefr: window.OmniState?.globalCefr || '' } }));
+    } catch (_) {}
+    window.OmniEditorial?.loadSavedChecklist?.();
+    window.OmniEditorial?.renderChecklist?.();
+    window.OmniEditorial?.renderCefrRoadmapHub?.();
+    window.OmniEditorial?.hydrateHubDashboard?.();
+    window.OmniDashboard?.loadDashboard?.();
+    if (reRenderView) {
+      const curView = window.OmniState?.activeView || 'dashboard';
+      window.OmniRouter?.go?.(curView);
+    }
+  }
+
+  async function pullFromCloudOnly() {
+    const activeUid = getActiveUserId();
+    try {
+      const res = await fetch('/api/auth/cloud-sync', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeaders(),
+        },
+        body: JSON.stringify({
+          user_id: activeUid,
+          source_user_id: activeUid,
+          pull_only: true,
+        }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      await applyCloudSnapshotToLocal(data, activeUid);
+      const pending = await idbGetAll('pending_sync_queue');
+      for (const p of pending) await idbDelete('pending_sync_queue', p.key);
+      refreshActiveUserUi(false);
+      return data;
+    } catch (_) {
+      return null;
+    }
+  }
+
   async function syncWithCloud(silent = true) {
+    const activeUid = getActiveUserId();
+    const owner = localStorage.getItem(VAULT_OWNER_KEY) || '';
+    if (owner && owner !== activeUid) {
+      await clearLocalUserVault();
+      const pulled = await pullFromCloudOnly();
+      if (!silent && pulled) {
+        window.OmniUI?.toast?.('Đã tải dữ liệu tài khoản từ Cloud!', 'success');
+      }
+      return pulled;
+    }
+
     try {
       const [profiles, srsCards, progressList, notesList] = await Promise.all([
         idbGetAll('profile'),
@@ -249,7 +382,8 @@
       ]);
       const localProfile = profiles.find((p) => p.key === 'active_profile') || window.OmniState?.profile || {};
       const payload = {
-        user_id: getActiveUserId(),
+        user_id: activeUid,
+        source_user_id: owner || activeUid,
         profile: localProfile,
         srs_cards: srsCards,
         user_progress: progressList,
@@ -265,14 +399,7 @@
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
-      if (data.profile) {
-        await saveProfileSnapshot(data.profile);
-        window.OmniUI?.updateTopbarProfile?.(data.profile);
-      }
-      if (Array.isArray(data.srs_cards)) {
-        await saveSrsSnapshot(data.srs_cards);
-      }
-      await idbPut('meta', { key: 'last_sync', at: new Date().toISOString() });
+      await applyCloudSnapshotToLocal(data, activeUid);
       const pending = await idbGetAll('pending_sync_queue');
       for (const p of pending) await idbDelete('pending_sync_queue', p.key);
       if (!silent) {
@@ -458,11 +585,14 @@
       if (msg) window.OmniUI?.toast?.(msg, 'error');
     };
     const finishLoginSuccess = async (data, msg) => {
+      await clearLocalUserVault();
       if (data.token) localStorage.setItem(TOKEN_KEY, data.token);
       if (data.user) localStorage.setItem(USER_KEY, JSON.stringify(data.user));
+      localStorage.setItem(VAULT_OWNER_KEY, String(data.user?.id || getActiveUserId()));
       updateUserBadge();
       window.OmniRouter?.syncAdminNavVisibility?.();
-      await syncWithCloud(true);
+      await pullFromCloudOnly();
+      refreshActiveUserUi(true);
       window.OmniSFX?.play('success');
       window.OmniUI?.toast?.(msg, 'success');
       close();
@@ -517,7 +647,7 @@
       if (hint) {
         hint.innerHTML = `
           <div class="font-bold text-amber-800">Google OAuth chưa gắn Client ID/Secret trên server</div>
-          <div>Admin đăng nhập (<strong>dot12062007@gmail.com</strong>) → <strong>Quản trị</strong> → dán Google Client ID &amp; Secret, hoặc đặt biến môi trường Render với Redirect URI:</div>
+          <div>Quản trị viên đăng nhập → <strong>Quản trị</strong> → dán Google Client ID &amp; Secret, hoặc đặt biến môi trường Render với Redirect URI:</div>
           <code class="block px-2 py-1 rounded bg-white/80 font-mono text-[10px] break-all">${esc(commercialCfg.google_callback_url)}</code>
         `;
         hint.classList.remove('hidden');
@@ -611,11 +741,21 @@
       }
     });
 
-    document.getElementById('auth-logout-btn')?.addEventListener('click', () => {
+    document.getElementById('auth-logout-btn')?.addEventListener('click', async () => {
+      await clearLocalUserVault();
       localStorage.removeItem(TOKEN_KEY);
       localStorage.removeItem(USER_KEY);
+      localStorage.removeItem(VAULT_OWNER_KEY);
+      localStorage.removeItem(GUEST_KEY);
+      getOrCreateGuestId();
+      if (window.OmniState) {
+        window.OmniState.globalCefr = '';
+      }
       updateUserBadge();
       window.OmniRouter?.syncAdminNavVisibility?.();
+      window.OmniUI?.updateTopbarProfile?.({ streak_days: 1, xp: 0, level: 1, total_minutes: 0 });
+      refreshActiveUserUi(false);
+      await window.OmniRouter?.go?.('dashboard');
       window.OmniUI?.toast?.('Đã đăng xuất tài khoản.', 'info');
       close();
     });
@@ -630,16 +770,21 @@
       const prov = sp.get('oauth_provider') || 'OAuth';
       const errCode = sp.get('oauth_error');
       if (tok) {
+        await clearLocalUserVault();
         localStorage.setItem(TOKEN_KEY, tok);
         window.history.replaceState({}, '', window.location.pathname + window.location.hash);
         const meRes = await fetch('/api/auth/me', { headers: { Authorization: `Bearer ${tok}` } });
         if (meRes.ok) {
           const meJson = await meRes.json();
-          if (meJson.user) localStorage.setItem(USER_KEY, JSON.stringify(meJson.user));
+          if (meJson.user) {
+            localStorage.setItem(USER_KEY, JSON.stringify(meJson.user));
+            localStorage.setItem(VAULT_OWNER_KEY, String(meJson.user.id || getActiveUserId()));
+          }
         }
         updateUserBadge();
         window.OmniRouter?.syncAdminNavVisibility?.();
-        await syncWithCloud(true);
+        await pullFromCloudOnly();
+        refreshActiveUserUi(true);
         const label = prov === 'google' ? 'Google' : prov === 'facebook' ? 'Facebook' : prov;
         setTimeout(() => window.OmniUI?.toast?.(`Đăng nhập bằng ${label} thành công!`, 'success'), 350);
       } else if (errCode) {
@@ -659,6 +804,11 @@
   function initVault() {
     getOrCreateGuestId();
     openVaultDb();
+    const activeUid = getActiveUserId();
+    const owner = localStorage.getItem(VAULT_OWNER_KEY) || '';
+    if (owner && owner !== activeUid) {
+      clearLocalUserVault().then(() => pullFromCloudOnly());
+    }
     updateUserBadge();
     handleOAuthReturn();
     pollCloudStatus();
@@ -675,7 +825,10 @@
     initVault,
     getAuthHeaders,
     getActiveUserId,
+    scopedKey,
     getAuthUser,
+    clearLocalUserVault,
+    pullFromCloudOnly,
     pollCloudStatus,
     syncWithCloud,
     openAuthModal,

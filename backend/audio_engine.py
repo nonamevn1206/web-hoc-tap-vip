@@ -32,7 +32,7 @@ VOICE_MAP: dict[str, str] = {
     "US": "en-US-AvaMultilingualNeural",
     "US_FEMALE": "en-US-AriaNeural",
     "US_MALE": "en-US-GuyNeural",
-    "UK": "en-GB-SoniaNeural",
+    "UK": "en-GB-AdaMultilingualNeural",
     "UK_MALE": "en-GB-RyanNeural",
     "AU": "en-AU-NatashaNeural",
     "AU_MALE": "en-AU-WilliamNeural",
@@ -41,6 +41,7 @@ VOICE_MAP: dict[str, str] = {
 }
 
 ALLOWED_VOICES: set[str] = {
+    "en-GB-AdaMultilingualNeural",
     "en-US-AvaMultilingualNeural",
     "en-US-AndrewNeural",
     "en-US-AriaNeural",

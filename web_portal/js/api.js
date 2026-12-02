@@ -11,13 +11,16 @@
     const v = String(lvl || '').trim().toUpperCase();
     return VALID_CEFR.includes(v) ? v : '';
   }
+  function getScopedCefrKey() {
+    return window.OmniVault?.scopedKey?.('zopalish_cefr') || 'zopalish_cefr';
+  }
 
   const OmniState = {
     skin: localStorage.getItem('omni_skin') || 'editorial-light',
     theme: localStorage.getItem('omni_theme') || 'daylight',
     sfxMuted: localStorage.getItem('omni_sfx_muted') === '1',
     activeView: localStorage.getItem('omni_active_view') || 'dashboard',
-    globalCefr: normalizeCefr(localStorage.getItem('zopalish_cefr') || ''),
+    globalCefr: normalizeCefr(localStorage.getItem(getScopedCefrKey()) || ''),
     profile: { streak_days: 1, xp: 0, level: 1, total_minutes: 0 },
     decks: [],
     dashboardData: null,
@@ -375,12 +378,11 @@
           ind.style.width = '0px';
           return;
         }
-        const gr = grp.getBoundingClientRect();
         const br = activeBtn.getBoundingClientRect();
         if (br.width > 0) {
           ind.style.width = `${br.width}px`;
           ind.style.height = `${br.height}px`;
-          ind.style.transform = `translate3d(${br.left - gr.left}px, ${br.top - gr.top}px, 0)`;
+          ind.style.transform = `translate3d(${activeBtn.offsetLeft}px, ${activeBtn.offsetTop}px, 0)`;
         }
         btns.forEach((b) => {
           b.style.color = b === activeBtn ? '#FFFFFF' : '';
@@ -394,7 +396,7 @@
     const cefr = normalizeCefr(lvl);
     OmniState.globalCefr = cefr;
     try {
-      localStorage.setItem('zopalish_cefr', cefr);
+      localStorage.setItem(getScopedCefrKey(), cefr);
     } catch (_) {}
     window.dispatchEvent(new CustomEvent('zopalish:cefr-change', { detail: { cefr } }));
     toast(
@@ -421,7 +423,7 @@
     return `
       <div id="${escapeHtml(id)}" data-glass-cefr-bar="1" class="sticky top-2 z-20 rounded-2xl px-3.5 py-2.5 sm:px-4 sm:py-3 backdrop-blur-2xl bg-[var(--bg-elevated-solid)]/85 border border-[var(--border-glass)] shadow-[0_12px_36px_-14px_rgba(15,17,21,0.16)] flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
         <div class="flex flex-wrap items-center gap-2 min-w-0">
-          <div class="liquid-pill-group flex-wrap gap-0.5 max-w-full">
+          <div class="liquid-pill-group cefr-pill-row gap-0.5">
             ${levels.map((lvl) => {
               const isAct = norm === lvl;
               return `<button type="button" class="liquid-pill-btn glass-cefr-pill px-2.5 sm:px-3 py-1 rounded-full text-xs font-semibold ${isAct ? 'is-active' : 'text-theme-muted hover:text-theme-primary'}" data-cefr="${lvl}">${lvl || 'Tất cả'}</button>`;

@@ -32,6 +32,8 @@
   let totalPages = 1;
 
   let currentLesson = null;
+  let studioRevision = 0;
+  let gridRevision = 0;
   let currentMode = null; // 'dictation' | 'fill' | 'shadowing' | 'transcript'
   let currentSentenceIdx = 0;
   let sentenceScores = {};
@@ -58,6 +60,7 @@
   async function loadYouTubeGrid() {
     const gridStage = document.getElementById('yt-grid-stage');
     if (!gridStage) return;
+    const revision = ++gridRevision;
     gridStage.innerHTML = `<div class="glass-card p-6 text-sm text-theme-muted">Đang lọc video theo trình độ ${escapeHtml(activeCefr || 'Tất cả')}...</div>`;
 
     try {
@@ -69,12 +72,8 @@
         page: String(currentPage),
         limit: '24',
       });
-      let res;
-      try {
-        res = await window.OmniAPI.get(`/api/youtube/videos?${params.toString()}`);
-      } catch (_) {
-        res = await window.OmniAPI.get('/api/youtube/lessons');
-      }
+      const res = await window.OmniAPI.get(`/api/youtube/videos?${params.toString()}`);
+      if (revision !== gridRevision || !gridStage.isConnected) return;
 
       const lessons = Array.isArray(res) ? res : (res.items || res.videos || res.lessons || []);
       totalVideos = Number(res.total || lessons.length || 0);
@@ -146,11 +145,13 @@
       });
       renderLucide();
     } catch (err) {
+      if (revision !== gridRevision || !gridStage.isConnected) return;
       gridStage.innerHTML = `<div class="glass-card p-6 text-rose-400 text-sm">Lỗi tải danh sách YouTube: ${escapeHtml(err.message)}</div>`;
     }
   }
 
   async function renderYouTubeStudio() {
+    leaveStudio();
     const container = document.getElementById('view-youtube');
     if (!container) return;
     if (!cefrOverridden) {
@@ -281,14 +282,8 @@
     const container = document.getElementById('view-youtube');
     if (!container) return;
 
-    // Ensure floating modal stays closed; always render dedicated full-page Studio
-    const modal = document.getElementById('yt-modal');
-    if (modal) {
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-    }
-
-    cleanupPlayer();
+    leaveStudio();
+    const revision = studioRevision;
     lastShadowSpoken = '';
     container.innerHTML = `<div class="glass-card p-8 text-center text-sm text-theme-muted">Đang mở Không Gian Luyện Video Toàn Màn Hình...</div>`;
     container.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -300,6 +295,7 @@
       } catch (_) {
         res = await window.OmniAPI.get(`/api/youtube/lessons/${encodeURIComponent(videoOrLessonId)}`);
       }
+      if (revision !== studioRevision) return;
       const data = res.lesson || res.video || res;
       const rawSegs = res.segments || data.segments || data.sentences || data.sentences_json || [];
       const sentences = typeof rawSegs === 'string' ? JSON.parse(rawSegs || '[]') : rawSegs;
@@ -312,6 +308,7 @@
       // Launch directly into dedicated full-page 2-column Studio (Dictation / Shadowing tabs right at top)
       launchPlayerMode(currentMode || 'dictation');
     } catch (err) {
+      if (revision !== studioRevision) return;
       container.innerHTML = `
         <div class="glass-card p-6 space-y-3">
           <button onclick="window.OmniYouTube.closeModal()" class="px-3.5 py-1.5 rounded-full surface-subtle text-xs font-bold text-theme-primary">← Quay lại danh sách video</button>
@@ -329,25 +326,29 @@
 
     const sentences = currentLesson.sentences || [];
     const vid = currentLesson.video_id || currentLesson.id;
-    if (!sentences.length && !currentLesson._autoSubTried) {
-currentLesson._autoSubTried = true;
-container.innerHTML = `
-
-
-⚡ AI đang tự động nghe & tạo phụ đề bài tập cho video này...
-Đang trích xuất âm thanh bằng Groq Whisper & đồng bộ từng câu Karaoke / Dictation / Shadowing (khoảng 3–5 giây).
-; window.OmniAPI.post(/api/youtube/auto-sub/${encodeURIComponent(vid)}`, {}).then((autoRes) => {
-const gen = autoRes?.sentences || autoRes?.segments || [];
-if (gen.length) {
-currentLesson.sentences = gen;
-currentLesson.segments = gen;
-currentSentenceIdx = 0;
-}
-launchPlayerMode(currentMode);
-}).catch(() => launchPlayerMode(currentMode));
-return;
-}
-if (!sentences.length) {
+    if (!sentences.length && !currentLesson._autoSubTried && vid) {
+      currentLesson._autoSubTried = true;
+      const revision = studioRevision;
+      container.innerHTML = `
+        <div class="glass-card p-6 sm:p-8 text-center space-y-2">
+          <div class="text-sm font-bold text-theme-primary">⚡ AI đang tự động nghe &amp; tạo phụ đề bài tập cho video này...</div>
+          <div class="text-xs text-theme-muted">Đang trích xuất phụ đề &amp; đồng bộ từng câu Karaoke / Dictation / Shadowing (khoảng 3–5 giây).</div>
+        </div>`;
+      window.OmniAPI.post(`/api/youtube/auto-sub/${encodeURIComponent(vid)}`, {}).then((autoRes) => {
+        if (revision !== studioRevision || !currentLesson) return;
+        const gen = autoRes?.sentences || autoRes?.segments || [];
+        if (gen.length) {
+          currentLesson.sentences = gen;
+          currentLesson.segments = gen;
+          currentSentenceIdx = 0;
+        }
+        launchPlayerMode(currentMode);
+      }).catch(() => {
+        if (revision === studioRevision && currentLesson) launchPlayerMode(currentMode);
+      });
+      return;
+    }
+    if (!sentences.length) {
       container.innerHTML = `
         <div class="glass-card p-5 sm:p-7 space-y-4">
           <div class="flex items-center justify-between gap-3">
@@ -687,7 +688,7 @@ if (!sentences.length) {
         if (fill) fill.style.width = `${pct.toFixed(1)}%`;
         if (timeEl) timeEl.textContent = `${formatDuration(rel)} / ${formatDuration(dur)}`;
 
-        const kEls = document.querySelectorAll('#yt-karaoke-box .yt-karaoke-word');
+        const kEls = document.querySelectorAll('#view-youtube .yt-karaoke-word');
         if (kEls.length && wordTimingSlots.length === kEls.length) {
           let activeIdx = -1;
           if (playing || (now >= rawStart - 0.1 && now <= rawStart + dur + 0.25)) {
@@ -742,21 +743,35 @@ if (!sentences.length) {
     else if (currentMode === 'fill') renderFillBlankPane(pane, s);
     else if (currentMode === 'transcript') renderTranscriptPane(pane);
     else renderShadowingPane(pane, s);
+    if (currentMode !== 'shadowing') hydrateWordIpa(pane);
+  }
+
+  async function hydrateWordIpa(root) {
+    const words = Array.from(root.querySelectorAll('.yt-karaoke-word[data-word]'));
+    const pronunciations = await fetchBatchIpa(words.map((el) => el.dataset.word));
+    for (const el of words) {
+      const ipa = pronunciations[el.dataset.word];
+      if (ipa) el.querySelector('.yt-karaoke-ipa').textContent = formatIpa(ipa);
+    }
+  }
+
+  function formatIpa(ipa) {
+    return ipa ? '/' + ipa.replace(/^[/\[]+|[/\]]+$/g, '') + '/' : '';
   }
 
   function renderFillBlankPane(pane, s) {
-    const words = String(s.text || '').trim().split(/\s+/).filter(Boolean);
+    const words = wordTimingSlots.map((slot) => slot.raw);
     const blanksIdx = new Set();
     words.forEach((w, i) => {
       if (w.replace(/[^A-Za-z]/g, '').length >= 4 && i % 3 === 1) blanksIdx.add(i);
     });
-    if (!blanksIdx.size && words.length > 1) blanksIdx.add(words.length - 1);
+    if (!blanksIdx.size && words.length) blanksIdx.add(words.length - 1);
 
     const htmlLine = words.map((w, i) => {
-      if (!blanksIdx.has(i)) return `<span class="mx-0.5">${wrapClickableWords(w)}</span>`;
+      if (!blanksIdx.has(i)) return buildKaraokeTokensHtml([wordTimingSlots[i]]);
       const clean = w.replace(/[^A-Za-z0-9'-]/g, '');
       const trail = w.slice(clean.length);
-      return `<input type="text" data-answer="${escapeHtml(clean)}" class="yt-fill-inp cloze-blank-input mx-1" placeholder="..." />${escapeHtml(trail)}`;
+      return `<span class="yt-karaoke-word"><span><input type="text" data-answer="${escapeHtml(clean)}" class="yt-fill-inp cloze-blank-input mx-1" placeholder="..." />${escapeHtml(trail)}</span><span class="yt-karaoke-ipa"></span></span>`;
     }).join(' ');
 
     pane.innerHTML = `
@@ -782,8 +797,12 @@ if (!sentences.length) {
         const good = exp === got;
         inp.classList.toggle('correct', good);
         inp.classList.toggle('wrong', !good);
-        if (good) ok++;
+        if (good) {
+          ok++;
+          inp.closest('.yt-karaoke-word').dataset.word = inp.dataset.answer.toLowerCase();
+        }
       });
+      hydrateWordIpa(pane);
       const pct = inputs.length ? Math.round((ok / inputs.length) * 100) : 100;
       sentenceScores[currentSentenceIdx] = pct;
       window.OmniSFX?.play(pct >= 80 ? 'success' : 'thud');
@@ -823,7 +842,7 @@ if (!sentences.length) {
             return `
               <button data-tr-idx="${i}" class="yt-tr-row w-full text-left p-3 rounded-xl border transition-all flex items-start gap-3 ${active ? 'bg-indigo-500/10 border-indigo-500/40 text-theme-primary' : 'surface-subtle text-theme-secondary hover:border-[var(--border-accent)]'}">
                 <span class="px-2 py-0.5 rounded bg-carbon text-white font-mono text-[10px] shrink-0 mt-0.5">#${i + 1} · ${st.toFixed(1)}s</span>
-                <span class="text-xs sm:text-sm leading-relaxed">${escapeHtml(seg.text || '')}</span>
+                <span class="text-xs sm:text-sm leading-relaxed">${active ? buildKaraokeTokensHtml(wordTimingSlots) : escapeHtml(seg.text || '')}</span>
               </button>
             `;
           }).join('')}
@@ -839,10 +858,10 @@ if (!sentences.length) {
   }
 
   function renderDictationPane(pane, s) {
-    const targetWords = String(s.text || '').trim().split(/\s+/);
+    const targetWords = wordTimingSlots.map((slot) => slot.raw);
     const startSec = Number(s.start ?? s.start_sec ?? 0);
     const durSec = Number(s.duration ?? (s.end_sec ? s.end_sec - startSec : 4));
-    const maskText = targetWords.map((w, i) => (i < revealedMaskWords ? w : w.replace(/[A-Za-z0-9]/g, '_'))).join(' ');
+    const maskedTokens = wordTimingSlots.map((slot, i) => i < revealedMaskWords ? slot : { ...slot, clean: '', raw: slot.raw.replace(/[A-Za-z0-9]/g, '_') });
 
     pane.innerHTML = `
       <div class="glass-card p-5 space-y-4">
@@ -861,8 +880,8 @@ if (!sentences.length) {
           </div>
         </div>
 
-        <div class="p-3.5 rounded-xl surface-subtle font-mono text-xs sm:text-sm tracking-wide text-theme-secondary leading-relaxed">
-          ${escapeHtml(maskText)}
+        <div id="yt-dictation-words" class="p-3.5 rounded-xl surface-subtle font-mono text-xs sm:text-sm tracking-wide text-theme-secondary leading-relaxed">
+          ${buildKaraokeTokensHtml(maskedTokens)}
         </div>
 
         <div class="space-y-2">
@@ -880,7 +899,6 @@ if (!sentences.length) {
           </button>
         </div>
 
-        <div id="yt-ipa-word-strip" class="flex flex-wrap gap-1.5 text-xs"></div>
         <div id="yt-dictation-result" class="hidden space-y-3 pt-2 border-t border-[var(--border-glass)]"></div>
       </div>
     `;
@@ -894,6 +912,7 @@ if (!sentences.length) {
       } else if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
         const sc = gradeDictationLcs(s.text);
+        revealDictationWords();
         if (sc >= 80 && currentSentenceIdx < (currentLesson?.sentences?.length || 0) - 1) {
           setTimeout(() => playSegment(currentSentenceIdx + 1), 900);
         }
@@ -903,7 +922,10 @@ if (!sentences.length) {
     document.getElementById('yt-hint-word-btn')?.addEventListener('click', () => {
       if (revealedMaskWords < targetWords.length) {
         revealedMaskWords++;
-        renderActiveExercise();
+        const box = document.getElementById('yt-dictation-words');
+        const slot = wordTimingSlots[revealedMaskWords - 1];
+        box.children[revealedMaskWords - 1].outerHTML = buildKaraokeTokensHtml([slot]);
+        hydrateWordIpa(box);
       }
     });
     document.getElementById('yt-reveal-all-btn')?.addEventListener('click', () => {
@@ -918,14 +940,14 @@ if (!sentences.length) {
           </div>
         `;
       }
-      renderSentenceWordIpaStrip(s.text);
+      revealDictationWords();
     });
     document.getElementById('yt-tts-fallback-btn')?.addEventListener('click', () => {
       window.OmniTTS.playNeuralTts(s.text, 'US', '-35%');
     });
     document.getElementById('yt-check-dictation-btn')?.addEventListener('click', () => {
       gradeDictationLcs(s.text);
-      renderSentenceWordIpaStrip(s.text);
+      revealDictationWords();
     });
 
     renderLucide();
@@ -949,23 +971,12 @@ if (!sentences.length) {
     return out;
   }
 
-  async function renderSentenceWordIpaStrip(sentenceText) {
-    const strip = document.getElementById('yt-ipa-word-strip');
-    if (!strip) return;
-    const words = String(sentenceText || '').match(/[A-Za-z']+/g) || [];
-    const uniq = Array.from(new Set(words.map((w) => w.toLowerCase()))).slice(0, 14);
-    if (!uniq.length) return;
-    strip.innerHTML = `<span class="text-[11px] font-mono text-theme-muted">Đang nạp phiên âm IPA...</span>`;
-    const ipaMap = await fetchBatchIpa(uniq);
-    strip.innerHTML = uniq.filter((w) => ipaMap[w]).map((w) => `
-      <button type="button" class="yt-ipa-chip px-2 py-1 rounded-lg surface-subtle hover:border-indigo-500/40 text-[11px] transition" data-word="${escapeHtml(w)}">
-        <span class="font-semibold text-theme-primary">${escapeHtml(w)}</span>
-        <span class="font-mono text-indigo-600 ml-1">${escapeHtml(ipaMap[w])}</span>
-      </button>
-    `).join('');
-    strip.querySelectorAll('.yt-ipa-chip').forEach((b) => {
-      b.addEventListener('click', () => window.OmniTTS?.playWordAccent?.(b.dataset.word, 'US', false));
-    });
+  function revealDictationWords() {
+    const box = document.getElementById('yt-dictation-words');
+    if (!box) return;
+    revealedMaskWords = wordTimingSlots.length;
+    box.innerHTML = buildKaraokeTokensHtml(wordTimingSlots);
+    hydrateWordIpa(box);
   }
 
   function normalizeWord(w) {
@@ -1043,7 +1054,7 @@ if (!sentences.length) {
       return `
         <span class="yt-karaoke-word ${cls}" data-idx="${idx}" data-word="${escapeHtml(sl.clean)}">
           <span class="text-base sm:text-lg font-bold leading-snug">${escapeHtml(sl.raw)}</span>
-          <span class="yt-karaoke-ipa">${escapeHtml(ipa || '·')}</span>
+          <span class="yt-karaoke-ipa">${escapeHtml(formatIpa(ipa))}</span>
         </span>
       `;
     }).join(' ');
@@ -1369,7 +1380,7 @@ if (!sentences.length) {
       window.OmniSFX.play('levelup');
       if (avg >= 80) confetti();
       toast(`Đã lưu điểm ${currentMode === 'shadowing' ? 'AI Shadowing' : 'Dictation'}: ${avg}%!`, 'success');
-      closeModal();
+      renderYouTubeStudio();
       renderYouTubeStudio();
     } catch (err) {
       toast(`Lỗi lưu điểm YouTube: ${err.message}`, 'error');
@@ -1412,15 +1423,11 @@ if (!sentences.length) {
     isRecording = false;
   }
 
-  function closeModal() {
+  function leaveStudio() {
+    studioRevision++;
+    gridRevision++;
     cleanupPlayer();
     currentLesson = null;
-    const modal = document.getElementById('yt-modal');
-    if (modal) {
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-    }
-    renderYouTubeStudio();
   }
 
   window.OmniYouTube = {
@@ -1428,7 +1435,8 @@ if (!sentences.length) {
     openModeSelector,
     importAndOpenUrl,
     playSegment,
-    closeModal,
+    closeModal: renderYouTubeStudio,
+    leaveStudio,
     finishLesson,
   };
 })();

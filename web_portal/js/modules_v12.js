@@ -251,17 +251,26 @@
     const listeningObj = les.listening || {};
     const speakingObj = les.speaking || {};
     const sectionsMeta = les.sections || les.content || {};
+    const studyDoc = les.study_doc || sectionsMeta.study_doc || {};
     const secTabs = sectionsMeta.sections || [];
     let activeTab = isPre ? 'cards' : (isSec ? 'getting_started' : 'vocab');
+    let activeQuizFilter = 'all';
+
+    const formatErrorSpotPrompt = (raw) => {
+      const safe = escapeHtml(raw);
+      return safe.replace(/\(([A-D])\)\s*([^\(\n]+?)(?=\s*\([A-D]\)|[.?!]|$)/g, (_, letter, seg) => (
+        `<span class="inline-flex items-baseline gap-1 px-1.5 py-0.5 mx-0.5 rounded-lg bg-indigo-500/10 border border-indigo-500/20"><strong class="font-mono text-indigo-600">(${letter})</strong> <span class="underline decoration-indigo-400/70 underline-offset-2">${seg.trim()}</span></span>`
+      ));
+    };
 
     const renderVocabGrid = (items) => `
       <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
         ${items.map((v, vIdx) => `
-          <button type="button" class="k12-card-speak p-3.5 rounded-2xl surface-subtle hairline-border hover:border-indigo-500 text-left space-y-1.5 transition" data-word="${escapeHtml(v.word)}">
+          <button type="button" class="k12-card-speak p-3.5 rounded-2xl surface-subtle hairline-border hover:border-indigo-500 text-left space-y-1.5 transition min-w-0" data-word="${escapeHtml(v.word)}">
             ${v.svg_html ? v.svg_html : (isPre ? buildPreschoolSvgCard(v, vIdx) : `<div class="text-2xl">${escapeHtml(v.emoji || '📘')}</div>`)}
             <div class="flex items-baseline justify-between gap-1">
-              <span class="text-sm font-extrabold text-theme-primary">${escapeHtml(v.word)}</span>
-              <span class="text-[10px] font-mono text-indigo-600">${escapeHtml(v.pos || '')}</span>
+              <span class="text-sm font-extrabold text-theme-primary break-words">${escapeHtml(v.word)}</span>
+              <span class="text-[10px] font-mono text-indigo-600 shrink-0">${escapeHtml(v.pos || '')}</span>
             </div>
             <div class="text-[11px] font-mono text-indigo-600">${escapeHtml(v.ipa || '')}</div>
             <div class="text-xs font-semibold text-theme-secondary">${escapeHtml(v.meaning_vi || v.vi || '')}</div>
@@ -299,17 +308,72 @@
       </div>
     `).join('');
 
+    const QUIZ_FILTERS = [
+      { id: 'all', label: 'Tất cả', match: () => true },
+      { id: 'mcq', label: 'Trắc nghiệm', match: (t) => ['mcq', 'meaning_match', 'odd_one_out'].includes(t) },
+      { id: 'fill_group', label: 'Điền từ / Word Form', match: (t) => ['fill', 'word_form', 'missing_letter'].includes(t) },
+      { id: 'unscramble', label: 'Xếp câu', match: (t) => t === 'unscramble' },
+      { id: 'error_spot', label: 'Tìm lỗi sai', match: (t) => t === 'error_spot' },
+      { id: 'rewrite', label: 'Viết lại câu', match: (t) => t === 'rewrite' },
+      { id: 'pronunciation_stress', label: 'Phát âm / Trọng âm', match: (t) => t === 'pronunciation_stress' },
+      { id: 'reading_cloze', label: 'Đọc điền', match: (t) => t === 'reading_cloze' },
+      { id: 'listen_pick', label: 'Nghe chọn', match: (t) => ['listen_pick', 'picture_sound'].includes(t) },
+      { id: 'match_pairs', label: 'Ghép cặp', match: (t) => t === 'match_pairs' },
+    ];
+
+    const normalizeMatchPairs = (opts) => {
+      if (!Array.isArray(opts)) return [];
+      return opts.map((p, idx) => {
+        if (p && typeof p === 'object' && !Array.isArray(p)) {
+          return {
+            id: String(idx),
+            en: String(p.en ?? p.left ?? p.word ?? p.term ?? ''),
+            vi: String(p.vi ?? p.right ?? p.meaning ?? p.def ?? ''),
+          };
+        }
+        if (Array.isArray(p) && p.length >= 2) {
+          return { id: String(idx), en: String(p[0]), vi: String(p[1]) };
+        }
+        const raw = String(p || '');
+        const parts = raw.split(/\s*(?:::|=>|->|\|)\s*/);
+        return { id: String(idx), en: parts[0] || raw, vi: parts[1] || raw };
+      }).filter((x) => x.en && x.vi);
+    };
+
     const renderInteractiveQuizList = (targetEl) => {
-      targetEl.innerHTML = quizzes.map((q, qi) => {
-        const qtype = q.q_type || 'mcq';
+      const qTypeCounts = {};
+      QUIZ_FILTERS.forEach((f) => {
+        qTypeCounts[f.id] = quizzes.filter((q) => f.match(String(q.q_type || 'mcq').toLowerCase())).length;
+      });
+      const activeFilterObj = QUIZ_FILTERS.find((f) => f.id === activeQuizFilter) || QUIZ_FILTERS[0];
+      const filteredQuizzes = quizzes
+        .map((q, origIdx) => ({ q, origIdx }))
+        .filter(({ q }) => activeFilterObj.match(String(q.q_type || 'mcq').toLowerCase()));
+
+      const filterBarHtml = quizzes.length ? `
+        <div class="flex flex-wrap gap-1.5 pb-2 border-b border-[var(--border-glass)]">
+          ${QUIZ_FILTERS.filter((f) => f.id === 'all' || qTypeCounts[f.id] > 0).map((f) => `
+            <button type="button" data-qfilter="${f.id}" class="k12-qfilter-btn px-3 py-1 rounded-full text-[11px] font-bold border transition ${activeQuizFilter === f.id ? 'bg-carbon text-white border-carbon' : 'surface-subtle text-theme-secondary border-[var(--border-glass)] hover:border-indigo-400'}">
+              ${escapeHtml(f.label)} <span class="opacity-75 font-mono">(${qTypeCounts[f.id]})</span>
+            </button>
+          `).join('')}
+        </div>
+      ` : '';
+
+      const cardsHtml = filteredQuizzes.map(({ q, origIdx }, dispIdx) => {
+        const qtype = String(q.q_type || 'mcq').toLowerCase();
         const promptTxt = q.prompt || q.q || '';
         const opts = q.options || [];
         const expectedAns = q.answer !== undefined ? String(q.answer) : (opts[q.ans] ?? '');
+        const explainTxt = q.explanation_vi || q.explain_vi || '';
 
         if (qtype === 'unscramble') {
           return `
-            <div class="p-4 rounded-2xl surface-subtle border border-[var(--border-glass)] space-y-3" data-k12q="${qi}" data-qtype="unscramble" data-exp="${escapeHtml(expectedAns)}" data-explain="${escapeHtml(q.explanation_vi || q.explain_vi || '')}">
-              <div class="text-sm font-bold text-theme-primary">${qi + 1}. ${escapeHtml(promptTxt)}</div>
+            <div class="p-4 rounded-2xl surface-subtle border border-[var(--border-glass)] space-y-3" data-k12q="${origIdx}" data-qtype="unscramble" data-exp="${escapeHtml(expectedAns)}" data-explain="${escapeHtml(explainTxt)}">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="text-sm font-bold text-theme-primary">${dispIdx + 1}. ${escapeHtml(promptTxt)}</div>
+                <span class="px-2 py-0.5 rounded-full bg-emerald-500/12 text-emerald-700 text-[10px] font-bold">Xếp câu</span>
+              </div>
               <div class="k12-unscr-out min-h-[42px] p-2.5 rounded-xl bg-[var(--bg-elevated-solid)] border border-dashed border-[var(--border-strong)] flex flex-wrap gap-1.5 text-xs font-bold text-indigo-700"></div>
               <div class="flex flex-wrap gap-1.5">
                 ${opts.map((tok, ti) => `<button type="button" class="k12-unscr-chip px-3 py-1.5 rounded-xl bg-[var(--bg-elevated-solid)] hairline-border hover:border-indigo-500 text-xs font-semibold text-theme-primary" data-tok="${escapeHtml(tok)}" data-ti="${ti}">${escapeHtml(tok)}</button>`).join('')}
@@ -323,33 +387,84 @@
           `;
         }
 
-        if (qtype === 'fill') {
+        if (['fill', 'word_form', 'missing_letter'].includes(qtype)) {
+          const badgeLabel = qtype === 'word_form' ? 'Word Form' : (qtype === 'missing_letter' ? 'Điền chữ cái' : 'Điền từ');
           return `
-            <div class="p-4 rounded-2xl surface-subtle border border-[var(--border-glass)] space-y-2.5" data-k12q="${qi}" data-qtype="fill" data-exp="${escapeHtml(expectedAns)}" data-explain="${escapeHtml(q.explanation_vi || q.explain_vi || '')}">
+            <div class="p-4 rounded-2xl surface-subtle border border-[var(--border-glass)] space-y-2.5" data-k12q="${origIdx}" data-qtype="${escapeHtml(qtype)}" data-exp="${escapeHtml(expectedAns)}" data-explain="${escapeHtml(explainTxt)}">
               <div class="flex items-center justify-between gap-2 flex-wrap">
-                <div class="text-sm font-bold text-theme-primary">${qi + 1}. ${escapeHtml(promptTxt)}</div>
-                ${q.audio_word ? `<button type="button" class="k12-q-audio px-3 py-1 rounded-full bg-indigo-600 text-white text-xs font-bold" data-word="${escapeHtml(q.audio_word)}">🔊 Nghe từ</button>` : ''}
+                <div class="text-sm font-bold text-theme-primary">${dispIdx + 1}. ${escapeHtml(promptTxt)}</div>
+                <div class="flex items-center gap-1.5">
+                  <span class="px-2 py-0.5 rounded-full bg-sky-500/12 text-sky-700 text-[10px] font-bold">${badgeLabel}</span>
+                  ${q.audio_word ? `<button type="button" class="k12-q-audio px-3 py-1 rounded-full bg-indigo-600 text-white text-xs font-bold" data-word="${escapeHtml(q.audio_word)}">🔊 Nghe từ</button>` : ''}
+                </div>
               </div>
-              <div class="flex items-center gap-2">
-                <input type="text" placeholder="Gõ từ tiếng Anh chính xác..." class="k12-fill-inp studio-input flex-1 px-3 py-2 text-xs sm:text-sm font-mono" />
-                <button type="button" class="k12-fill-check px-4 py-2 rounded-xl bg-carbon text-white text-xs font-bold">Kiểm tra</button>
+              ${q.hint_vi ? `<div class="text-[11px] text-theme-muted">💡 Gợi ý: ${escapeHtml(q.hint_vi)}</div>` : ''}
+              <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                <input type="text" placeholder="Gõ đáp án tiếng Anh chính xác..." class="k12-fill-inp studio-input flex-1 px-3 py-2 text-xs sm:text-sm font-mono min-w-0" />
+                <button type="button" class="k12-fill-check px-4 py-2 rounded-xl bg-carbon text-white text-xs font-bold shrink-0">Kiểm tra</button>
               </div>
               <div class="k12-q-fb hidden text-xs p-2.5 rounded-xl"></div>
             </div>
           `;
         }
 
-        return `
-          <div class="p-4 rounded-2xl surface-subtle border border-[var(--border-glass)] space-y-3" data-k12q="${qi}" data-exp="${escapeHtml(expectedAns)}" data-explain="${escapeHtml(q.explanation_vi || q.explain_vi || '')}">
-            <div class="flex items-center justify-between gap-2 flex-wrap">
-              <div class="text-sm font-bold text-theme-primary">${qi + 1}. ${escapeHtml(promptTxt)}</div>
-              ${q.audio_word ? `<button type="button" class="k12-q-audio px-3 py-1 rounded-full bg-indigo-600 text-white text-xs font-bold" data-word="${escapeHtml(q.audio_word)}">🔊 Nghe từ mẫu</button>` : ''}
+        if (qtype === 'match_pairs') {
+          const pairs = normalizeMatchPairs(opts);
+          const rightShuffled = pairs.slice().sort(() => Math.random() - 0.5);
+          return `
+            <div class="p-4 rounded-2xl surface-subtle border border-[var(--border-glass)] space-y-3" data-k12q="${origIdx}" data-qtype="match_pairs" data-total="${pairs.length}" data-explain="${escapeHtml(explainTxt)}">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="text-sm font-bold text-theme-primary">${dispIdx + 1}. ${escapeHtml(promptTxt || 'Ghép cặp từ tiếng Anh với nghĩa tiếng Việt tương ứng')}</div>
+                <span class="k12-mp-status px-2.5 py-0.5 rounded-full bg-indigo-500/12 text-indigo-700 text-[11px] font-mono font-bold">0/${pairs.length} cặp</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="space-y-1.5">
+                  ${pairs.map((p) => `
+                    <button type="button" class="k12-mp-left w-full p-2.5 rounded-xl bg-[var(--bg-elevated-solid)] hairline-border hover:border-indigo-500 text-left text-xs sm:text-sm font-bold text-theme-primary transition" data-pid="${escapeHtml(p.id)}" data-word="${escapeHtml(p.en)}">${escapeHtml(p.en)}</button>
+                  `).join('')}
+                </div>
+                <div class="space-y-1.5">
+                  ${rightShuffled.map((p) => `
+                    <button type="button" class="k12-mp-right w-full p-2.5 rounded-xl bg-[var(--bg-elevated-solid)] hairline-border hover:border-indigo-500 text-left text-xs sm:text-sm font-semibold text-theme-secondary transition" data-pid="${escapeHtml(p.id)}">${escapeHtml(p.vi)}</button>
+                  `).join('')}
+                </div>
+              </div>
+              <div class="k12-q-fb hidden text-xs p-2.5 rounded-xl"></div>
             </div>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          `;
+        }
+
+        const typeBadgeMap = {
+          error_spot: 'Tìm lỗi sai',
+          rewrite: 'Viết lại câu',
+          pronunciation_stress: 'Phát âm / Trọng âm',
+          reading_cloze: 'Đọc điền',
+          listen_pick: 'Nghe chọn',
+          picture_sound: 'Nghe & Chọn hình',
+          meaning_match: 'Ghép nghĩa',
+          odd_one_out: 'Khác loại',
+        };
+        const typeLabel = typeBadgeMap[qtype] || '';
+        const renderedPrompt = qtype === 'error_spot' ? formatErrorSpotPrompt(promptTxt) : escapeHtml(promptTxt);
+        const gridCols = qtype === 'rewrite' || opts.some((o) => String(o).length > 34)
+          ? 'grid-cols-1 sm:grid-cols-2'
+          : 'grid-cols-2 sm:grid-cols-4';
+
+        return `
+          <div class="p-4 rounded-2xl surface-subtle border border-[var(--border-glass)] space-y-3" data-k12q="${origIdx}" data-qtype="${escapeHtml(qtype)}" data-exp="${escapeHtml(expectedAns)}" data-explain="${escapeHtml(explainTxt)}">
+            ${q.passage || q.context ? `<div class="p-3 rounded-xl bg-[var(--bg-elevated-solid)] border border-[var(--border-glass)] text-xs text-theme-secondary leading-relaxed whitespace-pre-line">${escapeHtml(q.passage || q.context)}</div>` : ''}
+            <div class="flex items-start justify-between gap-2 flex-wrap">
+              <div class="text-sm font-bold text-theme-primary leading-relaxed flex-1 min-w-0">${dispIdx + 1}. ${renderedPrompt}</div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                ${typeLabel ? `<span class="px-2 py-0.5 rounded-full bg-indigo-500/12 text-indigo-700 text-[10px] font-bold">${escapeHtml(typeLabel)}</span>` : ''}
+                ${q.audio_word ? `<button type="button" class="k12-q-audio px-3 py-1 rounded-full bg-indigo-600 text-white text-xs font-bold" data-word="${escapeHtml(q.audio_word)}">🔊 Nghe</button>` : ''}
+              </div>
+            </div>
+            <div class="grid ${gridCols} gap-2">
               ${opts.map((opt) => {
                 const matchV = vocab.find((v) => v.word.toLowerCase() === String(opt).toLowerCase());
                 return `
-                  <button type="button" class="k12-q-opt p-3 rounded-xl bg-[var(--bg-elevated-solid)] hairline-border hover:border-indigo-500 text-xs sm:text-sm font-semibold text-theme-primary text-center space-y-1 transition" data-val="${escapeHtml(opt)}">
+                  <button type="button" class="k12-q-opt p-3 rounded-xl bg-[var(--bg-elevated-solid)] hairline-border hover:border-indigo-500 text-xs sm:text-sm font-semibold text-theme-primary text-center space-y-1 transition break-words" data-val="${escapeHtml(opt)}">
                     ${isPre && matchV ? `<div class="text-2xl">${escapeHtml(matchV.emoji || '✨')}</div>` : ''}
                     <div>${escapeHtml(opt)}</div>
                   </button>
@@ -359,7 +474,16 @@
             <div class="k12-q-fb hidden text-xs p-2.5 rounded-xl"></div>
           </div>
         `;
-      }).join('') || `<div class="text-sm text-theme-muted">Bài học chưa có câu hỏi tương tác.</div>`;
+      }).join('') || `<div class="text-sm text-theme-muted">Không có câu hỏi thuộc dạng này.</div>`;
+
+      targetEl.innerHTML = filterBarHtml + `<div class="space-y-3">${cardsHtml}</div>`;
+
+      targetEl.querySelectorAll('.k12-qfilter-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeQuizFilter = btn.dataset.qfilter || 'all';
+          renderInteractiveQuizList(targetEl);
+        });
+      });
 
       const markFeedback = (box, ok, exp) => {
         const fb = box.querySelector('.k12-q-fb');
@@ -381,6 +505,7 @@
       targetEl.querySelectorAll('.k12-q-audio').forEach((b) => {
         b.addEventListener('click', () => window.OmniTTS?.playWordAccent?.(b.dataset.word, 'US', false));
       });
+
       targetEl.querySelectorAll('.k12-q-opt').forEach((btn) => {
         btn.addEventListener('click', () => {
           const box = btn.closest('[data-k12q]');
@@ -395,25 +520,51 @@
           markFeedback(box, ok, exp);
         });
       });
+
+      const checkFillBox = (box) => {
+        if (!box) return;
+        const got = (box.querySelector('.k12-fill-inp')?.value || '').trim().toLowerCase();
+        const rawExp = String(box.dataset.exp || '').trim();
+        const accepted = rawExp.split(/\s*[\/|]\s*/).map((x) => x.trim().toLowerCase()).filter(Boolean);
+        const ok = got !== '' && (got === rawExp.toLowerCase() || accepted.includes(got));
+        markFeedback(box, ok, rawExp);
+      };
+
       targetEl.querySelectorAll('.k12-fill-check').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const box = btn.closest('[data-k12q]');
-          const got = box.querySelector('.k12-fill-inp')?.value?.trim().toLowerCase() || '';
-          const exp = String(box.dataset.exp || '').trim().toLowerCase();
-          markFeedback(box, got === exp && exp !== '', box.dataset.exp);
+        btn.addEventListener('click', () => checkFillBox(btn.closest('[data-k12q]')));
+      });
+      targetEl.querySelectorAll('.k12-fill-inp').forEach((inp) => {
+        inp.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            checkFillBox(inp.closest('[data-k12q]'));
+          }
         });
       });
+
       targetEl.querySelectorAll('[data-qtype="unscramble"]').forEach((box) => {
         const outEl = box.querySelector('.k12-unscr-out');
         let picked = [];
         const renderPicked = () => {
-          outEl.innerHTML = picked.map((t) => `<span class="px-2.5 py-1 rounded-lg bg-indigo-500/15">${escapeHtml(t)}</span>`).join('');
+          outEl.innerHTML = picked
+            .map((p, pi) => `<button type="button" data-pi="${pi}" class="k12-unscr-picked px-2.5 py-1 rounded-lg bg-indigo-500/15 hover:bg-rose-500/15 transition">${escapeHtml(p.tok)}</button>`)
+            .join('');
+          outEl.querySelectorAll('.k12-unscr-picked').forEach((pb) => {
+            pb.addEventListener('click', () => {
+              const removed = picked.splice(Number(pb.dataset.pi), 1)[0];
+              if (removed) {
+                const chip = box.querySelector(`.k12-unscr-chip[data-ti="${removed.ti}"]`);
+                if (chip) { chip.disabled = false; chip.classList.remove('opacity-40'); }
+              }
+              renderPicked();
+            });
+          });
         };
         box.querySelectorAll('.k12-unscr-chip').forEach((ch) => {
           ch.addEventListener('click', () => {
             ch.disabled = true;
             ch.classList.add('opacity-40');
-            picked.push(ch.dataset.tok);
+            picked.push({ ti: ch.dataset.ti, tok: ch.dataset.tok });
             renderPicked();
           });
         });
@@ -423,47 +574,335 @@
           renderPicked();
         });
         box.querySelector('.k12-unscr-check')?.addEventListener('click', () => {
-          const got = picked.join(' ').trim().toLowerCase();
-          const exp = String(box.dataset.exp || '').trim().toLowerCase();
+          const got = picked.map((p) => p.tok).join(' ').replace(/\s+([,.!?;:])/g, '$1').trim().toLowerCase();
+          const exp = String(box.dataset.exp || '').replace(/\s+([,.!?;:])/g, '$1').trim().toLowerCase();
           markFeedback(box, got === exp, box.dataset.exp);
+        });
+      });
+
+      targetEl.querySelectorAll('[data-qtype="match_pairs"]').forEach((box) => {
+        const total = Number(box.dataset.total || 0);
+        let selectedLeft = null;
+        let matchedCount = 0;
+        const statusEl = box.querySelector('.k12-mp-status');
+
+        box.querySelectorAll('.k12-mp-left').forEach((lBtn) => {
+          lBtn.addEventListener('click', () => {
+            if (lBtn.disabled || box.dataset.done === '1') return;
+            box.querySelectorAll('.k12-mp-left').forEach((x) => x.classList.remove('ring-2', 'ring-indigo-500'));
+            lBtn.classList.add('ring-2', 'ring-indigo-500');
+            selectedLeft = lBtn;
+            if (lBtn.dataset.word) window.OmniTTS?.playWordAccent?.(lBtn.dataset.word, 'US', false);
+          });
+        });
+
+        box.querySelectorAll('.k12-mp-right').forEach((rBtn) => {
+          rBtn.addEventListener('click', () => {
+            if (rBtn.disabled || !selectedLeft || box.dataset.done === '1') return;
+            if (selectedLeft.dataset.pid === rBtn.dataset.pid) {
+              selectedLeft.disabled = true;
+              rBtn.disabled = true;
+              selectedLeft.classList.remove('ring-2', 'ring-indigo-500');
+              selectedLeft.classList.add('!bg-emerald-500/15', '!border-emerald-500', '!text-emerald-700');
+              rBtn.classList.add('!bg-emerald-500/15', '!border-emerald-500', '!text-emerald-700');
+              selectedLeft = null;
+              matchedCount += 1;
+              if (statusEl) statusEl.textContent = `${matchedCount}/${total} cặp`;
+              window.OmniSFX?.play?.('success');
+              if (matchedCount >= total && total > 0) {
+                box.dataset.done = '1';
+                markFeedback(box, true, 'Hoàn thành ghép tất cả các cặp!');
+              }
+            } else {
+              const badL = selectedLeft;
+              badL.classList.add('!bg-rose-500/20', '!border-rose-500');
+              rBtn.classList.add('!bg-rose-500/20', '!border-rose-500');
+              window.OmniSFX?.play?.('error');
+              setTimeout(() => {
+                badL.classList.remove('!bg-rose-500/20', '!border-rose-500', 'ring-2', 'ring-indigo-500');
+                rBtn.classList.remove('!bg-rose-500/20', '!border-rose-500');
+              }, 450);
+              selectedLeft = null;
+            }
+          });
         });
       });
     };
 
+    const renderPreschoolStoryTab = () => {
+      const pf = studyDoc.phonics_focus;
+      const chant = studyDoc.chant_song || {};
+      const story = studyDoc.mini_story || {};
+      const patterns = studyDoc.key_patterns || [];
+
+      const renderBilingualLines = (obj, fallbackText) => {
+        if (typeof obj === 'string') return `<p class="text-sm text-theme-primary whitespace-pre-line leading-relaxed">${escapeHtml(obj)}</p>`;
+        const lines = obj.lines || obj.sentences || [];
+        if (Array.isArray(lines) && lines.length) {
+          return lines.map((ln) => {
+            if (typeof ln === 'string') return `<div class="text-sm text-theme-primary">${escapeHtml(ln)}</div>`;
+            return `
+              <div class="p-2.5 rounded-xl bg-[var(--bg-elevated-solid)] hairline-border space-y-0.5">
+                <div class="text-sm font-bold text-theme-primary">${escapeHtml(ln.en || ln.text || '')}</div>
+                ${ln.vi ? `<div class="text-xs text-emerald-600 font-medium">${escapeHtml(ln.vi)}</div>` : ''}
+              </div>
+            `;
+          }).join('');
+        }
+        const enTxt = obj.lyrics_en || obj.text_en || obj.text || fallbackText || '';
+        const viTxt = obj.lyrics_vi || obj.text_vi || obj.vi || '';
+        return `
+          ${enTxt ? `<p class="text-sm font-semibold text-theme-primary whitespace-pre-line leading-relaxed">${escapeHtml(enTxt)}</p>` : ''}
+          ${viTxt ? `<p class="text-xs text-emerald-600 whitespace-pre-line mt-2">${escapeHtml(viTxt)}</p>` : ''}
+        `;
+      };
+
+      const extractSpeechText = (obj) => {
+        if (!obj) return '';
+        if (typeof obj === 'string') return obj;
+        const lines = obj.lines || obj.sentences;
+        if (Array.isArray(lines) && lines.length) {
+          return lines.map((l) => (typeof l === 'string' ? l : (l.en || l.text || ''))).join('. ');
+        }
+        return obj.lyrics_en || obj.text_en || obj.text || '';
+      };
+
+      const chantSpeech = extractSpeechText(chant);
+      const storySpeech = extractSpeechText(story);
+
+      return `
+        <div class="space-y-4">
+          ${studyDoc.overview_vi ? `
+            <div class="p-4 rounded-2xl bg-pink-500/10 border border-pink-500/25 text-xs sm:text-sm text-theme-primary leading-relaxed">
+              🌈 <strong>Mục tiêu bài học cho bé:</strong> ${escapeHtml(studyDoc.overview_vi)}
+            </div>
+          ` : ''}
+
+          ${pf ? `
+            <div class="p-4 rounded-2xl surface-subtle hairline-border space-y-2">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <span class="text-xs font-bold uppercase text-indigo-600">🔤 Góc Phonics &amp; Phát âm</span>
+                ${(pf.sound || pf.focus_sound) ? `<button type="button" class="k12-ex-speak px-3 py-1 rounded-full bg-indigo-600 text-white text-xs font-bold" data-text="${escapeHtml((pf.words || []).join(', ') || pf.sound || pf.focus_sound)}">🔊 Nghe âm</button>` : ''}
+              </div>
+              ${typeof pf === 'string' ? `<div class="text-sm font-semibold text-theme-primary">${escapeHtml(pf)}</div>` : `
+                <div class="text-sm font-extrabold text-theme-primary">${escapeHtml(pf.sound || pf.letters || pf.title || '')} ${pf.tip_vi ? `— <span class="font-normal text-theme-secondary">${escapeHtml(pf.tip_vi)}</span>` : ''}</div>
+                ${Array.isArray(pf.words) ? `<div class="flex flex-wrap gap-1.5">${pf.words.map((w) => `<button type="button" class="k12-card-speak px-2.5 py-1 rounded-xl bg-[var(--bg-elevated-solid)] hairline-border text-xs font-bold text-indigo-600" data-word="${escapeHtml(w)}">🔊 ${escapeHtml(w)}</button>`).join('')}</div>` : ''}
+              `}
+            </div>
+          ` : ''}
+
+          ${(chant && (typeof chant === 'string' || chant.title || chantSpeech)) ? `
+            <div class="p-4 rounded-2xl surface-subtle hairline-border space-y-2.5">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <span class="text-xs font-bold uppercase text-fuchsia-600">🎵 Bài hát / Chant: ${escapeHtml(chant.title || 'Sing Along!')}</span>
+                ${chantSpeech ? `<button type="button" class="k12-ex-speak px-3 py-1 rounded-full bg-fuchsia-600 text-white text-xs font-bold" data-text="${escapeHtml(chantSpeech)}">🔊 Nghe bài hát</button>` : ''}
+              </div>
+              <div class="space-y-1.5">${renderBilingualLines(chant, '')}</div>
+            </div>
+          ` : ''}
+
+          ${(story && (typeof story === 'string' || story.title || storySpeech)) ? `
+            <div class="p-4 rounded-2xl surface-subtle hairline-border space-y-2.5">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <span class="text-xs font-bold uppercase text-emerald-600">📖 Truyện ngắn song ngữ: ${escapeHtml(story.title || 'Mini Story')}</span>
+                ${storySpeech ? `<button type="button" class="k12-ex-speak px-3 py-1 rounded-full bg-emerald-600 text-white text-xs font-bold" data-text="${escapeHtml(storySpeech)}">🔊 Nghe truyện</button>` : ''}
+              </div>
+              <div class="space-y-1.5">${renderBilingualLines(story, '')}</div>
+            </div>
+          ` : ''}
+
+          ${Array.isArray(patterns) && patterns.length ? `
+            <div class="p-4 rounded-2xl surface-subtle hairline-border space-y-2">
+              <div class="text-xs font-bold uppercase text-cyan-600">💬 Mẫu câu giao tiếp cho bé</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                ${patterns.map((pt) => {
+                  const en = typeof pt === 'string' ? pt : (pt.en || pt.pattern || '');
+                  const vi = typeof pt === 'string' ? '' : (pt.vi || pt.meaning_vi || '');
+                  return `
+                    <div class="p-2.5 rounded-xl bg-[var(--bg-elevated-solid)] hairline-border flex items-center justify-between gap-2">
+                      <div class="min-w-0">
+                        <div class="text-xs sm:text-sm font-bold text-theme-primary">${escapeHtml(en)}</div>
+                        ${vi ? `<div class="text-[11px] text-theme-muted">${escapeHtml(vi)}</div>` : ''}
+                      </div>
+                      ${en ? `<button type="button" class="k12-ex-speak px-2.5 py-1 rounded-full surface-subtle text-[11px] font-bold text-indigo-600 shrink-0" data-text="${escapeHtml(en)}">🔊</button>` : ''}
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          ` : ''}
+
+          ${studyDoc.parent_tips_vi ? `
+            <div class="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/25 text-xs sm:text-sm text-amber-800 leading-relaxed">
+              👨‍👩‍👧 <strong>Gợi ý cho Ba Mẹ đồng hành:</strong> ${escapeHtml(studyDoc.parent_tips_vi)}
+            </div>
+          ` : ''}
+        </div>
+      `;
+    };
+
+    const renderTopicDossierTab = () => {
+      const colls = studyDoc.key_collocations || [];
+      const wf = studyDoc.word_family || [];
+      const cdial = studyDoc.communication_dialogue || [];
+      const wg = studyDoc.writing_guide || {};
+      const tips = studyDoc.exam_tips_vi;
+      const cdialSpeech = cdial.map((d) => d.text || d.en || '').filter(Boolean).join('. ');
+
+      return `
+        <div class="space-y-4">
+          ${studyDoc.topic_overview_vi ? `
+            <div class="p-4 rounded-2xl bg-indigo-500/10 border border-indigo-500/25 text-xs sm:text-sm text-theme-primary leading-relaxed">
+              📘 <strong>Tổng quan chủ đề:</strong> ${escapeHtml(studyDoc.topic_overview_vi)}
+            </div>
+          ` : ''}
+
+          ${Array.isArray(colls) && colls.length ? `
+            <div class="p-4 rounded-2xl surface-subtle hairline-border space-y-2.5">
+              <div class="text-xs font-bold uppercase text-indigo-600">💎 Collocations &amp; Cụm từ ăn điểm (${colls.length})</div>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                ${colls.map((c) => {
+                  const phrase = typeof c === 'string' ? c : (c.phrase || c.en || c.collocation || '');
+                  const vi = typeof c === 'string' ? '' : (c.meaning_vi || c.vi || '');
+                  const ex = typeof c === 'string' ? '' : (c.example || c.example_en || '');
+                  return `
+                    <div class="p-3 rounded-xl bg-[var(--bg-elevated-solid)] hairline-border flex items-start justify-between gap-2">
+                      <div class="min-w-0 space-y-0.5">
+                        <div class="text-xs sm:text-sm font-extrabold text-theme-primary">${escapeHtml(phrase)}</div>
+                        ${vi ? `<div class="text-xs text-emerald-600 font-semibold">${escapeHtml(vi)}</div>` : ''}
+                        ${ex ? `<div class="text-[11px] italic text-theme-muted">"${escapeHtml(ex)}"</div>` : ''}
+                      </div>
+                      <div class="flex items-center gap-1 shrink-0">
+                        ${phrase ? `<button type="button" class="k12-ex-speak px-2 py-1 rounded-lg surface-subtle text-[11px] font-bold text-indigo-600" data-text="${escapeHtml(phrase)}">🔊</button>` : ''}
+                        ${phrase ? `<button type="button" class="k12-srs-quick px-2 py-1 rounded-lg bg-carbon text-white text-[11px] font-bold" data-word="${escapeHtml(phrase)}">+ SRS</button>` : ''}
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          ` : ''}
+
+          ${Array.isArray(wf) && wf.length ? `
+            <div class="p-4 rounded-2xl surface-subtle hairline-border space-y-2.5">
+              <div class="text-xs font-bold uppercase text-cyan-600">🧬 Gia đình từ (Word Family)</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                ${wf.map((item) => {
+                  if (typeof item === 'string') return `<div class="p-2.5 rounded-xl bg-[var(--bg-elevated-solid)] hairline-border text-xs font-semibold">${escapeHtml(item)}</div>`;
+                  const base = item.base || item.root || item.word || '';
+                  const forms = item.forms || ['noun', 'verb', 'adj', 'adv'].filter((k) => item[k]).map((k) => `${k}: ${item[k]}`);
+                  return `
+                    <div class="p-3 rounded-xl bg-[var(--bg-elevated-solid)] hairline-border space-y-1">
+                      <div class="text-xs sm:text-sm font-extrabold text-indigo-600">${escapeHtml(base)}</div>
+                      <div class="text-xs text-theme-primary space-y-0.5">${(Array.isArray(forms) ? forms : [String(forms)]).map((f) => `<div>• ${escapeHtml(typeof f === 'string' ? f : JSON.stringify(f))}</div>`).join('')}</div>
+                      ${item.meaning_vi ? `<div class="text-[11px] text-theme-muted">${escapeHtml(item.meaning_vi)}</div>` : ''}
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          ` : ''}
+
+          ${Array.isArray(cdial) && cdial.length ? `
+            <div class="p-4 rounded-2xl surface-subtle hairline-border space-y-2.5">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <span class="text-xs font-bold uppercase text-emerald-600">🗣️ Hội thoại Giao tiếp Thực tế</span>
+                ${cdialSpeech ? `<button type="button" class="k12-ex-speak px-3 py-1 rounded-full bg-carbon text-white text-xs font-bold" data-text="${escapeHtml(cdialSpeech)}">🔊 Nghe toàn đoạn</button>` : ''}
+              </div>
+              <div class="space-y-2">
+                ${cdial.map((d) => {
+                  const lineTxt = d.text || d.en || '';
+                  return `
+                    <div class="p-2.5 rounded-xl bg-[var(--bg-elevated-solid)] hairline-border flex items-start justify-between gap-2">
+                      <div class="min-w-0 space-y-0.5">
+                        <div class="text-xs sm:text-sm text-theme-primary">
+                          <span class="inline-block px-2 py-0.5 mr-1 rounded-full bg-indigo-500/12 text-indigo-700 text-[11px] font-bold">${escapeHtml(d.speaker || 'Speaker')}</span>
+                          <span>${escapeHtml(lineTxt)}</span>
+                        </div>
+                        ${d.vi || d.translation_vi ? `<div class="text-[11px] text-theme-muted pl-1">${escapeHtml(d.vi || d.translation_vi)}</div>` : ''}
+                      </div>
+                      ${lineTxt ? `<button type="button" class="k12-ex-speak px-2 py-1 rounded-lg surface-subtle text-[11px] font-bold text-indigo-600 shrink-0" data-text="${escapeHtml(lineTxt)}">🔊</button>` : ''}
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          ` : ''}
+
+          ${(wg && (wg.prompt || wg.model_paragraph || (wg.outline || []).length)) ? `
+            <div class="p-4 rounded-2xl surface-subtle hairline-border space-y-2.5">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <span class="text-xs font-bold uppercase text-violet-600">✍️ Hướng dẫn Viết đoạn văn / Essay</span>
+                ${wg.model_paragraph ? `<button type="button" class="k12-ex-speak px-3 py-1 rounded-full bg-violet-600 text-white text-xs font-bold" data-text="${escapeHtml(wg.model_paragraph)}">🔊 Nghe bài mẫu</button>` : ''}
+              </div>
+              ${wg.prompt ? `<div class="text-xs sm:text-sm font-bold text-theme-primary">Đề bài: ${escapeHtml(wg.prompt)}</div>` : ''}
+              ${Array.isArray(wg.outline) && wg.outline.length ? `
+                <ul class="list-disc pl-5 text-xs text-theme-secondary space-y-1">
+                  ${wg.outline.map((pt) => `<li>${escapeHtml(pt)}</li>`).join('')}
+                </ul>
+              ` : ''}
+              ${Array.isArray(wg.band_phrases) && wg.band_phrases.length ? `
+                <div class="flex flex-wrap gap-1.5">
+                  ${wg.band_phrases.map((bp) => `<span class="px-2.5 py-1 rounded-full bg-violet-500/12 text-violet-700 text-[11px] font-semibold">${escapeHtml(bp)}</span>`).join('')}
+                </div>
+              ` : ''}
+              ${wg.model_paragraph ? `<div class="p-3 rounded-xl bg-[var(--bg-elevated-solid)] hairline-border text-xs sm:text-sm leading-relaxed text-theme-primary whitespace-pre-line">${escapeHtml(wg.model_paragraph)}</div>` : ''}
+            </div>
+          ` : ''}
+
+          ${tips ? `
+            <div class="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/25 text-xs sm:text-sm text-amber-800 space-y-1">
+              <div class="font-extrabold">🎯 Bí kíp &amp; Bẫy đề thi thường gặp:</div>
+              ${Array.isArray(tips) ? `<ul class="list-disc pl-5 space-y-0.5">${tips.map((t) => `<li>${escapeHtml(t)}</li>`).join('')}</ul>` : `<div>${escapeHtml(tips)}</div>`}
+            </div>
+          ` : ''}
+        </div>
+      `;
+    };
+
     const drawDetail = () => {
-      const tabDefs = isPre
-        ? [
-            { id: 'cards', label: `🖼️ Thẻ Hình (${vocab.length})` },
-            { id: 'picsound', label: `🔊 Nghe-Chọn (${quizzes.length})` },
-            { id: 'memory', label: '🃏 Lật Thẻ' },
-            { id: 'dragmatch', label: '🧩 Kéo Thả' },
-          ]
-        : isSec
-          ? (secTabs.length ? secTabs : [
-              { id: 'getting_started', label: '1. Getting Started' },
-              { id: 'closer_look_1', label: '2. Closer Look 1' },
-              { id: 'closer_look_2', label: '3. Closer Look 2' },
-              { id: 'communication', label: '4. Communication' },
-              { id: 'skills_1', label: '5. Skills 1' },
-              { id: 'skills_2', label: '6. Skills 2' },
-              { id: 'looking_back', label: '7. Looking Back & Test' },
-            ])
-          : [
-              { id: 'vocab', label: `A. Từ vựng (${vocab.length})` },
-              { id: 'grammar', label: 'B. Ngữ pháp' },
-              { id: 'reading_listening', label: 'C. Nghe & Đọc' },
-              { id: 'quiz', label: `D. Bài tập (${quizzes.length})` },
-            ];
+      let tabDefs;
+      if (isPre) {
+        tabDefs = [
+          { id: 'cards', label: `🖼️ Thẻ Hình (${vocab.length})` },
+          { id: 'story', label: '📖 Truyện & Bài hát' },
+          { id: 'picsound', label: `🔊 Nghe-Chọn (${quizzes.length})` },
+          { id: 'memory', label: '🃏 Lật Thẻ' },
+          { id: 'dragmatch', label: '🧩 Kéo Thả' },
+        ];
+      } else if (isSec) {
+        const baseSec = secTabs.length ? secTabs.slice() : [
+          { id: 'getting_started', label: '1. Getting Started' },
+          { id: 'closer_look_1', label: '2. Closer Look 1' },
+          { id: 'closer_look_2', label: '3. Closer Look 2' },
+          { id: 'communication', label: '4. Communication' },
+          { id: 'skills_1', label: '5. Skills 1' },
+          { id: 'skills_2', label: '6. Skills 2' },
+          { id: 'looking_back', label: '7. Looking Back & Test' },
+        ];
+        if (!baseSec.some((t) => t.id === 'dossier')) {
+          baseSec.splice(1, 0, { id: 'dossier', label: '📖 Tài liệu Chủ đề' });
+        }
+        tabDefs = baseSec;
+      } else {
+        tabDefs = [
+          { id: 'vocab', label: `A. Từ vựng (${vocab.length})` },
+          { id: 'dossier', label: '📖 Tài liệu Chủ đề' },
+          { id: 'grammar', label: 'B. Ngữ pháp' },
+          { id: 'reading_listening', label: 'C. Nghe & Đọc' },
+          { id: 'quiz', label: `D. Bài tập (${quizzes.length})` },
+        ];
+      }
 
       host.innerHTML = `
         <div class="luxury-card p-5 sm:p-7 space-y-5">
           <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border-glass)]">
-            <div class="flex items-center gap-2.5 flex-wrap">
+            <div class="flex items-center gap-2.5 flex-wrap min-w-0">
               <button id="k12-back-units" class="px-3.5 py-1.5 rounded-full surface-subtle hairline-border text-xs font-bold text-theme-primary hover:border-carbon">← Quay lại danh sách</button>
               <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-500/12 text-indigo-700">${escapeHtml(les.grade_label)}</span>
-              <h2 class="text-lg sm:text-xl font-bold text-theme-primary">${escapeHtml(les.title_vi || les.title)}</h2>
+              <h2 class="text-lg sm:text-xl font-bold text-theme-primary break-words">${escapeHtml(les.title_vi || les.title)}</h2>
             </div>
-            <div class="liquid-pill-group flex-wrap text-xs">
+            <div class="liquid-pill-group flex-wrap text-xs max-w-full">
               ${tabDefs.map((tb) => `
                 <button data-ktab="${escapeHtml(tb.id)}" class="k12-tab-btn liquid-pill-btn px-3 py-1.5 rounded-full font-bold ${activeTab === tb.id ? 'is-active' : 'text-theme-muted hover:text-theme-primary'}">${escapeHtml(tb.label)}</button>
               `).join('')}
@@ -496,11 +935,33 @@
         stage.querySelectorAll('.k12-ex-speak').forEach((c) => {
           c.addEventListener('click', () => window.OmniTTS?.playNeuralTts?.(c.dataset.text, 'US', '+0%'));
         });
+        stage.querySelectorAll('.k12-srs-quick').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            btn.disabled = true;
+            try {
+              await window.OmniAPI.post('/api/srs/add', { word: btn.dataset.word, deck_id: 1 });
+              btn.textContent = '✓ Đã lưu';
+              btn.classList.remove('bg-carbon');
+              btn.classList.add('bg-emerald-600');
+              window.OmniSFX?.play?.('success');
+              toast(`Đã lưu "${btn.dataset.word}" vào SRS!`, 'success');
+            } catch (err) {
+              btn.disabled = false;
+              toast(err.message || 'Không lưu được SRS.', 'error');
+            }
+          });
+        });
       };
 
       if (activeTab === 'cards' || activeTab === 'vocab' || activeTab === 'closer_look_1') {
         const pronunTip = secTabs.find((x) => x.id === 'closer_look_1')?.pronunciation_tip;
         stage.innerHTML = (pronunTip ? `<div class="p-3.5 rounded-2xl bg-indigo-500/10 border border-indigo-500/25 text-xs font-semibold text-indigo-800">🎙️ Trọng âm & Phát âm: ${escapeHtml(pronunTip)}</div>` : '') + renderVocabGrid(vocab);
+        bindAudioBtns();
+      } else if (activeTab === 'story') {
+        stage.innerHTML = renderPreschoolStoryTab();
+        bindAudioBtns();
+      } else if (activeTab === 'dossier') {
+        stage.innerHTML = renderTopicDossierTab();
         bindAudioBtns();
       } else if (activeTab === 'grammar' || activeTab === 'closer_look_2') {
         stage.innerHTML = renderGrammarCards();
@@ -508,12 +969,13 @@
       } else if (activeTab === 'getting_started' || activeTab === 'reading_listening' || activeTab === 'skills_1' || activeTab === 'skills_2' || activeTab === 'communication') {
         const dial = listeningObj.dialogue || [];
         const secData = secTabs.find((x) => x.id === activeTab) || {};
+        const compQa = Array.isArray(readingObj.comprehension_qa) ? readingObj.comprehension_qa : [];
         stage.innerHTML = `
           ${secData.intro ? `<div class="p-3.5 rounded-2xl bg-indigo-500/10 border border-indigo-500/25 text-xs font-semibold text-indigo-800">${escapeHtml(secData.intro)}</div>` : ''}
           ${secData.culture_note ? `<div class="p-4 rounded-2xl surface-subtle hairline-border text-sm text-theme-primary">🌏 <strong>Văn hóa giao tiếp:</strong> ${escapeHtml(secData.culture_note)}</div>` : ''}
           ${dial.length ? `
             <div class="p-4 rounded-2xl surface-subtle hairline-border space-y-2.5">
-              <div class="flex items-center justify-between">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
                 <span class="text-xs font-bold uppercase text-cyan-600">🎧 Hội thoại Audio SGK</span>
                 <button id="k12-play-dialogue" class="px-3.5 py-1 rounded-full bg-carbon text-white text-xs font-semibold">🔊 Nghe toàn đoạn</button>
               </div>
@@ -521,12 +983,35 @@
             </div>
           ` : ''}
           ${readingObj.text ? `
-            <div class="p-4 rounded-2xl surface-subtle hairline-border space-y-2">
-              <div class="flex items-center justify-between">
+            <div class="p-4 rounded-2xl surface-subtle hairline-border space-y-3">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
                 <span class="text-xs font-bold uppercase text-emerald-600">📖 ${escapeHtml(readingObj.title || 'Reading Comprehension')}</span>
-                <button id="k12-read-aloud" class="px-3 py-1 rounded-full bg-carbon text-white text-xs font-semibold">🔊 Nghe đọc bản xứ</button>
+                <div class="flex items-center gap-2">
+                  ${readingObj.vi_summary ? `<button type="button" id="k12-toggle-vi-sum" class="px-3 py-1 rounded-full surface-subtle hairline-border text-xs font-bold text-emerald-700">🇻🇳 Tóm tắt Tiếng Việt</button>` : ''}
+                  <button id="k12-read-aloud" class="px-3 py-1 rounded-full bg-carbon text-white text-xs font-semibold">🔊 Nghe đọc bản xứ</button>
+                </div>
               </div>
               <p class="text-sm leading-relaxed text-theme-primary whitespace-pre-line">${escapeHtml(readingObj.text)}</p>
+              ${readingObj.vi_summary ? `<div id="k12-vi-sum-box" class="hidden p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-xs sm:text-sm text-emerald-800 leading-relaxed">🇻🇳 <strong>Tóm tắt nội dung:</strong> ${escapeHtml(readingObj.vi_summary)}</div>` : ''}
+              ${compQa.length ? `
+                <div class="pt-3 border-t border-[var(--border-glass)] space-y-2.5">
+                  <div class="text-xs font-bold uppercase text-indigo-600">✅ Kiểm tra Đọc hiểu (${compQa.length} câu)</div>
+                  ${compQa.map((qa, qai) => {
+                    const qPrompt = qa.q || qa.question || qa.prompt || '';
+                    const qOpts = qa.options || [];
+                    const qExp = qa.answer !== undefined ? String(qa.answer) : (qOpts[qa.ans] ?? '');
+                    return `
+                      <div class="p-3 rounded-xl bg-[var(--bg-elevated-solid)] hairline-border space-y-2" data-rqa="${qai}" data-exp="${escapeHtml(qExp)}" data-explain="${escapeHtml(qa.explanation_vi || qa.explain_vi || '')}">
+                        <div class="text-xs sm:text-sm font-bold text-theme-primary">${qai + 1}. ${escapeHtml(qPrompt)}</div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                          ${qOpts.map((op) => `<button type="button" class="k12-rqa-opt p-2 rounded-lg surface-subtle hairline-border hover:border-indigo-500 text-left text-xs font-semibold text-theme-primary" data-val="${escapeHtml(op)}">${escapeHtml(op)}</button>`).join('')}
+                        </div>
+                        <div class="k12-rqa-fb hidden text-xs p-2 rounded-lg"></div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              ` : ''}
             </div>
           ` : ''}
           ${speakingObj.prompt ? `
@@ -537,6 +1022,29 @@
             </div>
           ` : ''}
         `;
+        document.getElementById('k12-toggle-vi-sum')?.addEventListener('click', () => {
+          document.getElementById('k12-vi-sum-box')?.classList.toggle('hidden');
+        });
+        stage.querySelectorAll('.k12-rqa-opt').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const box = btn.closest('[data-rqa]');
+            if (!box || box.dataset.done === '1') return;
+            box.dataset.done = '1';
+            const exp = box.dataset.exp;
+            const ok = btn.dataset.val === exp;
+            box.querySelectorAll('.k12-rqa-opt').forEach((o) => {
+              if (o.dataset.val === exp) o.classList.add('!bg-emerald-500/20', '!border-emerald-500', '!text-emerald-700');
+              else if (o === btn && !ok) o.classList.add('!bg-rose-500/20', '!border-rose-500', '!text-rose-700');
+            });
+            const fb = box.querySelector('.k12-rqa-fb');
+            if (fb) {
+              fb.classList.remove('hidden');
+              fb.classList.add(ok ? 'bg-emerald-500/15' : 'bg-rose-500/15', ok ? 'text-emerald-700' : 'text-rose-700');
+              fb.textContent = `${ok ? '✓ Chính xác!' : `✗ Đáp án đúng: ${exp}.`} ${box.dataset.explain || ''}`;
+            }
+            window.OmniSFX?.play?.(ok ? 'success' : 'error');
+          });
+        });
         document.getElementById('k12-read-aloud')?.addEventListener('click', () => window.OmniTTS?.playNeuralTts?.(readingObj.text, 'US', '+0%'));
         document.getElementById('k12-play-dialogue')?.addEventListener('click', () => {
           window.OmniTTS?.playNeuralTts?.(dial.map((d) => d.text).join(' '), 'US', '+0%');
@@ -1361,6 +1869,8 @@
     const curPlan = String(curUser?.plan || 'free').toLowerCase();
 
     host.innerHTML = `
+      <div id="pricing-promo-widgets" class="min-w-0"></div>
+
       <div class="luxury-card p-6 sm:p-8 text-center space-y-3">
         <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/12 text-emerald-700 border border-emerald-500/25">
           <i data-lucide="crown" class="w-3.5 h-3.5"></i>
@@ -1416,17 +1926,18 @@
       });
     });
 
+    await window.ZopalishPromo?.renderPricingPromoWidgets?.(document.getElementById('pricing-promo-widgets'));
     renderLucide();
   }
 
-  async function openCheckoutModal(planId = 'pro') {
+  async function openCheckoutModal(planId = 'pro', initialPromo = '') {
     const modal = document.getElementById('drill-modal');
     const box = document.getElementById('drill-modal-box');
     if (!modal || !box) return;
     modal.classList.remove('hidden');
     modal.classList.add('flex');
 
-    let promoCode = '';
+    let promoCode = String(initialPromo || '').trim().toUpperCase();
     async function loadOrder() {
       box.innerHTML = `<div class="omni-skeleton h-64"></div>`;
       try {
@@ -1508,6 +2019,7 @@
       const cfg = data.commercial_config || {};
       const trialOn = Boolean(cfg.free_trial_promax_enabled);
       const users = data.users || [];
+      const currentAdminUid = window.OmniVault?.getActiveUserId?.() || '';
 
       host.innerHTML = `
         <div class="luxury-card p-6 space-y-5">
@@ -1553,6 +2065,8 @@
               <span id="adm-trial-label" class="px-3 py-1 rounded-full text-xs font-bold ${trialOn ? 'bg-emerald-500/15 text-emerald-700' : 'bg-slate-500/15 text-slate-600'}">${trialOn ? 'ĐANG BẬT (FREE PROMAX)' : 'ĐANG TẮT (THEO GÓI)'}</span>
             </label>
           </div>
+
+          <div id="admin-promo-control" class="min-w-0"></div>
 
           <!-- Admin Official Bank QR Uploader (Persisted in Turso) -->
           <div class="p-5 rounded-2xl border border-emerald-500/30 bg-emerald-500/[0.04] space-y-3">
@@ -1612,11 +2126,14 @@
                   <th class="py-2.5 px-3">Email</th>
                   <th class="py-2.5 px-3">Vai trò</th>
                   <th class="py-2.5 px-3">Gói dịch vụ</th>
-                  <th class="py-2.5 pl-3">XP / Streak</th>
+                  <th class="py-2.5 px-3">XP / Streak</th>
+                  <th class="py-2.5 pl-3 text-right">Thao tác</th>
                 </tr>
               </thead>
               <tbody id="adm-users-tbody">
-                ${users.map((u) => `
+                ${users.map((u) => {
+                  const isProtected = u.id === 'u_admin_root' || u.role === 'admin' || u.id === currentAdminUid;
+                  return `
                   <tr class="adm-user-row border-b border-[var(--border-glass)]" data-q="${escapeHtml((u.username + ' ' + u.email + ' ' + u.display_name).toLowerCase())}">
                     <td class="py-2.5 pr-3 font-semibold text-theme-primary">${escapeHtml(u.display_name || u.username)} <span class="text-[10px] font-mono text-theme-muted">@${escapeHtml(u.username)}</span></td>
                     <td class="py-2.5 px-3 text-theme-muted">${escapeHtml(u.email || '—')}</td>
@@ -1634,9 +2151,13 @@
                         <option value="promax" ${u.plan === 'promax' ? 'selected' : ''}>ProMax</option>
                       </select>
                     </td>
-                    <td class="py-2.5 pl-3 font-mono">${u.xp || 0} XP • ${u.streak_days || 1}d</td>
+                    <td class="py-2.5 px-3 font-mono">${u.xp || 0} XP • ${u.streak_days || 1}d</td>
+                    <td class="py-2.5 pl-3 text-right">
+                      <button type="button" data-del-uid="${escapeHtml(u.id)}" ${isProtected ? 'disabled' : ''} class="adm-del-user-btn px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap transition ${isProtected ? 'bg-rose-500/10 text-rose-400 opacity-40 cursor-not-allowed' : 'bg-rose-500/15 text-rose-600 hover:bg-rose-600 hover:text-white border border-rose-500/30'}">Xóa</button>
+                    </td>
                   </tr>
-                `).join('')}
+                `;
+                }).join('')}
               </tbody>
             </table>
           </div>
@@ -1725,6 +2246,29 @@
       host.querySelectorAll('.adm-plan-sel, .adm-role-sel').forEach((sel) => {
         sel.addEventListener('change', () => updateUserRow(sel.dataset.uid));
       });
+      host.querySelectorAll('.adm-del-user-btn').forEach((btn) => {
+        if (btn.disabled) return;
+        btn.addEventListener('click', async () => {
+          const uid = btn.dataset.delUid;
+          if (!uid) return;
+          if (!window.confirm('Bạn có chắc chắn muốn xóa vĩnh viễn tài khoản này và toàn bộ dữ liệu học tập của họ không?')) return;
+          btn.disabled = true;
+          try {
+            const res = await fetch(`/api/admin/users/${encodeURIComponent(uid)}`, {
+              method: 'DELETE',
+              headers: window.OmniVault?.getAuthHeaders?.() || {},
+            });
+            const respData = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(respData.detail || `HTTP ${res.status}`);
+            toast('Đã xóa tài khoản khỏi hệ thống!', 'success');
+            await renderAdminView();
+          } catch (err) {
+            toast(err.message || 'Không thể xóa tài khoản.', 'error');
+            btn.disabled = false;
+          }
+        });
+      });
+      await window.ZopalishPromo?.renderAdminPromoControl?.(document.getElementById('admin-promo-control'), { users });
       renderLucide();
     } catch (err) {
       host.innerHTML = `<div class="luxury-card p-6 text-sm text-rose-500">Không thể tải Bảng Quản trị: ${escapeHtml(err.message)}</div>`;

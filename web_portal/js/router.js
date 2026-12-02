@@ -19,6 +19,7 @@
     stories: 'ws-stories',
     podcasts: 'ws-podcasts',
     vocab: 'ws-vocab',
+    games: 'ws-games',
     battle: 'ws-battle',
     classroom: 'ws-classroom',
     pricing: 'ws-pricing',
@@ -42,6 +43,7 @@
     if (raw === 'stories' || raw === 'immersion') return { route: 'stories', subArg };
     if (raw === 'podcasts' || raw === 'podcast') return { route: 'podcasts', subArg };
     if (raw === 'vocab' || raw === 'vocabulary' || raw === 'srs') return { route: 'vocab', subArg };
+    if (['games', 'game', 'arcade', 'play'].includes(raw)) return { route: 'games', subArg };
     if (raw === 'battle' || raw === 'arena' || raw === '1v1') return { route: 'battle', subArg };
     if (['classroom', 'social', 'lms', 'analytics'].includes(raw)) {
       return { route: 'classroom', subArg: raw === 'analytics' ? 'analytics' : subArg };
@@ -94,13 +96,16 @@
       window.OmniMascot?.setMusicBeat?.(false);
     }
     if (nextRoute !== 'youtube') {
-      window.OmniYouTube?.closeModal?.();
+      window.OmniYouTube?.leaveStudio?.();
     }
     if (nextRoute !== 'exams') {
       window.OmniExams?.cleanupExamTimers?.();
     }
     if (nextRoute !== 'battle' && nextRoute !== 'classroom') {
       window.OmniSocialLMS?.cleanupSocialSockets?.();
+    }
+    if (nextRoute !== 'games') {
+      window.OmniGames?.cleanup?.();
     }
   }
 
@@ -144,7 +149,7 @@
       if (t === 'home' && route === 'dashboard') act = true;
       else if (t === 'video' && (route === 'youtube' || route === 'ipa')) act = true;
       else if (t === 'exam' && route === 'exams') act = true;
-      else if (t === 'learn' && ['k12', 'ai-clinic', 'music', 'study-guides', 'stories', 'podcasts', 'vocab'].includes(route)) act = true;
+      else if (t === 'learn' && ['k12', 'ai-clinic', 'music', 'study-guides', 'stories', 'podcasts', 'vocab', 'games'].includes(route)) act = true;
       else if (t === 'me' && ['battle', 'classroom', 'pricing', 'admin'].includes(route)) act = true;
       btn.classList.toggle('active', act);
     });
@@ -185,6 +190,8 @@
         await window.OmniImmersion?.renderPodcastsOnly?.();
       } else if (route === 'vocab') {
         await window.OmniVocab?.renderVocabView?.();
+      } else if (route === 'games') {
+        await window.OmniGames?.renderGamesHub?.();
       } else if (route === 'battle') {
         await window.OmniSocialLMS?.renderBattleOnly?.();
       } else if (route === 'classroom') {

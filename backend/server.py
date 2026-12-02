@@ -23,7 +23,10 @@ import os
 import random
 import re
 import secrets
+import smtplib
 import sqlite3
+import ssl
+from email.message import EmailMessage
 import sys
 import time
 import uuid
@@ -67,12 +70,12 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from backend import ai_engine, audio_engine, auto_janitor, music_stream, phonics, placement_4skill, self_healing  # noqa: E402
+from backend import ai_engine, audio_engine, auto_janitor, auto_subtitle_ai, music_stream, phonics, placement_4skill, promo_engine, self_healing  # noqa: E402
 from backend.cloud_user_db import cloud_db  # noqa: E402
 
 DB_PATH = PROJECT_ROOT / "data" / "omni_english.db"
 WEB_DIR = PROJECT_ROOT / "web_portal"
-JWT_SECRET = os.environ.get("JWT_SECRET", "omnienglish-v9-dev-secret-change-in-prod")
+JWT_SECRET = os.environ.get("JWT_SECRET") or secrets.token_urlsafe(48)
 JWT_ALGO = "HS256"
 
 # Concurrency controls for 200+ async users
@@ -243,6 +246,7 @@ def _ro_columns(conn: sqlite3.Connection, table_name: str) -> set[str]:
 # Lifespan: CloudUserDB + Background Audio Pre-Warming
 # ---------------------------------------------------------------------------
 _prewarm_task: asyncio.Task | None = None
+_ai_warmup_task: asyncio.Task | None = None
 _watchdog_task: asyncio.Task | None = None
 _janitor_task: asyncio.Task | None = None
 _drive_vault_task: asyncio.Task | None = None
@@ -250,10 +254,11 @@ _drive_vault_task: asyncio.Task | None = None
 
 @asynccontextmanager
 async def lifespan(app_instance: FastAPI):
-    global _prewarm_task, _watchdog_task, _janitor_task, _drive_vault_task
+    global _prewarm_task, _ai_warmup_task, _watchdog_task, _janitor_task, _drive_vault_task
     await cloud_db.init()
     await cloud_db.ensure_user("guest")
     await _seed_admin_account()
+    _ai_warmup_task = asyncio.create_task(ai_engine.warmup_groq_connection())
     if os.environ.get("OMNI_SKIP_PREWARM", "").strip() != "1":
         _prewarm_task = asyncio.create_task(audio_engine.prewarm_top_clips())
     _watchdog_task = asyncio.create_task(
@@ -274,7 +279,7 @@ async def lifespan(app_instance: FastAPI):
     try:
         yield
     finally:
-        for t in (_prewarm_task, _watchdog_task, _janitor_task, _drive_vault_task):
+        for t in (_prewarm_task, _ai_warmup_task, _watchdog_task, _janitor_task, _drive_vault_task):
             if t and not t.done():
                 t.cancel()
         await audio_engine.close_audio_engine()
@@ -308,7 +313,7 @@ def _create_jwt(user_id: str, username: str, role: str = "student") -> str:
 
 
 async def _seed_admin_account() -> None:
-    admin_email = (os.environ.get("ADMIN_EMAIL", "dot12062007@gmail.com") or "dot12062007@gmail.com").strip().lower()
+    admin_email = os.getenv("ADMIN_EMAIL", "").strip().lower()
     admin_pw = (os.environ.get("ADMIN_PASSWORD", "") or "").strip()
     if not admin_email or not admin_pw:
         return
@@ -416,9 +421,12 @@ async def _upsert_social_user(
             (clean_email,),
         )
 
-    admin_email = (os.environ.get("ADMIN_EMAIL", "dot12062007@gmail.com") or "dot12062007@gmail.com").strip().lower()
     if existing:
         uid = str(existing["id"])
+        if existing.get(id_col) and existing[id_col] != provider_id:
+            raise HTTPException(status_code=403, detail="Tài khoản này đã liên kết với danh tính khác.")
+        if existing.get("role") == "admin" and not existing.get(id_col):
+            raise HTTPException(status_code=403, detail="Vui lòng đăng nhập quản trị bằng mật khẩu.")
         updates: list[str] = []
         params: list[Any] = []
         if provider_id and not existing.get(id_col):
@@ -427,9 +435,6 @@ async def _upsert_social_user(
         if clean_email and not existing.get("email"):
             updates.append("email = ?")
             params.append(clean_email)
-        if clean_email and clean_email == admin_email and existing.get("role") != "admin":
-            updates.append("role = 'admin'")
-            updates.append("plan = 'promax'")
         if updates:
             await cloud_db.execute(f"UPDATE users SET {', '.join(updates)} WHERE id = ?", (*params, uid))
         user = await cloud_db.query_one("SELECT * FROM users WHERE id = ?", (uid,))
@@ -440,8 +445,8 @@ async def _upsert_social_user(
         dup = await cloud_db.query_one("SELECT id FROM users WHERE lower(username) = ?", (uname,))
         if dup:
             uname = f"{uname[:18]}_{uuid.uuid4().hex[:5]}"
-        role = "admin" if (clean_email and clean_email == admin_email) else "student"
-        plan = "promax" if role == "admin" else "free"
+        role = "student"
+        plan = "free"
         uid = f"u_{uuid.uuid4().hex[:16]}"
         today = date.today().isoformat()
         disp = (name or uname).strip()[:80]
@@ -473,8 +478,10 @@ async def _sanitize_user(user: dict[str, Any]) -> dict[str, Any]:
     safe["plan"] = str(safe.get("plan") or "free")
     safe["next_level_xp"] = int(safe.get("level") or 1) * 250
     cfg = await cloud_db.get_system_setting("commercial_config", {}) or {}
-    trial_on = bool(cfg.get("free_trial_promax_enabled", True))
-    safe["effective_plan"] = "promax" if (trial_on or safe["role"] == "admin") else safe["plan"]
+    eff_plan, eff_meta = promo_engine.resolve_effective_plan(safe, cfg)
+    safe["effective_plan"] = eff_plan
+    safe["effective_plan_meta"] = eff_meta
+    safe["global_trial_active"] = promo_engine.is_global_trial_active(cfg)
     return safe
 
 
@@ -496,7 +503,7 @@ def _sanitize_uid(raw: str) -> str:
     return clean or "guest"
 
 
-def resolve_user_id(request: Request, explicit_uid: str | None = None) -> str:
+def resolve_user_id(request: Request) -> str:
     auth = request.headers.get("Authorization", "").strip()
     if auth.lower().startswith("bearer "):
         token = auth[7:].strip()
@@ -508,11 +515,6 @@ def resolve_user_id(request: Request, explicit_uid: str | None = None) -> str:
                     return _sanitize_uid(sub)
             except Exception:
                 pass
-    x_uid = request.headers.get("X-User-Id", "").strip()
-    if x_uid:
-        return _sanitize_uid(x_uid)
-    if explicit_uid:
-        return _sanitize_uid(explicit_uid)
     return "guest"
 
 
@@ -916,6 +918,28 @@ class AdminUserPlanPayload(BaseModel):
     role: str | None = None
 
 
+class PromoRedeemPayload(BaseModel):
+    code: str = Field(..., min_length=1, max_length=64)
+
+
+class AdminPromoEnginePayload(BaseModel):
+    action: str = Field(..., min_length=1, max_length=64)
+    enabled: bool | None = None
+    days: int | None = None
+    start_iso: str | None = None
+    end_iso: str | None = None
+    code: str | None = None
+    kind: str | None = None
+    discount_pct: int | None = None
+    trial_plan: str | None = None
+    trial_days: int | None = None
+    title_vi: str | None = None
+    expires_at: str | None = None
+    applies_to: list[str] | None = None
+    user_id: str | None = None
+    plan: str | None = None
+
+
 class LoginPayload(BaseModel):
     username: str = Field(..., min_length=1, max_length=80)
     password: str = Field(..., min_length=1, max_length=128)
@@ -926,6 +950,8 @@ class CloudSyncPayload(BaseModel):
     srs_cards: list[dict[str, Any]] = Field(default_factory=list)
     user_progress: list[dict[str, Any]] = Field(default_factory=list)
     notes: list[dict[str, Any]] = Field(default_factory=list)
+    pull_only: bool = False
+    source_user_id: str = ""
 
 
 class PlacementSubmitPayload(BaseModel):
@@ -1035,6 +1061,16 @@ class AssessmentSubmitPayload(BaseModel):
     tab_switches: int = Field(0, ge=0)
 
 
+class GameCompletePayload(BaseModel):
+    mode: str = Field(..., min_length=2, max_length=40)
+    cefr: str = Field("ALL", max_length=16)
+    score: int = Field(0, ge=0)
+    correct: int = Field(0, ge=0)
+    total: int = Field(10, ge=1, le=50)
+    max_combo: int = Field(0, ge=0)
+    duration_sec: int = Field(0, ge=0)
+
+
 # ---------------------------------------------------------------------------
 # Health, Cloud Status & Read-Only DB Proof
 # ---------------------------------------------------------------------------
@@ -1126,6 +1162,8 @@ async def auth_register(payload: RegisterPayload) -> dict[str, Any]:
     if len(uname) < 2 or uname == "guest":
         raise HTTPException(status_code=400, detail="Tên đăng nhập không hợp lệ.")
     email = payload.email.strip().lower()
+    if email and email == os.getenv("ADMIN_EMAIL", "").strip().lower():
+        raise HTTPException(status_code=409, detail="Email này đã được đăng ký.")
     if email and not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
         raise HTTPException(status_code=400, detail="Địa chỉ email không hợp lệ.")
     existing = await cloud_db.query_one("SELECT id FROM users WHERE lower(username) = ?", (uname,))
@@ -1239,7 +1277,7 @@ async def auth_google_callback(
         sub = str(info.get("sub") or "").strip()
         email = str(info.get("email") or "").strip().lower()
         name = str(info.get("name") or "").strip()
-        if not sub and not email:
+        if not sub or str(info.get("email_verified")).lower() != "true":
             return RedirectResponse("/?oauth_error=google_no_profile", status_code=302)
         _, jwt_tok = await _upsert_social_user(provider="google", provider_id=sub, email=email, name=name)
         q = urlencode({"oauth_token": jwt_tok, "oauth_provider": "google"})
@@ -1338,7 +1376,7 @@ async def auth_google(payload: GoogleAuthPayload) -> dict[str, Any]:
         if r.status_code != 200:
             raise HTTPException(status_code=401, detail="Google ID token không hợp lệ.")
         info = r.json()
-        if google_cid and str(info.get("aud") or "") != google_cid:
+        if not google_cid or str(info.get("aud") or "") != google_cid:
             raise HTTPException(status_code=401, detail="Google Client ID không khớp.")
         if str(info.get("email_verified") or "").lower() != "true":
             raise HTTPException(status_code=401, detail="Email Google chưa được xác minh.")
@@ -1354,23 +1392,38 @@ async def auth_google(payload: GoogleAuthPayload) -> dict[str, Any]:
     return {"ok": True, "token": token, "user": safe_user}
 
 
+def _send_reset_email(recipient: str, code: str) -> None:
+    message = EmailMessage()
+    message["From"] = os.environ["SMTP_FROM"]
+    message["To"] = recipient
+    message["Subject"] = "Mã khôi phục tài khoản Zopalish"
+    message.set_content(f"Mã khôi phục của bạn là {code}. Mã có hiệu lực trong 15 phút.")
+    with smtplib.SMTP(os.environ["SMTP_HOST"], int(os.getenv("SMTP_PORT", "587")), timeout=8) as smtp:
+        smtp.starttls(context=ssl.create_default_context())
+        if os.getenv("SMTP_USER"):
+            smtp.login(os.environ["SMTP_USER"], os.environ["SMTP_PASSWORD"])
+        smtp.send_message(message)
+
+
 @app.post("/api/auth/forgot-password")
 async def auth_forgot_password(payload: ForgotPasswordPayload) -> dict[str, Any]:
+    if not (os.getenv("SMTP_HOST") and os.getenv("SMTP_FROM")):
+        raise HTTPException(status_code=503, detail="Email khôi phục chưa được cấu hình. Vui lòng liên hệ quản trị viên.")
     email = payload.email.strip().lower()
     user = await cloud_db.query_one("SELECT id, email FROM users WHERE lower(email) = ?", (email,))
-    if not user:
-        raise HTTPException(status_code=404, detail="Không tìm thấy tài khoản gắn với email này.")
-    code = f"{secrets.randbelow(900000) + 100000}"
-    exp = (datetime.now(timezone.utc) + timedelta(minutes=15)).isoformat()
-    await cloud_db.execute(
-        "UPDATE users SET reset_code = ?, reset_code_exp = ? WHERE id = ?",
-        (code, exp, str(user["id"])),
-    )
-    return {
-        "ok": True,
-        "message_vi": f"Mã khôi phục 6 số đã được tạo (hiệu lực 15 phút): {code}",
-        "dev_hint_code": code,
-    }
+    if user:
+        code = f"{secrets.randbelow(900000) + 100000}"
+        exp = (datetime.now(timezone.utc) + timedelta(minutes=15)).isoformat()
+        await cloud_db.execute(
+            "UPDATE users SET reset_code = ?, reset_code_exp = ? WHERE id = ?",
+            (code, exp, str(user["id"])),
+        )
+        try:
+            await asyncio.to_thread(_send_reset_email, str(user["email"]), code)
+        except (OSError, smtplib.SMTPException, KeyError, ValueError):
+            await cloud_db.execute("UPDATE users SET reset_code = '', reset_code_exp = '' WHERE id = ? AND reset_code = ?", (user["id"], code))
+            raise HTTPException(status_code=503, detail="Tạm thời chưa gửi được email khôi phục.")
+    return {"ok": True, "message_vi": "Nếu tài khoản tồn tại, bạn sẽ nhận được mã khôi phục qua email."}
 
 
 @app.post("/api/auth/reset-password")
@@ -1429,6 +1482,8 @@ async def get_public_commercial_config(request: Request) -> dict[str, Any]:
         "facebook_callback_url": f"{base}/api/auth/facebook/callback",
         "qr_configured": bool(qr_img),
         "payment_bank_note": bank_note,
+        "global_trial": promo_engine.get_global_trial_info(cfg),
+        "holiday_promos": promo_engine.get_active_holiday_promos(cfg),
         "plans": [
             {
                 "id": "free",
@@ -1474,9 +1529,9 @@ async def request_checkout(payload: CheckoutRequestPayload, request: Request) ->
     cfg = await cloud_db.get_system_setting("commercial_config", {}) or {}
     pricing = cfg.get("bank_info") or {}
     base_price = int(pricing.get("promax_price_vnd" if plan_id == "promax" else "pro_price_vnd") or (199000 if plan_id == "promax" else 99000))
-    promo_map = cfg.get("promo_codes") or {}
     code_up = payload.promo_code.strip().upper()
-    discount_pct = int(promo_map.get(code_up) or 0)
+    eval_res = promo_engine.evaluate_promo_code(code_up, uid, cfg, target_plan=plan_id)
+    discount_pct = int(eval_res["discount_pct"] or 0) if (eval_res["valid"] and eval_res["kind"] == "discount") else 0
     final_price = max(0, round(base_price * (100 - discount_pct) / 100))
     ref_code = f"ZOPA{plan_id.upper()}{secrets.token_hex(3).upper()}"
     qr_img = str(cfg.get("payment_qr_image") or "").strip()
@@ -1486,6 +1541,9 @@ async def request_checkout(payload: CheckoutRequestPayload, request: Request) ->
         "user_id": uid,
         "plan": plan_id,
         "base_price_vnd": base_price,
+        "promo_valid": bool(eval_res["valid"]) if code_up else True,
+        "promo_message_vi": eval_res["message_vi"] if code_up else "",
+        "promo_kind": eval_res["kind"],
         "discount_pct": discount_pct,
         "final_price_vnd": final_price,
         "ref_code": ref_code,
@@ -1494,6 +1552,127 @@ async def request_checkout(payload: CheckoutRequestPayload, request: Request) ->
         "payment_bank_note": bank_note,
         "notice_vi": "" if qr_img else "Chờ Admin cập nhật mã QR chính chủ — Đang mở khóa trải nghiệm miễn phí!",
     }
+
+
+@app.get("/api/promos/active")
+async def get_active_promos(request: Request) -> dict[str, Any]:
+    uid = resolve_user_id(request)
+    cfg = await cloud_db.get_system_setting("commercial_config", {}) or {}
+    if uid and uid != "guest":
+        user = await cloud_db.ensure_user(uid)
+    else:
+        user = {"id": "guest", "role": "student", "plan": "free"}
+    eff_plan, eff_meta = promo_engine.resolve_effective_plan(user, cfg)
+    now_utc = datetime.now(timezone.utc)
+
+    personal_voucher = None
+    if uid and uid != "guest":
+        v = (cfg.get("personal_vouchers") or {}).get(uid)
+        if isinstance(v, dict) and v.get("owner_uid") == uid:
+            exp_dt = promo_engine.parse_iso(v.get("expires_at"))
+            if exp_dt and exp_dt > now_utc:
+                personal_voucher = v
+
+    custom_list: list[dict[str, Any]] = []
+    custom_raw = cfg.get("custom_promos") or {}
+    items_iter = custom_raw.values() if isinstance(custom_raw, dict) else (custom_raw if isinstance(custom_raw, list) else [])
+    for cp in items_iter:
+        if not isinstance(cp, dict) or not bool(cp.get("enabled", True)):
+            continue
+        exp_dt = promo_engine.parse_iso(cp.get("expires_at"))
+        if exp_dt and exp_dt <= now_utc:
+            continue
+        custom_list.append(cp)
+
+    return {
+        "ok": True,
+        "holiday_promos": promo_engine.get_active_holiday_promos(cfg),
+        "global_trial": promo_engine.get_global_trial_info(cfg, now_utc),
+        "personal_voucher": personal_voucher,
+        "custom_promos": custom_list,
+        "effective_plan": eff_plan,
+        "effective_plan_meta": eff_meta,
+    }
+
+
+@app.post("/api/promos/spin-lucky")
+async def spin_lucky_promo_box(request: Request) -> dict[str, Any]:
+    uid = resolve_user_id(request)
+    if not uid or uid == "guest":
+        raise HTTPException(status_code=401, detail="Vui lòng đăng nhập để mở Hộp Quà May Mắn.")
+    cfg = await cloud_db.get_system_setting("commercial_config", {}) or {}
+    voucher, changed = promo_engine.get_or_roll_personal_lucky_voucher(uid, cfg)
+    if changed:
+        await cloud_db.set_system_setting("commercial_config", cfg)
+    return {"ok": True, "voucher": voucher, "newly_rolled": changed}
+
+
+@app.post("/api/promos/redeem-trial")
+async def redeem_trial_promo(payload: PromoRedeemPayload, request: Request) -> dict[str, Any]:
+    uid = resolve_user_id(request)
+    if not uid or uid == "guest":
+        raise HTTPException(status_code=401, detail="Vui lòng đăng nhập để kích hoạt mã dùng thử.")
+    cfg = await cloud_db.get_system_setting("commercial_config", {}) or {}
+    eval_res = promo_engine.evaluate_promo_code(payload.code, uid, cfg)
+    if not eval_res["valid"]:
+        raise HTTPException(status_code=400, detail=eval_res["message_vi"] or "Mã ưu đãi không hợp lệ.")
+    if eval_res["kind"] != "trial":
+        raise HTTPException(status_code=400, detail="Mã này là mã giảm giá thanh toán, vui lòng áp dụng tại trang Nâng cấp.")
+
+    code_up = eval_res["code"]
+    now_utc = datetime.now(timezone.utc)
+    if eval_res["source"] == "holiday":
+        redeemed_map = cfg.setdefault("redeemed_holiday_trials", {})
+        user_redeemed = redeemed_map.setdefault(uid, [])
+        if code_up in user_redeemed:
+            raise HTTPException(status_code=400, detail=f"Bạn đã nhận ưu đãi dùng thử {code_up} rồi.")
+        user_redeemed.append(code_up)
+    elif eval_res["source"] == "personal_lucky":
+        vouchers = cfg.setdefault("personal_vouchers", {})
+        if uid in vouchers and isinstance(vouchers[uid], dict):
+            vouchers[uid]["used"] = True
+            vouchers[uid]["used_at"] = promo_engine.iso_utc(now_utc)
+
+    t_plan = eval_res["trial_plan"] or "pro"
+    t_days = max(1, int(eval_res["trial_days"] or 14))
+    expiries = cfg.setdefault("user_plan_expiries", {})
+    prev_entry = expiries.get(uid)
+    base_dt = now_utc
+    if isinstance(prev_entry, dict) and str(prev_entry.get("plan") or "") == t_plan:
+        prev_dt = promo_engine.parse_iso(prev_entry.get("expires_at"))
+        if prev_dt and prev_dt > now_utc:
+            base_dt = prev_dt
+    new_exp = base_dt + timedelta(days=t_days)
+    expiries[uid] = {
+        "plan": t_plan,
+        "expires_at": promo_engine.iso_utc(new_exp),
+        "source": eval_res["source"],
+        "code": code_up,
+    }
+    await cloud_db.set_system_setting("commercial_config", cfg)
+    user = await cloud_db.ensure_user(uid)
+    return {
+        "ok": True,
+        "plan": t_plan,
+        "days": t_days,
+        "expires_at": promo_engine.iso_utc(new_exp),
+        "message_vi": eval_res["message_vi"],
+        "user": await _sanitize_user(user),
+    }
+
+
+@app.get("/api/access/check")
+async def check_feature_access(request: Request, feature: str = Query("", max_length=80)) -> dict[str, Any]:
+    uid = resolve_user_id(request)
+    if uid and uid != "guest":
+        user = await cloud_db.ensure_user(uid)
+    else:
+        user = {"id": "guest", "role": "student", "plan": "free"}
+    cfg = await cloud_db.get_system_setting("commercial_config", {}) or {}
+    eff_plan, eff_meta = promo_engine.resolve_effective_plan(user, cfg)
+    res = promo_engine.check_tier_permission(eff_plan, feature)
+    res["effective_plan_meta"] = eff_meta
+    return res
 
 
 @app.get("/api/admin/overview")
@@ -1585,6 +1764,117 @@ async def admin_update_user_plan(user_id: str, payload: AdminUserPlanPayload, re
     await cloud_db.execute("UPDATE users SET plan = ?, role = ? WHERE id = ?", (new_plan, new_role, user_id))
     updated = await cloud_db.query_one("SELECT * FROM users WHERE id = ?", (user_id,))
     return {"ok": True, "user": await _sanitize_user(updated or {})}
+
+
+@app.delete("/api/admin/users/{user_id}")
+async def admin_delete_user(user_id: str, request: Request) -> dict[str, Any]:
+    admin = await require_admin(request)
+    uid = (user_id or "").strip()
+    if not uid or uid == admin["id"] or uid == "u_admin_root":
+        raise HTTPException(status_code=400, detail="Không thể xóa tài khoản quản trị viên gốc hoặc chính bạn.")
+
+    target = await cloud_db.query_one("SELECT id, email, role FROM users WHERE id = ?", (uid,))
+    if not target:
+        raise HTTPException(status_code=404, detail="Không tìm thấy người dùng.")
+    if target.get("role") == "admin":
+        raise HTTPException(status_code=400, detail="Không thể xóa tài khoản quản trị viên tối cao.")
+
+    await cloud_db.delete_user_cascade(uid)
+
+    cfg = await cloud_db.get_system_setting("commercial_config", {}) or {}
+    cfg_changed = False
+    for map_key in ("personal_vouchers", "user_plan_expiries", "redeemed_holiday_trials"):
+        sub = cfg.get(map_key)
+        if isinstance(sub, dict) and uid in sub:
+            sub.pop(uid, None)
+            cfg_changed = True
+    if cfg_changed:
+        await cloud_db.set_system_setting("commercial_config", cfg)
+
+    return {"ok": True, "deleted_user_id": uid}
+
+
+@app.post("/api/admin/promo-engine")
+async def admin_promo_engine(payload: AdminPromoEnginePayload, request: Request) -> dict[str, Any]:
+    await require_admin(request)
+    cfg = await cloud_db.get_system_setting("commercial_config", {}) or {}
+    act = payload.action.strip().lower()
+    now_utc = datetime.now(timezone.utc)
+
+    if act == "set_global_trial":
+        enabled = True if payload.enabled is None else bool(payload.enabled)
+        days = max(1, int(payload.days or cfg.get("global_trial_days") or 14))
+        cfg["global_trial_enabled"] = enabled
+        cfg["free_trial_promax_enabled"] = enabled
+        cfg["global_trial_days"] = days
+        if enabled:
+            start_dt = promo_engine.parse_iso(payload.start_iso) or now_utc
+            end_dt = promo_engine.parse_iso(payload.end_iso) or (start_dt + timedelta(days=days))
+            cfg["global_trial_start"] = promo_engine.iso_utc(start_dt)
+            cfg["global_trial_end"] = promo_engine.iso_utc(end_dt)
+        else:
+            if payload.end_iso:
+                cfg["global_trial_end"] = payload.end_iso
+        await cloud_db.set_system_setting("commercial_config", cfg)
+        return {"ok": True, "action": act, "commercial_config": cfg, "global_trial": promo_engine.get_global_trial_info(cfg)}
+
+    if act == "add_custom_promo":
+        code_up = (payload.code or "").strip().upper()
+        if not code_up:
+            raise HTTPException(status_code=400, detail="Thiếu mã code khuyến mãi.")
+        kind = "trial" if (payload.kind or "discount").strip().lower() == "trial" else "discount"
+        custom_map = cfg.setdefault("custom_promos", {})
+        if not isinstance(custom_map, dict):
+            custom_map = {}
+            cfg["custom_promos"] = custom_map
+        custom_map[code_up] = {
+            "code": code_up,
+            "kind": kind,
+            "discount_pct": max(0, min(100, int(payload.discount_pct or 0))) if kind == "discount" else 0,
+            "trial_plan": (payload.trial_plan or "pro").strip().lower() if kind == "trial" else "",
+            "trial_days": max(1, int(payload.trial_days or 14)) if kind == "trial" else 0,
+            "title_vi": (payload.title_vi or f"Mã ưu đãi {code_up}").strip()[:140],
+            "expires_at": payload.expires_at.strip() if payload.expires_at else None,
+            "applies_to": payload.applies_to or ["pro", "promax"],
+            "enabled": True if payload.enabled is None else bool(payload.enabled),
+            "created_at": promo_engine.iso_utc(now_utc),
+        }
+        await cloud_db.set_system_setting("commercial_config", cfg)
+        return {"ok": True, "action": act, "commercial_config": cfg}
+
+    if act == "delete_custom_promo":
+        code_up = (payload.code or "").strip().upper()
+        if not code_up:
+            raise HTTPException(status_code=400, detail="Thiếu mã code cần xóa.")
+        if isinstance(cfg.get("custom_promos"), dict):
+            cfg["custom_promos"].pop(code_up, None)
+        if isinstance(cfg.get("promo_codes"), dict):
+            cfg["promo_codes"].pop(code_up, None)
+        await cloud_db.set_system_setting("commercial_config", cfg)
+        return {"ok": True, "action": act, "commercial_config": cfg}
+
+    if act == "grant_user_trial":
+        target_uid = (payload.user_id or "").strip()
+        if not target_uid:
+            raise HTTPException(status_code=400, detail="Thiếu user_id.")
+        target = await cloud_db.query_one("SELECT id FROM users WHERE id = ?", (target_uid,))
+        if not target:
+            raise HTTPException(status_code=404, detail="Không tìm thấy người dùng.")
+        days = int(payload.days if payload.days is not None else 14)
+        expiries = cfg.setdefault("user_plan_expiries", {})
+        if days <= 0:
+            expiries.pop(target_uid, None)
+        else:
+            t_plan = "promax" if (payload.plan or "pro").strip().lower() == "promax" else "pro"
+            expiries[target_uid] = {
+                "plan": t_plan,
+                "expires_at": promo_engine.iso_utc(now_utc + timedelta(days=days)),
+                "source": "admin_grant",
+            }
+        await cloud_db.set_system_setting("commercial_config", cfg)
+        return {"ok": True, "action": act, "commercial_config": cfg}
+
+    raise HTTPException(status_code=400, detail=f"Hành động promo-engine không hợp lệ: {act}")
 
 
 @app.get("/api/placement/full-4skills")
@@ -2609,15 +2899,18 @@ async def list_youtube_videos(
     )
     prog_map = {str(p["item_key"]): p for p in prog_rows}
     for it in items:
+        it["best_dictation_score"] = 0
+        it["best_shadowing_score"] = 0
+        it["last_sentence_idx"] = 0
         p = prog_map.get(str(it["video_id"]))
         if p:
             try:
                 meta = json.loads(p.get("meta_json") or "{}")
             except Exception:
                 meta = {}
-            it["best_dictation_score"] = max(float(it.get("best_dictation_score") or 0), float(meta.get("best_dictation_score") or 0))
-            it["best_shadowing_score"] = max(float(it.get("best_shadowing_score") or 0), float(meta.get("best_shadowing_score") or 0))
-            it["last_sentence_idx"] = int(meta.get("last_sentence_idx") or it.get("last_sentence_idx") or 0)
+            it["best_dictation_score"] = float(meta.get("best_dictation_score") or 0)
+            it["best_shadowing_score"] = float(meta.get("best_shadowing_score") or 0)
+            it["last_sentence_idx"] = int(meta.get("last_sentence_idx") or 0)
 
     total_pages = max(1, (total + limit - 1) // limit)
     return {
@@ -2885,6 +3178,25 @@ async def import_youtube(payload: YoutubeImportPayload, request: Request) -> dic
     return {"ok": True, "imported_count": len(imported_items), "count": len(imported_items), "items": imported_items[:12]}
 
 
+@app.post("/api/youtube/auto-sub/{vid}")
+async def auto_generate_youtube_subtitles(vid: str) -> dict[str, Any]:
+    s = str(vid).strip()
+
+    def _find(conn: sqlite3.Connection) -> dict[str, Any] | None:
+        if s.isdigit():
+            r = conn.execute("SELECT video_id, title FROM videos WHERE id = ?", (int(s),)).fetchone()
+            if r:
+                return dict(r)
+        r = conn.execute("SELECT video_id, title FROM videos WHERE video_id = ?", (s,)).fetchone()
+        return dict(r) if r else None
+
+    vrow = await run_ro_db(_find)
+    yt_id = vrow["video_id"] if vrow else (extract_youtube_id(s) or s)
+    title_hint = (vrow or {}).get("title") or ""
+    segs = await auto_subtitle_ai.auto_extract_or_transcribe(yt_id, title_hint=title_hint)
+    return {"ok": bool(segs), "video_id": yt_id, "sentences": segs, "segments": segs}
+
+
 @app.post("/api/youtube/lesson/{vid}/score")
 @app.post("/api/youtube/lessons/{vid}/score")
 async def save_youtube_score(vid: str, payload: YoutubeScorePayload, request: Request) -> dict[str, Any]:
@@ -2976,10 +3288,12 @@ async def list_grammar(
     prog_rows = await cloud_db.query_all("SELECT item_key, completed, best_score FROM user_progress WHERE user_id = ? AND kind = 'grammar'", (uid,))
     prog_map = {str(p["item_key"]): p for p in prog_rows}
     for m in modules:
+        m["completed"] = 0
+        m["best_score"] = 0
         p = prog_map.get(str(m["id"]))
         if p:
             m["completed"] = int(p.get("completed") or 0)
-            m["best_score"] = max(int(m.get("best_score") or 0), int(p.get("best_score") or 0))
+            m["best_score"] = int(p.get("best_score") or 0)
     return {"modules": modules, "count": len(modules)}
 
 
@@ -3044,10 +3358,12 @@ async def list_skill_tracks(request: Request, skill: str = Query("", max_length=
     prog_rows = await cloud_db.query_all("SELECT item_key, completed, best_score FROM user_progress WHERE user_id = ? AND kind = 'track'", (uid,))
     prog_map = {str(p["item_key"]): p for p in prog_rows}
     for t in tracks:
+        t["completed"] = 0
+        t["best_score"] = 0
         p = prog_map.get(str(t["id"]))
         if p:
             t["completed"] = int(p.get("completed") or 0)
-            t["best_score"] = max(float(t.get("best_score") or 0), float(p.get("best_score") or 0))
+            t["best_score"] = float(p.get("best_score") or 0)
     return {"tracks": tracks, "count": len(tracks)}
 
 
@@ -3086,8 +3402,10 @@ async def get_roadmap(request: Request) -> dict[str, Any]:
     prog_rows = await cloud_db.query_all("SELECT item_key, completed, updated_at FROM user_progress WHERE user_id = ? AND kind = 'roadmap'", (uid,))
     prog_map = {str(p["item_key"]): p for p in prog_rows}
     for d in days:
+        d["completed"] = 0
+        d["best_score"] = 0
         p = prog_map.get(str(d["day_number"]))
-        d["completed"] = int(p.get("completed") or 0) if p else int(d.get("completed") or 0)
+        d["completed"] = int(p.get("completed") or 0) if p else 0
         d["completed_at"] = (p.get("updated_at") if p and d["completed"] else None)
     return {"roadmap": days, "count": len(days), "completed": sum(1 for d in days if d["completed"])}
 
@@ -3321,26 +3639,39 @@ async def stream_music_audio(
     if not audio_url:
         raise HTTPException(status_code=404, detail="Không tìm thấy luồng âm thanh thay thế cho bài hát này.")
 
-    fwd_headers: dict[str, str] = {"User-Agent": "Mozilla/5.0"}
+    fwd_headers = {"User-Agent": "Mozilla/5.0", "Accept-Encoding": "identity"}
     if request.headers.get("range"):
         fwd_headers["Range"] = request.headers["range"]
 
-    async def _iter_bytes():
-        async with httpx.AsyncClient(timeout=30.0, follow_redirects=True) as client:
-            async with client.stream("GET", audio_url, headers=fwd_headers) as resp:
-                async for chunk in resp.aiter_bytes(chunk_size=32768):
-                    yield chunk
+    client = httpx.AsyncClient(timeout=30.0, follow_redirects=True)
+    try:
+        upstream = await client.send(client.build_request("GET", audio_url, headers=fwd_headers), stream=True)
+    except httpx.HTTPError as exc:
+        await client.aclose()
+        raise HTTPException(status_code=502, detail="Nguồn âm thanh chưa phản hồi.") from exc
 
-    ctype = "audio/mp4" if ".m4a" in audio_url or "mime=audio%2Fmp4" in audio_url else "audio/mpeg"
-    return StreamingResponse(
-        _iter_bytes(),
-        media_type=ctype,
-        headers={
-            "Cache-Control": "public, max-age=600",
-            "Access-Control-Allow-Origin": "*",
-            "X-Music-Source": meta.get("source") or "direct",
-        },
-    )
+    media_type = upstream.headers.get("content-type", "application/octet-stream").split(";", 1)[0].lower()
+    if upstream.status_code not in (200, 206) or not (
+        media_type.startswith(("audio/", "video/")) or media_type == "application/octet-stream"
+    ):
+        await upstream.aclose()
+        await client.aclose()
+        if upstream.status_code == 416:
+            headers = {"Content-Range": upstream.headers["content-range"]} if "content-range" in upstream.headers else {}
+            raise HTTPException(status_code=416, detail="Khoảng phát không hợp lệ.", headers=headers)
+        raise HTTPException(status_code=502, detail="Nguồn nhạc không cung cấp luồng âm thanh.")
+
+    async def _iter_bytes():
+        try:
+            async for chunk in upstream.aiter_raw(chunk_size=32768):
+                yield chunk
+        finally:
+            await upstream.aclose()
+            await client.aclose()
+
+    headers = {k: upstream.headers[k] for k in ("content-range", "content-length", "accept-ranges", "content-encoding") if k in upstream.headers}
+    headers.update({"Cache-Control": "public, max-age=600", "Access-Control-Allow-Origin": "*", "X-Music-Source": meta.get("source") or "direct"})
+    return StreamingResponse(_iter_bytes(), status_code=upstream.status_code, media_type=media_type, headers=headers)
 
 
 # ---------------------------------------------------------------------------
@@ -3400,7 +3731,7 @@ async def list_exams(
             d["part"] = cj.get("part") or d.get("skill") or ""
             d["part_code"] = cj.get("part_code") or ""
             d["official_q_count"] = cj.get("official_q_count") or (len(qj) if isinstance(qj, list) else 0)
-            d["source_provenance"] = cj.get("source_provenance") or cj.get("source") or "Cambridge / Official Corpus"
+            d["source_provenance"] = cj.get("source_provenance") or cj.get("source") or "Bài luyện tập trên Zopalish"
             d["question_count"] = len(qj) if isinstance(qj, list) else 0
             out.append(d)
         return out
@@ -3958,6 +4289,12 @@ async def list_k12_curriculum(
             for r in rows:
                 d = dict(r)
                 d["sections"] = json.loads(d.pop("sections_json", "{}") or "{}")
+                study_doc_obj = (
+                    d["sections"].pop("study_doc", None)
+                    if isinstance(d.get("sections"), dict)
+                    else None
+                )
+                d["study_doc_ready"] = bool(isinstance(study_doc_obj, dict) and len(study_doc_obj) > 0)
                 d["reading"] = json.loads(d.pop("reading_json", "{}") or "{}")
                 d["listening"] = json.loads(d.pop("listening_json", "{}") or "{}")
                 d["speaking"] = json.loads(d.pop("speaking_json", "{}") or "{}")
@@ -4070,6 +4407,8 @@ async def get_k12_lesson_detail(slug: str) -> dict[str, Any]:
                     for qr in qrows
                 ]
                 d["content"] = {"badge": d.get("badge", ""), **d["sections"]}
+                d["study_doc"] = d["sections"].get("study_doc", {}) if isinstance(d.get("sections"), dict) else {}
+                d["question_types"] = sorted(list({str(q.get("q_type") or "mcq") for q in d["quiz"]}))
                 return d
 
         r = conn.execute("SELECT * FROM k12_lessons WHERE slug = ?", (slug.strip(),)).fetchone()
@@ -4126,7 +4465,7 @@ async def list_media_reels(
 async def get_dashboard(request: Request) -> dict[str, Any]:
     uid = resolve_user_id(request)
     profile = await cloud_db.ensure_user(uid)
-    safe_profile = {k: v for k, v in profile.items() if k != "password_hash"}
+    safe_profile = await _sanitize_user(profile)
 
     today = date.today().isoformat()
     start_90 = (date.today() - timedelta(days=89)).isoformat()
@@ -5160,6 +5499,634 @@ async def export_gradebook_csv(classroom_id: int) -> StreamingResponse:
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="gradebook_class_{classroom_id}.csv"'},
     )
+
+
+# ---------------------------------------------------------------------------
+# Playable Real-Data English Learning Games API
+# ---------------------------------------------------------------------------
+_GAME_MODES_META: list[dict[str, str]] = [
+    {
+        "id": "vocab_blitz",
+        "title": "Vocab Blitz — Ghép Nghĩa Siêu Tốc",
+        "subtitle": "Đọc từ, nghe phát âm & chọn nhanh nghĩa tiếng Việt chuẩn trong 12 giây.",
+        "icon": "⚡",
+        "xp_rate": "10 XP / câu + Combo x4",
+    },
+    {
+        "id": "ipa_forge",
+        "title": "IPA & Spelling Forge — Đoán Từ Chuẩn IPA",
+        "subtitle": "Nhìn phiên âm IPA & nghĩa Việt để ghép đúng từng chữ cái không mắc bẫy.",
+        "icon": "🔤",
+        "xp_rate": "10 XP / từ + Combo x4",
+    },
+    {
+        "id": "sentence_architect",
+        "title": "Sentence Architect — Xếp Câu Hoàn Chỉnh",
+        "subtitle": "Sắp xếp các mảnh từ thành câu tiếng Anh chuẩn ngữ pháp & nghe lại toàn câu.",
+        "icon": "🧩",
+        "xp_rate": "10 XP / câu + Combo x4",
+    },
+    {
+        "id": "echo_listening",
+        "title": "Echo Listening Boss — Nghe Âm Bắt Từ",
+        "subtitle": "Luyện tai nghe phân biệt các từ đồng âm & bẫy chính tả kinh điển IELTS/THPTQG.",
+        "icon": "🎧",
+        "xp_rate": "10 XP / câu + Combo x4",
+    },
+    {
+        "id": "collocation_hunter",
+        "title": "Collocation & Idiom Hunter — Săn Cụm Từ",
+        "subtitle": "Điền đúng cụm từ học thuật, phrasal verb & idiom tự nhiên theo ngữ cảnh.",
+        "icon": "🎯",
+        "xp_rate": "10 XP / câu + Combo x4",
+    },
+]
+
+
+def _game_tokenize_sentence(sentence: str) -> list[str]:
+    return re.findall(r"[A-Za-z0-9'’-]+|[.,!?;:]", (sentence or "").strip())
+
+
+def _game_shuffle_distinct(tokens: list[str]) -> list[str]:
+    if len(tokens) < 2 or len(set(tokens)) < 2:
+        return list(tokens)
+    out = list(tokens)
+    for _ in range(12):
+        random.shuffle(out)
+        if out != tokens:
+            return out
+    for i in range(len(out) - 1):
+        if out[i] != out[i + 1]:
+            out[i], out[i + 1] = out[i + 1], out[i]
+            break
+    return out
+
+
+def _game_make_spelling_traps(word: str) -> list[str]:
+    w = (word or "").strip()
+    low = w.lower()
+    candidates: list[str] = []
+    swaps = [
+        ("ie", "ei"), ("ei", "ie"), ("ph", "f"), ("c", "s"), ("s", "c"),
+        ("able", "ible"), ("ible", "able"), ("ance", "ence"), ("ence", "ance"),
+        ("tion", "sion"), ("sion", "tion"), ("mm", "m"), ("ll", "l"),
+        ("rr", "r"), ("ss", "s"), ("tt", "t"), ("pp", "p"), ("cc", "c"),
+    ]
+    for a, b in swaps:
+        if a in low:
+            candidates.append(low.replace(a, b, 1))
+    for i in range(1, max(1, len(low) - 1)):
+        ch = low[i]
+        if ch.isalpha():
+            candidates.append(low[:i] + ch + low[i:])
+            if ch in "aeiou":
+                for alt in "aeiou":
+                    if alt != ch:
+                        candidates.append(low[:i] + alt + low[i + 1:])
+                        break
+    if len(low) >= 5:
+        candidates.append(low[:-1] + ("e" if low[-1] != "e" else ""))
+    seen = {low}
+    out: list[str] = []
+    for c in candidates:
+        c = c.strip()
+        if c and c not in seen and c.isalpha():
+            seen.add(c)
+            out.append(c)
+            if len(out) >= 3:
+                break
+    while len(out) < 3 and low:
+        pad = low + ("s" if not low.endswith("s") else "e")
+        if pad not in seen:
+            seen.add(pad)
+            out.append(pad)
+        else:
+            pad = low[:-1] + "a" if low[-1] != "a" else low[:-1] + "o"
+            seen.add(pad)
+            out.append(pad)
+    return out[:3]
+
+
+def _game_fetch_vocab_pool(conn: sqlite3.Connection, cefr: str, limit: int, alpha_len: tuple[int, int] | None = None) -> list[dict[str, Any]]:
+    base_where = "length(coalesce(meaning_vi,'')) > 1 AND length(coalesce(ipa_us,'')) > 1"
+    rows: list[dict[str, Any]] = []
+    seen_words: set[str] = set()
+
+    def _pull(cefr_filter: str, need: int) -> None:
+        if need <= 0:
+            return
+        if cefr_filter != "ALL":
+            sql = f"SELECT id, word, ipa_uk, ipa_us, pos, cefr, meaning_vi, example FROM vocab WHERE {base_where} AND upper(cefr) = ? ORDER BY RANDOM() LIMIT ?"
+            fetched = conn.execute(sql, (cefr_filter, need * 3)).fetchall()
+        else:
+            sql = f"SELECT id, word, ipa_uk, ipa_us, pos, cefr, meaning_vi, example FROM vocab WHERE {base_where} ORDER BY RANDOM() LIMIT ?"
+            fetched = conn.execute(sql, (need * 3,)).fetchall()
+        for r in fetched:
+            w = str(r["word"] or "").strip()
+            wl = w.lower()
+            if not w or wl in seen_words:
+                continue
+            if alpha_len is not None:
+                lo, hi = alpha_len
+                if not (w.isalpha() and lo <= len(w) <= hi):
+                    continue
+            seen_words.add(wl)
+            rows.append(dict(r))
+            if len(rows) >= limit:
+                break
+
+    _pull(cefr, limit)
+    if len(rows) < limit and cefr != "ALL":
+        _pull("ALL", limit)
+    return rows[:limit]
+
+
+@app.get("/api/games/catalog")
+async def get_games_catalog() -> dict[str, Any]:
+    def _q(conn: sqlite3.Connection) -> dict[str, Any]:
+        vocab_pool = int(
+            conn.execute(
+                "SELECT COUNT(*) FROM vocab WHERE length(coalesce(meaning_vi,'')) > 1 AND length(coalesce(ipa_us,'')) > 1"
+            ).fetchone()[0]
+        )
+        k12_vocab_pool = (
+            int(conn.execute("SELECT COUNT(*) FROM k12_vocab_items").fetchone()[0])
+            if _ro_table_exists(conn, "k12_vocab_items")
+            else 0
+        )
+        sentences_pool = (
+            int(conn.execute("SELECT COUNT(*) FROM game_sentences").fetchone()[0])
+            if _ro_table_exists(conn, "game_sentences")
+            else 0
+        )
+        collocations_pool = (
+            int(conn.execute("SELECT COUNT(*) FROM game_collocations").fetchone()[0])
+            if _ro_table_exists(conn, "game_collocations")
+            else 0
+        )
+        spelling_pool = (
+            int(conn.execute("SELECT COUNT(*) FROM game_spelling_traps").fetchone()[0])
+            if _ro_table_exists(conn, "game_spelling_traps")
+            else 0
+        )
+        total_items = vocab_pool + k12_vocab_pool + sentences_pool + collocations_pool + spelling_pool
+        pool_map = {
+            "vocab_blitz": vocab_pool,
+            "ipa_forge": spelling_pool or vocab_pool,
+            "sentence_architect": sentences_pool or k12_vocab_pool,
+            "echo_listening": spelling_pool or vocab_pool,
+            "collocation_hunter": collocations_pool or k12_vocab_pool,
+        }
+        modes = [{**m, "pool_count": pool_map.get(m["id"], vocab_pool)} for m in _GAME_MODES_META]
+        return {
+            "stats": {
+                "vocab_pool": vocab_pool,
+                "k12_vocab_pool": k12_vocab_pool,
+                "sentences_pool": sentences_pool,
+                "collocations_pool": collocations_pool,
+                "spelling_pool": spelling_pool,
+                "total_items": total_items,
+            },
+            "modes": modes,
+        }
+
+    return await run_ro_db(_q)
+
+
+@app.get("/api/games/round")
+async def get_games_round(
+    mode: str = Query("vocab_blitz", max_length=40),
+    cefr: str = Query("ALL", max_length=16),
+    count: int = Query(10, ge=5, le=20),
+) -> dict[str, Any]:
+    norm_mode = (mode or "vocab_blitz").strip().lower()
+    norm_cefr = (cefr or "ALL").strip().upper() or "ALL"
+    valid_modes = {m["id"] for m in _GAME_MODES_META}
+    if norm_mode not in valid_modes:
+        raise HTTPException(status_code=400, detail=f"Unsupported game mode: {mode}")
+
+    def _q(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+        if norm_mode == "vocab_blitz":
+            pool = _game_fetch_vocab_pool(conn, norm_cefr, max(count * 4, 50))
+            if len(pool) < count + 3:
+                pool = _game_fetch_vocab_pool(conn, "ALL", max(count * 4, 50))
+            targets = pool[:count]
+            distractor_meanings = [
+                str(r["meaning_vi"]).strip()
+                for r in pool
+                if str(r.get("meaning_vi") or "").strip()
+            ]
+            items: list[dict[str, Any]] = []
+            for r in targets:
+                ans = str(r.get("meaning_vi") or "").strip()
+                wrongs: list[str] = []
+                seen_m = {ans.lower()}
+                shuffled_pool = list(distractor_meanings)
+                random.shuffle(shuffled_pool)
+                for m in shuffled_pool:
+                    if m.lower() not in seen_m:
+                        seen_m.add(m.lower())
+                        wrongs.append(m)
+                        if len(wrongs) >= 3:
+                            break
+                opts = [ans] + wrongs
+                random.shuffle(opts)
+                items.append({
+                    "id": r["id"],
+                    "word": str(r["word"] or "").strip(),
+                    "ipa": str(r.get("ipa_us") or r.get("ipa_uk") or "").strip(),
+                    "pos": str(r.get("pos") or "").strip(),
+                    "cefr": str(r.get("cefr") or "B1").strip(),
+                    "example": str(r.get("example") or "").strip(),
+                    "answer": ans,
+                    "options": opts,
+                })
+            return items
+
+        if norm_mode in ("ipa_forge", "echo_listening"):
+            items = []
+            seen_w: set[str] = set()
+            if _ro_table_exists(conn, "game_spelling_traps"):
+                if norm_cefr != "ALL":
+                    trows = conn.execute(
+                        "SELECT * FROM game_spelling_traps WHERE upper(cefr) = ? ORDER BY RANDOM() LIMIT ?",
+                        (norm_cefr, count * 2),
+                    ).fetchall()
+                else:
+                    trows = conn.execute(
+                        "SELECT * FROM game_spelling_traps ORDER BY RANDOM() LIMIT ?",
+                        (count * 2,),
+                    ).fetchall()
+                if norm_cefr != "ALL" and len(trows) < count:
+                    trows = list(trows) + conn.execute(
+                        "SELECT * FROM game_spelling_traps ORDER BY RANDOM() LIMIT ?",
+                        (count * 2,),
+                    ).fetchall()
+                for r in trows:
+                    d = dict(r)
+                    w = str(d.get("word") or "").strip()
+                    wl = w.lower()
+                    if not w or wl in seen_w:
+                        continue
+                    if norm_mode == "ipa_forge" and not (w.isalpha() and 4 <= len(w) <= 11):
+                        continue
+                    seen_w.add(wl)
+                    try:
+                        dists = [str(x).strip() for x in json.loads(d.get("distractors_json") or "[]") if str(x).strip()]
+                    except Exception:
+                        dists = []
+                    dists = [x for x in dists if x.lower() != wl]
+                    if len(dists) < 3:
+                        for t in _game_make_spelling_traps(w):
+                            if t.lower() != wl and t.lower() not in {x.lower() for x in dists}:
+                                dists.append(t)
+                            if len(dists) >= 3:
+                                break
+                    if norm_mode == "ipa_forge":
+                        items.append({
+                            "id": d.get("id"),
+                            "word": w,
+                            "ipa": str(d.get("ipa") or "").strip(),
+                            "meaning_vi": str(d.get("meaning_vi") or "").strip(),
+                            "hint_sentence": str(d.get("hint_sentence") or "").strip(),
+                            "trap_note_vi": str(d.get("trap_note_vi") or "").strip(),
+                            "cefr": str(d.get("cefr") or "B1").strip(),
+                        })
+                    else:
+                        opts = [w] + dists[:3]
+                        random.shuffle(opts)
+                        items.append({
+                            "id": d.get("id"),
+                            "audio_word": w,
+                            "ipa": str(d.get("ipa") or "").strip(),
+                            "meaning_vi": str(d.get("meaning_vi") or "").strip(),
+                            "answer": w,
+                            "options": opts,
+                            "trap_note_vi": str(d.get("trap_note_vi") or "").strip(),
+                            "cefr": str(d.get("cefr") or "B1").strip(),
+                        })
+                    if len(items) >= count:
+                        break
+
+            if len(items) < count:
+                need = count - len(items)
+                vrows = _game_fetch_vocab_pool(conn, norm_cefr, need * 2, alpha_len=(4, 11))
+                for r in vrows:
+                    w = str(r.get("word") or "").strip()
+                    wl = w.lower()
+                    if not w or wl in seen_w:
+                        continue
+                    seen_w.add(wl)
+                    ipa = str(r.get("ipa_us") or r.get("ipa_uk") or "").strip()
+                    ex = str(r.get("example") or "").strip()
+                    masked_ex = re.sub(rf"\b{re.escape(w)}\b", "_____", ex, flags=re.IGNORECASE) if ex else ""
+                    if norm_mode == "ipa_forge":
+                        items.append({
+                            "id": r.get("id"),
+                            "word": w,
+                            "ipa": ipa,
+                            "meaning_vi": str(r.get("meaning_vi") or "").strip(),
+                            "hint_sentence": masked_ex,
+                            "trap_note_vi": f"Chú ý phiên âm {ipa} và ghép đúng {len(w)} chữ cái.",
+                            "cefr": str(r.get("cefr") or "B1").strip(),
+                        })
+                    else:
+                        dists = _game_make_spelling_traps(w)
+                        opts = [w] + dists[:3]
+                        random.shuffle(opts)
+                        items.append({
+                            "id": r.get("id"),
+                            "audio_word": w,
+                            "ipa": ipa,
+                            "meaning_vi": str(r.get("meaning_vi") or "").strip(),
+                            "answer": w,
+                            "options": opts,
+                            "trap_note_vi": f"Phân biệt kỹ âm {ipa} và các bẫy chính tả gần giống.",
+                            "cefr": str(r.get("cefr") or "B1").strip(),
+                        })
+                    if len(items) >= count:
+                        break
+            return items
+
+        if norm_mode == "sentence_architect":
+            items = []
+            seen_s: set[str] = set()
+            if _ro_table_exists(conn, "game_sentences"):
+                if norm_cefr != "ALL":
+                    srows = conn.execute(
+                        "SELECT * FROM game_sentences WHERE upper(cefr) = ? ORDER BY RANDOM() LIMIT ?",
+                        (norm_cefr, count * 2),
+                    ).fetchall()
+                else:
+                    srows = conn.execute(
+                        "SELECT * FROM game_sentences ORDER BY RANDOM() LIMIT ?",
+                        (count * 2,),
+                    ).fetchall()
+                if norm_cefr != "ALL" and len(srows) < count:
+                    srows = list(srows) + conn.execute(
+                        "SELECT * FROM game_sentences ORDER BY RANDOM() LIMIT ?",
+                        (count * 2,),
+                    ).fetchall()
+                for r in srows:
+                    d = dict(r)
+                    sent = str(d.get("sentence_en") or "").strip()
+                    if not sent or sent.lower() in seen_s:
+                        continue
+                    try:
+                        toks = [str(x) for x in json.loads(d.get("tokens_json") or "[]") if str(x).strip()]
+                    except Exception:
+                        toks = []
+                    if len(toks) < 3:
+                        toks = _game_tokenize_sentence(sent)
+                    if len(toks) < 3:
+                        continue
+                    seen_s.add(sent.lower())
+                    items.append({
+                        "id": d.get("id"),
+                        "sentence_en": sent,
+                        "meaning_vi": str(d.get("meaning_vi") or "").strip(),
+                        "tokens": _game_shuffle_distinct(toks),
+                        "answer_tokens": toks,
+                        "grammar_note_vi": str(d.get("grammar_note_vi") or "").strip(),
+                        "topic": str(d.get("topic") or "General").strip(),
+                        "cefr": str(d.get("cefr") or "B1").strip(),
+                    })
+                    if len(items) >= count:
+                        break
+
+            if len(items) < count and _ro_table_exists(conn, "k12_vocab_items"):
+                krows = conn.execute(
+                    """
+                    SELECT k.id, k.word, k.meaning_vi, k.example_en, u.title, u.cefr
+                    FROM k12_vocab_items k
+                    JOIN k12_units u ON u.id = k.unit_id
+                    WHERE length(coalesce(k.example_en,'')) BETWEEN 16 AND 110
+                      AND coalesce(k.pos,'') != 'ielts_trap'
+                      AND k.example_en NOT LIKE 'Pay close attention%'
+                      AND k.example_en NOT LIKE 'We learn the word%'
+                    ORDER BY RANDOM() LIMIT ?
+                    """,
+                    (count * 3,),
+                ).fetchall()
+                for r in krows:
+                    sent = str(r["example_en"] or "").strip()
+                    if not sent or sent.lower() in seen_s:
+                        continue
+                    toks = _game_tokenize_sentence(sent)
+                    if not (4 <= len(toks) <= 15):
+                        continue
+                    seen_s.add(sent.lower())
+                    items.append({
+                        "id": r["id"],
+                        "sentence_en": sent,
+                        "meaning_vi": f"Từ khóa '{r['word']}': {r['meaning_vi']}",
+                        "tokens": _game_shuffle_distinct(toks),
+                        "answer_tokens": toks,
+                        "grammar_note_vi": f"Chú ý trật tự từ và ngữ cảnh của '{r['word']}'.",
+                        "topic": str(r["title"] or "K-12").strip(),
+                        "cefr": str(r["cefr"] or "A2").strip(),
+                    })
+                    if len(items) >= count:
+                        break
+            return items
+
+        # norm_mode == "collocation_hunter"
+        items = []
+        seen_p: set[str] = set()
+        if _ro_table_exists(conn, "game_collocations"):
+            if norm_cefr != "ALL":
+                crows = conn.execute(
+                    "SELECT * FROM game_collocations WHERE upper(cefr) = ? ORDER BY RANDOM() LIMIT ?",
+                    (norm_cefr, count * 2),
+                ).fetchall()
+            else:
+                crows = conn.execute(
+                    "SELECT * FROM game_collocations ORDER BY RANDOM() LIMIT ?",
+                    (count * 2,),
+                ).fetchall()
+            if norm_cefr != "ALL" and len(crows) < count:
+                crows = list(crows) + conn.execute(
+                    "SELECT * FROM game_collocations ORDER BY RANDOM() LIMIT ?",
+                    (count * 2,),
+                ).fetchall()
+            fallback_ans = [str(r["answer_word"]).strip() for r in crows if str(r["answer_word"] or "").strip()]
+            for r in crows:
+                d = dict(r)
+                ans = str(d.get("answer_word") or "").strip()
+                phrase = str(d.get("phrase_en") or "").strip()
+                if not ans or not phrase or phrase.lower() in seen_p:
+                    continue
+                seen_p.add(phrase.lower())
+                try:
+                    dists = [str(x).strip() for x in json.loads(d.get("distractors_json") or "[]") if str(x).strip()]
+                except Exception:
+                    dists = []
+                dists = [x for x in dists if x.lower() != ans.lower()]
+                for alt in fallback_ans:
+                    if len(dists) >= 3:
+                        break
+                    if alt.lower() != ans.lower() and alt.lower() not in {x.lower() for x in dists}:
+                        dists.append(alt)
+                opts = [ans] + dists[:3]
+                random.shuffle(opts)
+                items.append({
+                    "id": d.get("id"),
+                    "phrase_en": phrase,
+                    "prompt_blank": str(d.get("prompt_blank") or "").strip(),
+                    "answer": ans,
+                    "options": opts,
+                    "meaning_vi": str(d.get("meaning_vi") or "").strip(),
+                    "example_en": str(d.get("example_en") or "").strip(),
+                    "category": str(d.get("category") or "Collocation").strip(),
+                    "cefr": str(d.get("cefr") or "B1").strip(),
+                })
+                if len(items) >= count:
+                    break
+
+        if len(items) < count and _ro_table_exists(conn, "k12_vocab_items"):
+            krows = conn.execute(
+                """
+                SELECT k.id, k.word, k.meaning_vi, k.example_en, k.pos, u.cefr
+                FROM k12_vocab_items k
+                JOIN k12_units u ON u.id = k.unit_id
+                WHERE length(coalesce(k.example_en,'')) > 16
+                  AND coalesce(k.pos,'') != 'ielts_trap'
+                  AND k.example_en NOT LIKE 'Pay close attention%'
+                  AND k.example_en NOT LIKE 'We learn the word%'
+                ORDER BY RANDOM() LIMIT ?
+                """,
+                (count * 4,),
+            ).fetchall()
+            word_pool = [str(r["word"] or "").strip() for r in krows if str(r["word"] or "").strip()]
+            for r in krows:
+                w = str(r["word"] or "").strip()
+                ex = str(r["example_en"] or "").strip()
+                if not w or w.lower() in seen_p:
+                    continue
+                if not re.search(rf"\b{re.escape(w)}\b", ex, flags=re.IGNORECASE):
+                    continue
+                seen_p.add(w.lower())
+                blank = re.sub(rf"\b{re.escape(w)}\b", "_____", ex, count=1, flags=re.IGNORECASE)
+                dists: list[str] = []
+                for cand in word_pool:
+                    if cand.lower() != w.lower() and cand.lower() not in {x.lower() for x in dists}:
+                        dists.append(cand)
+                    if len(dists) >= 3:
+                        break
+                opts = [w] + dists[:3]
+                random.shuffle(opts)
+                items.append({
+                    "id": r["id"],
+                    "phrase_en": w,
+                    "prompt_blank": blank,
+                    "answer": w,
+                    "options": opts,
+                    "meaning_vi": str(r["meaning_vi"] or "").strip(),
+                    "example_en": ex,
+                    "category": str(r["pos"] or "Vocabulary").strip(),
+                    "cefr": str(r["cefr"] or "B1").strip(),
+                })
+                if len(items) >= count:
+                    break
+        return items
+
+    items = await run_ro_db(_q)
+    return {
+        "mode": norm_mode,
+        "cefr": norm_cefr,
+        "count": len(items),
+        "items": items,
+    }
+
+
+@app.post("/api/games/complete")
+async def complete_game_round(payload: GameCompletePayload, request: Request) -> dict[str, Any]:
+    uid = resolve_user_id(request)
+    await cloud_db.ensure_user(uid)
+    mode = re.sub(r"[^a-z0-9_]", "", (payload.mode or "").strip().lower()) or "vocab_blitz"
+    xp_earned = max(10, min(250, int(payload.correct) * 10 + int(payload.max_combo) * 4))
+    item_key = f"game:{mode}"
+
+    prev = await cloud_db.query_one(
+        "SELECT best_score, meta_json FROM user_progress WHERE user_id = ? AND kind = 'game' AND item_key = ?",
+        (uid, item_key),
+    )
+    prev_meta: dict[str, Any] = {}
+    if prev:
+        try:
+            prev_meta = json.loads(prev.get("meta_json") or "{}")
+        except Exception:
+            prev_meta = {}
+
+    prev_best = int(float((prev or {}).get("best_score") or 0))
+    new_score = int(payload.score)
+    is_new_record = new_score > prev_best
+    best_score = max(prev_best, new_score)
+    plays = int(prev_meta.get("plays") or 0) + 1
+    max_combo = max(int(prev_meta.get("max_combo") or 0), int(payload.max_combo))
+    accuracy = round((int(payload.correct) / max(1, int(payload.total))) * 100, 1)
+
+    meta = {
+        "plays": plays,
+        "last_score": new_score,
+        "last_accuracy": accuracy,
+        "max_combo": max_combo,
+        "last_cefr": (payload.cefr or "ALL").strip().upper() or "ALL",
+    }
+    await cloud_db.execute(
+        """
+        INSERT INTO user_progress(user_id, kind, item_key, completed, best_score, meta_json, updated_at)
+        VALUES (?, 'game', ?, 1, ?, ?, ?)
+        ON CONFLICT(user_id, kind, item_key) DO UPDATE SET
+            completed = 1,
+            best_score = MAX(user_progress.best_score, excluded.best_score),
+            meta_json = excluded.meta_json,
+            updated_at = excluded.updated_at
+        """,
+        (uid, item_key, float(best_score), json.dumps(meta, ensure_ascii=False), datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+    )
+    profile = await cloud_db.record_study_and_xp(
+        uid,
+        skill=f"game_{mode}",
+        minutes_spent=max(1, int(payload.duration_sec) // 60),
+        xp_earned=xp_earned,
+    )
+    safe_profile = await _sanitize_user(profile)
+    return {
+        "ok": True,
+        "mode": mode,
+        "xp_earned": xp_earned,
+        "best_score": best_score,
+        "is_new_record": is_new_record,
+        "plays": plays,
+        "profile": safe_profile,
+    }
+
+
+@app.get("/api/games/stats")
+async def get_games_stats(request: Request) -> dict[str, Any]:
+    uid = resolve_user_id(request)
+    rows = await cloud_db.query_all(
+        "SELECT item_key, best_score, meta_json, updated_at FROM user_progress WHERE user_id = ? AND kind = 'game'",
+        (uid,),
+    )
+    stats: dict[str, Any] = {}
+    for r in rows:
+        key = str(r.get("item_key") or "")
+        mode_name = key[5:] if key.startswith("game:") else key
+        try:
+            meta = json.loads(r.get("meta_json") or "{}")
+        except Exception:
+            meta = {}
+        stats[mode_name] = {
+            "best_score": int(float(r.get("best_score") or 0)),
+            "plays": int(meta.get("plays") or 0),
+            "max_combo": int(meta.get("max_combo") or 0),
+            "last_score": int(meta.get("last_score") or 0),
+            "last_accuracy": float(meta.get("last_accuracy") or 0),
+            "updated_at": r.get("updated_at") or "",
+        }
+    return {"stats": stats}
 
 
 # ---------------------------------------------------------------------------

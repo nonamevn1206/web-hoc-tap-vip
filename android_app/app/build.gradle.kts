@@ -11,13 +11,13 @@ android {
         applicationId = "com.omnienglish.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 2
-        versionName = "2.0.0"
+        versionCode = 3
+        versionName = "2.1.0"
 
         buildConfigField(
             "String",
             "DEFAULT_SERVER_URL",
-            "\"https://web-hoc-tap-vip.onrender.com\""
+            "\"https://zopalish.id.vn\""
         )
     }
 
