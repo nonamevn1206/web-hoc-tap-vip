@@ -2,13 +2,14 @@
    OmniEnglish AI V9.0 — Resilient Static Shell Service Worker
    Never stalls /api/*, /ws/*, /health, or external streaming requests.
    ========================================================================== */
-const CACHE_NAME = 'zopalish-v23';
+const CACHE_NAME = 'zopalish-v24';
 
 const SHELL_ASSETS = [
   '/',
+  '/favicon.svg?v=24',
   '/favicon.svg',
   '/manifest.json',
-  '/css/studio.css?v=22',
+  '/css/studio.css?v=24',
   '/css/studio.css',
   '/js/skin_engine.js?v=21',
   '/js/skin_engine.js',
@@ -24,18 +25,18 @@ const SHELL_ASSETS = [
   '/js/vocab_srs.js?v=23',
   '/js/vocab_srs.js',
   '/js/youtube.js?v=23',
-  '/js/youtube.js?v=22',
   '/js/youtube.js',
   '/js/immersion.js',
   '/js/grammar.js',
   '/js/tracks.js',
-  '/js/exams.js?v=23',
+  '/js/exams.js?v=24',
   '/js/exams.js',
   '/js/social_lms.js?v=23',
   '/js/social_lms.js',
   '/js/analytics.js',
   '/js/music_studio.js?v=23',
   '/js/music_studio.js',
+  '/js/mascot_bot.js?v=24',
   '/js/mascot_bot.js',
   '/js/editorial_home.js',
   '/js/promo_lucky.js?v=20',

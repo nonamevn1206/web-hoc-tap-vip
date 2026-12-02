@@ -15,6 +15,7 @@
   let allLoadedExams = [];
   let selectedMergeIds = new Set();
   let shuffleMode = false;
+  let ieltsMode = 'practice'; // 'practice' | 'inspera'
   let questionLimit = 0; // 0 = Full | 10 | 20 | 50
   let activeExam = null;
 
@@ -425,6 +426,12 @@
               <button id="ex-preset-full" class="px-4 py-1.5 rounded-full bg-carbon text-white text-xs font-semibold hover:bg-black/85">
                 3. Thi Full Đề Chuẩn Giờ ⚡
               </button>
+              ${currentExamType === 'IELTS' ? `
+                <div class="inline-flex items-center p-0.5 rounded-full surface-subtle hairline-border text-xs font-semibold">
+                  <button type="button" class="ex-ielts-mode-btn px-3 py-1 rounded-full ${ieltsMode === 'practice' ? 'bg-indigo-600 text-white' : 'text-theme-muted'}" data-mode="practice">🎯 IELTS Practice</button>
+                  <button type="button" class="ex-ielts-mode-btn px-3 py-1 rounded-full ${ieltsMode === 'inspera' ? 'bg-slate-900 text-white' : 'text-theme-muted'}" data-mode="inspera">🖥️ Official Inspera CBT</button>
+                </div>
+              ` : ''}
               <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full surface-subtle hairline-border text-xs font-semibold text-theme-primary cursor-pointer" title="Đảo ngẫu nhiên thứ tự câu hỏi & đáp án">
                 <input id="ex-shuffle-chk" type="checkbox" ${shuffleMode ? 'checked' : ''} class="accent-indigo-600" />
                 <span>🔀 Xáo trộn đề</span>
@@ -477,6 +484,12 @@
 
       document.getElementById('ex-shuffle-chk')?.addEventListener('change', (e) => {
         shuffleMode = Boolean(e.target.checked);
+      });
+      stage.querySelectorAll('.ex-ielts-mode-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          ieltsMode = btn.dataset.mode === 'inspera' ? 'inspera' : 'practice';
+          renderExamsLobbyStage();
+        });
       });
       document.getElementById('ex-limit-sel')?.addEventListener('change', (e) => {
         questionLimit = Number(e.target.value) || 0;
@@ -912,32 +925,40 @@
       speaking_notes: resumeSession?.speaking_notes || '',
     });
 
+    const isAptis = String(exam.exam_type || '').toUpperCase() === 'APTIS';
+    const isInspera = String(exam.exam_type || '').toUpperCase() === 'IELTS' && ieltsMode === 'inspera';
+
     container.innerHTML = `
       <div id="cbt-shell" class="space-y-4 ${highContrastCbt ? 'bg-white text-slate-900 p-4 rounded-2xl' : ''}">
-        <div class="glass-card p-3.5 sm:px-5 flex flex-wrap items-center justify-between gap-3">
+        <div class="${isAptis ? 'aptis-bc-header rounded-2xl border' : 'glass-card'} p-3.5 sm:px-5 flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-2.5 min-w-0">
-            <span class="px-2.5 py-1 rounded-full bg-rose-500/12 border border-rose-500/30 text-rose-700 text-[11px] font-bold whitespace-nowrap shrink-0">
-              🔒 Phòng thi độc lập
+            <span class="px-2.5 py-1 rounded-full ${isAptis ? 'bg-white/15 text-white border border-white/25' : 'bg-rose-500/12 border border-rose-500/30 text-rose-700'} text-[11px] font-bold whitespace-nowrap shrink-0">
+              ${isAptis ? 'British Council • Aptis ESOL' : (isInspera ? '🖥️ Official Inspera CBT' : '🔒 Phòng thi độc lập')}
             </span>
             <div class="min-w-0">
-              <div class="text-xs font-mono text-indigo-400 uppercase">${escapeHtml(exam.exam_type)} • ${escapeHtml(exam.skill)}</div>
-              <h2 class="text-sm sm:text-base font-extrabold text-theme-primary truncate">${escapeHtml(exam.title)}</h2>
+              <div class="text-xs font-mono ${isAptis ? 'text-purple-200' : 'text-indigo-400'} uppercase">${escapeHtml(exam.exam_type)} • ${escapeHtml(exam.skill)}</div>
+              <h2 class="text-sm sm:text-base font-extrabold ${isAptis ? 'text-white' : 'text-theme-primary'} truncate">${escapeHtml(exam.title)}</h2>
             </div>
           </div>
 
           <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto min-w-0">
-            <button id="cbt-reload-btn" type="button" class="px-2.5 sm:px-3 py-1.5 rounded-xl surface-subtle text-xs font-semibold text-theme-secondary hover:text-theme-primary" title="Tải lại ứng dụng — đồng hồ vẫn đếm tiếp không reset">
+            ${isAptis ? `
+              <button id="aptis-av-check-btn" type="button" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-bold text-white">
+                🎤 Kiểm tra Mic &amp; Loa
+              </button>
+            ` : ''}
+            <button id="cbt-reload-btn" type="button" class="px-2.5 sm:px-3 py-1.5 rounded-xl ${isAptis ? 'bg-white/10 text-white border border-white/20' : 'surface-subtle text-theme-secondary hover:text-theme-primary'} text-xs font-semibold" title="Tải lại ứng dụng — đồng hồ vẫn đếm tiếp không reset">
               ↻ Tải lại app
             </button>
-            <button id="cbt-contrast-btn" type="button" class="px-2.5 sm:px-3 py-1.5 rounded-xl surface-subtle text-xs font-semibold text-theme-secondary hover:text-theme-primary" title="Chế độ phòng thi IDP/BC tương phản cao">
+            <button id="cbt-contrast-btn" type="button" class="px-2.5 sm:px-3 py-1.5 rounded-xl ${isAptis ? 'bg-white/10 text-white border border-white/20' : 'surface-subtle text-theme-secondary hover:text-theme-primary'} text-xs font-semibold" title="Chế độ phòng thi IDP/BC tương phản cao">
               Tương phản
             </button>
-            <div class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-600 font-mono text-sm font-extrabold flex items-center gap-1.5">
+            <div class="px-2.5 sm:px-3 py-1.5 rounded-xl ${isAptis ? 'bg-white text-[#2E0E59]' : 'bg-amber-500/15 border border-amber-500/35 text-amber-600'} font-mono text-sm font-extrabold flex items-center gap-1.5">
               <i data-lucide="clock" class="w-4 h-4"></i>
               <span id="cbt-timer">${formatDuration(remainingSec)}</span>
             </div>
-            <button id="cbt-end-early-btn" type="button" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-rose-500/12 border border-rose-500/30 text-rose-700 text-xs font-bold hover:bg-rose-500/20">
-              Kết thúc
+            <button id="cbt-end-early-btn" type="button" class="px-2.5 sm:px-3 py-1.5 rounded-xl ${isAptis ? 'bg-rose-500 text-white' : 'bg-rose-500/12 border border-rose-500/30 text-rose-700 hover:bg-rose-500/20'} text-xs font-bold">
+              ${isAptis ? '→ Thoát' : 'Kết thúc'}
             </button>
             <button id="cbt-submit-btn" type="button" class="btn-primary-gradient px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-bold whitespace-nowrap">
               Nộp bài thi
@@ -945,14 +966,50 @@
           </div>
         </div>
 
-        <div class="cbt-split-pane">
+        <div class="cbt-split-pane cbt-resizable" id="cbt-split-container">
           <div class="glass-card p-5 space-y-4 max-h-[75vh] overflow-y-auto" id="cbt-left-pane"></div>
+          <div id="cbt-split-resizer" class="cbt-split-resizer" title="Kéo ngang ↔ để điều chỉnh độ rộng">
+            <div class="cbt-split-resizer-bar"></div>
+          </div>
           <div class="glass-card p-5 space-y-4 max-h-[75vh] overflow-y-auto" id="cbt-right-pane"></div>
         </div>
 
         <div id="cbt-result-area" class="hidden"></div>
       </div>
     `;
+
+    // Draggable split-bar handler (↔)
+    const splitBox = document.getElementById('cbt-split-container');
+    const resizer = document.getElementById('cbt-split-resizer');
+    const lPane = document.getElementById('cbt-left-pane');
+    if (splitBox && resizer && lPane) {
+      let dragging = false;
+      resizer.addEventListener('pointerdown', (ev) => {
+        dragging = true;
+        resizer.setPointerCapture?.(ev.pointerId);
+      });
+      window.addEventListener('pointermove', (ev) => {
+        if (!dragging || !splitBox.isConnected) return;
+        const rect = splitBox.getBoundingClientRect();
+        if (rect.width <= 0) return;
+        const pct = Math.min(72, Math.max(28, ((ev.clientX - rect.left) / rect.width) * 100));
+        lPane.style.width = `${pct.toFixed(1)}%`;
+      });
+      window.addEventListener('pointerup', () => { dragging = false; });
+    }
+
+    document.getElementById('aptis-av-check-btn')?.addEventListener('click', async () => {
+      window.OmniTTS?.playNeuralTts?.('Audio check successful. Please speak into your microphone.', 'UK', '+0%');
+      let micOk = false;
+      if (navigator.mediaDevices?.getUserMedia) {
+        try {
+          const st = await navigator.mediaDevices.getUserMedia({ audio: true });
+          st.getTracks().forEach((t) => t.stop());
+          micOk = true;
+        } catch (_) {}
+      }
+      toast(micOk ? 'Loa & Microphone Aptis ESOL hoạt động tốt!' : 'Đã phát âm thanh kiểm tra Loa (Micro chưa cấp quyền).', micOk ? 'success' : 'info');
+    });
 
     startCountdownTimer(() => submitCurrentExam(exam));
 
@@ -1051,14 +1108,24 @@
 
     leftPane.innerHTML = `
       <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border-glass)]">
-        <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">Tài liệu Đọc & Highlight</span>
-        <div class="flex items-center gap-1.5 text-xs">
-          <span class="text-theme-muted">Bôi đen rồi chọn màu:</span>
+        <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">Tài liệu Đọc &amp; Highlight</span>
+        <div class="flex flex-wrap items-center gap-1.5 text-xs">
+          <button type="button" id="cbt-hl-main-btn" class="px-2.5 py-1 rounded-full bg-amber-400/20 border border-amber-500/40 text-amber-700 text-[11px] font-bold hover:bg-amber-400/30">🖍️ Highlight nội dung</button>
           <button class="hl-btn w-6 h-6 rounded-full bg-yellow-300 border border-yellow-500" data-cls="hl-yellow" title="Tô vàng"></button>
           <button class="hl-btn w-6 h-6 rounded-full bg-emerald-300 border border-emerald-500" data-cls="hl-green" title="Tô xanh"></button>
           <button class="hl-btn w-6 h-6 rounded-full bg-rose-300 border border-rose-500" data-cls="hl-pink" title="Tô hồng"></button>
         </div>
       </div>
+      ${paragraphs.length > 1 ? `
+        <div class="flex flex-wrap items-center gap-1 text-[11px] font-mono">
+          <span class="text-theme-muted mr-1">Passage:</span>
+          ${paragraphs.map((p, idx) => {
+            const evidId = typeof p === 'object' && p.id ? p.id : `p${idx + 1}`;
+            const lbl = typeof p === 'object' && p.label ? p.label : `Đoạn ${idx + 1}`;
+            return `<button type="button" class="cbt-jump-para px-2 py-0.5 rounded-md surface-subtle hover:border-indigo-500 text-theme-primary" data-target="evid-${escapeHtml(evidId)}">${escapeHtml(lbl)}</button>`;
+          }).join('')}
+        </div>
+      ` : ''}
       ${content.title ? `<h3 class="text-lg font-extrabold text-theme-primary">${escapeHtml(content.title)}</h3>` : ''}
       ${content.visual_html ? `<div class="rounded-2xl overflow-hidden border border-[var(--border-glass)] bg-white p-2">${content.visual_html}</div>` : ''}
       <div id="reading-passage-body" class="space-y-4 text-sm sm:text-[15px] leading-7 text-theme-secondary select-text">
@@ -1073,6 +1140,12 @@
 
     leftPane.querySelectorAll('.hl-btn').forEach((btn) => {
       btn.addEventListener('click', () => applyPassageHighlight(btn.dataset.cls));
+    });
+    document.getElementById('cbt-hl-main-btn')?.addEventListener('click', () => applyPassageHighlight('hl-yellow'));
+    leftPane.querySelectorAll('.cbt-jump-para').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.getElementById(btn.dataset.target)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
     });
 
     // Right-click Yellow Highlight & Quick Note context menu
@@ -1145,14 +1218,25 @@
     }
     currentAudioIdx = 0;
     isPlayingAudio = false;
+    const isAptis = String(exam.exam_type || '').toUpperCase() === 'APTIS';
+    const isInspera = String(exam.exam_type || '').toUpperCase() === 'IELTS' && ieltsMode === 'inspera';
+    let aptisPlaysUsed = 0;
 
     leftPane.innerHTML = `
       <div class="space-y-4">
-        <div class="p-4 rounded-2xl surface-subtle border border-cyan-500/30 space-y-4">
-          <div class="flex items-center justify-between">
+        <div class="relative p-4 rounded-2xl surface-subtle border border-cyan-500/30 space-y-4 overflow-hidden">
+          ${isInspera ? `
+            <div id="inspera-headset-overlay" class="absolute inset-0 z-20 bg-[#111827]/95 text-white flex flex-col items-center justify-center p-6 text-center space-y-3">
+              <div class="w-12 h-12 rounded-full bg-indigo-500/20 border border-indigo-400/40 flex items-center justify-center text-2xl">🎧</div>
+              <div class="text-sm font-bold">Official IELTS Inspera CBT Audio Check</div>
+              <p class="text-xs text-slate-300">If you can hear the audio clearly, to continue, click Play.</p>
+              <button type="button" id="inspera-play-start-btn" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold shadow-lg">▶ Play</button>
+            </div>
+          ` : ''}
+          <div class="flex items-center justify-between gap-2">
             <div>
-              <div class="text-xs font-bold uppercase text-cyan-400">Trình phát Neural Audio Phòng Thi</div>
-              <div class="text-xs text-theme-muted mt-0.5" id="lst-status-text">Sẵn sàng phát đoạn 1/${audioSegments.length || 1}</div>
+              <div class="text-xs font-bold uppercase text-cyan-400">${isAptis ? 'Aptis ESOL Listening (Play tối đa 2 lượt)' : 'Trình phát Neural Audio Phòng Thi'}</div>
+              <div class="text-xs text-theme-muted mt-0.5" id="lst-status-text">Sẵn sàng phát đoạn 1/${audioSegments.length || 1} ${isAptis ? '• Lượt phát: 0/2' : ''}</div>
             </div>
             <select id="lst-rate-select" class="studio-input px-2.5 py-1 text-xs font-mono">
               <option value="-20%">0.8x</option>
@@ -1165,7 +1249,7 @@
             <input id="lst-scrubber" type="range" min="0" max="${Math.max(0, audioSegments.length - 1)}" value="0" class="w-full accent-cyan-400 cursor-pointer" />
             <div class="flex justify-between font-mono text-[11px] text-theme-muted">
               <span>Đoạn <span id="lst-cur-idx">1</span>/${audioSegments.length || 1}</span>
-              <span>Neural TTS UK/US</span>
+              <span>${isAptis ? '<span id="aptis-play-counter">Play (2 lượt): 0/2</span>' : 'Neural TTS UK/US'}</span>
             </div>
           </div>
 
@@ -1173,10 +1257,17 @@
             <button id="lst-prev-btn" class="px-3 py-2 rounded-xl surface-subtle text-xs font-bold text-theme-primary">← Tua lùi</button>
             <button id="lst-play-btn" class="btn-primary-gradient px-6 py-2.5 text-xs sm:text-sm flex items-center gap-2">
               <i data-lucide="play" class="w-4 h-4"></i>
-              <span>Phát Audio</span>
+              <span>${isAptis ? 'Play (2 lượt)' : 'Phát Audio'}</span>
             </button>
             <button id="lst-next-btn" class="px-3 py-2 rounded-xl surface-subtle text-xs font-bold text-theme-primary">Tua tới →</button>
           </div>
+
+          ${audioSegments.length > 1 ? `
+            <div class="flex flex-wrap items-center gap-1 pt-1 border-t border-[var(--border-glass)]">
+              <span class="text-[10px] font-mono text-theme-muted mr-1">Recording:</span>
+              ${audioSegments.map((_, si) => `<button type="button" class="lst-rec-jump px-2 py-0.5 rounded-md surface-subtle text-[10px] font-mono font-bold hover:border-cyan-500" data-idx="${si}">#${si + 1}</button>`).join('')}
+            </div>
+          ` : ''}
         </div>
 
         <div class="flex items-center justify-between">
@@ -1228,13 +1319,32 @@
       if (isPlayingAudio) {
         isPlayingAudio = false;
         window.OmniTTS.stop();
-        document.getElementById('lst-play-btn').innerHTML = '<i data-lucide="play" class="w-4 h-4"></i><span>Tiếp tục</span>';
+        document.getElementById('lst-play-btn').innerHTML = `<i data-lucide="play" class="w-4 h-4"></i><span>${isAptis ? 'Tiếp tục' : 'Tiếp tục'}</span>`;
       } else {
+        if (isAptis) {
+          if (aptisPlaysUsed >= 2) {
+            toast('Theo quy chế Aptis ESOL, mỗi file nghe chỉ được phát tối đa 2 lượt!', 'warning');
+            return;
+          }
+          aptisPlaysUsed++;
+          const pcEl = document.getElementById('aptis-play-counter');
+          if (pcEl) pcEl.textContent = `Play (2 lượt): ${aptisPlaysUsed}/2`;
+        }
         isPlayingAudio = true;
         document.getElementById('lst-play-btn').innerHTML = '<i data-lucide="pause" class="w-4 h-4"></i><span>Tạm dừng</span>';
         playAt(currentAudioIdx);
       }
       renderLucide();
+    });
+    document.getElementById('inspera-play-start-btn')?.addEventListener('click', () => {
+      document.getElementById('inspera-headset-overlay')?.remove();
+      document.getElementById('lst-play-btn')?.click();
+    });
+    leftPane.querySelectorAll('.lst-rec-jump').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        isPlayingAudio = true;
+        playAt(Number(btn.dataset.idx || 0));
+      });
     });
     document.getElementById('lst-prev-btn')?.addEventListener('click', () => playAt(currentAudioIdx - 1));
     document.getElementById('lst-next-btn')?.addEventListener('click', () => playAt(currentAudioIdx + 1));
@@ -1264,16 +1374,23 @@
           const pLow = String(q.prompt || q.question || '').toLowerCase();
           const isToeicP12 = isToeic && (q.part === 1 || q.part === 2 || pLow.includes('part 1') || pLow.includes('part 2'));
           const hideOpt = Boolean(q.hide_text_until_answered || isToeicP12);
+          const rawQText = String(q.question || q.prompt || '');
+          const isInlineGap = !opts.length && (q.item_type === 'gap_fill' || /_{3,}/.test(rawQText));
+          const isAptisDropdown = ['vocab_match', 'inline_dropdown', 'opinion_match', 'heading_match', 'speaker_match'].includes(q.item_type) || (opts.length >= 2 && opts.length <= 4 && /\b(man|woman|both|person\s*\d|speaker\s*[a-d])\b/i.test(opts.join(' ')));
+          const qHeadingHtml = isInlineGap
+            ? `${idx + 1}. ${escapeHtml(rawQText).replace(/_{3,}/g, `<input type="text" name="cbt-q-${escapeHtml(qid)}" data-qid="${escapeHtml(qid)}" placeholder="(${idx + 1})..." class="studio-input cbt-ans-text inline-block w-36 px-2.5 py-1 mx-1 text-xs sm:text-sm font-mono border-indigo-400/60" />`)}`
+            : `${idx + 1}. ${fastHtml(rawQText)}`;
           return `
             <div class="p-4 rounded-xl surface-subtle space-y-2.5 cbt-q-card" id="cbt-card-${escapeHtml(qid)}" data-qid="${escapeHtml(qid)}">
               <div class="flex items-start justify-between gap-2">
-                <div class="text-sm font-bold text-theme-primary">${idx + 1}. ${fastHtml(q.question || q.prompt || '')}</div>
+                <div class="text-sm font-bold text-theme-primary leading-relaxed">${qHeadingHtml}</div>
                 <div class="flex items-center gap-1.5 shrink-0">
                   <button type="button" class="cbt-flag-btn px-2 py-0.5 rounded-md surface-subtle text-[10px] font-bold text-theme-muted hover:text-amber-600" data-qid="${escapeHtml(qid)}" title="Đánh dấu xem lại">⚑</button>
                   ${q.audio_prompt ? `<button type="button" class="cbt-play-q-btn px-2 py-0.5 rounded-md bg-cyan-500/15 text-cyan-600 font-mono text-[10px] font-bold" data-audio="${escapeHtml(q.audio_prompt)}">🔊 Nghe</button>` : ''}
                   ${q.topic_tag ? `<span class="px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-400 font-mono text-[10px]">${escapeHtml(q.topic_tag)}</span>` : ''}
                 </div>
               </div>
+              ${q.chart_spec || q.chart ? renderSvgChartFromSpec(q.chart_spec || q.chart) : ''}
               ${q.image_url ? `
                 <div class="rounded-xl overflow-hidden border border-[var(--border-glass)] bg-slate-950/5 p-2 space-y-1">
                   <img src="${escapeHtml(q.image_url)}" alt="${escapeHtml(q.scene_label || 'Exam Scene Photograph')}" onerror="window.OmniUI?.svgImgFallback?.(this, this.alt)" class="cbt-zoom-img w-full max-h-56 object-cover rounded-lg cursor-zoom-in" data-zoom="${escapeHtml(q.image_url)}" data-cap="${escapeHtml(q.scene_label || '')}" />
@@ -1292,7 +1409,7 @@
               ${q.item_type === 'reorder' ? `
                 <div class="space-y-2 p-3 rounded-xl bg-[var(--bg-elevated-solid)] border border-[var(--border-glass)]">
                   ${q.anchor_sentence ? `<div class="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-xs font-semibold text-emerald-700">${escapeHtml(q.anchor_sentence)}</div>` : ''}
-                  <div class="text-[11px] font-mono text-theme-muted">Kéo hoặc bấm ↑ / ↓ để sắp xếp 4 câu theo đúng mạch thời gian:</div>
+                  <div class="text-[11px] font-mono text-indigo-500 font-semibold">📌 Kéo câu vào đây hoặc bấm ↑ / ↓ để sắp xếp đúng thứ tự (Aptis Part 2–3):</div>
                   <div class="cbt-reorder-list space-y-1.5" data-qid="${escapeHtml(qid)}">
                     ${(q.jumbled_sentences || []).map((sent, si) => `
                       <div class="cbt-reorder-item flex items-center justify-between gap-2 p-2.5 rounded-lg surface-subtle border border-[var(--border-glass)] text-xs text-theme-primary cursor-grab" draggable="true" data-val="${escapeHtml(sent)}">
@@ -1306,11 +1423,11 @@
                   </div>
                   <input type="hidden" name="cbt-q-${escapeHtml(qid)}" class="cbt-ans-reorder" data-qid="${escapeHtml(qid)}" value="${escapeHtml((q.jumbled_sentences || []).join('|'))}" />
                 </div>
-              ` : (['vocab_match', 'inline_dropdown', 'opinion_match', 'heading_match'].includes(q.item_type) && opts.length) ? `
+              ` : (isAptisDropdown && opts.length) ? `
                 <div class="space-y-2">
                   ${q.paragraph_text ? `<div class="p-2.5 rounded-lg bg-[var(--bg-elevated-solid)] text-xs text-theme-secondary leading-relaxed">${wrapClickableWords(q.paragraph_text)}</div>` : ''}
                   <select name="cbt-q-${escapeHtml(qid)}" data-qid="${escapeHtml(qid)}" class="studio-input cbt-ans-select w-full px-3 py-2 text-xs sm:text-sm font-medium">
-                    <option value="">-- Chọn đáp án phù hợp --</option>
+                    <option value="">-- Chọn đáp án phù hợp (Man/Woman/Both · Person · Headings) --</option>
                     ${opts.map((opt) => `<option value="${escapeHtml(opt)}">${escapeHtml(opt)}</option>`).join('')}
                   </select>
                 </div>
@@ -1326,8 +1443,8 @@
                     `;
                   }).join('')}
                 </div>
-              ` : `
-                <input type="text" name="cbt-q-${escapeHtml(qid)}" data-qid="${escapeHtml(qid)}" placeholder="Nhập đáp án của bạn..." class="studio-input cbt-ans-text w-full px-3 py-2 text-sm" />
+              ` : isInlineGap ? '' : `
+                <input type="text" name="cbt-q-${escapeHtml(qid)}" data-qid="${escapeHtml(qid)}" placeholder="Nhập đáp án (${idx + 1})..." class="studio-input cbt-ans-text w-full px-3 py-2 text-sm" />
               `}
               <div class="cbt-q-feedback hidden text-xs p-2.5 rounded-lg"></div>
             </div>
@@ -1439,11 +1556,21 @@
     });
   }
 
-  /* ---------------- Writing Workspace (SVG Charts + Red-Pen AI Clinic) ---------------- */
+  /* ---------------- Writing Workspace (SVG Charts + 4-Tab TA/CC/LR/GR Rubric + Red-Pen AI Clinic) ---------------- */
   function renderWritingWorkspace(leftPane, rightPane, exam, content) {
     const prompt = content.prompt || content.question || exam.subtitle_vi || '';
     const taskType = String(content.task_type || (exam.title.toLowerCase().includes('task 1') ? 'task1' : 'task2'));
-    const minWords = taskType === 'task1' ? 150 : 250;
+    const isAptis = String(exam.exam_type || '').toUpperCase() === 'APTIS';
+    const minWords = isAptis ? 50 : (taskType === 'task1' ? 150 : 250);
+    const chartSpec = content.chart_spec || content.chart || (taskType === 'task1' && !content.visual_html ? {
+      kind: 'bar',
+      title: 'Biểu đồ tham khảo IELTS Writing Task 1 (%)',
+      labels: ['2015', '2018', '2021', '2024'],
+      series: [
+        { name: 'Category A', data: [28, 41, 56, 72] },
+        { name: 'Category B', data: [64, 52, 44, 31] },
+      ],
+    } : null);
 
     leftPane.innerHTML = `
       <div class="space-y-4">
@@ -1452,13 +1579,13 @@
           ${wrapClickableWords(prompt)}
         </div>
         ${content.visual_html ? `<div class="rounded-2xl overflow-hidden border border-[var(--border-glass)] bg-white p-2">${content.visual_html}</div>` : ''}
-        ${renderSvgChartFromSpec(content.chart_spec || content.chart)}
+        ${renderSvgChartFromSpec(chartSpec)}
         ${(exam.questions || []).length ? `
           <div class="space-y-2.5">
             <div class="text-xs font-bold uppercase tracking-wider text-indigo-500">Các phần thi Writing (${(exam.questions || []).length} tasks)</div>
-            ${(exam.questions || []).map((wq) => `
+            ${(exam.questions || []).map((wq, wqi) => `
               <div class="p-3 rounded-xl surface-subtle border border-[var(--border-glass)] space-y-1 text-xs">
-                <div class="font-bold text-theme-primary">${escapeHtml(wq.part || 'Task')} ${wq.word_limit ? `<span class="font-mono text-indigo-500">(${escapeHtml(wq.word_limit)})</span>` : ''}</div>
+                <div class="font-bold text-theme-primary">${escapeHtml(wq.part || `Part ${wqi + 1}`)} ${wq.word_limit ? `<span class="font-mono text-indigo-500">(${escapeHtml(wq.word_limit)})</span>` : ''}</div>
                 <div class="text-theme-secondary leading-relaxed">${wrapClickableWords(wq.question || '')}</div>
               </div>
             `).join('')}
@@ -1473,6 +1600,13 @@
       </div>
     `;
 
+    const rubricInfo = {
+      TA: 'Task Achievement / Response: Trả lời đủ tất cả yêu cầu đề, có Overview rõ (Task 1) hoặc lập trường nhất quán (Task 2).',
+      CC: 'Coherence & Cohesion: Chia đoạn logic, câu chủ đề rõ ràng, dùng từ nối tự nhiên (However, In contrast, Consequently).',
+      LR: 'Lexical Resource: Paraphrase đề bài khéo léo, dùng collocations học thuật chính xác, tránh lặp từ.',
+      GR: 'Grammatical Range & Accuracy: Kết hợp câu đơn, câu phức, mệnh đề quan hệ, đảo ngữ ít lỗi ngữ pháp.',
+    };
+
     rightPane.innerHTML = `
       <div class="space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1482,7 +1616,27 @@
           </span>
         </div>
 
-        <textarea id="wr-essay-input" rows="12" placeholder="Viết bài luận tiếng Anh học thuật của bạn tại đây..." class="studio-input w-full p-4 text-sm leading-relaxed resize-y"></textarea>
+        ${isAptis ? `
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] font-mono">
+            <div class="p-2 rounded-xl surface-subtle border border-[var(--border-glass)]">Part 1: <strong id="aptis-wc-1" class="text-indigo-500">0/10</strong></div>
+            <div class="p-2 rounded-xl surface-subtle border border-[var(--border-glass)]">Part 2: <strong id="aptis-wc-2" class="text-indigo-500">0/30</strong></div>
+            <div class="p-2 rounded-xl surface-subtle border border-[var(--border-glass)]">Part 3: <strong id="aptis-wc-3" class="text-indigo-500">0/40</strong></div>
+            <div class="p-2 rounded-xl surface-subtle border border-[var(--border-glass)]">Part 4: <strong id="aptis-wc-4" class="text-indigo-500">0/75</strong></div>
+          </div>
+        ` : `
+          <div class="p-3 rounded-2xl surface-subtle border border-[var(--border-glass)] space-y-2">
+            <div class="flex items-center gap-1.5 text-xs font-mono">
+              <span class="text-theme-muted mr-1">4-Tab Rubric:</span>
+              <button type="button" class="wr-rubric-tab px-2.5 py-1 rounded-full bg-indigo-600 text-white font-bold" data-crit="TA">TA</button>
+              <button type="button" class="wr-rubric-tab px-2.5 py-1 rounded-full surface-subtle text-theme-muted font-bold" data-crit="CC">CC</button>
+              <button type="button" class="wr-rubric-tab px-2.5 py-1 rounded-full surface-subtle text-theme-muted font-bold" data-crit="LR">LR</button>
+              <button type="button" class="wr-rubric-tab px-2.5 py-1 rounded-full surface-subtle text-theme-muted font-bold" data-crit="GR">GR</button>
+            </div>
+            <div id="wr-rubric-desc" class="text-xs text-theme-secondary">${escapeHtml(rubricInfo.TA)}</div>
+          </div>
+        `}
+
+        <textarea id="wr-essay-input" rows="11" placeholder="Viết bài luận tiếng Anh học thuật của bạn tại đây..." class="studio-input w-full p-4 text-sm leading-relaxed resize-y"></textarea>
 
         <div class="flex flex-wrap items-center justify-between gap-2">
           <span class="text-[11px] text-theme-muted">Chấm ngay bằng AI Router / Offline 0ms NLP Examiner</span>
@@ -1496,6 +1650,18 @@
       </div>
     `;
 
+    rightPane.querySelectorAll('.wr-rubric-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const c = btn.dataset.crit || 'TA';
+        rightPane.querySelectorAll('.wr-rubric-tab').forEach((b) => {
+          const act = b === btn;
+          b.className = `wr-rubric-tab px-2.5 py-1 rounded-full font-bold ${act ? 'bg-indigo-600 text-white' : 'surface-subtle text-theme-muted'}`;
+        });
+        const desc = document.getElementById('wr-rubric-desc');
+        if (desc) desc.textContent = rubricInfo[c] || rubricInfo.TA;
+      });
+    });
+
     const textarea = document.getElementById('wr-essay-input');
     textarea?.addEventListener('input', () => {
       const wc = (textarea.value.trim().match(/[A-Za-z0-9'-]+/g) || []).length;
@@ -1503,6 +1669,13 @@
       if (wcEl) {
         wcEl.textContent = String(wc);
         wcEl.className = wc >= minWords ? 'text-emerald-400' : 'text-amber-400';
+      }
+      if (isAptis) {
+        const limits = [10, 30, 40, 75];
+        limits.forEach((lim, li) => {
+          const el = document.getElementById(`aptis-wc-${li + 1}`);
+          if (el) el.textContent = `${Math.min(lim, wc)}/${lim}`;
+        });
       }
     });
 
@@ -1713,9 +1886,18 @@
       <div class="space-y-4">
         <div class="flex items-center justify-between">
           <span class="text-xs font-bold uppercase tracking-wider text-amber-400">${escapeHtml(exam.exam_type)} Speaking • ${escapeHtml(part)}</span>
-          <button id="spk-prep-btn" class="px-3 py-1 rounded-lg surface-subtle text-xs font-mono font-bold text-cyan-400">
-            ⏱ Chuẩn bị 60s
-          </button>
+          <div class="flex items-center gap-2">
+            <div class="relative w-10 h-10 flex items-center justify-center" title="Vòng đếm ngược Speaking">
+              <svg class="w-10 h-10 -rotate-90" viewBox="0 0 36 36">
+                <circle cx="18" cy="18" r="15" fill="none" stroke="rgba(148,163,184,0.25)" stroke-width="3"></circle>
+                <circle id="spk-ring-circle" cx="18" cy="18" r="15" fill="none" stroke="#0EA5E9" stroke-width="3" stroke-dasharray="94.25" stroke-dashoffset="0" stroke-linecap="round"></circle>
+              </svg>
+              <span id="spk-ring-sec" class="absolute font-mono text-[10px] font-extrabold text-cyan-500">60s</span>
+            </div>
+            <button id="spk-prep-btn" class="px-3 py-1 rounded-lg surface-subtle text-xs font-mono font-bold text-cyan-400">
+              ⏱ Chuẩn bị 60s
+            </button>
+          </div>
         </div>
         <div class="p-4 rounded-xl surface-subtle text-sm font-semibold text-theme-primary leading-relaxed whitespace-pre-line">
           ${wrapClickableWords(prompt)}
@@ -1786,9 +1968,13 @@
     document.getElementById('spk-prep-btn')?.addEventListener('click', (e) => {
       let s = 60;
       clearInterval(spkPrepInterval);
+      const ringCircle = document.getElementById('spk-ring-circle');
+      const ringSec = document.getElementById('spk-ring-sec');
       spkPrepInterval = setInterval(() => {
         s--;
         e.target.textContent = s > 0 ? `⏱ Còn ${s}s` : '✓ Hết giờ chuẩn bị!';
+        if (ringSec) ringSec.textContent = `${Math.max(0, s)}s`;
+        if (ringCircle) ringCircle.setAttribute('stroke-dashoffset', String((94.25 * (1 - Math.max(0, s) / 60)).toFixed(2)));
         if (s <= 0) clearInterval(spkPrepInterval);
       }, 1000);
     });
@@ -1941,10 +2127,28 @@
       });
 
       let extraTag = '';
+      let aptisChartHtml = '';
       if (exam.exam_type === 'APTIS') {
         const s = Number(res.score_converted || 0);
-        const cefrBand = s >= 42 ? 'C' : (s >= 34 ? 'B2' : (s >= 24 ? 'B1' : (s >= 14 ? 'A2' : 'A1')));
+        const cefrBand = s >= 42 ? 'C1' : (s >= 34 ? 'B2' : (s >= 24 ? 'B1' : (s >= 14 ? 'A2' : (s >= 6 ? 'A1' : 'A0'))));
         extraTag = ` (${cefrBand})`;
+        const bands = ['A0', 'A1', 'A2', 'B1', 'B2', 'C1'];
+        const activeIdx = bands.indexOf(cefrBand);
+        aptisChartHtml = `
+          <div class="w-full pt-3 border-t border-[var(--border-glass)] space-y-2">
+            <div class="text-xs font-bold uppercase tracking-wider text-purple-600">Phiếu kết quả Full Test Aptis ESOL — Biểu đồ A0 → C1</div>
+            <svg viewBox="0 0 420 120" class="w-full max-w-md h-auto bg-slate-950/90 rounded-xl p-2">
+              ${bands.map((b, bi) => {
+                const bh = 22 + bi * 13;
+                const x = 18 + bi * 65;
+                const y = 96 - bh;
+                const hit = bi === activeIdx;
+                return `<rect x="${x}" y="${y}" width="44" height="${bh}" rx="6" fill="${hit ? '#A855F7' : 'rgba(148,163,184,0.32)'}" />
+                        <text x="${x + 22}" y="112" text-anchor="middle" font-size="11" font-weight="bold" fill="${hit ? '#FDE047' : '#CBD5E1'}">${b}</text>`;
+              }).join('')}
+            </svg>
+          </div>
+        `;
       } else if (exam.exam_type === 'TOEIC' && Number(res.max_score || 0) >= 101) {
         extraTag = '/990';
       }
@@ -1967,6 +2171,7 @@
               <button id="cbt-done-lobby-btn" type="button" class="px-4 py-2 rounded-xl surface-subtle text-xs font-bold text-theme-primary">← Về Sảnh Phòng Thi</button>
               <button onclick="window.OmniApp.navigateTo('analytics')" class="btn-primary-gradient px-4 py-2 text-xs">Xem biểu đồ & Điểm yếu →</button>
             </div>
+            ${aptisChartHtml}
           </div>
         `;
         document.getElementById('cbt-done-lobby-btn')?.addEventListener('click', () => renderExamsLobby(currentExamType));

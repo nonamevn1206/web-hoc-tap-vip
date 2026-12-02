@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#FFFFFF" id="meta-theme-color" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <link rel="apple-touch-icon" href="/favicon.svg" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=24" />
+  <link rel="apple-touch-icon" href="/favicon.svg?v=24" />
   <link rel="manifest" href="/manifest.json" />
   <title>Zopalish — Không gian học tiếng Anh thế hệ mới</title>
 
@@ -50,7 +50,7 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="https://www.youtube.com/iframe_api"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <link rel="stylesheet" href="/css/studio.css?v=22" />
+  <link rel="stylesheet" href="/css/studio.css?v=24" />
 </head>
 <body class="font-sans antialiased selection:bg-blue-600/10 selection:text-carbon">
 
@@ -66,28 +66,26 @@
     <aside id="sidebar" class="studio-sidebar flex flex-col shrink-0 h-[100dvh] lg:sticky top-0 select-none">
       <div class="h-16 px-4 flex items-center justify-between border-b border-[var(--border-glass)]">
         <a href="#top" onclick="window.OmniRouter?.go('dashboard')" class="flex items-center gap-2.5 min-w-0">
-          <svg class="w-7 h-7 shrink-0" viewBox="0 0 64 64" fill="none" aria-label="Zopalish Acoustic Prism">
+          <svg class="w-7 h-7 shrink-0" viewBox="0 0 64 64" fill="none" aria-label="Zopalish Z-Prism">
             <defs>
-              <linearGradient id="navPrism" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#0F1115"/>
-                <stop offset="60%" stop-color="#4338CA"/>
-                <stop offset="100%" stop-color="#6366F1"/>
+              <linearGradient id="navZpBg" x1="6" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#0B1020"/>
+                <stop offset="100%" stop-color="#171E36"/>
               </linearGradient>
-              <linearGradient id="navWave" x1="22" y1="30" x2="42" y2="42" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#F59E0B"/>
-                <stop offset="100%" stop-color="#22D3EE"/>
+              <linearGradient id="navZpMono" x1="16" y1="14" x2="48" y2="50" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#38BDF8"/>
+                <stop offset="52%" stop-color="#6366F1"/>
+                <stop offset="100%" stop-color="#A855F7"/>
               </linearGradient>
             </defs>
-            <rect width="64" height="64" rx="16" fill="#0B0E17"/>
-            <path d="M32 7L55 48H39L32 35.5L25 48H9L32 7Z" fill="url(#navPrism)" stroke="#38BDF8" stroke-opacity="0.7" stroke-width="1.8" stroke-linejoin="round"/>
-            <path d="M32 16L45.5 40.5H36.5L32 32.5L27.5 40.5H18.5L32 16Z" fill="#0B0E17" fill-opacity="0.78" stroke="#E0E7FF" stroke-opacity="0.45" stroke-width="1.2" stroke-linejoin="round"/>
-            <rect x="25.5" y="39" width="3.2" height="10" rx="1.6" fill="#F59E0B"/>
-            <rect x="30.4" y="34" width="3.2" height="16" rx="1.6" fill="url(#navWave)"/>
-            <rect x="35.3" y="38" width="3.2" height="11" rx="1.6" fill="#22D3EE"/>
+            <rect width="64" height="64" rx="16" fill="url(#navZpBg)"/>
+            <path d="M18 17H46L26 47H46" stroke="url(#navZpMono)" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M18 17H34L27 27H18" fill="rgba(56,189,248,0.18)"/>
+            <circle cx="46" cy="17" r="3.2" fill="#38BDF8"/>
           </svg>
           <div class="sidebar-brand-text whitespace-nowrap">
             <div class="text-[15px] font-bold tracking-[-0.02em] text-theme-primary leading-none">Zopalish</div>
-            <div class="text-[10px] font-mono text-theme-muted mt-0.5">Acoustic Prism · AI</div>
+            <div class="text-[10px] font-mono text-theme-muted mt-0.5">Z-Prism · AI</div>
           </div>
         </a>
         <button id="btn-collapse-sidebar" title="Thu gọn thanh bên" class="hidden lg:flex w-7 h-7 rounded-lg items-center justify-center hover:bg-[var(--bg-hover)] text-theme-muted hover:text-theme-primary transition">
@@ -674,11 +672,11 @@
   <script src="/js/immersion.js"></script>
   <script src="/js/grammar.js"></script>
   <script src="/js/tracks.js"></script>
-  <script src="/js/exams.js?v=23"></script>
+  <script src="/js/exams.js?v=24"></script>
   <script src="/js/social_lms.js?v=23"></script>
   <script src="/js/analytics.js"></script>
   <script src="/js/music_studio.js?v=23"></script>
-  <script src="/js/mascot_bot.js"></script>
+  <script src="/js/mascot_bot.js?v=24"></script>
   <script src="/js/editorial_home.js"></script>
   <script src="/js/promo_lucky.js?v=20"></script>
   <script src="/js/game_arcade.js?v=23"></script>

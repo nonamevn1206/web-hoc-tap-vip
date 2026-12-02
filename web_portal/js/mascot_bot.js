@@ -12,9 +12,9 @@
 
   const HOST_SIZE = 128;
   const GREETING_TEXT = 'Chào bạn! Mình là Lumix từ Zopalish. Bạn muốn luyện gì hôm nay?';
-  const GREETING_URL = `/api/audio/stream?text=${encodeURIComponent(GREETING_TEXT)}&accent=VI&rate=%2B8%25`;
+  const GREETING_URL = `/api/audio/stream?text=${encodeURIComponent(GREETING_TEXT)}&accent=VI&rate=%2B14%25`;
   const PROCTOR_REFUSAL_TEXT = 'Ê đang trong phòng thi nghiêm túc nha, tui làm giám thị chứ hỏng nhắc bài đâu! Cứ chọn theo phán đoán rồi nộp bài xong tui mổ xẻ từng câu cho!';
-  const PROCTOR_URL = `/api/audio/stream?text=${encodeURIComponent(PROCTOR_REFUSAL_TEXT)}&accent=VI&rate=%2B8%25`;
+  const PROCTOR_URL = `/api/audio/stream?text=${encodeURIComponent(PROCTOR_REFUSAL_TEXT)}&accent=VI&rate=%2B14%25`;
   const CHEAT_ASK_RE = /(đáp án|chọn\s*(gì|nào|a|b|c|d)|câu\s*\d+|nghĩa\s*(là\s*)?gì|dịch\s*(giúp|hộ|câu|từ)|gợi ý|mẹo làm câu|hint|answer|which option|translate|what does .* mean)/i;
 
   const MICRO_REACTIONS = [
@@ -118,7 +118,7 @@
     decodeToRamBuffer(PROCTOR_URL).then((b) => { if (b) proctorDecoded = b; });
     Promise.all(
       MICRO_REACTIONS.map((m) =>
-        decodeToRamBuffer(`/api/audio/stream?text=${encodeURIComponent(m.text)}&accent=${m.accent}&rate=%2B8%25`)
+        decodeToRamBuffer(`/api/audio/stream?text=${encodeURIComponent(m.text)}&accent=${m.accent}&rate=%2B14%25`)
       )
     ).then((arr) => {
       microReactionBuffers = arr.filter(Boolean);
@@ -287,7 +287,7 @@
 
   async function fetchSegmentBuffer(text, lang, signal) {
     const accent = lang === 'vi' ? 'VI' : 'US';
-    const url = `/api/audio/stream?text=${encodeURIComponent(text)}&accent=${accent}&rate=%2B8%25`;
+    const url = `/api/audio/stream?text=${encodeURIComponent(text)}&accent=${accent}&rate=%2B14%25`;
     try {
       const resp = await fetch(url, signal ? { signal } : undefined);
       if (!resp.ok) return null;
@@ -728,6 +728,122 @@
     window.requestAnimationFrame(loop);
   }
 
+  let chatDockOpen = false;
+  let chatMessagesEl = null;
+  let chatDockEl = null;
+
+  function appendChatBubble(role, text) {
+    if (!chatMessagesEl || !text) return;
+    const row = document.createElement('div');
+    row.className = role === 'user'
+      ? 'ml-6 px-3 py-2 rounded-2xl rounded-br-sm bg-indigo-600 text-white text-xs leading-relaxed'
+      : 'mr-4 px-3 py-2 rounded-2xl rounded-bl-sm bg-white/10 text-slate-100 text-xs leading-relaxed border border-white/10';
+    row.textContent = text;
+    chatMessagesEl.appendChild(row);
+    while (chatMessagesEl.children.length > 24) {
+      chatMessagesEl.removeChild(chatMessagesEl.firstChild);
+    }
+    chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
+  }
+
+  async function askLumixText(promptText) {
+    const q = String(promptText || '').trim();
+    if (!q) return;
+    lastActionAt = Date.now();
+    hesitationNotified = false;
+    appendChatBubble('user', q);
+
+    const locked = Boolean(window.isExamLocked);
+    if (locked && CHEAT_ASK_RE.test(q)) {
+      mood = 'gibberish';
+      triggerOrbPulse(420);
+      showWhisper(PROCTOR_REFUSAL_TEXT, 3400);
+      appendChatBubble('assistant', `🔒 Giám thị thi: ${PROCTOR_REFUSAL_TEXT}`);
+      if (proctorDecoded) {
+        playbackGeneration += 1;
+        playDecodedImmediate(proctorDecoded, playbackGeneration);
+      }
+      return;
+    }
+
+    if (!locked && /(mở|vào|chuyển|đi tới|xem|bật|quay về)/i.test(q)) {
+      const hit = matchLocalVoiceRoute(q);
+      if (hit) {
+        mood = 'speaking';
+        triggerOrbPulse(380);
+        showWhisper(hit.reply, 2000);
+        appendChatBubble('assistant', hit.reply);
+        window.OmniRouter?.go?.(hit.route);
+        return;
+      }
+    }
+
+    mood = 'thinking';
+    triggerOrbPulse(460);
+    let reply = '';
+    try {
+      const resp = await fetch('/api/ai/mascot-voice-stream', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: q,
+          exam_locked: locked,
+          context: getActiveContext(),
+          history: history.slice(-6),
+        }),
+      });
+      if (resp.ok && resp.body) {
+        const reader = resp.body.getReader();
+        const dec = new TextDecoder();
+        let leftover = '';
+        const parts = [];
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          leftover += dec.decode(value, { stream: true });
+          const lines = leftover.split('\n');
+          leftover = lines.pop() || '';
+          for (const line of lines) {
+            const t = line.trim();
+            if (!t) continue;
+            try {
+              const ev = JSON.parse(t);
+              if (ev.segment) parts.push(ev.segment);
+              if (ev.done && ev.full_text) reply = ev.full_text;
+            } catch (_) {}
+          }
+        }
+        if (!reply && parts.length) reply = parts.join(' ');
+      }
+    } catch (_) {}
+
+    if (!reply) {
+      reply = locked
+        ? 'Đang ở chế độ Giám thị phòng thi — hãy tập trung hoàn thành bài thi nhé!'
+        : 'Lumix đã nhận câu hỏi. Bạn có thể nói trực tiếp hoặc hỏi rõ hơn về từ vựng, ngữ pháp nhé!';
+    }
+    mood = 'speaking';
+    appendChatBubble('assistant', reply);
+    showWhisper(reply.slice(0, 120), 3200);
+    history.push({ role: 'user', content: q });
+    history.push({ role: 'assistant', content: reply });
+    if (history.length > 10) history = history.slice(-10);
+
+    // Speak crisp rate +14% summary if audio unlocked & short
+    if (!window.OmniState?.sfxMuted) {
+      const shortSpoken = reply.slice(0, 180);
+      const ab = await fetchSegmentBuffer(shortSpoken, 'vi');
+      const ac = ensureAudioGraph();
+      if (ab && ac) {
+        try {
+          playbackGeneration += 1;
+          await playDecodedImmediate(await ac.decodeAudioData(ab), playbackGeneration);
+        } catch (_) {}
+      }
+    }
+    if (!voiceActive) mood = 'idle';
+  }
+
   function createOrbDOM() {
     if (document.getElementById('lumix-orb-host')) return;
 
@@ -754,8 +870,40 @@
     whisper.id = 'lumix-whisper';
     whisper.className = 'lumix-whisper';
 
+    const chatBtn = document.createElement('button');
+    chatBtn.id = 'lumix-chat-toggle';
+    chatBtn.type = 'button';
+    chatBtn.className = 'lumix-chat-toggle';
+    chatBtn.title = 'Nhắn tin hỏi LUMIX';
+    chatBtn.setAttribute('aria-label', 'Mở khung chat LUMIX');
+    chatBtn.textContent = '💬';
+
+    const dock = document.createElement('div');
+    dock.id = 'lumix-text-dock';
+    dock.className = 'lumix-text-dock hidden';
+    dock.innerHTML = `
+      <div class="px-3.5 py-2.5 bg-white/5 border-b border-white/10 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+          <span class="text-xs font-bold tracking-tight">LUMIX Dual-Mode AI</span>
+        </div>
+        <button type="button" id="lumix-chat-close" class="text-xs text-slate-300 hover:text-white px-1.5">✕</button>
+      </div>
+      <div id="lumix-chat-messages" class="p-3 max-h-56 overflow-y-auto space-y-2">
+        <div class="mr-4 px-3 py-2 rounded-2xl rounded-bl-sm bg-white/10 text-slate-100 text-xs leading-relaxed border border-white/10">
+          Chào bạn! Bạn có thể <b>chạm Orb để nói (&lt;150ms)</b> hoặc <b>gõ câu hỏi</b> ngay tại đây.
+        </div>
+      </div>
+      <form id="lumix-chat-form" class="p-2.5 border-t border-white/10 flex items-center gap-1.5 bg-black/25">
+        <input id="lumix-chat-input" type="text" placeholder="Hỏi LUMIX (từ vựng, ngữ pháp, lộ trình)..." class="flex-1 bg-white/10 border border-white/15 rounded-xl px-2.5 py-1.5 text-xs text-white placeholder-slate-400 outline-none focus:border-cyan-400" />
+        <button type="submit" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold">Gửi</button>
+      </form>
+    `;
+
     host.appendChild(canvas);
     host.appendChild(core);
+    host.appendChild(chatBtn);
+    host.appendChild(dock);
     host.appendChild(whisper);
     document.body.appendChild(host);
 
@@ -763,8 +911,30 @@
     canvasEl = canvas;
     coreEl = core;
     whisperEl = whisper;
+    chatDockEl = dock;
+    chatMessagesEl = dock.querySelector('#lumix-chat-messages');
     ctx2d = canvas.getContext('2d');
     if (ctx2d) ctx2d.scale(dpr, dpr);
+
+    chatBtn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      prewarmAudioBuffers();
+      chatDockOpen = !chatDockOpen;
+      dock.classList.toggle('hidden', !chatDockOpen);
+      if (chatDockOpen) dock.querySelector('#lumix-chat-input')?.focus();
+    });
+    dock.querySelector('#lumix-chat-close')?.addEventListener('click', () => {
+      chatDockOpen = false;
+      dock.classList.add('hidden');
+    });
+    dock.querySelector('#lumix-chat-form')?.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const inp = dock.querySelector('#lumix-chat-input');
+      const txt = inp?.value?.trim();
+      if (!txt) return;
+      inp.value = '';
+      askLumixText(txt);
+    });
 
     core.addEventListener('pointerenter', () => {
       prewarmAudioBuffers();
@@ -801,5 +971,6 @@
     setMusicBeat,
     celebrateCombo,
     highFive,
+    askText: askLumixText,
   };
 })();
