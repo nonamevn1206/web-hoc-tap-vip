@@ -341,6 +341,38 @@
     window.OmniVault?.saveProfileSnapshot?.(OmniState.profile);
   }
 
+  function mountLiquidPills(rootEl) {
+    const scope = typeof rootEl === 'string' ? document.querySelector(rootEl) : (rootEl || document);
+    if (!scope) return;
+    scope.querySelectorAll('.liquid-pill-group').forEach((grp) => {
+      let ind = grp.querySelector('.liquid-pill-indicator');
+      if (!ind) {
+        ind = document.createElement('span');
+        ind.className = 'liquid-pill-indicator';
+        grp.prepend(ind);
+      }
+      const btns = Array.from(grp.querySelectorAll('.liquid-pill-btn'));
+      const move = () => {
+        const activeBtn = btns.find((b) => b.classList.contains('is-active')) || btns[0];
+        if (!activeBtn) {
+          ind.style.width = '0px';
+          return;
+        }
+        const gr = grp.getBoundingClientRect();
+        const br = activeBtn.getBoundingClientRect();
+        if (br.width > 0) {
+          ind.style.width = `${br.width}px`;
+          ind.style.height = `${br.height}px`;
+          ind.style.transform = `translate3d(${br.left - gr.left}px, ${br.top - gr.top}px, 0)`;
+        }
+        btns.forEach((b) => {
+          b.style.color = b === activeBtn ? '#FFFFFF' : '';
+        });
+      };
+      requestAnimationFrame(move);
+    });
+  }
+
   window.OmniState = OmniState;
   window.OmniAPI = OmniAPI;
   window.OmniTTS = OmniTTS;
@@ -353,5 +385,6 @@
     confetti,
     renderLucide,
     updateTopbarProfile,
+    mountLiquidPills,
   };
 })();

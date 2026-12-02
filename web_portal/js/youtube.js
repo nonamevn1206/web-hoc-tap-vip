@@ -333,11 +333,11 @@
           </div>
 
           <div class="flex items-center gap-2 flex-wrap">
-            <div class="inline-flex p-1 rounded-full surface-subtle hairline-border gap-1 text-xs">
-              <button data-ytmode="dictation" class="yt-mode-tab px-3 py-1 rounded-full font-bold ${currentMode === 'dictation' ? 'bg-carbon text-white' : 'text-theme-muted hover:text-theme-primary'}">Dictation</button>
-              <button data-ytmode="fill" class="yt-mode-tab px-3 py-1 rounded-full font-bold ${currentMode === 'fill' ? 'bg-carbon text-white' : 'text-theme-muted hover:text-theme-primary'}">Điền từ</button>
-              <button data-ytmode="shadowing" class="yt-mode-tab px-3 py-1 rounded-full font-bold ${currentMode === 'shadowing' ? 'bg-carbon text-white' : 'text-theme-muted hover:text-theme-primary'}">Shadowing</button>
-              <button data-ytmode="transcript" class="yt-mode-tab px-3 py-1 rounded-full font-bold ${currentMode === 'transcript' ? 'bg-carbon text-white' : 'text-theme-muted hover:text-theme-primary'}">BẢN CHÉP</button>
+            <div class="liquid-pill-group gap-1 text-xs">
+              <button data-ytmode="dictation" class="yt-mode-tab liquid-pill-btn px-3 py-1 rounded-full font-bold ${currentMode === 'dictation' ? 'is-active' : 'text-theme-muted hover:text-theme-primary'}">Dictation</button>
+              <button data-ytmode="fill" class="yt-mode-tab liquid-pill-btn px-3 py-1 rounded-full font-bold ${currentMode === 'fill' ? 'is-active' : 'text-theme-muted hover:text-theme-primary'}">Điền từ</button>
+              <button data-ytmode="shadowing" class="yt-mode-tab liquid-pill-btn px-3 py-1 rounded-full font-bold ${currentMode === 'shadowing' ? 'is-active' : 'text-theme-muted hover:text-theme-primary'}">Shadowing</button>
+              <button data-ytmode="transcript" class="yt-mode-tab liquid-pill-btn px-3 py-1 rounded-full font-bold ${currentMode === 'transcript' ? 'is-active' : 'text-theme-muted hover:text-theme-primary'}">BẢN CHÉP</button>
             </div>
             <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full surface-subtle text-xs font-semibold text-theme-primary cursor-pointer">
               <input id="yt-autoloop-chk" type="checkbox" ${autoLoop ? 'checked' : ''} class="accent-indigo-600" />
@@ -509,13 +509,15 @@
   }
 
   function bindPlayerControls() {
+    window.OmniUI.mountLiquidPills?.(document.getElementById('view-youtube'));
     document.querySelectorAll('.yt-mode-tab').forEach((btn) => {
       btn.addEventListener('click', () => {
         currentMode = btn.dataset.ytmode;
         document.querySelectorAll('.yt-mode-tab').forEach((b) => {
           const act = b.dataset.ytmode === currentMode;
-          b.className = `yt-mode-tab px-2.5 py-1 rounded-lg font-bold ${act ? 'bg-carbon text-white' : 'text-theme-muted hover:text-theme-primary'}`;
+          b.className = `yt-mode-tab liquid-pill-btn px-3 py-1 rounded-full font-bold ${act ? 'is-active' : 'text-theme-muted hover:text-theme-primary'}`;
         });
+        window.OmniUI.mountLiquidPills?.(document.getElementById('view-youtube'));
         renderActiveExercise();
       });
     });

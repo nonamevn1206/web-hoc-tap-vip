@@ -132,20 +132,25 @@
               </div>
             </div>
             <div class="pt-3 border-t border-[var(--border-glass)] flex items-center justify-between text-xs font-semibold">
-              <span class="text-theme-muted font-mono">${(les.vocab || []).length} từ • ${(les.quiz || []).length} bài tập</span>
-              <span class="text-indigo-600">${isPre ? 'Chơi & Học →' : 'Vào 4 Kỹ năng →'}</span>
+              <span class="text-theme-muted font-mono">${les.vocab_count || (les.vocab || []).length} từ • ${les.quiz_count || (les.quiz || []).length} bài tập</span>
+              <span class="text-indigo-600">${isPre ? 'Chơi & Học →' : (les.stage === 'secondary' ? 'Mở 7 Phần SGK →' : 'Mở 4 Kỹ năng →')}</span>
             </div>
           </article>
         `;
       }).join('') || `<div class="col-span-full luxury-card p-6 text-sm text-theme-muted">Chưa có bài học cho cấp độ này.</div>`;
 
       grid.querySelectorAll('.k12-unit-card').forEach((card) => {
-        card.addEventListener('click', () => {
-          const les = lessons[Number(card.dataset.idx)];
-          if (les) {
-            activeK12Lesson = les;
-            renderK12LessonDetail(host, les);
+        card.addEventListener('click', async () => {
+          const base = lessons[Number(card.dataset.idx)];
+          if (!base) return;
+          host.innerHTML = `<div class="luxury-card p-8 text-center text-sm text-theme-muted">Đang tải toàn bộ nội dung ${escapeHtml(base.title_vi || base.title)}...</div>`;
+          try {
+            const det = await window.OmniAPI.get(`/api/k12/lesson/${encodeURIComponent(base.slug)}`);
+            activeK12Lesson = det.lesson || base;
+          } catch (_) {
+            activeK12Lesson = base;
           }
+          renderK12LessonDetail(host, activeK12Lesson);
         });
       });
     }
@@ -186,12 +191,218 @@
 
   function renderK12LessonDetail(host, les) {
     const isPre = les.stage === 'preschool';
+    const isSec = les.stage === 'secondary';
     const vocab = les.vocab || [];
+    const grammarList = les.grammar || [];
     const quizzes = les.quiz || [];
-    const content = les.content || {};
-    let activeTab = isPre ? 'cards' : 'vocab';
+    const readingObj = les.reading || {};
+    const listeningObj = les.listening || {};
+    const speakingObj = les.speaking || {};
+    const sectionsMeta = les.sections || les.content || {};
+    const secTabs = sectionsMeta.sections || [];
+    let activeTab = isPre ? 'cards' : (isSec ? 'getting_started' : 'vocab');
+
+    const renderVocabGrid = (items) => `
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+        ${items.map((v) => `
+          <button type="button" class="k12-card-speak p-3.5 rounded-2xl surface-subtle hairline-border hover:border-indigo-500 text-left space-y-1.5 transition" data-word="${escapeHtml(v.word)}">
+            ${v.svg_html ? v.svg_html : `<div class="text-2xl">${escapeHtml(v.emoji || '📘')}</div>`}
+            <div class="flex items-baseline justify-between gap-1">
+              <span class="text-sm font-extrabold text-theme-primary">${escapeHtml(v.word)}</span>
+              <span class="text-[10px] font-mono text-indigo-600">${escapeHtml(v.pos || '')}</span>
+            </div>
+            <div class="text-[11px] font-mono text-indigo-600">${escapeHtml(v.ipa || '')}</div>
+            <div class="text-xs font-semibold text-theme-secondary">${escapeHtml(v.meaning_vi || v.vi || '')}</div>
+            ${v.example_en ? `<div class="text-[11px] italic text-theme-muted line-clamp-2">"${escapeHtml(v.example_en)}"</div>` : ''}
+          </button>
+        `).join('')}
+      </div>
+    `;
+
+    const renderGrammarCards = () => (grammarList.length ? grammarList : [{
+      title_vi: 'Ngữ pháp trọng tâm Unit',
+      formula: sectionsMeta.grammar_pattern || 'S + V + O',
+      rules_vi: 'Áp dụng đúng cấu trúc câu trong bối cảnh SGK Global Success.',
+      traps_vi: 'Kiểm tra chia thì động từ và số ít/nhiều của chủ ngữ.',
+      examples: readingObj.text ? [readingObj.text] : [],
+    }]).map((gr) => `
+      <div class="p-5 rounded-2xl surface-subtle hairline-border space-y-3">
+        <div class="text-sm sm:text-base font-extrabold text-indigo-700">${escapeHtml(gr.title_vi)}</div>
+        <div class="p-3 rounded-xl bg-[var(--bg-elevated-solid)] border border-indigo-500/25 font-mono text-xs sm:text-sm font-bold text-theme-primary">
+          📐 Công thức: ${escapeHtml(gr.formula)}
+        </div>
+        <div class="text-xs sm:text-sm text-theme-secondary leading-relaxed"><strong>Cách dùng:</strong> ${escapeHtml(gr.rules_vi)}</div>
+        <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-800">
+          ⚠️ <strong>Bẫy hay gặp:</strong> ${escapeHtml(gr.traps_vi)}
+        </div>
+        <div class="space-y-1.5">
+          <div class="text-xs font-bold text-theme-muted uppercase">Ví dụ chuẩn:</div>
+          ${(gr.examples || []).map((ex) => `
+            <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[var(--bg-elevated-solid)] hairline-border text-xs sm:text-sm">
+              <span class="text-theme-primary font-medium">${escapeHtml(ex)}</span>
+              <button type="button" class="k12-ex-speak px-2.5 py-1 rounded-full surface-subtle text-[11px] font-bold text-indigo-600 shrink-0" data-text="${escapeHtml(ex)}">🔊 Nghe</button>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `).join('');
+
+    const renderInteractiveQuizList = (targetEl) => {
+      targetEl.innerHTML = quizzes.map((q, qi) => {
+        const qtype = q.q_type || 'mcq';
+        const promptTxt = q.prompt || q.q || '';
+        const opts = q.options || [];
+        const expectedAns = q.answer !== undefined ? String(q.answer) : (opts[q.ans] ?? '');
+
+        if (qtype === 'unscramble') {
+          return `
+            <div class="p-4 rounded-2xl surface-subtle border border-[var(--border-glass)] space-y-3" data-k12q="${qi}" data-qtype="unscramble" data-exp="${escapeHtml(expectedAns)}" data-explain="${escapeHtml(q.explanation_vi || q.explain_vi || '')}">
+              <div class="text-sm font-bold text-theme-primary">${qi + 1}. ${escapeHtml(promptTxt)}</div>
+              <div class="k12-unscr-out min-h-[42px] p-2.5 rounded-xl bg-[var(--bg-elevated-solid)] border border-dashed border-[var(--border-strong)] flex flex-wrap gap-1.5 text-xs font-bold text-indigo-700"></div>
+              <div class="flex flex-wrap gap-1.5">
+                ${opts.map((tok, ti) => `<button type="button" class="k12-unscr-chip px-3 py-1.5 rounded-xl bg-[var(--bg-elevated-solid)] hairline-border hover:border-indigo-500 text-xs font-semibold text-theme-primary" data-tok="${escapeHtml(tok)}" data-ti="${ti}">${escapeHtml(tok)}</button>`).join('')}
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" class="k12-unscr-clear px-3 py-1.5 rounded-full surface-subtle text-xs font-semibold">Xóa ghép lại</button>
+                <button type="button" class="k12-unscr-check px-4 py-1.5 rounded-full bg-carbon text-white text-xs font-bold">Kiểm tra câu</button>
+              </div>
+              <div class="k12-q-fb hidden text-xs p-2.5 rounded-xl"></div>
+            </div>
+          `;
+        }
+
+        if (qtype === 'fill') {
+          return `
+            <div class="p-4 rounded-2xl surface-subtle border border-[var(--border-glass)] space-y-2.5" data-k12q="${qi}" data-qtype="fill" data-exp="${escapeHtml(expectedAns)}" data-explain="${escapeHtml(q.explanation_vi || q.explain_vi || '')}">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="text-sm font-bold text-theme-primary">${qi + 1}. ${escapeHtml(promptTxt)}</div>
+                ${q.audio_word ? `<button type="button" class="k12-q-audio px-3 py-1 rounded-full bg-indigo-600 text-white text-xs font-bold" data-word="${escapeHtml(q.audio_word)}">🔊 Nghe từ</button>` : ''}
+              </div>
+              <div class="flex items-center gap-2">
+                <input type="text" placeholder="Gõ từ tiếng Anh chính xác..." class="k12-fill-inp studio-input flex-1 px-3 py-2 text-xs sm:text-sm font-mono" />
+                <button type="button" class="k12-fill-check px-4 py-2 rounded-xl bg-carbon text-white text-xs font-bold">Kiểm tra</button>
+              </div>
+              <div class="k12-q-fb hidden text-xs p-2.5 rounded-xl"></div>
+            </div>
+          `;
+        }
+
+        return `
+          <div class="p-4 rounded-2xl surface-subtle border border-[var(--border-glass)] space-y-3" data-k12q="${qi}" data-exp="${escapeHtml(expectedAns)}" data-explain="${escapeHtml(q.explanation_vi || q.explain_vi || '')}">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="text-sm font-bold text-theme-primary">${qi + 1}. ${escapeHtml(promptTxt)}</div>
+              ${q.audio_word ? `<button type="button" class="k12-q-audio px-3 py-1 rounded-full bg-indigo-600 text-white text-xs font-bold" data-word="${escapeHtml(q.audio_word)}">🔊 Nghe từ mẫu</button>` : ''}
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              ${opts.map((opt) => {
+                const matchV = vocab.find((v) => v.word.toLowerCase() === String(opt).toLowerCase());
+                return `
+                  <button type="button" class="k12-q-opt p-3 rounded-xl bg-[var(--bg-elevated-solid)] hairline-border hover:border-indigo-500 text-xs sm:text-sm font-semibold text-theme-primary text-center space-y-1 transition" data-val="${escapeHtml(opt)}">
+                    ${isPre && matchV ? `<div class="text-2xl">${escapeHtml(matchV.emoji || '✨')}</div>` : ''}
+                    <div>${escapeHtml(opt)}</div>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+            <div class="k12-q-fb hidden text-xs p-2.5 rounded-xl"></div>
+          </div>
+        `;
+      }).join('') || `<div class="text-sm text-theme-muted">Bài học chưa có câu hỏi tương tác.</div>`;
+
+      const markFeedback = (box, ok, exp) => {
+        const fb = box.querySelector('.k12-q-fb');
+        if (fb) {
+          fb.classList.remove('hidden', 'bg-emerald-500/15', 'bg-rose-500/15', 'text-emerald-700', 'text-rose-700');
+          fb.classList.add(ok ? 'bg-emerald-500/15' : 'bg-rose-500/15', ok ? 'text-emerald-700' : 'text-rose-700');
+          fb.textContent = `${ok ? '✓ Chính xác!' : `✗ Đáp án đúng: ${exp}.`} ${box.dataset.explain || ''}`;
+        }
+        if (ok) {
+          k12QuizStreak += 1;
+          window.OmniSFX?.play?.('success');
+          if (k12QuizStreak % 3 === 0) window.OmniMascot?.celebrateCombo?.(k12QuizStreak);
+        } else {
+          k12QuizStreak = 0;
+          window.OmniSFX?.play?.('error');
+        }
+      };
+
+      targetEl.querySelectorAll('.k12-q-audio').forEach((b) => {
+        b.addEventListener('click', () => window.OmniTTS?.playWordAccent?.(b.dataset.word, 'US', false));
+      });
+      targetEl.querySelectorAll('.k12-q-opt').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const box = btn.closest('[data-k12q]');
+          if (!box || box.dataset.done === '1') return;
+          box.dataset.done = '1';
+          const exp = box.dataset.exp;
+          const ok = btn.dataset.val === exp;
+          box.querySelectorAll('.k12-q-opt').forEach((o) => {
+            if (o.dataset.val === exp) o.classList.add('!bg-emerald-500/20', '!border-emerald-500', '!text-emerald-700');
+            else if (o === btn && !ok) o.classList.add('!bg-rose-500/20', '!border-rose-500', '!text-rose-700');
+          });
+          markFeedback(box, ok, exp);
+        });
+      });
+      targetEl.querySelectorAll('.k12-fill-check').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const box = btn.closest('[data-k12q]');
+          const got = box.querySelector('.k12-fill-inp')?.value?.trim().toLowerCase() || '';
+          const exp = String(box.dataset.exp || '').trim().toLowerCase();
+          markFeedback(box, got === exp && exp !== '', box.dataset.exp);
+        });
+      });
+      targetEl.querySelectorAll('[data-qtype="unscramble"]').forEach((box) => {
+        const outEl = box.querySelector('.k12-unscr-out');
+        let picked = [];
+        const renderPicked = () => {
+          outEl.innerHTML = picked.map((t) => `<span class="px-2.5 py-1 rounded-lg bg-indigo-500/15">${escapeHtml(t)}</span>`).join('');
+        };
+        box.querySelectorAll('.k12-unscr-chip').forEach((ch) => {
+          ch.addEventListener('click', () => {
+            ch.disabled = true;
+            ch.classList.add('opacity-40');
+            picked.push(ch.dataset.tok);
+            renderPicked();
+          });
+        });
+        box.querySelector('.k12-unscr-clear')?.addEventListener('click', () => {
+          picked = [];
+          box.querySelectorAll('.k12-unscr-chip').forEach((ch) => { ch.disabled = false; ch.classList.remove('opacity-40'); });
+          renderPicked();
+        });
+        box.querySelector('.k12-unscr-check')?.addEventListener('click', () => {
+          const got = picked.join(' ').trim().toLowerCase();
+          const exp = String(box.dataset.exp || '').trim().toLowerCase();
+          markFeedback(box, got === exp, box.dataset.exp);
+        });
+      });
+    };
 
     const drawDetail = () => {
+      const tabDefs = isPre
+        ? [
+            { id: 'cards', label: `🖼️ Thẻ Hình (${vocab.length})` },
+            { id: 'picsound', label: `🔊 Nghe-Chọn (${quizzes.length})` },
+            { id: 'memory', label: '🃏 Lật Thẻ' },
+            { id: 'dragmatch', label: '🧩 Kéo Thả' },
+          ]
+        : isSec
+          ? (secTabs.length ? secTabs : [
+              { id: 'getting_started', label: '1. Getting Started' },
+              { id: 'closer_look_1', label: '2. Closer Look 1' },
+              { id: 'closer_look_2', label: '3. Closer Look 2' },
+              { id: 'communication', label: '4. Communication' },
+              { id: 'skills_1', label: '5. Skills 1' },
+              { id: 'skills_2', label: '6. Skills 2' },
+              { id: 'looking_back', label: '7. Looking Back & Test' },
+            ])
+          : [
+              { id: 'vocab', label: `A. Từ vựng (${vocab.length})` },
+              { id: 'grammar', label: 'B. Ngữ pháp' },
+              { id: 'reading_listening', label: 'C. Nghe & Đọc' },
+              { id: 'quiz', label: `D. Bài tập (${quizzes.length})` },
+            ];
+
       host.innerHTML = `
         <div class="luxury-card p-5 sm:p-7 space-y-5">
           <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border-glass)]">
@@ -200,18 +411,10 @@
               <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-500/12 text-indigo-700">${escapeHtml(les.grade_label)}</span>
               <h2 class="text-lg sm:text-xl font-bold text-theme-primary">${escapeHtml(les.title_vi || les.title)}</h2>
             </div>
-            <div class="flex flex-wrap gap-1.5 text-xs">
-              ${isPre ? `
-                <button data-ktab="cards" class="k12-tab-btn px-3 py-1.5 rounded-full font-bold ${activeTab === 'cards' ? 'bg-carbon text-white' : 'surface-subtle text-theme-muted'}">🖼️ Thẻ Hình &amp; Âm</button>
-                <button data-ktab="picsound" class="k12-tab-btn px-3 py-1.5 rounded-full font-bold ${activeTab === 'picsound' ? 'bg-carbon text-white' : 'surface-subtle text-theme-muted'}">🔊 Game Nghe-Chọn</button>
-                <button data-ktab="memory" class="k12-tab-btn px-3 py-1.5 rounded-full font-bold ${activeTab === 'memory' ? 'bg-carbon text-white' : 'surface-subtle text-theme-muted'}">🃏 Game Lật Thẻ</button>
-                <button data-ktab="dragmatch" class="k12-tab-btn px-3 py-1.5 rounded-full font-bold ${activeTab === 'dragmatch' ? 'bg-carbon text-white' : 'surface-subtle text-theme-muted'}">🧩 Game Ghép Đôi</button>
-              ` : `
-                <button data-ktab="vocab" class="k12-tab-btn px-3 py-1.5 rounded-full font-bold ${activeTab === 'vocab' ? 'bg-carbon text-white' : 'surface-subtle text-theme-muted'}">1. Vocab &amp; IPA</button>
-                <button data-ktab="grammar" class="k12-tab-btn px-3 py-1.5 rounded-full font-bold ${activeTab === 'grammar' ? 'bg-carbon text-white' : 'surface-subtle text-theme-muted'}">2. Ngữ pháp &amp; Đọc</button>
-                <button data-ktab="quiz" class="k12-tab-btn px-3 py-1.5 rounded-full font-bold ${activeTab === 'quiz' ? 'bg-carbon text-white' : 'surface-subtle text-theme-muted'}">3. Bài tập 4 Kỹ năng</button>
-                <button data-ktab="speak" class="k12-tab-btn px-3 py-1.5 rounded-full font-bold ${activeTab === 'speak' ? 'bg-carbon text-white' : 'surface-subtle text-theme-muted'}">4. Luyện Nói LUMIX</button>
-              `}
+            <div class="liquid-pill-group flex-wrap text-xs">
+              ${tabDefs.map((tb) => `
+                <button data-ktab="${escapeHtml(tb.id)}" class="k12-tab-btn liquid-pill-btn px-3 py-1.5 rounded-full font-bold ${activeTab === tb.id ? 'is-active' : 'text-theme-muted hover:text-theme-primary'}">${escapeHtml(tb.label)}</button>
+              `).join('')}
             </div>
           </div>
 
@@ -219,6 +422,7 @@
         </div>
       `;
 
+      window.OmniUI.mountLiquidPills?.(host);
       document.getElementById('k12-back-units')?.addEventListener('click', () => {
         activeK12Lesson = null;
         renderK12View();
@@ -233,81 +437,60 @@
       const stage = document.getElementById('k12-detail-stage');
       if (!stage) return;
 
-      if (activeTab === 'cards' || activeTab === 'vocab') {
-        stage.innerHTML = `
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-            ${vocab.map((v) => `
-              <button type="button" class="k12-card-speak p-4 rounded-2xl surface-subtle hairline-border hover:border-indigo-500 text-center space-y-2 transition group" data-word="${escapeHtml(v.word)}">
-                ${v.svg ? v.svg : `<div class="text-4xl">${escapeHtml(v.emoji || '📘')}</div>`}
-                <div class="text-base font-extrabold text-theme-primary">${escapeHtml(v.word)}</div>
-                <div class="text-[11px] font-mono text-indigo-600">${escapeHtml(v.ipa || '')}</div>
-                <div class="text-xs text-theme-muted">${escapeHtml(v.vi || v.meaning_vi || '')}</div>
-                <div class="text-[11px] font-bold text-emerald-600">🔊 Nghe chuẩn Oxford</div>
-              </button>
-            `).join('')}
-          </div>
-        `;
+      const bindAudioBtns = () => {
         stage.querySelectorAll('.k12-card-speak').forEach((c) => {
           c.addEventListener('click', () => window.OmniTTS?.playWordAccent?.(c.dataset.word, 'US', false));
         });
-      } else if (activeTab === 'picsound' || activeTab === 'quiz') {
-        stage.innerHTML = quizzes.map((q, qi) => {
-          const promptTxt = q.prompt || q.q || '';
-          const opts = q.options || [];
-          const expectedAns = q.answer !== undefined ? String(q.answer) : (opts[q.ans] ?? '');
-          return `
-            <div class="p-4 rounded-2xl surface-subtle border border-[var(--border-glass)] space-y-3" data-k12q="${qi}" data-exp="${escapeHtml(expectedAns)}" data-explain="${escapeHtml(q.explain_vi || '')}">
-              <div class="flex items-center justify-between gap-2 flex-wrap">
-                <div class="text-sm font-bold text-theme-primary">${qi + 1}. ${escapeHtml(promptTxt)}</div>
-                ${q.audio_word ? `<button type="button" class="k12-q-audio px-3 py-1 rounded-full bg-indigo-600 text-white text-xs font-bold" data-word="${escapeHtml(q.audio_word)}">🔊 Nghe từ mẫu</button>` : ''}
-              </div>
-              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                ${opts.map((opt) => {
-                  const matchV = vocab.find((v) => v.word.toLowerCase() === String(opt).toLowerCase());
-                  return `
-                    <button type="button" class="k12-q-opt p-3 rounded-xl bg-[var(--bg-elevated-solid)] hairline-border hover:border-indigo-500 text-xs sm:text-sm font-semibold text-theme-primary text-center space-y-1 transition" data-val="${escapeHtml(opt)}">
-                      ${isPre && matchV ? `<div class="text-2xl">${escapeHtml(matchV.emoji || '✨')}</div>` : ''}
-                      <div>${escapeHtml(opt)}</div>
-                    </button>
-                  `;
-                }).join('')}
-              </div>
-              <div class="k12-q-fb hidden text-xs p-2.5 rounded-xl"></div>
-            </div>
-          `;
-        }).join('') || `<div class="text-sm text-theme-muted">Bài học chưa có câu hỏi tương tác.</div>`;
+        stage.querySelectorAll('.k12-ex-speak').forEach((c) => {
+          c.addEventListener('click', () => window.OmniTTS?.playNeuralTts?.(c.dataset.text, 'US', '+0%'));
+        });
+      };
 
-        stage.querySelectorAll('.k12-q-audio').forEach((b) => {
-          b.addEventListener('click', () => window.OmniTTS?.playWordAccent?.(b.dataset.word, 'US', false));
+      if (activeTab === 'cards' || activeTab === 'vocab' || activeTab === 'closer_look_1') {
+        const pronunTip = secTabs.find((x) => x.id === 'closer_look_1')?.pronunciation_tip;
+        stage.innerHTML = (pronunTip ? `<div class="p-3.5 rounded-2xl bg-indigo-500/10 border border-indigo-500/25 text-xs font-semibold text-indigo-800">🎙️ Trọng âm & Phát âm: ${escapeHtml(pronunTip)}</div>` : '') + renderVocabGrid(vocab);
+        bindAudioBtns();
+      } else if (activeTab === 'grammar' || activeTab === 'closer_look_2') {
+        stage.innerHTML = renderGrammarCards();
+        bindAudioBtns();
+      } else if (activeTab === 'getting_started' || activeTab === 'reading_listening' || activeTab === 'skills_1' || activeTab === 'skills_2' || activeTab === 'communication') {
+        const dial = listeningObj.dialogue || [];
+        const secData = secTabs.find((x) => x.id === activeTab) || {};
+        stage.innerHTML = `
+          ${secData.intro ? `<div class="p-3.5 rounded-2xl bg-indigo-500/10 border border-indigo-500/25 text-xs font-semibold text-indigo-800">${escapeHtml(secData.intro)}</div>` : ''}
+          ${secData.culture_note ? `<div class="p-4 rounded-2xl surface-subtle hairline-border text-sm text-theme-primary">🌏 <strong>Văn hóa giao tiếp:</strong> ${escapeHtml(secData.culture_note)}</div>` : ''}
+          ${dial.length ? `
+            <div class="p-4 rounded-2xl surface-subtle hairline-border space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold uppercase text-cyan-600">🎧 Hội thoại Audio SGK</span>
+                <button id="k12-play-dialogue" class="px-3.5 py-1 rounded-full bg-carbon text-white text-xs font-semibold">🔊 Nghe toàn đoạn</button>
+              </div>
+              ${dial.map((d) => `<div class="text-xs sm:text-sm text-theme-primary"><strong class="text-indigo-600">${escapeHtml(d.speaker)}:</strong> ${escapeHtml(d.text)}</div>`).join('')}
+            </div>
+          ` : ''}
+          ${readingObj.text ? `
+            <div class="p-4 rounded-2xl surface-subtle hairline-border space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold uppercase text-emerald-600">📖 ${escapeHtml(readingObj.title || 'Reading Comprehension')}</span>
+                <button id="k12-read-aloud" class="px-3 py-1 rounded-full bg-carbon text-white text-xs font-semibold">🔊 Nghe đọc bản xứ</button>
+              </div>
+              <p class="text-sm leading-relaxed text-theme-primary whitespace-pre-line">${escapeHtml(readingObj.text)}</p>
+            </div>
+          ` : ''}
+          ${speakingObj.prompt ? `
+            <div class="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/25 space-y-1.5">
+              <div class="text-xs font-bold uppercase text-amber-700">🎤 Luyện Nói &amp; Viết</div>
+              <div class="text-xs sm:text-sm font-semibold text-theme-primary">${escapeHtml(secData.writing_prompt || speakingObj.prompt)}</div>
+              ${speakingObj.sample_answer ? `<div class="text-xs text-theme-muted"><em>Gợi ý mẫu:</em> ${escapeHtml(speakingObj.sample_answer)}</div>` : ''}
+            </div>
+          ` : ''}
+        `;
+        document.getElementById('k12-read-aloud')?.addEventListener('click', () => window.OmniTTS?.playNeuralTts?.(readingObj.text, 'US', '+0%'));
+        document.getElementById('k12-play-dialogue')?.addEventListener('click', () => {
+          window.OmniTTS?.playNeuralTts?.(dial.map((d) => d.text).join(' '), 'US', '+0%');
         });
-        stage.querySelectorAll('.k12-q-opt').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            const box = btn.closest('[data-k12q]');
-            if (!box || box.dataset.done === '1') return;
-            box.dataset.done = '1';
-            const exp = box.dataset.exp;
-            const picked = btn.dataset.val;
-            const ok = picked === exp;
-            box.querySelectorAll('.k12-q-opt').forEach((o) => {
-              if (o.dataset.val === exp) o.classList.add('!bg-emerald-500/20', '!border-emerald-500', '!text-emerald-700');
-              else if (o === btn && !ok) o.classList.add('!bg-rose-500/20', '!border-rose-500', '!text-rose-700');
-            });
-            const fb = box.querySelector('.k12-q-fb');
-            if (fb) {
-              fb.classList.remove('hidden');
-              fb.classList.add(ok ? 'bg-emerald-500/15' : 'bg-rose-500/15', ok ? 'text-emerald-700' : 'text-rose-700');
-              fb.textContent = `${ok ? '✓ Tuyệt vời!' : `✗ Đáp án đúng: ${exp}.`} ${box.dataset.explain || ''}`;
-            }
-            if (ok) {
-              k12QuizStreak += 1;
-              window.OmniSFX?.play?.('success');
-              if (k12QuizStreak % 3 === 0) window.OmniMascot?.celebrateCombo?.(k12QuizStreak);
-            } else {
-              k12QuizStreak = 0;
-              window.OmniSFX?.play?.('error');
-            }
-          });
-        });
+      } else if (activeTab === 'picsound' || activeTab === 'quiz' || activeTab === 'looking_back') {
+        renderInteractiveQuizList(stage);
       } else if (activeTab === 'memory') {
         const subset = vocab.slice(0, 6);
         const deck = [];
@@ -433,35 +616,8 @@
           el.addEventListener('drop', (e) => { e.preventDefault(); tryMatch(pickedWord, el); });
           el.addEventListener('click', () => { if (pickedWord) tryMatch(pickedWord, el); });
         });
-      } else if (activeTab === 'grammar') {
-        stage.innerHTML = `
-          <div class="p-4 rounded-2xl bg-indigo-500/10 border border-indigo-500/25 space-y-2">
-            <div class="text-xs font-bold uppercase text-indigo-600">Trọng tâm Ngữ pháp &amp; Mẫu câu Unit</div>
-            <div class="text-sm font-semibold text-theme-primary">${escapeHtml(content.grammar_pattern || 'Ôn tập mẫu câu chuẩn SGK Global Success.')}</div>
-          </div>
-          <div class="p-4 rounded-2xl surface-subtle hairline-border space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold uppercase text-emerald-600">Đoạn đọc mẫu (Reading Context)</span>
-              <button id="k12-read-aloud" class="px-3 py-1 rounded-full bg-carbon text-white text-xs font-semibold">🔊 Nghe đọc bản xứ</button>
-            </div>
-            <p class="text-sm leading-relaxed text-theme-primary">${escapeHtml(content.dialogue || '')}</p>
-          </div>
-        `;
-        document.getElementById('k12-read-aloud')?.addEventListener('click', () => {
-          window.OmniTTS?.playNeuralTts?.(content.dialogue || les.title, 'US', '+0%');
-        });
-      } else if (activeTab === 'speak') {
-        stage.innerHTML = `
-          <div class="p-5 rounded-2xl surface-subtle hairline-border space-y-3">
-            <div class="text-xs font-bold uppercase text-amber-600">Chủ đề Luyện nói cùng Trợ lý LUMIX</div>
-            <div class="text-base font-bold text-theme-primary">${escapeHtml(content.speaking_prompt || les.title)}</div>
-            <p class="text-xs text-theme-muted">Bấm vào quả cầu LUMIX ở góc phải để luyện nói trực tiếp bằng tiếng Anh hoặc nghe câu gợi ý mẫu:</p>
-            <button id="k12-spk-demo" class="px-4 py-2 rounded-full bg-indigo-600 text-white text-xs font-bold">🔊 Nghe câu trả lời gợi ý</button>
-          </div>
-        `;
-        document.getElementById('k12-spk-demo')?.addEventListener('click', () => {
-          window.OmniTTS?.playNeuralTts?.(content.dialogue || content.speaking_prompt || les.title, 'US', '+0%');
-        });
+      } else {
+        stage.innerHTML = `<div class="text-sm text-theme-muted">Chọn mục trên thanh công cụ để học tập.</div>`;
       }
 
       renderLucide();
@@ -693,34 +849,40 @@
           <div class="space-y-4">
             <div class="flex items-center justify-between">
               <div>
-                <h3 class="text-lg font-bold text-theme-primary">Thanh toán nâng cấp ${planId === 'promax' ? 'Omni ProMax' : 'Omni Pro'}</h3>
-                <p class="text-xs text-theme-muted">Chuyển khoản VietQR tức thì 24/7 hoặc Thẻ quốc tế.</p>
+                <h3 class="text-lg font-bold text-theme-primary">Thanh toán nâng cấp ${planId === 'promax' ? 'Zopalish ProMax' : 'Zopalish Pro'}</h3>
+                <p class="text-xs text-theme-muted">Chuyển khoản trực tiếp qua Mã QR chính chủ do Admin cung cấp.</p>
               </div>
               <button id="chk-close-btn" class="p-1.5 rounded-lg hover:bg-[var(--bg-hover)] text-theme-muted"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
 
             <div class="flex items-center gap-2">
-              <input id="chk-promo-input" type="text" value="${escapeHtml(promoCode)}" placeholder="Mã ưu đãi (vd: OMNI2026)" class="studio-input flex-1 px-3 py-2 text-xs uppercase font-mono" />
+              <input id="chk-promo-input" type="text" value="${escapeHtml(promoCode)}" placeholder="Mã ưu đãi (nếu có)" class="studio-input flex-1 px-3 py-2 text-xs uppercase font-mono" />
               <button id="chk-apply-promo" class="px-3.5 py-2 rounded-xl bg-carbon text-white text-xs font-semibold">Áp dụng</button>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center p-4 rounded-2xl surface-subtle">
-              <div class="flex flex-col items-center gap-2 bg-white p-3 rounded-2xl border border-slate-200">
-                <img src="${escapeHtml(order.vietqr_url)}" alt="VietQR Payment" class="w-44 h-44 object-contain" />
-                <span class="text-[11px] font-mono text-slate-500">Quét bằng App Ngân hàng bất kỳ</span>
-              </div>
-              <div class="space-y-2 text-xs">
-                <div class="text-theme-muted">Số tiền cần thanh toán:</div>
-                <div class="text-2xl font-extrabold text-emerald-600">${Number(order.final_price_vnd).toLocaleString('vi-VN')}đ ${order.discount_pct ? `<span class="text-xs font-semibold text-indigo-600">(-${order.discount_pct}%)</span>` : ''}</div>
-                <div class="p-2.5 rounded-xl bg-[var(--bg-elevated-solid)] hairline-border space-y-1">
-                  <div>Ngân hàng: <strong>${escapeHtml(order.bank_info?.bank_id || 'MB')} Bank</strong></div>
-                  <div>Số TK: <strong class="font-mono">${escapeHtml(order.bank_info?.account_no || '0988886868')}</strong></div>
-                  <div>Chủ TK: <strong>${escapeHtml(order.bank_info?.account_name || 'ZOPALISH STUDIO')}</strong></div>
-                  <div>Nội dung CK: <strong class="font-mono text-indigo-600">${escapeHtml(order.ref_code)}</strong></div>
+            ${order.qr_configured && order.payment_qr_image ? `
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center p-4 rounded-2xl surface-subtle">
+                <div class="flex flex-col items-center gap-2 bg-white p-3 rounded-2xl border border-slate-200">
+                  <img src="${escapeHtml(order.payment_qr_image)}" alt="Mã QR Ngân hàng Chính chủ" class="w-44 h-44 object-contain" />
+                  <span class="text-[11px] font-mono text-slate-500">Quét bằng App Ngân hàng bất kỳ</span>
                 </div>
-                <button id="chk-copy-ref" class="w-full py-2 rounded-xl bg-indigo-600 text-white font-semibold">Sao chép nội dung chuyển khoản</button>
+                <div class="space-y-2 text-xs">
+                  <div class="text-theme-muted">Số tiền gói ${planId === 'promax' ? 'ProMax' : 'Pro'}:</div>
+                  <div class="text-2xl font-extrabold text-emerald-600">${Number(order.final_price_vnd).toLocaleString('vi-VN')}đ ${order.discount_pct ? `<span class="text-xs font-semibold text-indigo-600">(-${order.discount_pct}%)</span>` : ''}</div>
+                  ${order.payment_bank_note ? `<div class="p-2.5 rounded-xl bg-[var(--bg-elevated-solid)] hairline-border whitespace-pre-line text-theme-primary">${escapeHtml(order.payment_bank_note)}</div>` : ''}
+                  <div class="p-2.5 rounded-xl bg-[var(--bg-elevated-solid)] hairline-border">
+                    <div>Nội dung CK: <strong class="font-mono text-indigo-600">${escapeHtml(order.ref_code)}</strong></div>
+                  </div>
+                  <button id="chk-copy-ref" class="w-full py-2 rounded-xl bg-indigo-600 text-white font-semibold">Sao chép nội dung chuyển khoản</button>
+                </div>
               </div>
-            </div>
+            ` : `
+              <div class="p-6 rounded-2xl border border-emerald-500/35 bg-emerald-500/10 text-center space-y-2">
+                <div class="text-2xl">🎁</div>
+                <div class="text-sm sm:text-base font-bold text-emerald-700">${escapeHtml(order.notice_vi || 'Chờ Admin cập nhật mã QR chính chủ — Đang mở khóa trải nghiệm miễn phí!')}</div>
+                <p class="text-xs text-theme-muted">Toàn bộ tính năng học tập trên Zopalish hiện đang mở để bạn trải nghiệm thoải mái.</p>
+              </div>
+            `}
           </div>
         `;
         document.getElementById('chk-close-btn')?.addEventListener('click', () => { modal.classList.add('hidden'); modal.classList.remove('flex'); });
@@ -802,6 +964,27 @@
               <span id="adm-trial-label" class="px-3 py-1 rounded-full text-xs font-bold ${trialOn ? 'bg-emerald-500/15 text-emerald-700' : 'bg-slate-500/15 text-slate-600'}">${trialOn ? 'ĐANG BẬT (FREE PROMAX)' : 'ĐANG TẮT (THEO GÓI)'}</span>
             </label>
           </div>
+
+          <!-- Admin Official Bank QR Uploader (Persisted in Turso) -->
+          <div class="p-5 rounded-2xl border border-emerald-500/30 bg-emerald-500/[0.04] space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div class="text-sm font-bold text-theme-primary">💳 Tải ảnh Mã QR Ngân hàng thật</div>
+                <div class="text-xs text-theme-muted">Ảnh QR chính chủ sẽ hiển thị trong mục Nâng cấp gói; nếu xóa trống, hệ thống hiển thị trạng thái Mở khóa miễn phí.</div>
+              </div>
+              ${cfg.payment_qr_image ? `<button id="adm-qr-clear-btn" class="px-3 py-1 rounded-full bg-rose-500/15 text-rose-600 text-xs font-bold">Xóa mã QR</button>` : ''}
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
+              <div class="space-y-2">
+                <input id="adm-qr-file" type="file" accept="image/png,image/jpeg,image/webp" class="block w-full text-xs text-theme-muted file:mr-3 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:bg-carbon file:text-white file:text-xs file:font-semibold" />
+                <textarea id="adm-bank-note" rows="2" placeholder="Ghi chú chuyển khoản (VD: Tên ngân hàng / Chủ TK / SĐT Zalo hỗ trợ)..." class="studio-input w-full p-2.5 text-xs">${escapeHtml(cfg.payment_bank_note || '')}</textarea>
+                <button id="adm-qr-save-btn" class="px-4 py-2 rounded-full bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700">Lưu Mã QR &amp; Thông tin lên Cloud</button>
+              </div>
+              <div class="flex items-center justify-center p-3 rounded-2xl bg-white border border-[var(--border-glass)] min-h-[120px]">
+                ${cfg.payment_qr_image ? `<img id="adm-qr-preview" src="${escapeHtml(cfg.payment_qr_image)}" alt="QR Preview" class="w-32 h-32 object-contain" />` : `<span id="adm-qr-empty" class="text-xs text-slate-400">Chưa tải lên ảnh QR nào</span>`}
+              </div>
+            </div>
+          </div>
         </div>
 
         <div class="luxury-card p-6 space-y-4">
@@ -849,6 +1032,46 @@
       `;
 
       document.getElementById('adm-refresh-btn')?.addEventListener('click', renderAdminView);
+      let uploadedQrDataUrl = cfg.payment_qr_image || '';
+      document.getElementById('adm-qr-file')?.addEventListener('change', (e) => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const scale = Math.min(1, 380 / Math.max(img.width, img.height));
+            const cv = document.createElement('canvas');
+            cv.width = Math.round(img.width * scale);
+            cv.height = Math.round(img.height * scale);
+            cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+            uploadedQrDataUrl = cv.toDataURL('image/png');
+            const prev = document.getElementById('adm-qr-preview');
+            if (prev) prev.src = uploadedQrDataUrl;
+            else {
+              const em = document.getElementById('adm-qr-empty');
+              if (em) em.outerHTML = `<img id="adm-qr-preview" src="${uploadedQrDataUrl}" alt="QR Preview" class="w-32 h-32 object-contain" />`;
+            }
+          };
+          img.src = String(reader.result || '');
+        };
+        reader.readAsDataURL(f);
+      });
+      document.getElementById('adm-qr-save-btn')?.addEventListener('click', async () => {
+        const note = document.getElementById('adm-bank-note')?.value?.trim() || '';
+        try {
+          await window.OmniAPI.post('/api/admin/settings', { payment_qr_image: uploadedQrDataUrl, payment_bank_note: note });
+          toast('Đã lưu Mã QR Ngân hàng thật lên Turso Cloud!', 'success');
+          renderAdminView();
+        } catch (err) { toast(err.message, 'error'); }
+      });
+      document.getElementById('adm-qr-clear-btn')?.addEventListener('click', async () => {
+        try {
+          await window.OmniAPI.post('/api/admin/settings', { payment_qr_image: '', payment_bank_note: '' });
+          toast('Đã xóa mã QR thanh toán — Mở khóa trải nghiệm miễn phí!', 'info');
+          renderAdminView();
+        } catch (err) { toast(err.message, 'error'); }
+      });
       document.getElementById('adm-trial-toggle')?.addEventListener('change', async (e) => {
         const val = Boolean(e.target.checked);
         try {

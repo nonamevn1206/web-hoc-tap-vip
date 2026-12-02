@@ -63,7 +63,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from backend import ai_engine, audio_engine, auto_janitor, phonics, self_healing  # noqa: E402
+from backend import ai_engine, audio_engine, auto_janitor, music_stream, phonics, self_healing  # noqa: E402
 from backend.cloud_user_db import cloud_db  # noqa: E402
 
 DB_PATH = PROJECT_ROOT / "data" / "omni_english.db"
@@ -775,6 +775,8 @@ class AdminSettingsPayload(BaseModel):
     free_trial_promax_enabled: bool | None = None
     promo_codes: dict[str, int] | None = None
     bank_info: dict[str, Any] | None = None
+    payment_qr_image: str | None = None
+    payment_bank_note: str | None = None
 
 
 class AdminUserPlanPayload(BaseModel):
@@ -1164,16 +1166,15 @@ async def auth_cloud_sync(payload: CloudSyncPayload, request: Request) -> dict[s
 @app.get("/api/public/commercial-config")
 async def get_public_commercial_config() -> dict[str, Any]:
     cfg = await cloud_db.get_system_setting("commercial_config", {}) or {}
-    bank = cfg.get("bank_info") or {
-        "bank_id": "MB",
-        "account_no": "0988886868",
-        "account_name": "OMNIENGLISH AI STUDIO",
-        "pro_price_vnd": 99000,
-        "promax_price_vnd": 199000,
-    }
+    qr_img = str(cfg.get("payment_qr_image") or "").strip()
+    bank_note = str(cfg.get("payment_bank_note") or "").strip()
+    pricing = cfg.get("bank_info") or {}
+    pro_price = int(pricing.get("pro_price_vnd") or 99000)
+    promax_price = int(pricing.get("promax_price_vnd") or 199000)
     return {
         "google_client_id": os.environ.get("GOOGLE_CLIENT_ID", "").strip(),
-        "bank_info": bank,
+        "qr_configured": bool(qr_img),
+        "payment_bank_note": bank_note,
         "plans": [
             {
                 "id": "free",
@@ -1188,9 +1189,9 @@ async def get_public_commercial_config() -> dict[str, Any]:
             },
             {
                 "id": "pro",
-                "name": "Omni Pro",
-                "price_vnd": int(bank.get("pro_price_vnd") or 99000),
-                "period_vi": "99.000đ / tháng",
+                "name": "Zopalish Pro",
+                "price_vnd": pro_price,
+                "period_vi": f"{pro_price:,}đ / tháng".replace(",", "."),
                 "features": [
                     "Không giới hạn Phòng thi IELTS, TOEIC, Aptis, THPTQG",
                     "Chấm Red-Pen Writing & Speaking Band 0.0-9.0 không giới hạn",
@@ -1199,11 +1200,11 @@ async def get_public_commercial_config() -> dict[str, Any]:
             },
             {
                 "id": "promax",
-                "name": "Omni ProMax",
-                "price_vnd": int(bank.get("promax_price_vnd") or 199000),
-                "period_vi": "199.000đ / tháng",
+                "name": "Zopalish ProMax",
+                "price_vnd": promax_price,
+                "period_vi": f"{promax_price:,}đ / tháng".replace(",", "."),
                 "features": [
-                    "Toàn bộ quyền lợi Omni Pro + Tạo lớp học & Chấm bài .docx/.pdf AI",
+                    "Toàn bộ quyền lợi Zopalish Pro + Tạo lớp học & Chấm bài .docx/.pdf AI",
                     "Ưu tiên luồng giọng nói <120ms & Kho đề dự đoán chuyên sâu",
                     "Hỗ trợ lộ trình 1-1 cùng Giáo viên & Đấu trường 1v1 không giới hạn",
                 ],
@@ -1217,21 +1218,15 @@ async def request_checkout(payload: CheckoutRequestPayload, request: Request) ->
     uid = resolve_user_id(request)
     plan_id = "promax" if payload.plan.strip().lower() == "promax" else "pro"
     cfg = await cloud_db.get_system_setting("commercial_config", {}) or {}
-    bank = cfg.get("bank_info") or {}
-    base_price = int(bank.get("promax_price_vnd" if plan_id == "promax" else "pro_price_vnd") or (199000 if plan_id == "promax" else 99000))
+    pricing = cfg.get("bank_info") or {}
+    base_price = int(pricing.get("promax_price_vnd" if plan_id == "promax" else "pro_price_vnd") or (199000 if plan_id == "promax" else 99000))
     promo_map = cfg.get("promo_codes") or {}
     code_up = payload.promo_code.strip().upper()
     discount_pct = int(promo_map.get(code_up) or 0)
     final_price = max(0, round(base_price * (100 - discount_pct) / 100))
     ref_code = f"ZOPA{plan_id.upper()}{secrets.token_hex(3).upper()}"
-    bank_id = str(bank.get("bank_id") or "MB")
-    acct_no = str(bank.get("account_no") or "0988886868")
-    acct_name = str(bank.get("account_name") or "ZOPALISH STUDIO")
-    from urllib.parse import quote
-    vietqr_url = (
-        f"https://img.vietqr.io/image/{quote(bank_id)}-{quote(acct_no)}-compact2.png"
-        f"?amount={final_price}&addInfo={quote(ref_code)}&accountName={quote(acct_name)}"
-    )
+    qr_img = str(cfg.get("payment_qr_image") or "").strip()
+    bank_note = str(cfg.get("payment_bank_note") or "").strip()
     return {
         "ok": True,
         "user_id": uid,
@@ -1240,8 +1235,10 @@ async def request_checkout(payload: CheckoutRequestPayload, request: Request) ->
         "discount_pct": discount_pct,
         "final_price_vnd": final_price,
         "ref_code": ref_code,
-        "bank_info": bank,
-        "vietqr_url": vietqr_url,
+        "qr_configured": bool(qr_img),
+        "payment_qr_image": qr_img,
+        "payment_bank_note": bank_note,
+        "notice_vi": "" if qr_img else "Chờ Admin cập nhật mã QR chính chủ — Đang mở khóa trải nghiệm miễn phí!",
     }
 
 
@@ -1279,6 +1276,10 @@ async def admin_update_settings(payload: AdminSettingsPayload, request: Request)
         cur_bank = cfg.get("bank_info") or {}
         cur_bank.update(payload.bank_info)
         cfg["bank_info"] = cur_bank
+    if payload.payment_qr_image is not None:
+        cfg["payment_qr_image"] = str(payload.payment_qr_image).strip()[:180000]
+    if payload.payment_bank_note is not None:
+        cfg["payment_bank_note"] = str(payload.payment_bank_note).strip()[:300]
     await cloud_db.set_system_setting("commercial_config", cfg)
     return {"ok": True, "commercial_config": cfg}
 
@@ -2922,6 +2923,55 @@ async def import_custom_music_track(payload: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+@app.get("/api/music/meta")
+async def get_music_meta(
+    yt_id: str = Query("", max_length=20),
+    title: str = Query("", max_length=120),
+    artist: str = Query("", max_length=80),
+) -> dict[str, Any]:
+    meta = await music_stream.resolve_artwork_and_audio(yt_id=yt_id.strip(), title=title.strip(), artist=artist.strip())
+    return {
+        "ok": True,
+        "artwork": meta.get("artwork") or "",
+        "has_audio": bool(meta.get("audio_url")),
+        "source": meta.get("source") or "",
+    }
+
+
+@app.get("/api/music/audio-stream")
+async def stream_music_audio(
+    request: Request,
+    yt_id: str = Query("", max_length=20),
+    title: str = Query("", max_length=120),
+    artist: str = Query("", max_length=80),
+):
+    meta = await music_stream.resolve_artwork_and_audio(yt_id=yt_id.strip(), title=title.strip(), artist=artist.strip())
+    audio_url = meta.get("audio_url") or ""
+    if not audio_url:
+        raise HTTPException(status_code=404, detail="Không tìm thấy luồng âm thanh thay thế cho bài hát này.")
+
+    fwd_headers: dict[str, str] = {"User-Agent": "Mozilla/5.0"}
+    if request.headers.get("range"):
+        fwd_headers["Range"] = request.headers["range"]
+
+    async def _iter_bytes():
+        async with httpx.AsyncClient(timeout=30.0, follow_redirects=True) as client:
+            async with client.stream("GET", audio_url, headers=fwd_headers) as resp:
+                async for chunk in resp.aiter_bytes(chunk_size=32768):
+                    yield chunk
+
+    ctype = "audio/mp4" if ".m4a" in audio_url or "mime=audio%2Fmp4" in audio_url else "audio/mpeg"
+    return StreamingResponse(
+        _iter_bytes(),
+        media_type=ctype,
+        headers={
+            "Cache-Control": "public, max-age=600",
+            "Access-Control-Allow-Origin": "*",
+            "X-Music-Source": meta.get("source") or "direct",
+        },
+    )
+
+
 # ---------------------------------------------------------------------------
 # IELTS / TOEIC / APTIS / SCHOOL Exams & Weak-Topic Drills
 # ---------------------------------------------------------------------------
@@ -3446,42 +3496,50 @@ async def list_k12_curriculum(
 ) -> dict[str, Any]:
     def _q(conn: sqlite3.Connection) -> dict[str, Any]:
         lessons: list[dict[str, Any]] = []
-        if _ro_table_exists(conn, "k12_lessons"):
+        if _ro_table_exists(conn, "k12_units"):
             where = ["1=1"]
             params: list[Any] = []
             if stage.strip():
-                where.append("lower(stage) = ?")
+                where.append("lower(u.stage) = ?")
                 params.append(stage.strip().lower())
             if grade >= 0:
-                where.append("grade_num = ?")
+                where.append("u.grade_num = ?")
                 params.append(grade)
             if unit > 0:
-                where.append("unit_num = ?")
+                where.append("u.unit_num = ?")
                 params.append(unit)
-            include_full = (grade >= 0 or unit > 0 or stage.strip().lower() == "preschool")
-            cols = "*" if include_full else "id, slug, stage, grade_label, grade_num, unit_num, cefr, title, title_vi, content_json"
+
             rows = conn.execute(
-                f"SELECT {cols} FROM k12_lessons WHERE {' AND '.join(where)} ORDER BY grade_num ASC, unit_num ASC, id ASC",
+                f"""
+                SELECT u.*,
+                       (SELECT COUNT(*) FROM k12_vocab_items v WHERE v.unit_id = u.id) AS vocab_count,
+                       (SELECT COUNT(*) FROM k12_grammar_lessons g WHERE g.unit_id = u.id) AS grammar_count,
+                       (SELECT COUNT(*) FROM k12_questions q WHERE q.unit_id = u.id) AS quiz_count
+                FROM k12_units u
+                WHERE {' AND '.join(where)}
+                ORDER BY u.grade_num ASC, u.unit_num ASC, u.id ASC
+                """,
                 params,
             ).fetchall()
             for r in rows:
                 d = dict(r)
-                cj_raw = d.pop("content_json", "{}") or "{}"
-                try:
-                    d["content"] = json.loads(cj_raw)
-                except Exception:
-                    d["content"] = {}
-                if include_full:
-                    d["vocab"] = json.loads(d.pop("vocab_json", "[]") or "[]")
-                    d["quiz"] = json.loads(d.pop("quiz_json", "[]") or "[]")
-                else:
-                    d["vocab"] = []
-                    d["quiz"] = []
+                d["sections"] = json.loads(d.pop("sections_json", "{}") or "{}")
+                d["reading"] = json.loads(d.pop("reading_json", "{}") or "{}")
+                d["listening"] = json.loads(d.pop("listening_json", "{}") or "{}")
+                d["speaking"] = json.loads(d.pop("speaking_json", "{}") or "{}")
+                d["content"] = {"badge": d.get("badge", ""), **d["sections"]}
+                pv = conn.execute(
+                    "SELECT word, ipa, meaning_vi AS vi, emoji FROM k12_vocab_items WHERE unit_id = ? ORDER BY id ASC LIMIT 6",
+                    (d["id"],),
+                ).fetchall()
+                d["vocab"] = [dict(x) for x in pv]
+                d["quiz"] = []
                 lessons.append(d)
+
         school_exams = []
         if _ro_table_exists(conn, "exam_sets"):
             erows = conn.execute(
-                "SELECT id, slug, title, subtitle_vi, duration_mins, difficulty_label FROM exam_sets WHERE exam_type='SCHOOL' ORDER BY id DESC LIMIT 40"
+                "SELECT id, slug, title, subtitle_vi, duration_mins, difficulty_label FROM exam_sets WHERE exam_type='SCHOOL' ORDER BY id DESC LIMIT 60"
             ).fetchall()
             school_exams = [dict(e) for e in erows]
         return {"lessons": lessons, "school_exams": school_exams, "total": len(lessons)}
@@ -3492,16 +3550,37 @@ async def list_k12_curriculum(
 @app.get("/api/k12/lesson/{slug}")
 async def get_k12_lesson_detail(slug: str) -> dict[str, Any]:
     def _q(conn: sqlite3.Connection) -> dict[str, Any] | None:
+        if _ro_table_exists(conn, "k12_units"):
+            u = conn.execute("SELECT * FROM k12_units WHERE slug = ?", (slug.strip(),)).fetchone()
+            if u:
+                d = dict(u)
+                uid = d["id"]
+                d["sections"] = json.loads(d.pop("sections_json", "{}") or "{}")
+                d["reading"] = json.loads(d.pop("reading_json", "{}") or "{}")
+                d["listening"] = json.loads(d.pop("listening_json", "{}") or "{}")
+                d["speaking"] = json.loads(d.pop("speaking_json", "{}") or "{}")
+                vrows = conn.execute("SELECT * FROM k12_vocab_items WHERE unit_id = ? ORDER BY id ASC", (uid,)).fetchall()
+                grows = conn.execute("SELECT * FROM k12_grammar_lessons WHERE unit_id = ? ORDER BY id ASC", (uid,)).fetchall()
+                qrows = conn.execute("SELECT * FROM k12_questions WHERE unit_id = ? ORDER BY id ASC", (uid,)).fetchall()
+                d["vocab"] = [{**dict(vr), "vi": vr["meaning_vi"]} for vr in vrows]
+                d["grammar"] = [
+                    {**dict(gr), "examples": json.loads(gr["examples_json"] or "[]")}
+                    for gr in grows
+                ]
+                d["quiz"] = [
+                    {**dict(qr), "options": json.loads(qr["options_json"] or "[]")}
+                    for qr in qrows
+                ]
+                d["content"] = {"badge": d.get("badge", ""), **d["sections"]}
+                return d
+
         r = conn.execute("SELECT * FROM k12_lessons WHERE slug = ?", (slug.strip(),)).fetchone()
         if not r:
             return None
         d = dict(r)
         d["vocab"] = json.loads(d.pop("vocab_json", "[]") or "[]")
         d["quiz"] = json.loads(d.pop("quiz_json", "[]") or "[]")
-        try:
-            d["content"] = json.loads(d.pop("content_json", "{}") or "{}")
-        except Exception:
-            d["content"] = {}
+        d["content"] = json.loads(d.pop("content_json", "{}") or "{}")
         return d
 
     lesson = await run_ro_db(_q)

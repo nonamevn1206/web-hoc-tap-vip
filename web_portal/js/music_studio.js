@@ -19,6 +19,11 @@
   let loopLineIdx = -1;
 
   let ytPlayer = null;
+  let vinylAudio = null;
+  let vinylActx = null;
+  let vinylAnalyser = null;
+  let vinylVizRaf = null;
+  let vinylModeActive = false;
   let syncTimer = null;
   let syncOffsetSec = 0;
   let gapChecked = false;
@@ -31,11 +36,20 @@
 
   function stopPlayback() {
     neuralKaraokeActive = false;
+    vinylModeActive = false;
     window.OmniMascot?.setMusicBeat?.(false);
     window.OmniTTS?.stop?.();
     if (syncTimer) {
       clearInterval(syncTimer);
       syncTimer = null;
+    }
+    if (vinylVizRaf) {
+      cancelAnimationFrame(vinylVizRaf);
+      vinylVizRaf = null;
+    }
+    if (vinylAudio) {
+      try { vinylAudio.pause(); vinylAudio.src = ''; } catch (_) {}
+      vinylAudio = null;
     }
     if (ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
       try { ytPlayer.pauseVideo(); } catch (_) {}
@@ -92,26 +106,139 @@
     document.getElementById('music-neural-play-btn')?.addEventListener('click', () => playSeq(Math.max(0, activeLineIdx)));
   }
 
+  async function activateVinylAudioPlayer(slot) {
+    if (!activeTrack || !slot) return;
+    stopPlayback();
+    vinylModeActive = true;
+    const ytId = activeTrack.youtube_id || '';
+    const q = `yt_id=${encodeURIComponent(ytId)}&title=${encodeURIComponent(activeTrack.title || '')}&artist=${encodeURIComponent(activeTrack.artist || '')}`;
+    let artwork = ytId ? `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg` : '';
+    let hasStream = false;
+    try {
+      const m = await window.OmniAPI.get(`/api/music/meta?${q}`);
+      if (m.artwork) artwork = m.artwork;
+      hasStream = Boolean(m.has_audio);
+    } catch (_) {}
+
+    if (!hasStream) {
+      activateNeuralKaraokeFallback(slot);
+      return;
+    }
+
+    slot.innerHTML = `
+      <div class="w-full h-full relative flex flex-col justify-between p-4 text-white overflow-hidden" style="background: radial-gradient(circle at 25% 20%, rgba(99,102,241,0.45), rgba(15,17,21,0.96) 72%);">
+        <div class="flex items-center gap-3.5 z-10">
+          <div id="music-vinyl-disc" class="w-20 h-20 rounded-full shrink-0 border-4 border-white/20 shadow-2xl relative flex items-center justify-center overflow-hidden vinyl-disc-idle" style="background:#0B0E17;">
+            <img src="${escapeHtml(artwork)}" alt="${escapeHtml(activeTrack.title)}" class="w-full h-full object-cover opacity-90" onerror="this.style.display='none'" />
+            <div class="absolute w-5 h-5 rounded-full bg-slate-950 border-2 border-white/70"></div>
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="text-[10px] font-mono uppercase tracking-wider text-sky-300">Apple Liquid Vinyl Stream</div>
+            <div class="text-sm font-bold truncate">${escapeHtml(activeTrack.title)}</div>
+            <div class="text-xs text-white/70 truncate">${escapeHtml(activeTrack.artist)}</div>
+          </div>
+          <button id="music-vinyl-play-btn" class="w-11 h-11 rounded-full bg-white text-carbon font-bold text-sm flex items-center justify-center shadow-lg hover:scale-105 transition shrink-0">▶</button>
+        </div>
+        <canvas id="music-vinyl-viz" class="w-full h-14 rounded-xl bg-black/25 z-10"></canvas>
+        <div class="flex items-center gap-2 text-[11px] font-mono z-10">
+          <span id="music-vinyl-cur">00:00</span>
+          <input id="music-vinyl-seek" type="range" min="0" max="100" value="0" class="flex-1 accent-sky-400 cursor-pointer" />
+          <span id="music-vinyl-dur">${formatDuration(activeTrack.duration_sec || 200)}</span>
+        </div>
+      </div>
+    `;
+
+    const audio = new Audio(`/api/music/audio-stream?${q}`);
+    audio.crossOrigin = 'anonymous';
+    audio.preload = 'metadata';
+    vinylAudio = audio;
+
+    const disc = document.getElementById('music-vinyl-disc');
+    const playBtn = document.getElementById('music-vinyl-play-btn');
+    const seekEl = document.getElementById('music-vinyl-seek');
+    const curEl = document.getElementById('music-vinyl-cur');
+    const durEl = document.getElementById('music-vinyl-dur');
+
+    const setupViz = () => {
+      if (vinylAnalyser) return;
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        vinylActx = vinylActx || new AC();
+        if (vinylActx.state === 'suspended') vinylActx.resume();
+        const src = vinylActx.createMediaElementSource(audio);
+        vinylAnalyser = vinylActx.createAnalyser();
+        vinylAnalyser.fftSize = 64;
+        src.connect(vinylAnalyser);
+        vinylAnalyser.connect(vinylActx.destination);
+      } catch (_) {}
+    };
+
+    const drawViz = () => {
+      const cv = document.getElementById('music-vinyl-viz');
+      if (cv && vinylModeActive) {
+        const ctx = cv.getContext('2d');
+        const w = cv.clientWidth || 320;
+        const h = cv.clientHeight || 56;
+        if (cv.width !== w) cv.width = w;
+        if (cv.height !== h) cv.height = h;
+        ctx.clearRect(0, 0, w, h);
+        const bins = vinylAnalyser ? new Uint8Array(vinylAnalyser.frequencyBinCount) : null;
+        if (bins && vinylAnalyser) vinylAnalyser.getByteFrequencyData(bins);
+        const count = 28;
+        const bw = (w - 16) / count;
+        const playing = !audio.paused;
+        for (let i = 0; i < count; i++) {
+          const val = bins && playing ? (bins[i % bins.length] / 255) : (playing ? (0.3 + 0.35 * Math.sin(Date.now() * 0.006 + i)) : 0.08);
+          const bh = Math.max(4, val * (h - 8));
+          ctx.fillStyle = i % 2 === 0 ? 'rgba(56, 189, 248, 0.85)' : 'rgba(129, 140, 248, 0.85)';
+          ctx.fillRect(8 + i * bw, h - bh - 4, Math.max(2, bw - 3), bh);
+        }
+      }
+      if (vinylModeActive) vinylVizRaf = requestAnimationFrame(drawViz);
+    };
+    drawViz();
+
+    const togglePlay = () => {
+      setupViz();
+      if (audio.paused) {
+        audio.play().catch(() => activateNeuralKaraokeFallback(slot));
+      } else {
+        audio.pause();
+      }
+    };
+    playBtn?.addEventListener('click', togglePlay);
+    audio.addEventListener('play', () => {
+      if (playBtn) playBtn.textContent = '❚❚';
+      disc?.classList.add('vinyl-spinning');
+      window.OmniMascot?.setMusicBeat?.(true);
+    });
+    audio.addEventListener('pause', () => {
+      if (playBtn) playBtn.textContent = '▶';
+      disc?.classList.remove('vinyl-spinning');
+      window.OmniMascot?.setMusicBeat?.(false);
+    });
+    audio.addEventListener('error', () => activateNeuralKaraokeFallback(slot));
+    audio.addEventListener('loadedmetadata', () => {
+      if (durEl && Number.isFinite(audio.duration)) durEl.textContent = formatDuration(audio.duration);
+    });
+    audio.addEventListener('timeupdate', () => {
+      const dur = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : (activeTrack.duration_sec || 200);
+      if (curEl) curEl.textContent = formatDuration(audio.currentTime);
+      if (seekEl) seekEl.value = String(Math.round((audio.currentTime / dur) * 100));
+    });
+    seekEl?.addEventListener('input', () => {
+      const dur = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : (activeTrack.duration_sec || 200);
+      audio.currentTime = (Number(seekEl.value) / 100) * dur;
+    });
+    startLyricSync();
+    audio.play().catch(() => {});
+  }
+
   async function handleMusicEmbedError(slot, failedId) {
     if (!activeTrack) return;
-    fallbackTriedIds.add(failedId);
-    if (fallbackTriedIds.size <= 3) {
-      try {
-        const q = `${activeTrack.title} ${activeTrack.artist} lyrics`;
-        const res = await window.OmniAPI.get(
-          `/api/youtube/embed-fallback?q=${encodeURIComponent(q)}&exclude=${encodeURIComponent(Array.from(fallbackTriedIds).join(','))}`
-        );
-        const nextId = res.primary_id;
-        if (nextId && !fallbackTriedIds.has(nextId)) {
-          activeTrack.youtube_id = nextId;
-          fallbackTriedIds.add(nextId);
-          toast('Đã tự chuyển sang bản Lyric Video phát trực tiếp!', 'info');
-          mountPlayer(nextId, false);
-          return;
-        }
-      } catch (_) {}
-    }
-    activateNeuralKaraokeFallback(slot);
+    toast('YouTube chặn nhúng — chuyển sang Đĩa Than Liquid Vinyl!', 'info');
+    await activateVinylAudioPlayer(slot);
   }
 
   function mountPlayer(youtubeId, resetFallback = true) {
@@ -154,12 +281,20 @@
     startLyricSync();
   }
 
+  function getActivePlaybackTime() {
+    if (vinylModeActive && vinylAudio) return Number(vinylAudio.currentTime || 0) + syncOffsetSec;
+    if (ytPlayer && typeof ytPlayer.getCurrentTime === 'function') {
+      try { return Number(ytPlayer.getCurrentTime() || 0) + syncOffsetSec; } catch (_) {}
+    }
+    return 0;
+  }
+
   function startLyricSync() {
     if (syncTimer) clearInterval(syncTimer);
     syncTimer = setInterval(() => {
-      if (!ytPlayer || typeof ytPlayer.getCurrentTime !== 'function' || !activeTrack) return;
-      let t = 0;
-      try { t = Number(ytPlayer.getCurrentTime() || 0) + syncOffsetSec; } catch (_) { return; }
+      if (!activeTrack) return;
+      if (!vinylModeActive && (!ytPlayer || typeof ytPlayer.getCurrentTime !== 'function')) return;
+      const t = getActivePlaybackTime();
 
       const lyrics = activeTrack.lyrics || [];
       if (!lyrics.length) return;
@@ -168,7 +303,9 @@
         const curStart = Number(lyrics[loopLineIdx].start || 0);
         const nextStart = lyrics[loopLineIdx + 1] ? Number(lyrics[loopLineIdx + 1].start || curStart + 18) : curStart + 18;
         if (t >= nextStart - 0.35) {
-          try { ytPlayer.seekTo(Math.max(0, curStart - syncOffsetSec - 0.3), true); } catch (_) {}
+          const seekTarget = Math.max(0, curStart - syncOffsetSec - 0.3);
+          if (vinylModeActive && vinylAudio) vinylAudio.currentTime = seekTarget;
+          else try { ytPlayer.seekTo(seekTarget, true); } catch (_) {}
         }
       }
 
@@ -204,9 +341,13 @@
     if (!item) return;
     activeLineIdx = idx;
     highlightLyricLine(idx);
-    if (ytPlayer && typeof ytPlayer.seekTo === 'function') {
+    const seekTarget = Math.max(0, Number(item.start || 0) - syncOffsetSec);
+    if (vinylModeActive && vinylAudio) {
+      vinylAudio.currentTime = seekTarget;
+      vinylAudio.play().catch(() => {});
+    } else if (ytPlayer && typeof ytPlayer.seekTo === 'function') {
       try {
-        ytPlayer.seekTo(Math.max(0, Number(item.start || 0) - syncOffsetSec), true);
+        ytPlayer.seekTo(seekTarget, true);
         ytPlayer.playVideo?.();
       } catch (_) {}
     }
@@ -412,6 +553,7 @@
             <h3 class="text-lg sm:text-xl font-bold text-theme-primary mt-1 truncate">${escapeHtml(activeTrack.title)}</h3>
           </div>
           <div class="flex items-center gap-1.5">
+            <button type="button" id="music-vinyl-switch-btn" class="px-3 py-1.5 rounded-full surface-subtle hairline-border text-xs font-semibold text-theme-primary hover:border-carbon">💿 Đĩa Than Vinyl</button>
             <select id="music-speed-sel" class="studio-input px-2.5 py-1.5 text-xs font-mono">
               <option value="0.75">0.75x Chậm</option>
               <option value="0.9">0.90x Vừa</option>
@@ -425,10 +567,10 @@
             <div class="relative z-0 aspect-video w-full rounded-2xl overflow-hidden bg-black border border-[var(--border-glass)] shadow-md">
               <div id="music-yt-slot" class="w-full h-full"></div>
             </div>
-            <div class="flex flex-wrap gap-1.5">
-              <button class="music-mode-tab px-3.5 py-1.5 rounded-full text-xs font-semibold ${activeMode === 'karaoke' ? 'bg-carbon text-white' : 'surface-subtle text-theme-muted'}" data-mode="karaoke">🎧 Chill &amp; Karaoke</button>
-              <button class="music-mode-tab px-3.5 py-1.5 rounded-full text-xs font-semibold ${activeMode === 'gapfill' ? 'bg-carbon text-white' : 'surface-subtle text-theme-muted'}" data-mode="gapfill">✍️ Điền Từ Lỗ Trống</button>
-              <button class="music-mode-tab px-3.5 py-1.5 rounded-full text-xs font-semibold ${activeMode === 'shadow' ? 'bg-carbon text-white' : 'surface-subtle text-theme-muted'}" data-mode="shadow">🎤 Hát Theo</button>
+            <div class="liquid-pill-group flex-wrap gap-1">
+              <button class="music-mode-tab liquid-pill-btn px-3 py-1.5 rounded-full text-xs font-semibold ${activeMode === 'karaoke' ? 'is-active' : 'text-theme-muted'}" data-mode="karaoke">🎧 Chill &amp; Karaoke</button>
+              <button class="music-mode-tab liquid-pill-btn px-3 py-1.5 rounded-full text-xs font-semibold ${activeMode === 'gapfill' ? 'is-active' : 'text-theme-muted'}" data-mode="gapfill">✍️ Điền Từ Lỗ Trống</button>
+              <button class="music-mode-tab liquid-pill-btn px-3 py-1.5 rounded-full text-xs font-semibold ${activeMode === 'shadow' ? 'is-active' : 'text-theme-muted'}" data-mode="shadow">🎤 Hát Theo</button>
             </div>
             <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl surface-subtle hairline-border text-[11px] font-mono">
               <span class="text-theme-muted">Khớp nhịp lời: <strong id="music-sync-offset-val" class="text-theme-primary">${syncOffsetSec >= 0 ? '+' : ''}${syncOffsetSec.toFixed(1)}s</strong></span>
@@ -450,8 +592,13 @@
     mountPlayer(activeTrack.youtube_id);
     renderLyricsModeBody();
 
+    document.getElementById('music-vinyl-switch-btn')?.addEventListener('click', () => {
+      const slot = document.getElementById('music-yt-slot');
+      if (slot) activateVinylAudioPlayer(slot);
+    });
     document.getElementById('music-speed-sel')?.addEventListener('change', (e) => {
       const r = Number(e.target.value || 1);
+      if (vinylAudio) vinylAudio.playbackRate = r;
       if (ytPlayer && typeof ytPlayer.setPlaybackRate === 'function') {
         try { ytPlayer.setPlaybackRate(r); } catch (_) {}
       }
@@ -466,13 +613,15 @@
     document.getElementById('music-sync-plus')?.addEventListener('click', () => updateSyncUi(0.5));
     document.getElementById('music-sync-reset')?.addEventListener('click', () => updateSyncUi(null));
 
+    window.OmniUI.mountLiquidPills?.(box);
     box.querySelectorAll('.music-mode-tab').forEach((btn) => {
       btn.addEventListener('click', () => {
         activeMode = btn.dataset.mode || 'karaoke';
         box.querySelectorAll('.music-mode-tab').forEach((b) => {
           const act = b.dataset.mode === activeMode;
-          b.className = `music-mode-tab px-3.5 py-1.5 rounded-full text-xs font-semibold ${act ? 'bg-carbon text-white' : 'surface-subtle text-theme-muted'}`;
+          b.className = `music-mode-tab liquid-pill-btn px-3 py-1.5 rounded-full text-xs font-semibold ${act ? 'is-active' : 'text-theme-muted'}`;
         });
+        window.OmniUI.mountLiquidPills?.(box);
         renderLyricsModeBody();
       });
     });
