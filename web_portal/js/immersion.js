@@ -268,6 +268,17 @@
     }
   }
 
+  function cleanGutenbergClient(raw) {
+    return String(raw || '')
+      .replace(/_First Edition_.*?(?=Chapter|THE\s|Once\s|In\s|High\s|It\s|$)/gs, ' ')
+      .replace(/_(?:Second|Third|Fourth)\s+Impression_[^\n.]*/gi, ' ')
+      .replace(/\bPage\s+[A-Za-z0-9\s,'\-]{2,45}\s+\d+\b/gi, ' ')
+      .replace(/Project Gutenberg(?:'s)?[^\n]{0,120}/gi, ' ')
+      .replace(/\*\*\*\s*(?:START|END)\s+OF[^\n]*/gi, ' ')
+      .replace(/[ \t]{2,}/g, ' ')
+      .trim();
+  }
+
   function drawStoryReader() {
     const pane = document.getElementById('st-reader-pane');
     if (!pane) return;
@@ -278,6 +289,7 @@
 
     const chapters = parseJsonSafe(activeStory.chapters || activeStory.chapters_json, []);
     const ch = chapters[storyChapterIdx] || chapters[0] || { chapter: 1, title: activeStory.title, en: activeStory.summary_vi || '', vi: '' };
+    const cleanEn = cleanGutenbergClient(ch.en || '');
 
     pane.innerHTML = `
       <div class="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[var(--border-glass)]">
@@ -316,7 +328,7 @@
           Chương ${ch.chapter || storyChapterIdx + 1}: ${escapeHtml(ch.title || '')}
         </h3>
         <div class="p-4 sm:p-5 rounded-2xl surface-subtle font-serif-editorial text-base sm:text-lg leading-relaxed text-theme-primary select-text space-y-3">
-          ${String(ch.en || '').split(/\n+/).map((para) => `<p>${wrapClickableWords(para)}</p>`).join('')}
+          ${cleanEn.split(/\n+/).map((para) => `<p>${wrapClickableWords(para)}</p>`).join('')}
         </div>
         ${storyShowVi && ch.vi ? `
           <div class="p-4 rounded-2xl border border-emerald-500/25 bg-emerald-500/5 text-xs sm:text-sm leading-relaxed text-theme-secondary space-y-2">
@@ -592,6 +604,8 @@
     const turns = parseJsonSafe(activePodcast.transcript || activePodcast.transcript_json, []);
     const vocabs = parseJsonSafe(activePodcast.vocab_highlights || activePodcast.vocab_highlights_json, []);
     const rssAudioUrl = turns.find((t) => t && t.audio_url)?.audio_url || '';
+    const ytId = activePodcast.youtube_id || 'eIho2S0ZahI';
+    const estDur = Number(activePodcast.duration_sec || Math.max(90, turns.length * 18));
 
     pane.innerHTML = `
       <div class="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[var(--border-glass)]">
@@ -617,15 +631,24 @@
         </div>
       </div>
 
+      <div class="rounded-2xl overflow-hidden border border-[var(--border-glass)] bg-black aspect-video shadow-lg">
+        <iframe id="pod-yt-iframe" class="w-full h-full" src="https://www.youtube.com/embed/${encodeURIComponent(ytId)}?rel=0" title="${escapeHtml(activePodcast.title)}" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+      </div>
+
       ${rssAudioUrl ? `
         <div class="p-3.5 rounded-2xl surface-subtle space-y-1.5">
           <div class="text-[11px] font-semibold text-sky-700 flex items-center justify-between">
             <span>Audio Gốc Từ Nguồn RSS Chính Thức (${escapeHtml(activePodcast.host_a || '')})</span>
-            <span class="font-mono text-theme-muted">${formatDuration(activePodcast.duration_sec || 360)}</span>
+            <span class="font-mono text-theme-muted">${formatDuration(estDur)}</span>
           </div>
-          <audio id="pod-native-audio" controls preload="none" class="w-full h-9" src="${escapeHtml(rssAudioUrl)}"></audio>
+          <audio id="pod-native-audio" controls preload="metadata" class="w-full h-9" src="${escapeHtml(rssAudioUrl)}"></audio>
         </div>
-      ` : ''}
+      ` : `
+        <div class="p-3 rounded-2xl surface-subtle flex items-center justify-between gap-3 text-xs">
+          <span class="font-semibold text-sky-700">🎙️ Chế độ Video Podcast + Đọc hội thoại Neural TTS đang sẵn sàng</span>
+          <span id="pod-tts-progress" class="font-mono text-theme-muted">Đoạn ${podTurnIdx + 1}/${Math.max(1, turns.length)} • ${formatDuration(estDur)}</span>
+        </div>
+      `}
 
       ${vocabs.length ? `
         <div class="flex flex-wrap items-center gap-1.5">

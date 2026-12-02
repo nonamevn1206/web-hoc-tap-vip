@@ -1,17 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <defs>
-    <linearGradient id="zpBg" x1="6" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#0B1020"/>
-      <stop offset="100%" stop-color="#171E36"/>
-    </linearGradient>
-    <linearGradient id="zpMono" x1="16" y1="14" x2="48" y2="50" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#38BDF8"/>
-      <stop offset="52%" stop-color="#6366F1"/>
-      <stop offset="100%" stop-color="#A855F7"/>
-    </linearGradient>
-  </defs>
-  <rect width="64" height="64" rx="16" fill="url(#zpBg)"/>
-  <path d="M18 17H46L26 47H46" stroke="url(#zpMono)" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M18 17H34L27 27H18" fill="rgba(56,189,248,0.18)"/>
-  <circle cx="46" cy="17" r="3.2" fill="#38BDF8"/>
+  <rect width="64" height="64" rx="16" fill="#F8FAFC"/>
+  <path d="M13 15.5C13 13.5 14.6 12 16.6 12H45.2C47.7 12 49.4 14.7 48.1 16.9L38.4 33.4L29.8 33.4L36.9 21.3H21.2V26.2L17.2 30.2V24.6H16.6C14.6 24.6 13 23 13 21V15.5Z" fill="#0A1128"/>
+  <path d="M47.2 13.8C48.8 14.9 49.6 17 48.5 19L33.5 41.2H47.4C49.4 41.2 51 42.8 51 44.8V47.6C51 49.6 49.4 51.2 47.4 51.2H46.2V56L40.4 51.2H18.4C15.9 51.2 14.3 48.4 15.7 46.2L31.4 22.8H21.5L26.8 13.8H47.2Z" fill="#1D4ED8"/>
+  <path d="M29.4 25.4L19.6 41.2H27.8L38.2 25.4H29.4Z" fill="#0A1128"/>
 </svg>

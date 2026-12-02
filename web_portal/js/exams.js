@@ -358,30 +358,120 @@
         return;
       }
 
-      // LEVEL 2: VOLUME & SPECIFIC PART / SKILL DRILL-DOWN
+      // LEVEL 2: PROGRESSIVE 2-STEP FLOW (STEP 1: TEST VOLUMES -> STEP 2: PARTS INSIDE CHOSEN VOLUME)
       const sysMeta = SYSTEMS.find((s) => s.id === currentExamType) || SYSTEMS[0];
       const sysExams = allLoadedExams.filter((e) => String(e.exam_type).toUpperCase() === currentExamType);
-      const volumes = ['all', ...Array.from(new Set(sysExams.map((e) => e.volume).filter(Boolean)))];
-      const parts = ['all', ...Array.from(new Set(sysExams.map((e) => e.part || e.skill).filter(Boolean)))];
+      const distinctVolumes = Array.from(new Set(sysExams.map((e) => e.volume || `${sysMeta.title} Official Set`).filter(Boolean)));
+      const showVolumeGridFirst = activeVolumeFilter === 'all' && !examSearch && distinctVolumes.length >= 1;
 
-      const filtered = sysExams.filter((e) => {
-        const volOk = activeVolumeFilter === 'all' || e.volume === activeVolumeFilter;
+      if (showVolumeGridFirst) {
+        const groupedVols = distinctVolumes.map((vol) => {
+          const items = sysExams.filter((e) => (e.volume || `${sysMeta.title} Official Set`) === vol);
+          const skills = Array.from(new Set(items.map((e) => e.skill || e.part).filter(Boolean)));
+          const totQ = items.reduce((a, b) => a + Number(b.question_count || 0), 0);
+          return { vol, items, skills, totQ };
+        });
+
+        stage.innerHTML = `
+          <div class="glass-card p-6 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-2 text-xs font-mono">
+                <button id="ex-back-lvl1" class="px-3 py-1.5 rounded-full surface-subtle font-bold text-theme-primary hover:border-carbon">
+                  ← Tất cả Hệ thống
+                </button>
+                <span class="text-theme-muted">/</span>
+                <span class="px-2.5 py-1 rounded-full bg-carbon text-white font-semibold">${escapeHtml(sysMeta.title)}</span>
+              </div>
+              <button id="ex-quick-drill-btn" class="px-3 py-1.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold hover:bg-rose-100 whitespace-nowrap">
+                🎯 Luyện Bẫy &amp; Điểm yếu
+              </button>
+            </div>
+            <div>
+              <div class="font-mono text-[11px] uppercase tracking-wider text-theme-muted">Bước 1 / Chọn Bộ Đề (${distinctVolumes.length} bộ đề chuẩn)</div>
+              <h2 class="text-xl font-bold text-theme-primary mt-0.5">${escapeHtml(sysMeta.title)} — Chọn Bộ đề trước khi vào Part</h2>
+              ${sysMeta.officialSample ? `<a href="${sysMeta.officialSample}" target="_blank" rel="noopener" class="text-sm text-indigo-600 underline">Đề mẫu chính thức ↗</a>` : ''}
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            ${groupedVols.map((g) => `
+              <div class="glass-card glass-card-interactive p-5 flex flex-col justify-between gap-4 border border-[var(--border-glass)]">
+                <div class="space-y-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="px-2.5 py-0.5 rounded-full bg-indigo-500/12 text-indigo-600 font-mono text-[11px] font-bold">${g.items.length} Phần thi</span>
+                    <span class="font-mono text-xs text-theme-muted">${g.totQ} câu hỏi</span>
+                  </div>
+                  <h3 class="text-base font-extrabold text-theme-primary leading-snug">${escapeHtml(g.vol)}</h3>
+                  <div class="flex flex-wrap gap-1">
+                    ${g.skills.slice(0, 4).map((sk) => `<span class="px-2 py-0.5 rounded-md surface-subtle text-[10px] font-mono text-theme-secondary">${escapeHtml(sk)}</span>`).join('')}
+                  </div>
+                </div>
+                <div class="flex items-center gap-2 pt-2 border-t border-[var(--border-glass)]">
+                  <button type="button" class="ex-open-vol-btn btn-primary-gradient flex-1 py-2 text-xs font-bold" data-vol="${escapeHtml(g.vol)}">
+                    Mở bộ đề &amp; chọn Part →
+                  </button>
+                  <button type="button" class="ex-fast-vol-full px-3 py-2 rounded-xl surface-subtle text-xs font-bold text-theme-primary hover:border-carbon" data-vol="${escapeHtml(g.vol)}">
+                    Thi Full ⚡
+                  </button>
+                </div>
+              </div>
+            `).join('') || '<div class="col-span-full glass-card p-8 text-center text-sm text-theme-muted">Chưa có bộ đề nào.</div>'}
+          </div>
+        `;
+
+        document.getElementById('ex-back-lvl1')?.addEventListener('click', () => {
+          window.OmniSFX?.play('click');
+          currentExamType = '';
+          renderExamsLobby();
+        });
+        stage.querySelectorAll('.ex-open-vol-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            window.OmniSFX?.play('click');
+            activeVolumeFilter = btn.dataset.vol || 'all';
+            activePartFilter = 'all';
+            selectedMergeIds.clear();
+            renderExamsLobbyStage();
+          });
+        });
+        stage.querySelectorAll('.ex-fast-vol-full').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            window.OmniSFX?.play('click');
+            const v = btn.dataset.vol;
+            const ids = sysExams.filter((e) => (e.volume || `${sysMeta.title} Official Set`) === v).map((e) => Number(e.id));
+            if (ids.length) openMergedExamSimulator(ids, true);
+          });
+        });
+        document.getElementById('ex-quick-drill-btn')?.addEventListener('click', () => {
+          window.OmniSFX?.play('click');
+          window.OmniAnalytics?.openWeakTopicDrill?.('T/F/NG Logic');
+        });
+        renderLucide();
+        return;
+      }
+
+      // STEP 2: PARTS INSIDE CHOSEN VOLUME
+      const volScopedExams = activeVolumeFilter === 'all'
+        ? sysExams
+        : sysExams.filter((e) => (e.volume || `${sysMeta.title} Official Set`) === activeVolumeFilter);
+      const parts = ['all', ...Array.from(new Set(volScopedExams.map((e) => e.part || e.skill).filter(Boolean)))];
+
+      const filtered = volScopedExams.filter((e) => {
         const partVal = e.part || e.skill || '';
-        const partOk = activePartFilter === 'all' || partVal === activePartFilter;
-        return volOk && partOk;
+        return activePartFilter === 'all' || partVal === activePartFilter;
       });
 
       stage.innerHTML = `
         <div class="glass-card p-6 space-y-4">
           <!-- Breadcrumb -->
           <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="flex items-center gap-2 text-xs font-mono">
+            <div class="flex flex-wrap items-center gap-2 text-xs font-mono">
               <button id="ex-back-lvl1" class="px-3 py-1.5 rounded-full surface-subtle font-bold text-theme-primary hover:border-carbon">
                 ← Tất cả Hệ thống
               </button>
-              <span class="text-theme-muted">/</span>
-              <span class="px-2.5 py-1 rounded-full bg-carbon text-white font-semibold">${escapeHtml(sysMeta.title)}</span>
-              ${activePartFilter !== 'all' ? `<span class="text-theme-muted">/</span><span class="text-blue-600 font-semibold">${escapeHtml(activePartFilter)}</span>` : ''}
+              <button id="ex-back-vol" class="px-3 py-1.5 rounded-full bg-indigo-500/12 text-indigo-600 border border-indigo-500/30 font-bold hover:bg-indigo-500/20">
+                ← Chọn Bộ đề khác
+              </button>
+              <span class="px-2.5 py-1 rounded-full bg-carbon text-white font-semibold">${escapeHtml(activeVolumeFilter === 'all' ? sysMeta.title : activeVolumeFilter)}</span>
             </div>
             <button id="ex-quick-drill-btn" class="px-3 py-1.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold hover:bg-rose-100 whitespace-nowrap">
               🎯 Luyện Bẫy &amp; Điểm yếu
@@ -389,24 +479,14 @@
           </div>
 
           <div>
-            <div class="font-mono text-[11px] uppercase tracking-wider text-theme-muted">Cấp 2 / Chọn Bộ đề (Volume) &amp; Phần thi (Skill / Part)</div>
-            <h2 class="text-xl font-bold text-theme-primary mt-0.5">${escapeHtml(sysMeta.title)} (${filtered.length} đề phù hợp)</h2>
+            <div class="font-mono text-[11px] uppercase tracking-wider text-theme-muted">Bước 2 / Chọn Phần thi (Part) trong Bộ đề này</div>
+            <h2 class="text-xl font-bold text-theme-primary mt-0.5">${escapeHtml(activeVolumeFilter === 'all' ? sysMeta.title : activeVolumeFilter)} (${filtered.length} phần thi)</h2>
             ${sysMeta.officialSample ? `<a href="${sysMeta.officialSample}" target="_blank" rel="noopener" class="text-sm text-indigo-600 underline">Đề mẫu chính thức ↗</a>` : ''}
           </div>
 
-          <!-- Volume Filter Row -->
+          <!-- Specific Skill / Part Filter Row (scoped strictly to chosen Volume) -->
           <div class="space-y-1.5">
-            <div class="text-[11px] font-mono uppercase text-theme-muted">Theo Bộ đề / Quyển (Volume):</div>
-            <div class="flex flex-wrap gap-1.5">
-              ${volumes.map((v) => `
-                <button class="ex-vol-pill pill-tab ${activeVolumeFilter === v ? 'active' : ''}" data-vol="${escapeHtml(v)}">${v === 'all' ? 'Tất cả bộ đề' : escapeHtml(v)}</button>
-              `).join('')}
-            </div>
-          </div>
-
-          <!-- Specific Skill / Part Filter Row -->
-          <div class="space-y-1.5">
-            <div class="text-[11px] font-mono uppercase text-theme-muted">Theo Kỹ năng / Part cụ thể:</div>
+            <div class="text-[11px] font-mono uppercase text-theme-muted">Phần thi trong bộ đề:</div>
             <div class="flex flex-wrap gap-1.5">
               ${parts.map((pt) => `
                 <button class="ex-part-pill pill-tab ${activePartFilter === pt ? 'active' : ''}" data-part="${escapeHtml(pt)}">${pt === 'all' ? 'Tất cả phần thi' : escapeHtml(pt)}</button>
@@ -424,7 +504,7 @@
                 2. Gộp nhiều Part (<span id="ex-merge-stats">${selectedMergeIds.size} phần</span>) →
               </button>
               <button id="ex-preset-full" class="px-4 py-1.5 rounded-full bg-carbon text-white text-xs font-semibold hover:bg-black/85">
-                3. Thi Full Đề Chuẩn Giờ ⚡
+                3. Thi Full Bộ Đề Này ⚡
               </button>
               ${currentExamType === 'IELTS' ? `
                 <div class="inline-flex items-center p-0.5 rounded-full surface-subtle hairline-border text-xs font-semibold">
@@ -444,7 +524,7 @@
               </select>
             </div>
             <div id="ex-merge-summary" class="font-mono text-[11px] text-theme-muted">
-              Tick ô [✓] trên từng Part để tự ghép đề hoặc bấm Thi Full Đề
+              Tick ô [✓] trên từng Part để tự ghép đề hoặc bấm Thi Full Bộ Đề
             </div>
           </div>
         </div>
@@ -466,7 +546,7 @@
         if (sum) {
           sum.textContent = picked.length
             ? `Đã chọn ${picked.length} phần (${totQ} câu hỏi · ${totM} phút) — Bấm nút Gộp để vào phòng thi`
-            : 'Tick ô [✓] trên từng Part để tự ghép đề hoặc bấm Thi Full Đề';
+            : 'Tick ô [✓] trên từng Part để tự ghép đề hoặc bấm Thi Full Bộ Đề';
         }
       };
       updateMergeBar();
@@ -513,24 +593,7 @@
 
       document.getElementById('ex-preset-full')?.addEventListener('click', () => {
         window.OmniSFX?.play('click');
-        let fullIds = [];
-        if (currentExamType === 'TOEIC') {
-          fullIds = sysExams
-            .filter((e) => String(e.slug || '').startsWith('ets-2025-part'))
-            .map((e) => Number(e.id));
-        } else if (currentExamType === 'IELTS') {
-          const wantListen = String(activePartFilter || '').toLowerCase().includes('listen');
-          const prefix = wantListen ? 'ielts-cam20-l' : 'ielts-cam20-r';
-          fullIds = sysExams.filter((e) => String(e.slug || '').startsWith(prefix)).map((e) => Number(e.id));
-        } else if (currentExamType === 'APTIS') {
-          const gv = sysExams.find((e) => String(e.skill).toLowerCase().includes('grammar'));
-          const rd = sysExams.find((e) => String(e.skill).toLowerCase() === 'reading');
-          const ls = sysExams.find((e) => String(e.skill).toLowerCase() === 'listening');
-          fullIds = [gv, rd, ls].filter(Boolean).map((e) => Number(e.id));
-        }
-        if (!fullIds.length) {
-          fullIds = filtered.slice(0, 4).map((e) => Number(e.id));
-        }
+        const fullIds = volScopedExams.map((e) => Number(e.id));
         if (!fullIds.length) return toast('Không tìm thấy bộ đề Full chuẩn giờ cho hệ thống này.', 'warning');
         openMergedExamSimulator(fullIds, true);
       });
@@ -540,13 +603,12 @@
         currentExamType = '';
         renderExamsLobby();
       });
-
-      stage.querySelectorAll('.ex-vol-pill').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          window.OmniSFX?.play('click');
-          activeVolumeFilter = btn.dataset.vol;
-          renderExamsLobbyStage();
-        });
+      document.getElementById('ex-back-vol')?.addEventListener('click', () => {
+        window.OmniSFX?.play('click');
+        activeVolumeFilter = 'all';
+        activePartFilter = 'all';
+        selectedMergeIds.clear();
+        renderExamsLobbyStage();
       });
 
       stage.querySelectorAll('.ex-part-pill').forEach((btn) => {
@@ -967,13 +1029,14 @@
         </div>
 
         <div class="cbt-split-pane cbt-resizable" id="cbt-split-container">
-          <div class="glass-card p-5 space-y-4 max-h-[75vh] overflow-y-auto" id="cbt-left-pane"></div>
+          <div class="glass-card p-5 space-y-4 max-h-[70vh] overflow-y-auto" id="cbt-left-pane"></div>
           <div id="cbt-split-resizer" class="cbt-split-resizer" title="Kéo ngang ↔ để điều chỉnh độ rộng">
             <div class="cbt-split-resizer-bar"></div>
           </div>
-          <div class="glass-card p-5 space-y-4 max-h-[75vh] overflow-y-auto" id="cbt-right-pane"></div>
+          <div class="glass-card p-5 space-y-4 max-h-[70vh] overflow-y-auto" id="cbt-right-pane"></div>
         </div>
 
+        <div id="cbt-bottom-palette"></div>
         <div id="cbt-result-area" class="hidden"></div>
       </div>
     `;
@@ -1060,19 +1123,38 @@
   }
 
   function renderMixedFullWorkspace(leftPane, rightPane, exam, content, questions) {
-    const listenHost = document.createElement('div');
-    const readHost = document.createElement('div');
-    readHost.className = 'pt-4 border-t border-[var(--border-glass)] space-y-3';
-    leftPane.innerHTML = '';
-    leftPane.appendChild(listenHost);
-    leftPane.appendChild(readHost);
-
+    const hasListen = Boolean((content.transcript || content.segments || []).length);
+    const hasRead = Boolean((content.paragraphs || []).length || content.passage);
     const dummyRight = document.createElement('div');
-    if ((content.transcript || []).length) {
-      renderListeningWorkspace(listenHost, dummyRight, exam, content, []);
-    }
-    if ((content.paragraphs || []).length || content.passage) {
-      renderReadingWorkspace(readHost, dummyRight, exam, content, []);
+
+    if (hasListen && hasRead) {
+      let activeMixSkill = 'listen';
+      leftPane.innerHTML = `
+        <div class="flex flex-wrap items-center gap-2 pb-3 border-b border-[var(--border-glass)]">
+          <button type="button" class="mix-sk-btn pill-tab active text-xs" data-ms="listen">🎧 Audio Listening</button>
+          <button type="button" class="mix-sk-btn pill-tab text-xs" data-ms="read">📖 Passage Reading</button>
+        </div>
+        <div id="mix-listen-pane" class="pt-3"></div>
+        <div id="mix-read-pane" class="pt-3 hidden"></div>
+      `;
+      const lHost = document.getElementById('mix-listen-pane');
+      const rHost = document.getElementById('mix-read-pane');
+      renderListeningWorkspace(lHost, dummyRight, exam, content, []);
+      renderReadingWorkspace(rHost, dummyRight, exam, content, []);
+      leftPane.querySelectorAll('.mix-sk-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeMixSkill = btn.dataset.ms;
+          leftPane.querySelectorAll('.mix-sk-btn').forEach((b) => b.classList.toggle('active', b === btn));
+          lHost.classList.toggle('hidden', activeMixSkill !== 'listen');
+          rHost.classList.toggle('hidden', activeMixSkill !== 'read');
+        });
+      });
+    } else if (hasListen) {
+      renderListeningWorkspace(leftPane, dummyRight, exam, content, []);
+    } else if (hasRead) {
+      renderReadingWorkspace(leftPane, dummyRight, exam, content, []);
+    } else {
+      leftPane.innerHTML = `<div class="p-4 text-sm text-theme-secondary">Bài thi tổng hợp ${escapeHtml(exam.exam_type)} (${questions.length} câu). Chọn đáp án ở khung bên phải.</div>`;
     }
     renderObjectiveQuestions(rightPane, questions);
   }
@@ -1367,14 +1449,14 @@
         <span>Bảng Câu Hỏi (${questions.length} câu)</span>
         <span class="text-[11px] font-mono text-theme-muted">Bấm số câu bên dưới để nhảy nhanh</span>
       </div>
-      <div class="space-y-4 pb-16" id="cbt-questions-list">
+      <div class="space-y-4 pb-4" id="cbt-questions-list">
         ${questions.map((q, idx) => {
           const qid = q.id || `q${idx + 1}`;
           const opts = q.options || q.choices || [];
           const pLow = String(q.prompt || q.question || '').toLowerCase();
           const isToeicP12 = isToeic && (q.part === 1 || q.part === 2 || pLow.includes('part 1') || pLow.includes('part 2'));
           const hideOpt = Boolean(q.hide_text_until_answered || isToeicP12);
-          const rawQText = String(q.question || q.prompt || '');
+          const rawQText = String(q.question || q.prompt || '').replace(/^\s*(?:Q(?:uestion)?\s*)?\d+\s*[\.\)\:\-]\s*/i, '').trim();
           const isInlineGap = !opts.length && (q.item_type === 'gap_fill' || /_{3,}/.test(rawQText));
           const isAptisDropdown = ['vocab_match', 'inline_dropdown', 'opinion_match', 'heading_match', 'speaker_match'].includes(q.item_type) || (opts.length >= 2 && opts.length <= 4 && /\b(man|woman|both|person\s*\d|speaker\s*[a-d])\b/i.test(opts.join(' ')));
           const qHeadingHtml = isInlineGap
@@ -1451,11 +1533,14 @@
           `;
         }).join('')}
       </div>
+    `;
 
-      ${questions.length ? `
-        <div id="cbt-palette-bar" class="sticky bottom-0 z-10 p-3 rounded-2xl bg-[var(--bg-elevated-solid)]/95 backdrop-blur-md border border-[var(--border-strong)] shadow-lg space-y-1.5">
+    const bottomDock = document.getElementById('cbt-bottom-palette');
+    if (bottomDock) {
+      bottomDock.innerHTML = questions.length ? `
+        <div id="cbt-palette-bar" class="p-3 rounded-2xl bg-[var(--bg-elevated-solid)]/95 backdrop-blur-md border border-[var(--border-strong)] shadow-lg space-y-1.5">
           <div class="flex items-center justify-between text-[11px] font-mono text-theme-muted">
-            <span>Bảng câu hỏi (${questions.length} câu)</span>
+            <span>Bảng câu hỏi (${questions.length} câu) — Bấm số câu để nhảy nhanh</span>
             <span><span class="text-emerald-600 font-bold">● Đã làm</span> • <span class="text-amber-600 font-bold">⚑ Xem lại</span></span>
           </div>
           <div class="flex flex-wrap gap-1 max-h-24 overflow-y-auto">
@@ -1465,11 +1550,12 @@
             }).join('')}
           </div>
         </div>
-      ` : ''}
-    `;
+      ` : '';
+    }
 
+    const palScope = document.getElementById('cbt-shell') || rightPane;
     const refreshPalette = () => {
-      rightPane.querySelectorAll('.cbt-pal-pill').forEach((pill) => {
+      palScope.querySelectorAll('.cbt-pal-pill').forEach((pill) => {
         const qid = pill.dataset.qid;
         const radioChecked = Boolean(rightPane.querySelector(`input[type="radio"][name="cbt-q-${qid}"]:checked`));
         const textEl = rightPane.querySelector(`input[type="text"][name="cbt-q-${qid}"]`);
@@ -1549,7 +1635,7 @@
         refreshPalette();
       });
     });
-    rightPane.querySelectorAll('.cbt-pal-pill').forEach((pill) => {
+    palScope.querySelectorAll('.cbt-pal-pill').forEach((pill) => {
       pill.addEventListener('click', () => {
         document.getElementById(`cbt-card-${pill.dataset.qid}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       });

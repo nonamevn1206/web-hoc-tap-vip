@@ -36,32 +36,36 @@
 
   function buildPreschoolSvgCard(v, idx) {
     const palettes = [
-      ['#E0F2FE', '#BAE6FD', '#0284C7'],
-      ['#FCE7F3', '#FBCFE8', '#DB2777'],
-      ['#DCFCE7', '#BBF7D0', '#16A34A'],
-      ['#FEF3C7', '#FDE68A', '#D97706'],
-      ['#EDE9FE', '#DDD6FE', '#7C3AED'],
-      ['#FFEDD5', '#FED7AA', '#EA580C'],
+      ['#E0F2FE', '#7DD3FC', '#0284C7', '#0369A1'],
+      ['#FCE7F3', '#F9A8D4', '#DB2777', '#BE185D'],
+      ['#DCFCE7', '#86EFAC', '#16A34A', '#15803D'],
+      ['#FEF3C7', '#FCD34D', '#D97706', '#B45309'],
+      ['#EDE9FE', '#C4B5FD', '#7C3AED', '#6D28D9'],
+      ['#FFEDD5', '#FDBA74', '#EA580C', '#C2410C'],
     ];
     const wordStr = String(v?.word || 'word');
     let h = 0;
     for (let i = 0; i < wordStr.length; i++) h = (h * 31 + wordStr.charCodeAt(i)) >>> 0;
-    const [c1, c2, accent] = palettes[(h + idx) % palettes.length];
+    const [c1, c2, accent, dark] = palettes[(h + idx) % palettes.length];
     const gid = `k12svg-${idx}-${h % 997}`;
     const emoji = escapeHtml(v?.emoji || '🌟');
+    const safeWord = escapeHtml(wordStr.slice(0, 18));
     return `
-      <svg viewBox="0 0 180 96" class="w-full h-24 rounded-xl mb-1.5 shadow-sm" role="img" aria-label="${escapeHtml(wordStr)}">
+      <svg viewBox="0 0 240 132" class="w-full h-32 rounded-2xl mb-2 shadow-sm border border-white/60" role="img" aria-label="${safeWord}">
         <defs>
           <linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1">
             <stop offset="0%" stop-color="${c1}" />
             <stop offset="100%" stop-color="${c2}" />
           </linearGradient>
         </defs>
-        <rect width="180" height="96" rx="14" fill="url(#${gid})" />
-        <circle cx="24" cy="20" r="14" fill="#FFFFFF" opacity="0.45" />
-        <circle cx="158" cy="76" r="18" fill="#FFFFFF" opacity="0.38" />
-        <circle cx="152" cy="20" r="5" fill="${accent}" opacity="0.25" />
-        <text x="90" y="50" text-anchor="middle" dominant-baseline="central" font-size="44">${emoji}</text>
+        <rect width="240" height="132" rx="18" fill="url(#${gid})" />
+        <path d="M0 98 Q65 72 135 94 T240 86 L240 132 L0 132 Z" fill="${accent}" opacity="0.22" />
+        <circle cx="34" cy="28" r="18" fill="#FFFFFF" opacity="0.55" />
+        <circle cx="205" cy="30" r="10" fill="${accent}" opacity="0.25" />
+        <rect x="74" y="18" width="92" height="72" rx="22" fill="#FFFFFF" opacity="0.82" />
+        <text x="120" y="56" text-anchor="middle" dominant-baseline="central" font-size="46">${emoji}</text>
+        <rect x="44" y="98" width="152" height="24" rx="12" fill="${dark}" opacity="0.88" />
+        <text x="120" y="114" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" font-weight="800" fill="#FFFFFF">${safeWord}</text>
       </svg>
     `;
   }
@@ -251,7 +255,11 @@
     const listeningObj = les.listening || {};
     const speakingObj = les.speaking || {};
     const sectionsMeta = les.sections || les.content || {};
-    const studyDoc = les.study_doc || sectionsMeta.study_doc || {};
+    const studyDoc = les.study_doc || sectionsMeta.study_doc || (
+      (sectionsMeta.chant_song || sectionsMeta.mini_story || sectionsMeta.chant || sectionsMeta.overview_vi || sectionsMeta.topic_overview_vi || sectionsMeta.key_patterns)
+        ? sectionsMeta
+        : {}
+    );
     const secTabs = sectionsMeta.sections || [];
     let activeTab = isPre ? 'cards' : (isSec ? 'getting_started' : 'vocab');
     let activeQuizFilter = 'all';
@@ -631,8 +639,28 @@
 
     const renderPreschoolStoryTab = () => {
       const pf = studyDoc.phonics_focus;
-      const chant = studyDoc.chant_song || {};
-      const story = studyDoc.mini_story || {};
+      const fallbackVocab = vocab.slice(0, 4);
+      const chant = (studyDoc.chant_song && (typeof studyDoc.chant_song === 'string' || studyDoc.chant_song.title || studyDoc.chant_song.lines?.length || studyDoc.chant_song.lyrics_en))
+        ? studyDoc.chant_song
+        : (studyDoc.chant ? { title: `Sing Along: ${les.title}`, lyrics_en: studyDoc.chant } : {
+            title: `Sing Along: ${les.title}`,
+            lines: (fallbackVocab.length ? fallbackVocab : [{ word: 'hello', meaning_vi: 'xin chào' }]).map((fv) => ({
+              en: `Clap and sing "${fv.word}", learn with joy all day!`,
+              vi: `Vỗ tay hát "${fv.word}" (${fv.meaning_vi || fv.word}), bé học thật vui!`,
+            })),
+          });
+      const story = (studyDoc.mini_story && (typeof studyDoc.mini_story === 'string' || studyDoc.mini_story.title || studyDoc.mini_story.lines?.length || studyDoc.mini_story.sentences?.length))
+        ? studyDoc.mini_story
+        : {
+            title: `Mini Story: ${les.title}`,
+            lines: [
+              { en: `Leo and Mia discover "${les.title}" in the sunny garden.`, vi: `Leo và Mia cùng khám phá chủ đề "${les.title_vi || les.title}" ngoài khu vườn nắng đẹp.` },
+              ...(fallbackVocab.map((fv) => ({
+                en: fv.example_en || `Look! It is ${fv.word}.`,
+                vi: `Nhìn kìa! Đó là ${fv.meaning_vi || fv.word} (${fv.word}).`,
+              }))),
+            ],
+          };
       const patterns = studyDoc.key_patterns || [];
 
       const renderBilingualLines = (obj, fallbackText) => {
