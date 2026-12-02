@@ -309,7 +309,7 @@ def _create_jwt(user_id: str, username: str, role: str = "student") -> str:
 
 async def _seed_admin_account() -> None:
     admin_email = (os.environ.get("ADMIN_EMAIL", "dot12062007@gmail.com") or "dot12062007@gmail.com").strip().lower()
-    admin_pw = (os.environ.get("ADMIN_PASSWORD", "toiyeuban123") or "toiyeuban123").strip()
+    admin_pw = (os.environ.get("ADMIN_PASSWORD", "") or "").strip()
     if not admin_email or not admin_pw:
         return
     pw_hash = await _hash_password(admin_pw)

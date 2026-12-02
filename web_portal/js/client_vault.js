@@ -373,7 +373,7 @@
           <form id="auth-login-form" class="space-y-3">
             <div class="space-y-1">
               <label class="text-[11px] font-semibold text-theme-muted ml-1">Email hoặc tên đăng nhập</label>
-              <input id="auth-login-user" type="text" required autocomplete="username" placeholder="vd: dot12062007@gmail.com" class="studio-input w-full px-3.5 py-2.5 text-sm" />
+              <input id="auth-login-user" type="text" required autocomplete="username" placeholder="vd: hocvien@gmail.com" class="studio-input w-full px-3.5 py-2.5 text-sm" />
             </div>
             <div class="space-y-1">
               <label class="text-[11px] font-semibold text-theme-muted ml-1">Mật khẩu</label>
