@@ -101,7 +101,7 @@
             return `
               <div class="glass-card glass-card-interactive overflow-hidden flex flex-col cursor-pointer" onclick="window.OmniYouTube.openModeSelector('${escapeHtml(String(vid))}')">
                 <div class="relative aspect-video bg-slate-900 overflow-hidden">
-                  <img src="${escapeHtml(thumb)}" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='https://i.ytimg.com/vi/${escapeHtml(String(vid))}/mqdefault.jpg'" alt="${escapeHtml(lesson.title)}" class="w-full h-full object-cover" loading="lazy" />
+                  <img src="${escapeHtml(thumb)}" referrerpolicy="no-referrer" onerror="if(!this.dataset.mqTried){this.dataset.mqTried='1';this.src='https://i.ytimg.com/vi/${escapeHtml(String(vid))}/mqdefault.jpg';}else{window.OmniUI?.svgImgFallback?.(this, this.alt);}" alt="${escapeHtml(lesson.title)}" class="w-full h-full object-cover" loading="lazy" />
                   <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent"></div>
                   <div class="absolute top-2.5 left-2.5 flex items-center gap-1.5 flex-wrap">
                     <span class="badge-cefr ${cefrClass(lesson.cefr)}">${escapeHtml(lesson.cefr || 'B1')}</span>

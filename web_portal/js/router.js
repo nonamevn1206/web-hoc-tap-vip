@@ -43,7 +43,7 @@
     if (raw === 'stories' || raw === 'immersion') return { route: 'stories', subArg };
     if (raw === 'podcasts' || raw === 'podcast') return { route: 'podcasts', subArg };
     if (raw === 'vocab' || raw === 'vocabulary' || raw === 'srs') return { route: 'vocab', subArg };
-    if (['games', 'game', 'arcade', 'play'].includes(raw)) return { route: 'games', subArg };
+    if (['games', 'game', 'arcade', 'play'].includes(raw)) return { route: 'battle', subArg: 'games' };
     if (raw === 'battle' || raw === 'arena' || raw === '1v1') return { route: 'battle', subArg };
     if (['classroom', 'social', 'lms', 'analytics'].includes(raw)) {
       return { route: 'classroom', subArg: raw === 'analytics' ? 'analytics' : subArg };
@@ -100,11 +100,14 @@
     }
     if (nextRoute !== 'exams') {
       window.OmniExams?.cleanupExamTimers?.();
+      if (!window.OmniExams?.hasActiveLockedSession?.()) {
+        window.isExamLocked = false;
+      }
     }
     if (nextRoute !== 'battle' && nextRoute !== 'classroom') {
       window.OmniSocialLMS?.cleanupSocialSockets?.();
     }
-    if (nextRoute !== 'games') {
+    if (nextRoute !== 'games' && nextRoute !== 'battle') {
       window.OmniGames?.cleanup?.();
     }
   }
@@ -112,6 +115,9 @@
   async function go(view, subArg = null) {
     let { route, subArg: resolvedArg } = normalizeRoute(view, subArg);
 
+    if (!window.OmniExams?.hasActiveLockedSession?.()) {
+      window.isExamLocked = false;
+    }
     const isLocked = Boolean(window.isExamLocked || window.OmniExams?.hasActiveLockedSession?.());
     if (isLocked && route !== 'exams') {
       window.OmniUI?.toast?.('🔒 Đang trong phòng thi! Chỉ có thể Kết thúc thi hoặc tải lại ứng dụng.', 'warning');
@@ -136,8 +142,11 @@
       sec.classList.toggle('hidden', !isMatch);
     });
 
+    const activeNavKey = (route === 'exams' && ['IELTS', 'TOEIC', 'APTIS'].includes(String(resolvedArg || '').toUpperCase()))
+      ? String(resolvedArg).toLowerCase()
+      : route;
     document.querySelectorAll('.nav-item').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.view === route);
+      btn.classList.toggle('active', btn.dataset.view === activeNavKey);
     });
     syncAdminNavVisibility();
     syncSidebarActivePill();
@@ -193,7 +202,7 @@
       } else if (route === 'games') {
         await window.OmniGames?.renderGamesHub?.();
       } else if (route === 'battle') {
-        await window.OmniSocialLMS?.renderBattleOnly?.();
+        await window.OmniSocialLMS?.renderBattleOnly?.(resolvedArg || null);
       } else if (route === 'classroom') {
         await window.OmniSocialLMS?.renderClassroomOnly?.(resolvedArg || null);
       } else if (route === 'pricing') {

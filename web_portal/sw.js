@@ -2,7 +2,7 @@
    OmniEnglish AI V9.0 — Resilient Static Shell Service Worker
    Never stalls /api/*, /ws/*, /health, or external streaming requests.
    ========================================================================== */
-const CACHE_NAME = 'zopalish-v22';
+const CACHE_NAME = 'zopalish-v23';
 
 const SHELL_ASSETS = [
   '/',
@@ -16,27 +16,36 @@ const SHELL_ASSETS = [
   '/js/custom_bg.js?v=21',
   '/js/custom_bg.js',
   '/js/sfx.js',
+  '/js/api.js?v=23',
   '/js/api.js',
+  '/js/dashboard.js?v=23',
   '/js/dashboard.js',
   '/js/ipa_lab.js',
+  '/js/vocab_srs.js?v=23',
   '/js/vocab_srs.js',
+  '/js/youtube.js?v=23',
   '/js/youtube.js?v=22',
   '/js/youtube.js',
   '/js/immersion.js',
   '/js/grammar.js',
   '/js/tracks.js',
+  '/js/exams.js?v=23',
   '/js/exams.js',
+  '/js/social_lms.js?v=23',
   '/js/social_lms.js',
   '/js/analytics.js',
+  '/js/music_studio.js?v=23',
   '/js/music_studio.js',
   '/js/mascot_bot.js',
   '/js/editorial_home.js',
   '/js/promo_lucky.js?v=20',
   '/js/promo_lucky.js',
+  '/js/game_arcade.js?v=23',
   '/js/game_arcade.js?v=21',
   '/js/game_arcade.js',
   '/js/modules_v12.js?v=21',
   '/js/modules_v12.js',
+  '/js/router.js?v=23',
   '/js/router.js?v=21',
   '/js/router.js',
   '/js/app.js',

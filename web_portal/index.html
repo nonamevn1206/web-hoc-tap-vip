@@ -97,45 +97,30 @@
 
       <nav id="sidebar-nav" class="relative flex-1 overflow-y-auto px-2 py-3 space-y-0.5">
         <div id="sidebar-active-pill" class="sidebar-active-pill" aria-hidden="true"></div>
-        <div class="sidebar-section-title relative z-10 px-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-theme-muted">Không gian học</div>
+        <div class="sidebar-section-title relative z-10 px-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-theme-muted">Nhập môn</div>
 
         <button class="nav-item active" data-view="dashboard">
           <i data-lucide="sparkles" class="w-4 h-4 text-blue-600 shrink-0"></i>
           <span class="sidebar-label">Tổng quan</span>
         </button>
-        <button class="nav-item" data-view="k12">
-          <i data-lucide="graduation-cap" class="w-4 h-4 text-amber-500 shrink-0"></i>
-          <span class="sidebar-label">Mầm non &amp; K12</span>
-        </button>
-        <button class="nav-item" data-view="ai-clinic">
-          <i data-lucide="wand-2" class="w-4 h-4 text-indigo-500 shrink-0"></i>
-          <span class="sidebar-label">Sửa câu AI</span>
-        </button>
-
-        <div class="sidebar-section-title relative z-10 px-2.5 pt-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-theme-muted">Luyện kỹ năng</div>
-
-        <button class="nav-item" data-view="youtube">
-          <i data-lucide="play-circle" class="w-4 h-4 text-rose-500 shrink-0"></i>
-          <span class="sidebar-label">Luyện Video</span>
-        </button>
         <button class="nav-item" data-view="ipa">
           <i data-lucide="audio-waveform" class="w-4 h-4 text-cyan-500 shrink-0"></i>
           <span class="sidebar-label">Phát âm IPA</span>
         </button>
+        <button class="nav-item" data-view="vocab">
+          <i data-lucide="layers" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+          <span class="sidebar-label">Kho từ vựng &amp; OCR</span>
+        </button>
+        <button class="nav-item" data-view="k12">
+          <i data-lucide="graduation-cap" class="w-4 h-4 text-amber-500 shrink-0"></i>
+          <span class="sidebar-label">Mầm non &amp; K12</span>
+        </button>
+
+        <div class="sidebar-section-title relative z-10 px-2.5 pt-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-theme-muted">Thực hành</div>
+
         <button class="nav-item" data-view="music">
           <i data-lucide="music" class="w-4 h-4 text-fuchsia-500 shrink-0"></i>
           <span class="sidebar-label">Nhạc US-UK</span>
-        </button>
-        <button class="nav-item" data-view="exams">
-          <i data-lucide="award" class="w-4 h-4 text-blue-600 shrink-0"></i>
-          <span class="sidebar-label">Phòng thi thật</span>
-        </button>
-
-        <div class="sidebar-section-title relative z-10 px-2.5 pt-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-theme-muted">Thư viện &amp; Cộng đồng</div>
-
-        <button class="nav-item" data-view="study-guides">
-          <i data-lucide="file-text" class="w-4 h-4 text-indigo-600 shrink-0"></i>
-          <span class="sidebar-label">Tài liệu &amp; Đề cương</span>
         </button>
         <button class="nav-item" data-view="stories">
           <i data-lucide="book-open" class="w-4 h-4 text-violet-500 shrink-0"></i>
@@ -145,21 +130,40 @@
           <i data-lucide="mic" class="w-4 h-4 text-sky-500 shrink-0"></i>
           <span class="sidebar-label">Podcast</span>
         </button>
-        <button class="nav-item" data-view="vocab">
-          <i data-lucide="layers" class="w-4 h-4 text-emerald-600 shrink-0"></i>
-          <span class="sidebar-label">Kho từ vựng</span>
-        </button>
-        <button class="nav-item" data-view="games">
-          <i data-lucide="gamepad-2" class="w-4 h-4 text-fuchsia-500 shrink-0"></i>
-          <span class="sidebar-label">Trò chơi học tập</span>
+        <button class="nav-item" data-view="youtube">
+          <i data-lucide="play-circle" class="w-4 h-4 text-rose-500 shrink-0"></i>
+          <span class="sidebar-label">Luyện Video</span>
         </button>
         <button class="nav-item" data-view="battle">
           <i data-lucide="swords" class="w-4 h-4 text-rose-600 shrink-0"></i>
-          <span class="sidebar-label">Đấu 1v1</span>
+          <span class="sidebar-label">Trò chơi &amp; Đấu 1v1</span>
         </button>
         <button class="nav-item" data-view="classroom">
           <i data-lucide="users" class="w-4 h-4 text-amber-600 shrink-0"></i>
           <span class="sidebar-label">Lớp học</span>
+        </button>
+
+        <div class="sidebar-section-title relative z-10 px-2.5 pt-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-theme-muted">Chứng chỉ</div>
+
+        <button class="nav-item" data-view="ai-clinic">
+          <i data-lucide="wand-2" class="w-4 h-4 text-indigo-500 shrink-0"></i>
+          <span class="sidebar-label">Sửa câu AI</span>
+        </button>
+        <button class="nav-item" data-view="ielts">
+          <i data-lucide="award" class="w-4 h-4 text-blue-600 shrink-0"></i>
+          <span class="sidebar-label">Luyện thi IELTS</span>
+        </button>
+        <button class="nav-item" data-view="toeic">
+          <i data-lucide="briefcase" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+          <span class="sidebar-label">Luyện thi TOEIC</span>
+        </button>
+        <button class="nav-item" data-view="aptis">
+          <i data-lucide="shield" class="w-4 h-4 text-violet-600 shrink-0"></i>
+          <span class="sidebar-label">Luyện thi Aptis</span>
+        </button>
+        <button class="nav-item" data-view="study-guides">
+          <i data-lucide="file-text" class="w-4 h-4 text-indigo-600 shrink-0"></i>
+          <span class="sidebar-label">Tài liệu &amp; Đề cương</span>
         </button>
 
         <div class="sidebar-section-title relative z-10 px-2.5 pt-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-theme-muted">Tài khoản</div>
@@ -662,24 +666,24 @@
   <script src="/js/skin_engine.js?v=21"></script>
   <script src="/js/client_vault.js"></script>
   <script src="/js/custom_bg.js?v=21"></script>
-  <script src="/js/api.js"></script>
-  <script src="/js/dashboard.js"></script>
+  <script src="/js/api.js?v=23"></script>
+  <script src="/js/dashboard.js?v=23"></script>
   <script src="/js/ipa_lab.js"></script>
-  <script src="/js/vocab_srs.js"></script>
-  <script src="/js/youtube.js?v=22"></script>
+  <script src="/js/vocab_srs.js?v=23"></script>
+  <script src="/js/youtube.js?v=23"></script>
   <script src="/js/immersion.js"></script>
   <script src="/js/grammar.js"></script>
   <script src="/js/tracks.js"></script>
-  <script src="/js/exams.js"></script>
-  <script src="/js/social_lms.js"></script>
+  <script src="/js/exams.js?v=23"></script>
+  <script src="/js/social_lms.js?v=23"></script>
   <script src="/js/analytics.js"></script>
-  <script src="/js/music_studio.js"></script>
+  <script src="/js/music_studio.js?v=23"></script>
   <script src="/js/mascot_bot.js"></script>
   <script src="/js/editorial_home.js"></script>
   <script src="/js/promo_lucky.js?v=20"></script>
-  <script src="/js/game_arcade.js?v=21"></script>
+  <script src="/js/game_arcade.js?v=23"></script>
   <script src="/js/modules_v12.js?v=21"></script>
-  <script src="/js/router.js?v=21"></script>
+  <script src="/js/router.js?v=23"></script>
   <script src="/js/app.js"></script>
 </body>
 </html>

@@ -281,7 +281,7 @@
               return `
                 <div class="surface-subtle rounded-2xl overflow-hidden border border-[var(--border-glass)] hover:border-[var(--border-accent)] transition group cursor-pointer" onclick="window.OmniYouTube.openModeSelector('${escapeHtml(String(vid))}')">
                   <div class="relative aspect-video bg-slate-900 overflow-hidden">
-                    <img src="${escapeHtml(l.thumbnail_url || `https://i.ytimg.com/vi/${vid}/hqdefault.jpg`)}" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='https://i.ytimg.com/vi/${escapeHtml(String(vid))}/mqdefault.jpg'" alt="${escapeHtml(l.title)}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
+                    <img src="${escapeHtml(l.thumbnail_url || `https://i.ytimg.com/vi/${vid}/hqdefault.jpg`)}" referrerpolicy="no-referrer" onerror="if(!this.dataset.mqTried){this.dataset.mqTried='1';this.src='https://i.ytimg.com/vi/${escapeHtml(String(vid))}/mqdefault.jpg';}else{window.OmniUI?.svgImgFallback?.(this, this.alt);}" alt="${escapeHtml(l.title)}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
                     <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent"></div>
                     <span class="absolute top-2 left-2 px-2 py-0.5 rounded-full font-mono text-[11px] font-bold bg-slate-900/85 text-white border border-white/25">${escapeHtml(l.cefr || 'B1')}</span>
                     <span class="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/75 text-white font-mono text-[11px]">${l.channel_name ? escapeHtml(l.channel_name) : `${l.sentence_count || 0} câu`}</span>

@@ -70,7 +70,7 @@
     ov.innerHTML = `
       <div class="max-w-3xl w-full bg-slate-950 rounded-2xl p-3 border border-white/15 space-y-2 text-center relative">
         <button id="cbt-zoom-close" class="absolute top-3 right-3 px-3 py-1 rounded-full bg-white text-carbon text-xs font-bold">✕ Đóng</button>
-        <img src="${escapeHtml(url)}" alt="${escapeHtml(caption)}" class="max-h-[78vh] w-auto mx-auto rounded-xl object-contain" />
+        <img src="${escapeHtml(url)}" alt="${escapeHtml(caption)}" onerror="window.OmniUI?.svgImgFallback?.(this, this.alt)" class="max-h-[78vh] w-auto mx-auto rounded-xl object-contain" />
         ${caption ? `<div class="text-xs font-mono text-white/75">${escapeHtml(caption)}</div>` : ''}
       </div>
     `;
@@ -1276,7 +1276,7 @@
               </div>
               ${q.image_url ? `
                 <div class="rounded-xl overflow-hidden border border-[var(--border-glass)] bg-slate-950/5 p-2 space-y-1">
-                  <img src="${escapeHtml(q.image_url)}" alt="${escapeHtml(q.scene_label || 'Exam Scene Photograph')}" class="cbt-zoom-img w-full max-h-56 object-cover rounded-lg cursor-zoom-in" data-zoom="${escapeHtml(q.image_url)}" data-cap="${escapeHtml(q.scene_label || '')}" />
+                  <img src="${escapeHtml(q.image_url)}" alt="${escapeHtml(q.scene_label || 'Exam Scene Photograph')}" onerror="window.OmniUI?.svgImgFallback?.(this, this.alt)" class="cbt-zoom-img w-full max-h-56 object-cover rounded-lg cursor-zoom-in" data-zoom="${escapeHtml(q.image_url)}" data-cap="${escapeHtml(q.scene_label || '')}" />
                   <div class="text-[10px] font-mono text-theme-muted flex justify-between"><span>📷 ${escapeHtml(q.scene_label || 'Real Photo Prompt')}</span><span>Bấm ảnh để phóng to</span></div>
                 </div>
               ` : ''}
@@ -1284,7 +1284,7 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   ${q.image_urls.map((u, ui) => `
                     <div class="rounded-xl overflow-hidden border border-[var(--border-glass)] bg-slate-950/5 p-1.5">
-                      <img src="${escapeHtml(u)}" alt="Photo ${ui + 1}" class="cbt-zoom-img w-full h-36 object-cover rounded-lg cursor-zoom-in" data-zoom="${escapeHtml(u)}" data-cap="Photo ${ui + 1}" />
+                      <img src="${escapeHtml(u)}" alt="Photo ${ui + 1}" onerror="window.OmniUI?.svgImgFallback?.(this, this.alt)" class="cbt-zoom-img w-full h-36 object-cover rounded-lg cursor-zoom-in" data-zoom="${escapeHtml(u)}" data-cap="Photo ${ui + 1}" />
                     </div>
                   `).join('')}
                 </div>
@@ -1731,12 +1731,12 @@
                 </div>
                 <div class="text-xs sm:text-sm text-theme-primary leading-relaxed">${wrapClickableWords(sq.question || '')}</div>
                 ${sq.image_url ? `
-                  <img src="${escapeHtml(sq.image_url)}" alt="${escapeHtml(sq.scene_label || 'Speaking Part 2 Photo')}" class="cbt-zoom-img w-full max-h-52 object-cover rounded-xl cursor-zoom-in border border-[var(--border-glass)]" data-zoom="${escapeHtml(sq.image_url)}" data-cap="${escapeHtml(sq.scene_label || '')}" />
+                  <img src="${escapeHtml(sq.image_url)}" alt="${escapeHtml(sq.scene_label || 'Speaking Part 2 Photo')}" onerror="window.OmniUI?.svgImgFallback?.(this, this.alt)" class="cbt-zoom-img w-full max-h-52 object-cover rounded-xl cursor-zoom-in border border-[var(--border-glass)]" data-zoom="${escapeHtml(sq.image_url)}" data-cap="${escapeHtml(sq.scene_label || '')}" />
                 ` : ''}
                 ${Array.isArray(sq.image_urls) && sq.image_urls.length ? `
                   <div class="grid grid-cols-2 gap-2">
                     ${sq.image_urls.map((u, ui) => `
-                      <img src="${escapeHtml(u)}" alt="Compare Photo ${ui + 1}" class="cbt-zoom-img w-full h-36 object-cover rounded-xl cursor-zoom-in border border-[var(--border-glass)]" data-zoom="${escapeHtml(u)}" data-cap="Picture ${ui === 0 ? 'A' : 'B'}" />
+                      <img src="${escapeHtml(u)}" alt="Compare Photo ${ui + 1}" onerror="window.OmniUI?.svgImgFallback?.(this, this.alt)" class="cbt-zoom-img w-full h-36 object-cover rounded-xl cursor-zoom-in border border-[var(--border-glass)]" data-zoom="${escapeHtml(u)}" data-cap="Picture ${ui === 0 ? 'A' : 'B'}" />
                     `).join('')}
                   </div>
                 ` : ''}

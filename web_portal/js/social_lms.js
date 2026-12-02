@@ -18,9 +18,14 @@
   let voiceTalking = false;
 
   let battleWs = null;
-  let activeBattleRoom = 'arena-1';
-  let battleState = { players: [], question: null, round: 0, total: 10, timer: 12, finished: false };
+  let activeBattleRoom = `ZOPA-${Math.floor(100000 + Math.random() * 899999)}`;
+  let battleMode = 'solo'; // 'solo' | 'live1v1' | 'games'
+  let battleLevel = ''; // '' | A1..C2 | IELTS | TOEIC | K12
+  let battleState = { players: [], question: null, round: 0, total: 15, timer: 15, finished: false };
   let battleTimerInt = null;
+  let soloTickInt = null;
+  let botAutoJoinTimer = null;
+  let botLiveTimer = null;
 
   let activeClassroom = null;
   let activeAssessment = null;
@@ -70,12 +75,19 @@
     } catch (_) {}
   }
 
+  function clearBattleTimers() {
+    if (battleTimerInt) { clearInterval(battleTimerInt); battleTimerInt = null; }
+    if (soloTickInt) { clearInterval(soloTickInt); soloTickInt = null; }
+    if (botAutoJoinTimer) { clearInterval(botAutoJoinTimer); botAutoJoinTimer = null; }
+    if (botLiveTimer) { clearTimeout(botLiveTimer); botLiveTimer = null; }
+  }
+
   function cleanupSocialSockets() {
     window.isExamLocked = false;
     if (voiceWs) { try { voiceWs.close(); } catch (_) {} voiceWs = null; }
     if (battleWs) { try { battleWs.close(); } catch (_) {} battleWs = null; }
     if (voiceSr) { try { voiceSr.stop(); } catch (_) {} voiceSr = null; }
-    if (battleTimerInt) { clearInterval(battleTimerInt); battleTimerInt = null; }
+    clearBattleTimers();
     if (lmsTimerInt) { clearInterval(lmsTimerInt); lmsTimerInt = null; }
     removeAntiCheatListeners();
     voiceTalking = false;
@@ -94,19 +106,79 @@
     if (!isCls) await window.OmniAnalytics?.renderAnalyticsView?.();
   }
 
-  async function renderBattleOnly() {
+  async function renderBattleOnly(subArg = null) {
     const container = document.getElementById('view-battle');
     if (!container) return;
     cleanupSocialSockets();
+    window.OmniGames?.cleanup?.();
     socialHostId = 'battle-only-subview';
+    if (subArg && ['solo', 'live1v1', 'games'].includes(String(subArg))) {
+      battleMode = String(subArg);
+    }
+    const levels = [
+      { id: '', label: 'Tất cả (20k+)' },
+      { id: 'A1', label: 'A1' },
+      { id: 'A2', label: 'A2' },
+      { id: 'B1', label: 'B1' },
+      { id: 'B2', label: 'B2' },
+      { id: 'C1', label: 'C1' },
+      { id: 'C2', label: 'C2' },
+      { id: 'IELTS', label: 'IELTS' },
+      { id: 'TOEIC', label: 'TOEIC' },
+      { id: 'K12', label: 'K12' },
+    ];
     container.innerHTML = `
-      <div class="luxury-card p-6 space-y-2">
-        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-rose-500/12 text-rose-600 border border-rose-500/25">⚔️ Đấu Trường Tốc Độ 1v1 Esports</span>
-        <h1 class="text-2xl font-bold text-theme-primary">Đấu Trường Từ Vựng Trực Tuyến 1v1</h1>
-        <p class="text-xs sm:text-sm text-theme-muted">Thách đấu trực tiếp cùng bạn bè hoặc AI Challenger với thanh giằng co điểm số theo thời gian thực.</p>
+      <div class="luxury-card p-5 sm:p-6 space-y-4">
+        <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+          <div>
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-rose-500/12 text-rose-600 border border-rose-500/25">⚔️ Đấu Trường Tốc Độ &amp; Arcade</span>
+            <h1 class="text-2xl font-bold text-theme-primary mt-1.5">Trò Chơi Học Tập &amp; Đấu 1v1</h1>
+            <p class="text-xs sm:text-sm text-theme-muted">Luyện phản xạ Solo 15s/câu với combo &amp; trợ giúp, đấu Live 1v1 theo mã PIN (AI Bot tự vào sau 3 giây), hoặc chơi 5 Mini-Game Arcade.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button class="bt-mode-btn pill-tab ${battleMode === 'solo' ? 'active' : ''}" data-mode="solo">⚡ Đấu Solo 15s/câu</button>
+            <button class="bt-mode-btn pill-tab ${battleMode === 'live1v1' ? 'active' : ''}" data-mode="live1v1">🔥 Đấu Live 1v1</button>
+            <button class="bt-mode-btn pill-tab ${battleMode === 'games' ? 'active' : ''}" data-mode="games">🎮 Mini-Game Arcade</button>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[var(--border-glass)]">
+          <span class="text-[11px] font-bold text-theme-muted uppercase tracking-wider mr-1">Cấp độ:</span>
+          <div class="liquid-pill-group cefr-pill-row gap-1">
+            ${levels.map((lv) => `
+              <button type="button" class="bt-lvl-btn liquid-pill-btn px-2.5 py-1 rounded-full text-xs font-semibold ${battleLevel === lv.id ? 'is-active' : 'text-theme-muted hover:text-theme-primary'}" data-lvl="${lv.id}">${lv.label}</button>
+            `).join('')}
+          </div>
+        </div>
       </div>
       <div id="battle-only-subview"></div>
     `;
+
+    container.querySelectorAll('.bt-mode-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        window.OmniSFX?.play('click');
+        clearBattleTimers();
+        window.OmniGames?.cleanup?.();
+        battleMode = btn.dataset.mode || 'solo';
+        container.querySelectorAll('.bt-mode-btn').forEach((b) => b.classList.toggle('active', b === btn));
+        renderBattleTab();
+      });
+    });
+
+    container.querySelectorAll('.bt-lvl-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        window.OmniSFX?.play('click');
+        battleLevel = btn.dataset.lvl || '';
+        container.querySelectorAll('.bt-lvl-btn').forEach((b) => {
+          const act = b === btn;
+          b.classList.toggle('is-active', act);
+          b.classList.toggle('text-theme-muted', !act);
+        });
+        window.OmniUI?.mountLiquidPills?.(container);
+        if (battleMode !== 'games') renderBattleTab();
+      });
+    });
+
+    window.OmniUI?.mountLiquidPills?.(container);
     await renderBattleTab();
     renderLucide();
   }
@@ -379,62 +451,308 @@
      2. 1v1 / GROUP VOCAB BATTLE (WS /ws/battle/{room_id})
      ======================================================================== */
   async function renderBattleTab() {
-    const host = document.getElementById(socialHostId) || document.getElementById('social-subview');
+    const host = document.getElementById(socialHostId) || document.getElementById('battle-only-subview') || document.getElementById('social-subview');
     if (!host) return;
+    clearBattleTimers();
+    if (battleWs) { try { battleWs.close(); } catch (_) {} battleWs = null; }
+
+    if (battleMode === 'games') {
+      host.innerHTML = `<div id="battle-games-mount" class="space-y-4"></div>`;
+      await window.OmniGames?.renderGamesHub?.();
+      return;
+    }
+
+    if (battleMode === 'solo') {
+      return renderSoloSprintArena(host);
+    }
 
     host.innerHTML = `
-      <div class="luxury-card p-6 max-w-4xl mx-auto space-y-5">
+      <div class="luxury-card p-5 sm:p-6 max-w-5xl mx-auto space-y-5">
         <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--border-glass)]">
           <div>
-            <h2 class="text-lg sm:text-xl font-extrabold text-theme-primary">⚔️ Đấu Trường Từ Vựng Trực Tuyến 1v1 / Nhóm</h2>
-            <p class="text-xs text-theme-muted mt-0.5">Nhập mã phòng giống bạn bè để thi tốc độ phản xạ từ vựng đồng thời qua WebSocket.</p>
+            <h2 class="text-lg sm:text-xl font-extrabold text-theme-primary">🔥 Đấu Live 1v1 Tức Thì (${escapeHtml(battleLevel || 'Tất cả')})</h2>
+            <p class="text-xs text-theme-muted mt-0.5">Chia sẻ mã PIN cho bạn bè — nếu chưa có người vào sau <strong class="text-amber-500">3 giây</strong>, Adaptive AI Bot tự động ghép cặp ngay!</p>
           </div>
-          <div class="flex items-center gap-2">
-            <input id="bt-room-input" type="text" value="${escapeHtml(activeBattleRoom)}" placeholder="Mã phòng (vd: arena-1)" class="studio-input px-3 py-1.5 text-xs font-mono w-36" />
-            <button id="bt-connect-btn" class="btn-primary-gradient px-4 py-2 text-xs whitespace-nowrap">Vào Đấu trường</button>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-3 py-1.5 rounded-xl surface-subtle font-mono text-xs font-extrabold text-indigo-500 border border-indigo-500/30">PIN: <span id="bt-pin-code">${escapeHtml(activeBattleRoom)}</span></span>
+            <button id="bt-copy-pin-btn" type="button" class="px-3 py-1.5 rounded-xl surface-subtle text-xs font-bold hover:border-[var(--border-accent)]">📋 Copy PIN</button>
+            <input id="bt-room-input" type="text" value="${escapeHtml(activeBattleRoom)}" placeholder="Nhập mã PIN..." class="studio-input px-3 py-1.5 text-xs font-mono w-32" />
+            <button id="bt-connect-btn" class="btn-primary-gradient px-4 py-2 text-xs whitespace-nowrap">Vào / Tạo phòng</button>
           </div>
         </div>
 
-        <div id="bt-arena-stage" class="space-y-4">
-          <div class="p-8 text-center text-sm text-theme-muted">Bấm "Vào Đấu trường" để kết nối phòng thi đấu <code class="font-mono">${escapeHtml(activeBattleRoom)}</code>.</div>
-        </div>
+        <div id="bt-arena-stage" class="space-y-4"></div>
       </div>
     `;
 
+    document.getElementById('bt-copy-pin-btn')?.addEventListener('click', () => {
+      const code = activeBattleRoom;
+      navigator.clipboard?.writeText?.(code).catch(() => {});
+      toast(`Đã sao chép mã PIN: ${code}`, 'success');
+    });
     document.getElementById('bt-connect-btn')?.addEventListener('click', () => {
-      activeBattleRoom = document.getElementById('bt-room-input')?.value?.trim() || 'arena-1';
+      activeBattleRoom = (document.getElementById('bt-room-input')?.value?.trim() || activeBattleRoom).toUpperCase();
+      const lbl = document.getElementById('bt-pin-code');
+      if (lbl) lbl.textContent = activeBattleRoom;
       connectBattleRoom(activeBattleRoom);
     });
 
     connectBattleRoom(activeBattleRoom);
   }
 
-  function connectBattleRoom(roomId) {
-    window.isExamLocked = true;
-    if (battleWs) { try { battleWs.close(); } catch (_) {} }
-    if (battleTimerInt) { clearInterval(battleTimerInt); battleTimerInt = null; }
+  async function renderSoloSprintArena(host) {
+    host.innerHTML = `<div class="glass-card p-8 text-center text-sm text-theme-muted">⚡ Đang bốc 15 câu hỏi ${escapeHtml(battleLevel || 'hỗn hợp')}...</div>`;
+    let qs = [];
+    try {
+      const params = new URLSearchParams({ count: '15' });
+      if (battleLevel) params.set('level', battleLevel);
+      const res = await window.OmniAPI.get(`/api/vocab/arena?${params.toString()}`);
+      qs = Array.isArray(res) ? res : (res.questions || []);
+    } catch (err) {
+      host.innerHTML = `<div class="glass-card p-6 text-rose-500 text-sm">Lỗi tải câu hỏi Đấu trường: ${escapeHtml(err.message)}</div>`;
+      return;
+    }
+    if (!qs.length) {
+      host.innerHTML = `<div class="glass-card p-6 text-sm text-theme-muted">Chưa có câu hỏi cho cấp độ này.</div>`;
+      return;
+    }
 
-    battleState = { players: [], question: null, round: 0, total: 10, timer: 12, finished: false };
+    let idx = 0;
+    let score = 0;
+    let combo = 0;
+    let bestCombo = 0;
+    let correctCount = 0;
+    let timeLeft = 15;
+    let life5050 = 2;
+    let lifeExtraTime = 2;
+    let lifeSkip = 2;
+
+    const drawSolo = () => {
+      clearBattleTimers();
+      if (idx >= qs.length) {
+        confetti?.();
+        window.OmniSFX?.play('levelup');
+        window.OmniAPI.post('/api/study/log', {
+          skill: 'vocab_arena',
+          minutes_spent: 3,
+          cards_reviewed: qs.length,
+          xp_earned: score,
+        }).catch(() => {});
+        host.innerHTML = `
+          <div class="glass-card p-7 max-w-xl mx-auto text-center space-y-5">
+            <div class="text-5xl">🏆</div>
+            <h2 class="text-2xl font-extrabold text-theme-primary">Tổng Kết Đấu Solo (${escapeHtml(battleLevel || 'Tất cả')})</h2>
+            <div class="grid grid-cols-3 gap-3">
+              <div class="p-3 rounded-2xl surface-subtle">
+                <div class="text-[11px] text-theme-muted">Chính xác</div>
+                <div class="text-xl font-extrabold text-emerald-500 font-mono">${correctCount}/${qs.length}</div>
+              </div>
+              <div class="p-3 rounded-2xl surface-subtle">
+                <div class="text-[11px] text-theme-muted">Combo cao nhất</div>
+                <div class="text-xl font-extrabold text-amber-500 font-mono">x${Math.min(5, Math.max(1, bestCombo))}</div>
+              </div>
+              <div class="p-3 rounded-2xl surface-subtle">
+                <div class="text-[11px] text-theme-muted">Tổng điểm</div>
+                <div class="text-xl font-extrabold text-indigo-500 font-mono">+${score} XP</div>
+              </div>
+            </div>
+            <button id="solo-replay-btn" class="btn-primary-gradient px-6 py-2.5 text-sm">Chơi lượt 15 câu mới</button>
+          </div>
+        `;
+        document.getElementById('solo-replay-btn')?.addEventListener('click', () => renderSoloSprintArena(host));
+        return;
+      }
+
+      const q = qs[idx];
+      const opts = q.options || [];
+      const ans = String(q.answer ?? opts[q.answer_index] ?? '');
+      const mult = Math.min(5, 1 + Math.floor(combo / 2));
+      timeLeft = 15;
+      let locked = false;
+
+      host.innerHTML = `
+        <div class="glass-card p-5 sm:p-7 max-w-3xl mx-auto space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-1 rounded-full bg-indigo-500/15 text-indigo-500 font-mono text-xs font-extrabold">Câu ${idx + 1}/${qs.length}</span>
+              <span class="badge-cefr cefr-${escapeHtml(q.cefr || 'B1')}">${escapeHtml(q.level || q.cefr || 'B1')}</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-600 font-mono text-xs font-extrabold">Combo x${mult} 🔥</span>
+              <span class="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-600 font-mono text-xs font-extrabold">${score} XP</span>
+              <span id="solo-timer-badge" class="px-3 py-1 rounded-full bg-rose-500/15 text-rose-600 font-mono text-xs font-extrabold">${timeLeft}s</span>
+            </div>
+          </div>
+
+          <div class="h-2 w-full rounded-full bg-[var(--bg-subtle)] overflow-hidden">
+            <div id="solo-timer-bar" class="h-full bg-gradient-to-r from-emerald-500 via-amber-500 to-rose-500 transition-all duration-300" style="width:100%"></div>
+          </div>
+
+          <div class="p-5 sm:p-6 rounded-2xl surface-subtle text-center space-y-2">
+            <div class="text-lg sm:text-2xl font-extrabold text-theme-primary whitespace-pre-line">${escapeHtml(q.prompt || q.word)}</div>
+            <div class="flex items-center justify-center gap-2 text-xs font-mono text-theme-muted">
+              ${q.ipa ? `<span>${escapeHtml(q.ipa)}</span>` : ''}
+              ${q.word ? `<button type="button" id="solo-speak-btn" class="px-2.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-500 font-bold hover:bg-indigo-500/25">🔊 Nghe phát âm</button>` : ''}
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-center gap-2">
+            <button type="button" id="life-5050" ${life5050 <= 0 ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl surface-subtle text-xs font-bold border border-[var(--border-glass)] disabled:opacity-40">🎯 50/50 (${life5050})</button>
+            <button type="button" id="life-time" ${lifeExtraTime <= 0 ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl surface-subtle text-xs font-bold border border-[var(--border-glass)] disabled:opacity-40">⏱ +10s (${lifeExtraTime})</button>
+            <button type="button" id="life-skip" ${lifeSkip <= 0 ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl surface-subtle text-xs font-bold border border-[var(--border-glass)] disabled:opacity-40">⏭ Đổi câu (${lifeSkip})</button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" id="solo-options">
+            ${opts.map((opt, oi) => `
+              <button type="button" class="solo-opt-btn p-4 rounded-xl surface-subtle border border-[var(--border-glass)] hover:border-[var(--border-accent)] text-left text-sm font-semibold text-theme-primary transition" data-idx="${oi}" data-val="${escapeHtml(String(opt))}">
+                <span class="font-mono text-xs text-indigo-500 mr-2">${String.fromCharCode(65 + oi)}.</span>
+                <span>${escapeHtml(String(opt))}</span>
+              </button>
+            `).join('')}
+          </div>
+          <div id="solo-explain" class="hidden p-3.5 rounded-xl text-xs font-medium"></div>
+        </div>
+      `;
+
+      document.getElementById('solo-speak-btn')?.addEventListener('click', () => {
+        window.OmniTTS?.playWordAccent?.(q.word, 'US', false);
+      });
+
+      const finishQuestion = (isCorrect, pickedBtn = null, timedOut = false) => {
+        if (locked) return;
+        locked = true;
+        clearBattleTimers();
+        host.querySelectorAll('.solo-opt-btn').forEach((b) => {
+          if (b.dataset.val === ans) {
+            b.classList.add('border-emerald-500', 'bg-emerald-500/20', 'text-emerald-600');
+          } else if (b === pickedBtn && !isCorrect) {
+            b.classList.add('border-rose-500', 'bg-rose-500/20', 'text-rose-600');
+          }
+        });
+        if (isCorrect) {
+          combo++;
+          bestCombo = Math.max(bestCombo, combo);
+          const pts = 15 * Math.min(5, 1 + Math.floor((combo - 1) / 2)) + Math.max(0, timeLeft);
+          score += pts;
+          correctCount++;
+          window.OmniSFX?.play('combo', Math.min(4, combo));
+        } else {
+          combo = 0;
+          window.OmniSFX?.play('error');
+        }
+        const expEl = document.getElementById('solo-explain');
+        if (expEl) {
+          expEl.classList.remove('hidden');
+          expEl.classList.add(isCorrect ? 'bg-emerald-500/12' : 'bg-rose-500/12', isCorrect ? 'text-emerald-700' : 'text-rose-700');
+          expEl.textContent = `${timedOut ? '⏰ Hết giờ! ' : (isCorrect ? '✓ Chính xác! ' : '✕ Chưa đúng! ')}${q.explanation_vi || `Đáp án: ${ans}`}`;
+        }
+        setTimeout(() => { idx++; drawSolo(); }, 900);
+      };
+
+      soloTickInt = setInterval(() => {
+        timeLeft--;
+        const badge = document.getElementById('solo-timer-badge');
+        const bar = document.getElementById('solo-timer-bar');
+        if (badge) badge.textContent = `${Math.max(0, timeLeft)}s`;
+        if (bar) bar.style.width = `${Math.max(0, Math.min(100, Math.round((timeLeft / 15) * 100)))}%`;
+        if (timeLeft <= 0) {
+          finishQuestion(false, null, true);
+        }
+      }, 1000);
+
+      document.getElementById('life-5050')?.addEventListener('click', (e) => {
+        if (locked || life5050 <= 0) return;
+        life5050--;
+        e.currentTarget.disabled = true;
+        e.currentTarget.textContent = `🎯 50/50 (${life5050})`;
+        const wrongs = Array.from(host.querySelectorAll('.solo-opt-btn')).filter((b) => b.dataset.val !== ans);
+        wrongs.slice(0, 2).forEach((b) => { b.disabled = true; b.classList.add('opacity-25', 'pointer-events-none'); });
+      });
+
+      document.getElementById('life-time')?.addEventListener('click', (e) => {
+        if (locked || lifeExtraTime <= 0) return;
+        lifeExtraTime--;
+        timeLeft += 10;
+        e.currentTarget.disabled = true;
+        e.currentTarget.textContent = `⏱ +10s (${lifeExtraTime})`;
+        const badge = document.getElementById('solo-timer-badge');
+        if (badge) badge.textContent = `${timeLeft}s`;
+      });
+
+      document.getElementById('life-skip')?.addEventListener('click', () => {
+        if (locked || lifeSkip <= 0) return;
+        lifeSkip--;
+        clearBattleTimers();
+        idx++;
+        drawSolo();
+      });
+
+      host.querySelectorAll('.solo-opt-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          finishQuestion(btn.dataset.val === ans, btn, false);
+        });
+      });
+    };
+
+    drawSolo();
+  }
+
+  function connectBattleRoom(roomId) {
+    clearBattleTimers();
+    if (battleWs) { try { battleWs.close(); } catch (_) {} }
+
+    battleState = { players: [], question: null, round: 0, total: 10, timer: 15, finished: false };
     const stage = document.getElementById('bt-arena-stage');
-    if (stage) stage.innerHTML = `<div class="p-6 text-center text-xs text-theme-muted">Đang kết nối WS /ws/battle/${escapeHtml(roomId)}...</div>`;
+    if (stage) stage.innerHTML = `<div class="p-6 text-center text-xs text-theme-muted">Đang mở phòng PIN <b>${escapeHtml(roomId)}</b> — tự động ghép Adaptive AI Bot sau 3 giây nếu chưa có người vào...</div>`;
+
+    let countdownSecs = 3;
+    let startedMatch = false;
+
+    const triggerBotAutoJoin = () => {
+      if (startedMatch) return;
+      if ((battleState.players || []).length >= 2 || battleState.question) return;
+      startedMatch = true;
+      clearBattleTimers();
+      startOfflineBattleFallback();
+    };
+
+    botAutoJoinTimer = setInterval(() => {
+      if (startedMatch || battleState.question || (battleState.players || []).length >= 2) {
+        clearInterval(botAutoJoinTimer);
+        botAutoJoinTimer = null;
+        return;
+      }
+      countdownSecs--;
+      const waitEl = document.getElementById('bt-bot-countdown');
+      if (waitEl) waitEl.textContent = `${Math.max(0, countdownSecs)}s`;
+      if (countdownSecs <= 0) {
+        triggerBotAutoJoin();
+      }
+    }, 1000);
 
     try {
       battleWs = new WebSocket(wsUrl(`/ws/battle/${encodeURIComponent(roomId)}`));
       battleWs.onopen = () => {
-        drawBattleStage();
+        drawBattleStage(null, countdownSecs);
       };
       battleWs.onmessage = (ev) => {
         try {
           const msg = JSON.parse(ev.data);
           if (msg.players || msg.leaderboard || msg.scoreboard || msg.scores) {
             battleState.players = msg.players || msg.leaderboard || msg.scoreboard || Object.entries(msg.scores || {}).map(([name, score]) => ({ name, score }));
+            if (battleState.players.length >= 2 && botAutoJoinTimer) {
+              clearInterval(botAutoJoinTimer);
+              botAutoJoinTimer = null;
+            }
           }
           if (msg.type === 'question' && msg.question) {
+            startedMatch = true;
+            if (botAutoJoinTimer) { clearInterval(botAutoJoinTimer); botAutoJoinTimer = null; }
             battleState.question = msg.question;
             battleState.index = Number(msg.index ?? 0);
             battleState.round = Number(msg.index ?? 0) + 1;
             battleState.total = msg.total || 8;
-            battleState.timer = msg.seconds || msg.timer || 12;
+            battleState.timer = msg.seconds || msg.timer || 15;
             battleState.finished = false;
             battleState.answeredRound = false;
             startBattleRoundTimer();
@@ -451,18 +769,18 @@
             }
           } else if (msg.type === 'battle_end' || msg.type === 'finish' || msg.finished) {
             battleState.finished = true;
-            if (battleTimerInt) clearInterval(battleTimerInt);
-            confetti();
+            clearBattleTimers();
+            confetti?.();
             window.OmniSFX?.play('levelup');
           }
-          drawBattleStage();
+          drawBattleStage(null, countdownSecs);
         } catch (_) {}
       };
       battleWs.onerror = () => {
-        startOfflineBattleFallback();
+        triggerBotAutoJoin();
       };
     } catch (_) {
-      startOfflineBattleFallback();
+      triggerBotAutoJoin();
     }
   }
 
@@ -480,49 +798,61 @@
   }
 
   async function startOfflineBattleFallback() {
+    clearBattleTimers();
     try {
-      const res = await window.OmniAPI.get('/api/vocab/arena');
+      const params = new URLSearchParams({ count: '10' });
+      if (battleLevel) params.set('level', battleLevel);
+      const res = await window.OmniAPI.get(`/api/vocab/arena?${params.toString()}`);
       const qs = Array.isArray(res) ? res : (res.questions || res.items || []);
       let idx = 0;
       let myScore = 0;
       let botScore = 0;
+      const totalQ = Math.min(10, qs.length);
 
       const renderSoloRound = () => {
-        if (idx >= Math.min(8, qs.length)) {
+        clearBattleTimers();
+        if (idx >= totalQ || !document.getElementById('bt-arena-stage')) {
           battleState.finished = true;
           battleState.players = [
             { name: 'Bạn', score: myScore },
-            { name: 'AI Challenger', score: botScore },
+            { name: 'Adaptive AI Bot', score: botScore },
           ];
           drawBattleStage();
           return;
         }
         battleState.question = qs[idx];
         battleState.round = idx + 1;
-        battleState.total = Math.min(8, qs.length);
+        battleState.total = totalQ;
+        battleState.timer = 15;
         battleState.players = [
           { name: 'Bạn', score: myScore },
-          { name: 'AI Challenger', score: botScore },
+          { name: 'Adaptive AI Bot', score: botScore },
         ];
+        startBattleRoundTimer();
+        let roundAnswered = false;
         drawBattleStage((chosenOpt) => {
+          if (roundAnswered) return;
+          roundAnswered = true;
+          clearBattleTimers();
           const q = qs[idx];
           const corr = q.answer ?? q.correct_option ?? (q.options || [])[q.correct_index];
           if (String(chosenOpt) === String(corr)) {
-            myScore += 15;
+            myScore += 15 + Math.max(0, battleState.timer);
             window.OmniSFX?.play('combo', 2);
           } else {
             window.OmniSFX?.play('error');
           }
-          if (Math.random() > 0.35) botScore += 10;
+          const botAcc = battleLevel === 'C1' || battleLevel === 'C2' ? 0.72 : 0.62;
+          if (Math.random() < botAcc) botScore += 14 + Math.floor(Math.random() * 8);
           idx++;
-          setTimeout(renderSoloRound, 450);
+          botLiveTimer = setTimeout(renderSoloRound, 480);
         });
       };
       renderSoloRound();
     } catch (_) {}
   }
 
-  function drawBattleStage(localAnswerHandler = null) {
+  function drawBattleStage(localAnswerHandler = null, botCountdown = 3) {
     const stage = document.getElementById('bt-arena-stage');
     if (!stage) return;
 
@@ -586,10 +916,10 @@
           </div>
           <div class="md:col-span-8 p-6 rounded-2xl surface-subtle text-center space-y-3">
             <div class="text-3xl">⚔️</div>
-            <div class="text-sm font-bold text-theme-primary">Phòng đấu sẵn sàng!</div>
+            <div class="text-sm font-bold text-theme-primary">Đang chờ đối thủ — Adaptive AI Bot tự ghép sau <span id="bt-bot-countdown" class="font-mono text-amber-500">${Math.max(0, botCountdown)}s</span>!</div>
             <div class="flex flex-wrap justify-center gap-2">
               <button id="bt-start-ws-btn" class="btn-primary-gradient px-5 py-2.5 text-xs">Bắt đầu Trận Đấu Live</button>
-              <button id="bt-start-bot-btn" class="px-4 py-2.5 rounded-xl surface-subtle text-xs font-bold text-theme-primary">Đấu nhanh với AI Bot (3-2-1)</button>
+              <button id="bt-start-bot-btn" class="px-4 py-2.5 rounded-xl surface-subtle text-xs font-bold text-theme-primary">Đấu ngay với AI Bot</button>
             </div>
           </div>
         </div>

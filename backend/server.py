@@ -515,6 +515,13 @@ def resolve_user_id(request: Request) -> str:
                     return _sanitize_uid(sub)
             except Exception:
                 pass
+    cid = (
+        request.headers.get("X-Zopa-Client-Uid")
+        or request.query_params.get("client_uid")
+        or ""
+    ).strip()
+    if cid:
+        return _sanitize_uid(cid if cid.startswith("guest_") else f"guest_{cid}")
     return "guest"
 
 
@@ -2272,7 +2279,12 @@ async def search_vocab(
                 SELECT v.*
                 FROM vocab v
                 {where_sql}
-                ORDER BY CASE WHEN v.meaning_vi != '' THEN 0 ELSE 1 END, v.id ASC
+                ORDER BY
+                    CASE v.cefr WHEN 'A1' THEN 1 WHEN 'A2' THEN 2 WHEN 'B1' THEN 3 WHEN 'B2' THEN 4 WHEN 'C1' THEN 5 ELSE 6 END,
+                    CASE WHEN v.meaning_vi != '' THEN 0 ELSE 1 END,
+                    CASE WHEN v.word GLOB '[a-z]*' AND v.word NOT GLOB '*[^a-z]*' THEN 0 ELSE 1 END,
+                    length(v.word) ASC,
+                    v.id ASC
                 LIMIT ? OFFSET ?
             """
             rows = conn.execute(sql, [*params, limit, offset]).fetchall()
@@ -2467,7 +2479,61 @@ async def get_vocab_stats(request: Request) -> dict[str, Any]:
     }
 
 
-def _sample_arena_questions(conn: sqlite3.Connection, tag: str = "", cefr: str = "", count: int = 10) -> list[dict[str, Any]]:
+def _sample_arena_questions(conn: sqlite3.Connection, tag: str = "", cefr: str = "", count: int = 10, level: str = "") -> list[dict[str, Any]]:
+    lvl_eff = (level or cefr or "").strip().upper()
+    if lvl_eff in ("ALL", "TAT CA", "TẤT CẢ"):
+        lvl_eff = ""
+    if not tag.strip() and _ro_table_exists(conn, "arena_questions"):
+        if lvl_eff in ("A1", "A2", "B1", "B2", "C1", "C2", "IELTS", "TOEIC", "K12"):
+            aq_rows = conn.execute(
+                """
+                SELECT id, level, category, q_type, word, ipa, prompt, options_json, answer, explanation_vi, cefr
+                FROM arena_questions
+                WHERE upper(level) = ? OR upper(cefr) = ?
+                ORDER BY RANDOM()
+                LIMIT ?
+                """,
+                (lvl_eff, lvl_eff, count),
+            ).fetchall()
+        else:
+            aq_rows = conn.execute(
+                """
+                SELECT id, level, category, q_type, word, ipa, prompt, options_json, answer, explanation_vi, cefr
+                FROM arena_questions
+                ORDER BY RANDOM()
+                LIMIT ?
+                """,
+                (count,),
+            ).fetchall()
+        if len(aq_rows) >= 4:
+            out_q: list[dict[str, Any]] = []
+            for r in aq_rows:
+                try:
+                    opts = json.loads(r["options_json"] or "[]")
+                except Exception:
+                    opts = []
+                ans = r["answer"] or ""
+                if not opts or ans not in opts:
+                    continue
+                out_q.append(
+                    {
+                        "id": f"aq_{r['id']}",
+                        "word": r["word"],
+                        "ipa": r["ipa"],
+                        "cefr": r["cefr"],
+                        "level": r["level"],
+                        "category": r["category"],
+                        "q_type": r["q_type"],
+                        "prompt": r["prompt"],
+                        "options": opts,
+                        "answer": ans,
+                        "answer_index": opts.index(ans),
+                        "explanation_vi": r["explanation_vi"],
+                    }
+                )
+            if len(out_q) >= 4:
+                return out_q
+
     where = ["meaning_vi != ''", "length(word) >= 3"]
     params: list[Any] = []
     if tag:
@@ -2508,6 +2574,7 @@ def _sample_arena_questions(conn: sqlite3.Connection, tag: str = "", cefr: str =
                 "word": t["word"],
                 "pos": t["pos"],
                 "cefr": t["cefr"],
+                "level": t["cefr"],
                 "ipa": t["ipa_uk"],
                 "syllables": t["syllables"],
                 "phonics_breakdown": t["phonics_breakdown"],
@@ -2524,9 +2591,10 @@ def _sample_arena_questions(conn: sqlite3.Connection, tag: str = "", cefr: str =
 async def get_vocab_arena(
     tag: str = Query("", max_length=40),
     cefr: str = Query("", max_length=10),
-    count: int = Query(10, ge=4, le=20),
+    level: str = Query("", max_length=24),
+    count: int = Query(10, ge=4, le=30),
 ) -> dict[str, Any]:
-    questions = await run_ro_db(_sample_arena_questions, tag, cefr, count)
+    questions = await run_ro_db(_sample_arena_questions, tag, cefr, count, level)
     return {"questions": questions, "count": len(questions)}
 
 

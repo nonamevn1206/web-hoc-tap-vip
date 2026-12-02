@@ -131,7 +131,7 @@
       <div class="w-full h-full relative flex flex-col justify-between p-4 text-white overflow-hidden" style="background: radial-gradient(circle at 25% 20%, rgba(99,102,241,0.45), rgba(15,17,21,0.96) 72%);">
         <div class="flex items-center gap-3.5 z-10">
           <div id="music-vinyl-disc" class="w-20 h-20 rounded-full shrink-0 border-4 border-white/20 shadow-2xl relative flex items-center justify-center overflow-hidden vinyl-disc-idle" style="background:#0B0E17;">
-            <img src="${escapeHtml(artwork)}" alt="${escapeHtml(activeTrack.title)}" class="w-full h-full object-cover opacity-90" onerror="this.style.display='none'" />
+            <img src="${escapeHtml(artwork)}" alt="${escapeHtml(activeTrack.title)}" class="w-full h-full object-cover opacity-90" onerror="window.OmniUI?.svgImgFallback?.(this, this.alt)" />
             <div class="absolute w-5 h-5 rounded-full bg-slate-950 border-2 border-white/70"></div>
           </div>
           <div class="min-w-0 flex-1">
@@ -683,7 +683,7 @@
     grid.innerHTML = allTracks.map((t) => `
       <button class="music-card text-left p-3.5 rounded-2xl glass-card hairline-border hover:border-carbon transition-all flex items-start gap-3 ${activeTrack && Number(activeTrack.id) === Number(t.id) ? 'ring-2 ring-blue-500/40' : ''}" data-id="${t.id}">
         <div class="w-20 h-14 rounded-xl shrink-0 overflow-hidden bg-gradient-to-br from-indigo-500/20 to-fuchsia-500/20 flex items-center justify-center relative">
-          <img src="https://i.ytimg.com/vi/${escapeHtml(t.youtube_id)}/hqdefault.jpg" alt="${escapeHtml(t.title)}" loading="lazy" onerror="this.style.display='none'" class="w-full h-full object-cover" />
+          <img src="https://i.ytimg.com/vi/${escapeHtml(t.youtube_id)}/hqdefault.jpg" alt="${escapeHtml(t.title)}" loading="lazy" onerror="window.OmniUI?.svgImgFallback?.(this, this.alt)" class="w-full h-full object-cover" />
         </div>
         <div class="min-w-0 flex-1">
           <div class="flex items-center justify-between gap-1.5">

@@ -11,8 +11,27 @@
     const v = String(lvl || '').trim().toUpperCase();
     return VALID_CEFR.includes(v) ? v : '';
   }
+  function getClientUid() {
+    let cid = '';
+    try {
+      cid = localStorage.getItem('zopa_client_uid') || '';
+      if (!cid || !/^zopa_[A-Za-z0-9]{8,24}$/.test(cid)) {
+        const rand = (window.crypto && crypto.randomUUID)
+          ? crypto.randomUUID().replace(/-/g, '').slice(0, 12)
+          : (Math.random().toString(36).slice(2) + Date.now().toString(36)).slice(0, 12);
+        cid = `zopa_${rand}`;
+        localStorage.setItem('zopa_client_uid', cid);
+      }
+    } catch (_) {
+      cid = 'zopa_ephemeral';
+    }
+    return cid;
+  }
+
   function getScopedCefrKey() {
-    return window.OmniVault?.scopedKey?.('zopalish_cefr') || 'zopalish_cefr';
+    const u = window.OmniVault?.getAuthUser?.();
+    if (u && u.id) return `zopalish_cefr:${String(u.id)}`;
+    return `zopalish_cefr:${getClientUid()}`;
   }
 
   const OmniState = {
@@ -31,7 +50,11 @@
 
   function buildAuthHeaders(extra = {}) {
     const vaultHeaders = window.OmniVault?.getAuthHeaders ? window.OmniVault.getAuthHeaders() : {};
-    return { ...vaultHeaders, ...extra };
+    return {
+      'X-Zopa-Client-Uid': getClientUid(),
+      ...vaultHeaders,
+      ...extra,
+    };
   }
 
   async function request(method, path, body = null, isFormData = false) {
@@ -69,6 +92,7 @@
     post: (path, body = {}) => request('POST', path, body),
     del: (path) => request('DELETE', path),
     upload: (path, formData) => request('POST', path, formData, true),
+    getClientUid,
   };
 
   /* ---------------- Client RAM Audio Preloader & MediaSession ---------------- */
@@ -481,6 +505,16 @@
     });
   }
 
+  function svgImgFallback(el, label = 'Zopalish Visual') {
+    if (!el || el.dataset.svgFallbackApplied) return;
+    el.dataset.svgFallbackApplied = '1';
+    const txt = String(label || 'Zopalish Visual').replace(/[<>&"']/g, '').slice(0, 36) || 'Zopalish Visual';
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#1E3A8A"/><stop offset="100%" stop-color="#0EA5E9"/></linearGradient></defs><rect width="640" height="360" rx="20" fill="url(#g)"/><circle cx="520" cy="80" r="44" fill="rgba(255,255,255,0.16)"/><path d="M40 280 Q180 185 320 245 T600 225 L600 360 L40 360 Z" fill="rgba(15,23,42,0.22)"/><text x="48" y="185" font-family="system-ui,sans-serif" font-size="26" font-weight="800" fill="#FFFFFF">${txt}</text><text x="48" y="218" font-family="system-ui,sans-serif" font-size="14" fill="rgba(255,255,255,0.86)">Zopalish Visual Illustration</text></svg>`;
+    el.onerror = null;
+    el.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    el.style.display = '';
+  }
+
   window.OmniState = OmniState;
   window.OmniAPI = OmniAPI;
   window.OmniTTS = OmniTTS;
@@ -497,5 +531,6 @@
     setGlobalCefr,
     renderGlassCefrFilterBar,
     bindGlassCefrFilterBar,
+    svgImgFallback,
   };
 })();

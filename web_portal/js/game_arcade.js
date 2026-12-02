@@ -95,7 +95,7 @@
   }
 
   function getHost() {
-    return document.getElementById('ws-games');
+    return document.getElementById('battle-games-mount') || document.getElementById('ws-games');
   }
 
   function comboMultiplier(combo) {

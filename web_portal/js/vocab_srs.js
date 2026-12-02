@@ -7,7 +7,7 @@
 
   const { escapeHtml, wrapClickableWords, cefrClass, toast, confetti, renderLucide } = window.OmniUI;
 
-  let activeTab = 'srs'; // 'srs' | 'browser' | 'arena'
+  let activeTab = 'srs'; // 'srs' | 'browser'
   let srsChart = null;
   let dueCards = [];
   let dueIndex = 0;
@@ -17,11 +17,6 @@
   let browserFilterCefr = window.OmniState?.globalCefr || '';
   let browserCefrOverridden = false;
   let browserQuery = '';
-  let arenaQuestions = [];
-  let arenaIndex = 0;
-  let arenaCombo = 1;
-  let arenaScore = 0;
-  let arenaCorrect = 0;
   let ocrStream = null;
 
   async function fetchDecksSafe() {
@@ -72,8 +67,8 @@
                   <i data-lucide="database" class="w-3.5 h-3.5"></i>
                   <span>${totalVocab.toLocaleString('vi-VN')}+ từ vựng • Vuốt Tinder • Camera OCR</span>
                 </span>
-                <h1 class="text-xl sm:text-2xl font-extrabold text-theme-primary">Từ Vựng SRS, Quét OCR & Đấu Trường</h1>
-                <p class="text-xs sm:text-sm text-theme-muted mt-1">Vuốt phải (Biết rồi) hoặc vuốt trái (Ôn lại) như Tinder, quét ảnh sách vở qua Camera OCR. Hôm nay có <strong class="text-amber-400">${dueCount} thẻ</strong> đến hạn.</p>
+                <h1 class="text-xl sm:text-2xl font-extrabold text-theme-primary">Kho Từ Vựng SRS &amp; Quét Camera OCR</h1>
+                <p class="text-xs sm:text-sm text-theme-muted mt-1">Ưu tiên từ vựng thông dụng A1–B1 dễ nhớ trước, vuốt thẻ Tinder SM-2 và quét ảnh sách vở qua Camera OCR. Hôm nay có <strong class="text-amber-400">${dueCount} thẻ</strong> đến hạn.</p>
               </div>
               <div class="flex flex-wrap items-center gap-2">
                 <button id="btn-open-ocr" class="px-3.5 py-2 rounded-xl bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 hover:bg-cyan-500/25 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap">
@@ -96,8 +91,6 @@
             <div class="flex flex-wrap items-center gap-2 pt-1">
               <button class="vocab-tab-btn pill-tab ${activeTab === 'srs' ? 'active' : ''}" data-tab="srs">🧠 Vuốt thẻ SM-2 (${dueCount})</button>
               <button class="vocab-tab-btn pill-tab ${activeTab === 'browser' ? 'active' : ''}" data-tab="browser">📚 Kho 261k+ Từ vựng</button>
-              <button class="vocab-tab-btn pill-tab ${activeTab === 'arena' ? 'active' : ''}" data-tab="arena">⚡ Đấu trường Solo</button>
-              <button id="btn-goto-live-battle" class="pill-tab border-rose-500/30 text-rose-400" type="button">🔥 Đấu Live 1v1</button>
             </div>
           </div>
 
@@ -165,11 +158,6 @@
       });
     });
 
-    document.getElementById('btn-goto-live-battle')?.addEventListener('click', () => {
-      window.OmniSFX.play('click');
-      window.OmniApp?.navigateTo?.('social', 'battle');
-    });
-
     document.getElementById('btn-open-ocr')?.addEventListener('click', openOcrScannerModal);
 
     document.getElementById('btn-new-deck-toggle')?.addEventListener('click', () => {
@@ -197,9 +185,8 @@
   }
 
   async function renderSubTab() {
-    if (activeTab === 'srs') return renderSrsFlashcards();
     if (activeTab === 'browser') return renderVocabBrowser();
-    return renderVocabArena();
+    return renderSrsFlashcards();
   }
 
   /* ---------------- Tab 1: Tinder-Style Swipe + 3D Spring-Flip Flashcards ---------------- */
@@ -805,115 +792,6 @@
       renderVocabBrowser();
     }
   });
-
-  /* ---------------- Tab 3: Vocab Arena Quiz (x1–x4 Combo + Confetti) ---------------- */
-  async function renderVocabArena() {
-    const host = document.getElementById('vocab-subview');
-    if (!host) return;
-    host.innerHTML = `<div class="glass-card p-6 text-sm text-theme-muted">Đang chuẩn bị Đấu trường Từ vựng...</div>`;
-
-    try {
-      const res = await window.OmniAPI.get('/api/vocab/arena');
-      arenaQuestions = Array.isArray(res) ? res : (res.questions || res.items || []);
-      arenaIndex = 0;
-      arenaCombo = 1;
-      arenaScore = 0;
-      arenaCorrect = 0;
-
-      if (!arenaQuestions.length) {
-        host.innerHTML = `<div class="glass-card p-6 text-sm text-theme-muted">Chưa đủ dữ liệu câu hỏi cho Đấu trường.</div>`;
-        return;
-      }
-      drawArenaQuestion(host);
-    } catch (err) {
-      host.innerHTML = `<div class="glass-card p-6 text-rose-400 text-sm">Lỗi tải Đấu trường: ${escapeHtml(err.message)}</div>`;
-    }
-  }
-
-  function drawArenaQuestion(host) {
-    if (arenaIndex >= arenaQuestions.length) {
-      confetti();
-      window.OmniSFX.play('levelup');
-      window.OmniAPI.post('/api/study/log', { skill: 'vocab_arena', minutes_spent: 3, cards_reviewed: arenaQuestions.length, xp_earned: arenaScore }).catch(() => {});
-      host.innerHTML = `
-        <div class="glass-card p-8 max-w-xl mx-auto text-center space-y-4">
-          <div class="text-4xl">🏆</div>
-          <h3 class="text-2xl font-extrabold text-theme-primary">Tổng kết Đấu trường Từ vựng</h3>
-          <div class="grid grid-cols-2 gap-3 max-w-xs mx-auto pt-2">
-            <div class="p-3 rounded-xl surface-subtle">
-              <div class="text-xs text-theme-muted">Độ chính xác</div>
-              <div class="text-xl font-extrabold text-emerald-400 font-mono">${arenaCorrect}/${arenaQuestions.length}</div>
-            </div>
-            <div class="p-3 rounded-xl surface-subtle">
-              <div class="text-xs text-theme-muted">Điểm Combo</div>
-              <div class="text-xl font-extrabold text-amber-400 font-mono">+${arenaScore} XP</div>
-            </div>
-          </div>
-          <button id="arena-restart-btn" class="btn-primary-gradient px-6 py-2.5 text-sm">Chơi lượt mới</button>
-        </div>
-      `;
-      document.getElementById('arena-restart-btn')?.addEventListener('click', renderVocabArena);
-      return;
-    }
-
-    const q = arenaQuestions[arenaIndex];
-    const choices = q.options || q.choices || [];
-    const correctVal = q.answer ?? q.correct_option ?? q.correct_index;
-
-    host.innerHTML = `
-      <div class="glass-card p-6 max-w-2xl mx-auto space-y-5">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-mono text-theme-muted">Câu ${arenaIndex + 1} / ${arenaQuestions.length}</span>
-          <div class="flex items-center gap-2">
-            <span class="px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-400 font-mono text-xs font-extrabold">Combo x${arenaCombo}</span>
-            <span class="px-2.5 py-1 rounded-full bg-indigo-500/20 text-indigo-400 font-mono text-xs font-extrabold">${arenaScore} XP</span>
-          </div>
-        </div>
-
-        <div class="p-6 rounded-2xl surface-subtle text-center space-y-2">
-          <div class="text-xs uppercase font-bold tracking-wider text-theme-muted">Chọn nghĩa hoặc từ đồng nghĩa chính xác</div>
-          <div class="text-2xl sm:text-3xl font-extrabold text-theme-primary">${escapeHtml(q.prompt || q.word || q.question)}</div>
-          ${q.ipa ? `<div class="text-xs font-mono text-theme-muted">${escapeHtml(q.ipa)}</div>` : ''}
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" id="arena-options">
-          ${choices.map((opt, idx) => `
-            <button class="arena-opt-btn p-4 rounded-xl surface-subtle hover:border-[var(--border-accent)] text-left text-sm font-semibold text-theme-primary transition" data-idx="${idx}" data-val="${escapeHtml(opt)}">
-              <span class="font-mono text-xs text-indigo-400 mr-2">${String.fromCharCode(65 + idx)}.</span>
-              <span>${escapeHtml(opt)}</span>
-            </button>
-          `).join('')}
-        </div>
-      </div>
-    `;
-
-    let locked = false;
-    host.querySelectorAll('.arena-opt-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        if (locked) return;
-        locked = true;
-        const idx = Number(btn.dataset.idx);
-        const val = btn.dataset.val;
-        const isCorrect = (typeof correctVal === 'number') ? (idx === correctVal) : (val === String(correctVal));
-
-        if (isCorrect) {
-          btn.classList.add('border-emerald-500', 'bg-emerald-500/20', 'text-emerald-400');
-          window.OmniSFX.play('combo', arenaCombo);
-          arenaScore += 10 * arenaCombo;
-          arenaCombo = Math.min(4, arenaCombo + 1);
-          arenaCorrect++;
-        } else {
-          btn.classList.add('border-rose-500', 'bg-rose-500/20', 'text-rose-400');
-          window.OmniSFX.play('error');
-          arenaCombo = 1;
-        }
-        setTimeout(() => {
-          arenaIndex++;
-          drawArenaQuestion(host);
-        }, 650);
-      });
-    });
-  }
 
   window.OmniVocab = { renderVocabView, openOcrScannerModal };
 })();
