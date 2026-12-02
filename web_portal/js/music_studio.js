@@ -11,7 +11,9 @@
   const { escapeHtml, wrapClickableWords, cefrClass, formatDuration, toast, renderLucide } = window.OmniUI;
 
   let allTracks = [];
-  let activeGenre = 'ALL';
+  let activeGenre = '';
+  let activeCefr = window.OmniState?.globalCefr || '';
+  let cefrOverridden = false;
   let searchQuery = '';
   let activeTrack = null;
   let activeMode = 'karaoke'; // karaoke | gapfill | shadow
@@ -643,28 +645,42 @@
     }
   }
 
+  async function fetchAndRenderTracks() {
+    const grid = document.getElementById('music-track-grid');
+    if (grid) {
+      grid.innerHTML = `<div class="col-span-full p-6 text-center text-xs text-theme-muted">Đang lọc bài hát...</div>`;
+    }
+    try {
+      const params = new URLSearchParams();
+      if (activeCefr) params.set('cefr', activeCefr);
+      if (activeGenre && activeGenre !== 'ALL') params.set('genre', activeGenre);
+      if (searchQuery) params.set('q', searchQuery);
+      const qs = params.toString();
+      const res = await window.OmniAPI.get(`/api/music/tracks${qs ? `?${qs}` : ''}`);
+      allTracks = res.tracks || res.items || (Array.isArray(res) ? res : []);
+      renderTrackGrid();
+    } catch (err) {
+      if (grid) {
+        grid.innerHTML = `<div class="col-span-full p-6 glass-card text-sm text-rose-600">Lỗi tải kho nhạc: ${escapeHtml(err.message)}</div>`;
+      }
+    }
+  }
+
   function renderTrackGrid() {
     const grid = document.getElementById('music-track-grid');
     if (!grid) return;
 
-    const filtered = allTracks.filter((t) => {
-      if (activeGenre !== 'ALL' && String(t.genre).toLowerCase() !== activeGenre.toLowerCase()) return false;
-      if (searchQuery) {
-        const q = searchQuery.toLowerCase();
-        return `${t.title} ${t.artist} ${t.genre}`.toLowerCase().includes(q);
-      }
-      return true;
-    });
-
     const countEl = document.getElementById('music-track-count');
-    if (countEl) countEl.textContent = `${filtered.length} / ${allTracks.length} bài hát`;
+    if (countEl) countEl.textContent = `${allTracks.length} bài hát`;
+    const totalLabelEl = document.querySelector('#music-glass-filter .glass-cefr-total');
+    if (totalLabelEl) totalLabelEl.textContent = `${allTracks.length} bài hát`;
 
-    if (!filtered.length) {
-      grid.innerHTML = `<div class="col-span-full p-8 text-center text-sm text-theme-muted">Không tìm thấy bài hát phù hợp. Hãy thử dán link YouTube MV phía trên!</div>`;
+    if (!allTracks.length) {
+      grid.innerHTML = `<div class="col-span-full p-8 text-center text-sm text-theme-muted">Không tìm thấy bài hát phù hợp. Hãy thử trình độ, thể loại hoặc dán link YouTube MV phía trên!</div>`;
       return;
     }
 
-    grid.innerHTML = filtered.map((t) => `
+    grid.innerHTML = allTracks.map((t) => `
       <button class="music-card text-left p-3.5 rounded-2xl glass-card hairline-border hover:border-carbon transition-all flex items-start gap-3 ${activeTrack && Number(activeTrack.id) === Number(t.id) ? 'ring-2 ring-blue-500/40' : ''}" data-id="${t.id}">
         <div class="w-20 h-14 rounded-xl shrink-0 overflow-hidden bg-gradient-to-br from-indigo-500/20 to-fuchsia-500/20 flex items-center justify-center relative">
           <img src="https://i.ytimg.com/vi/${escapeHtml(t.youtube_id)}/hqdefault.jpg" alt="${escapeHtml(t.title)}" loading="lazy" onerror="this.style.display='none'" class="w-full h-full object-cover" />
@@ -672,7 +688,7 @@
         <div class="min-w-0 flex-1">
           <div class="flex items-center justify-between gap-1.5">
             <span class="text-[10px] font-mono font-bold text-fuchsia-600 uppercase">${escapeHtml(t.genre)}</span>
-            <span class="badge-cefr ${cefrClass(t.cefr)} text-[10px]">${escapeHtml(t.cefr)}</span>
+            <span class="badge-cefr ${cefrClass(t.cefr)} text-[10px]">${escapeHtml(t.cefr || 'B1')}</span>
           </div>
           <div class="text-sm font-bold text-theme-primary truncate mt-0.5">${escapeHtml(t.title)}</div>
           <div class="text-xs text-theme-muted truncate">${escapeHtml(t.artist)} · ${formatDuration(t.duration_sec)}</div>
@@ -688,17 +704,16 @@
   async function renderMusicStudio() {
     const host = document.getElementById('view-music');
     if (!host) return;
-
-    if (!allTracks.length) {
-      host.innerHTML = `<div class="p-8 text-center text-sm text-theme-muted">Đang tải kho nhạc US-UK...</div>`;
-      try {
-        const res = await window.OmniAPI.get('/api/music/tracks');
-        allTracks = res.tracks || [];
-      } catch (err) {
-        host.innerHTML = `<div class="p-6 glass-card text-sm text-rose-600">Lỗi tải kho nhạc: ${escapeHtml(err.message)}</div>`;
-        return;
-      }
+    if (!cefrOverridden) {
+      activeCefr = window.OmniState?.globalCefr || '';
     }
+
+    const genreSelectHtml = `
+      <select id="music-genre-select" class="studio-input px-3 py-1.5 text-xs rounded-full font-semibold" aria-label="Lọc theo thể loại nhạc">
+        <option value="" ${!activeGenre ? 'selected' : ''}>Tất cả thể loại</option>
+        ${GENRES.filter((g) => g !== 'ALL').map((g) => `<option value="${escapeHtml(g)}" ${activeGenre === g ? 'selected' : ''}>${escapeHtml(g)}</option>`).join('')}
+      </select>
+    `;
 
     host.innerHTML = `
       <div class="flex flex-wrap items-end justify-between gap-4">
@@ -723,34 +738,34 @@
       <!-- Active Player Stage -->
       <div id="music-player-stage"></div>
 
-      <!-- Search + Genre Filter -->
-      <div class="space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div class="flex flex-wrap gap-1.5" id="music-genre-pills">
-            ${GENRES.map((g) => `
-              <button class="music-genre-pill px-3 py-1.5 rounded-full text-xs font-medium ${activeGenre === g ? 'bg-carbon text-white' : 'surface-subtle hairline-border text-theme-muted'}" data-genre="${escapeHtml(g)}">${g === 'ALL' ? 'Tất cả' : escapeHtml(g)}</button>
-            `).join('')}
-          </div>
-          <input id="music-search-inp" type="search" value="${escapeHtml(searchQuery)}" placeholder="Tìm tên bài hát, ca sĩ..." class="studio-input w-full sm:w-64 px-3.5 py-1.5 text-xs" />
-        </div>
-        <div id="music-track-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
-      </div>
+      <!-- Sticky Glass CEFR + Genre + Search Filter -->
+      ${window.OmniUI.renderGlassCefrFilterBar({
+        id: 'music-glass-filter',
+        activeCefr,
+        extraControlsHtml: genreSelectHtml,
+        searchValue: searchQuery,
+        searchPlaceholder: 'Tìm tên bài hát, ca sĩ...',
+        totalLabel: `${allTracks.length} bài hát`,
+      })}
+
+      <div id="music-track-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
     `;
 
-    document.getElementById('music-search-inp')?.addEventListener('input', (e) => {
-      searchQuery = e.target.value || '';
-      renderTrackGrid();
+    window.OmniUI.bindGlassCefrFilterBar(host, {
+      onCefrChange: (lvl) => {
+        activeCefr = lvl;
+        cefrOverridden = true;
+        fetchAndRenderTracks();
+      },
+      onSearchChange: (q) => {
+        searchQuery = q;
+        fetchAndRenderTracks();
+      },
     });
 
-    document.querySelectorAll('.music-genre-pill').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        activeGenre = btn.dataset.genre || 'ALL';
-        document.querySelectorAll('.music-genre-pill').forEach((b) => {
-          const act = b.dataset.genre === activeGenre;
-          b.className = `music-genre-pill px-3 py-1.5 rounded-full text-xs font-medium ${act ? 'bg-carbon text-white' : 'surface-subtle hairline-border text-theme-muted'}`;
-        });
-        renderTrackGrid();
-      });
+    document.getElementById('music-genre-select')?.addEventListener('change', (e) => {
+      activeGenre = e.target.value || '';
+      fetchAndRenderTracks();
     });
 
     document.getElementById('music-import-btn')?.addEventListener('click', async () => {
@@ -765,6 +780,7 @@
           activeTrack = res.track;
           renderActivePlayerSection();
           toast(`Đã nạp "${res.track.title}" vào Studio!`, 'success');
+          await fetchAndRenderTracks();
         }
       } catch (err) {
         toast(err.message || 'Không nạp được link YouTube.', 'error');
@@ -773,7 +789,7 @@
       }
     });
 
-    renderTrackGrid();
+    await fetchAndRenderTracks();
     if (!activeTrack && allTracks.length) {
       await selectTrack(allTracks[0].id);
     } else if (activeTrack) {
@@ -781,6 +797,14 @@
     }
     renderLucide();
   }
+
+  window.addEventListener('zopalish:cefr-change', (e) => {
+    activeCefr = e?.detail?.cefr || '';
+    cefrOverridden = false;
+    if (window.OmniState?.activeView === 'music') {
+      renderMusicStudio();
+    }
+  });
 
   window.OmniMusic = {
     renderMusicStudio,

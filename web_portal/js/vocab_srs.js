@@ -14,7 +14,8 @@
   let isFlipped = false;
   let selectedDeckId = '';
   let browserFilterTag = '';
-  let browserFilterCefr = '';
+  let browserFilterCefr = window.OmniState?.globalCefr || '';
+  let browserCefrOverridden = false;
   let browserQuery = '';
   let arenaQuestions = [];
   let arenaIndex = 0;
@@ -652,35 +653,42 @@
   async function renderVocabBrowser() {
     const host = document.getElementById('vocab-subview');
     if (!host) return;
+    if (!browserCefrOverridden) {
+      browserFilterCefr = window.OmniState?.globalCefr || '';
+    }
 
     const tags = [
-      { label: 'Tất cả', val: '' },
-      { label: '#ielts', val: '#ielts' },
-      { label: '#toeic', val: '#toeic' },
-      { label: '#oxford', val: '#oxford' },
-      { label: '#idioms', val: '#idioms' },
+      { label: 'Tất cả nguồn', val: '' },
+      { label: 'Oxford 3000', val: 'oxford3000' },
+      { label: 'Oxford 5000', val: 'oxford5000' },
+      { label: 'IELTS', val: 'ielts' },
+      { label: 'TOEIC', val: 'toeic' },
+      { label: 'K-12', val: 'k12' },
     ];
-    const cefrs = ['', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+
+    const extraControlsHtml = `
+      <select id="vb-tag-select" class="studio-input px-3 py-1.5 text-xs rounded-full font-semibold" aria-label="Nguồn từ vựng">
+        ${tags.map((t) => `<option value="${escapeHtml(t.val)}" ${browserFilterTag === t.val ? 'selected' : ''}>${escapeHtml(t.label)}</option>`).join('')}
+      </select>
+      <select id="vb-deck-select" class="studio-input px-3 py-1.5 text-xs rounded-full font-semibold" aria-label="Bộ thẻ SRS đích">
+        ${(window.OmniState.decks || []).map((d) => `<option value="${d.id}" ${String(d.id) === String(selectedDeckId) ? 'selected' : ''}>Lưu: ${escapeHtml(d.name)}</option>`).join('')}
+      </select>
+    `;
 
     host.innerHTML = `
-      <div class="glass-card p-5 space-y-4">
-        <div class="flex flex-col md:flex-row gap-3">
-          <div class="relative flex-1">
-            <input id="vb-search-input" type="text" value="${escapeHtml(browserQuery)}" placeholder="Tìm kiếm trong 261,000+ từ (tiếng Anh, nghĩa Việt, âm tiết)..." class="studio-input w-full pl-10 pr-4 py-2.5 text-sm" />
-            <i data-lucide="search" class="w-4 h-4 text-theme-muted absolute left-3.5 top-3"></i>
-          </div>
-          <select id="vb-deck-select" class="studio-input px-3 py-2 text-xs font-semibold">
-            ${(window.OmniState.decks || []).map((d) => `<option value="${d.id}" ${String(d.id) === String(selectedDeckId) ? 'selected' : ''}>Lưu vào: ${escapeHtml(d.name)}</option>`).join('')}
-          </select>
-        </div>
+      <div class="space-y-4">
+        ${window.OmniUI.renderGlassCefrFilterBar({
+          id: 'vb-glass-filter',
+          activeCefr: browserFilterCefr,
+          extraControlsHtml,
+          searchValue: browserQuery,
+          searchPlaceholder: 'Tìm trong 261,470+ từ (Anh, Việt, IPA)...',
+          totalLabel: 'FTS5 Live',
+        })}
 
-        <div class="flex flex-wrap items-center gap-2">
-          ${tags.map((t) => `<button class="vb-tag-pill pill-tab ${browserFilterTag === t.val ? 'active' : ''}" data-tag="${escapeHtml(t.val)}">${escapeHtml(t.label)}</button>`).join('')}
-          <span class="opacity-30">|</span>
-          ${cefrs.map((c) => `<button class="vb-cefr-pill pill-tab ${browserFilterCefr === c ? 'active' : ''}" data-cefr="${escapeHtml(c)}">${c || 'Mọi CEFR'}</button>`).join('')}
+        <div class="glass-card p-5">
+          <div id="vb-results-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
         </div>
-
-        <div id="vb-results-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
       </div>
     `;
 
@@ -696,9 +704,11 @@
         params.set('limit', '36');
         const res = await window.OmniAPI.get(`/api/search?${params.toString()}`);
         const items = Array.isArray(res) ? res : (res.results || res.items || []);
+        const totalEl = document.querySelector('#vb-glass-filter .glass-cefr-total');
+        if (totalEl) totalEl.textContent = `${items.length} kết quả`;
 
         if (!items.length) {
-          grid.innerHTML = `<div class="col-span-full py-8 text-center text-xs text-theme-muted">Không tìm thấy từ phù hợp. Hãy thử từ khóa khác.</div>`;
+          grid.innerHTML = `<div class="col-span-full py-8 text-center text-xs text-theme-muted">Không tìm thấy từ phù hợp. Hãy thử trình độ, bộ từ hoặc từ khóa khác.</div>`;
           return;
         }
 
@@ -764,33 +774,37 @@
       }
     };
 
-    let debounceTimer = null;
-    document.getElementById('vb-search-input')?.addEventListener('input', (e) => {
-      browserQuery = e.target.value.trim();
-      clearTimeout(debounceTimer);
-      debounceTimer = setTimeout(fetchResults, 180);
+    window.OmniUI.bindGlassCefrFilterBar(host, {
+      onCefrChange: (lvl) => {
+        browserFilterCefr = lvl;
+        browserCefrOverridden = true;
+        fetchResults();
+      },
+      onSearchChange: (q) => {
+        browserQuery = q;
+        fetchResults();
+      },
+    });
+
+    document.getElementById('vb-tag-select')?.addEventListener('change', (e) => {
+      browserFilterTag = e.target.value || '';
+      fetchResults();
     });
     document.getElementById('vb-deck-select')?.addEventListener('change', (e) => {
       selectedDeckId = e.target.value;
-    });
-    host.querySelectorAll('.vb-tag-pill').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        browserFilterTag = btn.dataset.tag;
-        host.querySelectorAll('.vb-tag-pill').forEach((b) => b.classList.toggle('active', b === btn));
-        fetchResults();
-      });
-    });
-    host.querySelectorAll('.vb-cefr-pill').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        browserFilterCefr = btn.dataset.cefr;
-        host.querySelectorAll('.vb-cefr-pill').forEach((b) => b.classList.toggle('active', b === btn));
-        fetchResults();
-      });
     });
 
     fetchResults();
     renderLucide();
   }
+
+  window.addEventListener('zopalish:cefr-change', (e) => {
+    browserFilterCefr = e?.detail?.cefr || '';
+    browserCefrOverridden = false;
+    if (window.OmniState?.activeView === 'vocab' && activeTab === 'browser') {
+      renderVocabBrowser();
+    }
+  });
 
   /* ---------------- Tab 3: Vocab Arena Quiz (x1–x4 Combo + Confetti) ---------------- */
   async function renderVocabArena() {

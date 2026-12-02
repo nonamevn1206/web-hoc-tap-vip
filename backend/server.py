@@ -1608,26 +1608,35 @@ async def search_vocab(
     request: Request,
     q: str = Query("", max_length=100),
     tag: str = Query("", max_length=50),
+    source: str = Query("", max_length=50),
+    topic: str = Query("", max_length=50),
     cefr: str = Query("", max_length=10),
+    level: str = Query("", max_length=10),
     limit: int = Query(40, ge=1, le=100),
     offset: int = Query(0, ge=0),
 ) -> dict[str, Any]:
     t0 = time.perf_counter()
     uid = resolve_user_id(request)
+    eff_cefr = (cefr or level).strip().upper()
+    eff_tag = (tag or source or topic).strip()
 
     def _q(conn: sqlite3.Connection) -> list[dict[str, Any]]:
         fts_q = build_fts_query(q)
         where_clauses: list[str] = []
         params: list[Any] = []
-        if cefr and cefr.upper() in ("A1", "A2", "B1", "B2", "C1", "C2"):
+        if eff_cefr in ("A1", "A2", "B1", "B2", "C1", "C2"):
             where_clauses.append("v.cefr = ?")
-            params.append(cefr.upper())
-        if tag:
-            clean_tag = tag.strip().lower()
-            if not clean_tag.startswith("#"):
-                clean_tag = "#" + clean_tag
-            where_clauses.append("v.tags LIKE ?")
-            params.append(f"%{clean_tag}%")
+            params.append(eff_cefr)
+        if eff_tag and eff_tag.lower() != "all":
+            raw_tag = eff_tag.lower().lstrip("#")
+            if raw_tag == "k12" and _ro_table_exists(conn, "k12_vocab_items"):
+                where_clauses.append(
+                    "(lower(v.tags) LIKE '%#k12%' OR lower(v.word) IN (SELECT DISTINCT lower(word) FROM k12_vocab_items))"
+                )
+            else:
+                clean_tag = "#" + raw_tag
+                where_clauses.append("lower(v.tags) LIKE ?")
+                params.append(f"%{clean_tag}%")
 
         if fts_q:
             where_sql = (" AND " + " AND ".join(where_clauses)) if where_clauses else ""
@@ -2197,30 +2206,55 @@ async def youtube_embed_fallback(q: str = Query(..., min_length=2, max_length=12
 async def list_youtube_videos(
     request: Request,
     tag: str = Query("", max_length=60),
+    category: str = Query("", max_length=60),
+    accent: str = Query("", max_length=20),
     q: str = Query("", max_length=100),
     cefr: str = Query("", max_length=10),
+    level: str = Query("", max_length=10),
     has_transcript: int | None = Query(None),
     page: int = Query(1, ge=1),
     limit: int = Query(24, ge=1, le=100),
 ) -> dict[str, Any]:
     uid = resolve_user_id(request)
+    eff_tag = (tag or category).strip()
+    eff_cefr = (cefr or level).strip().upper()
+    eff_accent = accent.strip().upper()
 
     def _q(conn: sqlite3.Connection) -> tuple[list[dict[str, Any]], int]:
         where = ["1=1"]
         params: list[Any] = []
-        if tag and tag.lower() != "all":
-            clean_tag = tag.strip().lower()
+        if eff_tag and eff_tag.lower() != "all":
+            clean_tag = eff_tag.lower()
             if not clean_tag.startswith("#"):
                 clean_tag = "#" + clean_tag
             where.append("lower(tags) LIKE ?")
             params.append(f"%{clean_tag}%")
+        if eff_accent == "UK":
+            where.append(
+                "(lower(tags) LIKE '%#bbc%' OR lower(tags) LIKE '%#uk%' OR lower(tags) LIKE '%british%' "
+                "OR lower(channel_name) LIKE '%bbc%' OR lower(channel_name) LIKE '%luke%' "
+                "OR lower(channel_name) LIKE '%lucy%' OR lower(channel_name) LIKE '%liz%')"
+            )
+        elif eff_accent == "US":
+            where.append(
+                "(lower(tags) LIKE '%#voa%' OR lower(tags) LIKE '%#us%' OR lower(tags) LIKE '%#ted%' "
+                "OR lower(tags) LIKE '%american%' OR lower(channel_name) LIKE '%voa%' "
+                "OR lower(channel_name) LIKE '%ted%' OR lower(channel_name) LIKE '%rachel%' "
+                "OR lower(channel_name) LIKE '%vanessa%')"
+            )
+        elif eff_accent in ("AUS", "AU", "AUSTRALIA"):
+            where.append(
+                "(lower(tags) LIKE '%aus%' OR lower(tags) LIKE '%australia%' "
+                "OR lower(channel_name) LIKE '%aus%' OR lower(channel_name) LIKE '%australia%' "
+                "OR lower(channel_name) LIKE '%mmmenglish%')"
+            )
         if q.strip():
             like = f"%{q.strip()}%"
             where.append("(title LIKE ? OR channel_name LIKE ? OR tags LIKE ?)")
             params.extend([like, like, like])
-        if cefr and cefr.upper() in ("A1", "A2", "B1", "B2", "C1", "C2"):
+        if eff_cefr in ("A1", "A2", "B1", "B2", "C1", "C2"):
             where.append("cefr = ?")
-            params.append(cefr.upper())
+            params.append(eff_cefr)
         if has_transcript is not None:
             where.append("has_transcript = ?")
             params.append(int(has_transcript))
@@ -2588,15 +2622,21 @@ async def save_youtube_score(vid: str, payload: YoutubeScorePayload, request: Re
 # Grammar A1-C2, 4-Skill Tracks & 40-Day Roadmap
 # ---------------------------------------------------------------------------
 @app.get("/api/grammar")
-async def list_grammar(request: Request, cefr: str = Query("", max_length=10), q: str = Query("", max_length=80)) -> dict[str, Any]:
+async def list_grammar(
+    request: Request,
+    cefr: str = Query("", max_length=10),
+    level: str = Query("", max_length=10),
+    q: str = Query("", max_length=80),
+) -> dict[str, Any]:
     uid = resolve_user_id(request)
+    eff_cefr = (cefr or level).strip().upper()
 
     def _q(conn: sqlite3.Connection) -> list[dict[str, Any]]:
         where = ["1=1"]
         params: list[Any] = []
-        if cefr and cefr.upper() in ("A1", "A2", "B1", "B2", "C1", "C2"):
+        if eff_cefr in ("A1", "A2", "B1", "B2", "C1", "C2"):
             where.append("cefr = ?")
-            params.append(cefr.upper())
+            params.append(eff_cefr)
         if q.strip():
             like = f"%{q.strip()}%"
             where.append("(title_vi LIKE ? OR title_en LIKE ? OR summary_vi LIKE ? OR formula LIKE ?)")
@@ -2776,7 +2816,14 @@ def _extract_yt_id_music(raw: str) -> str:
 
 
 @app.get("/api/music/tracks")
-async def list_music_tracks(genre: str = Query("", max_length=40), q: str = Query("", max_length=80)) -> dict[str, Any]:
+async def list_music_tracks(
+    genre: str = Query("", max_length=40),
+    cefr: str = Query("", max_length=10),
+    level: str = Query("", max_length=10),
+    q: str = Query("", max_length=80),
+) -> dict[str, Any]:
+    eff_cefr = (cefr or level).strip().upper()
+
     def _q(conn: sqlite3.Connection) -> list[dict[str, Any]]:
         has_tbl = conn.execute(
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name='music_tracks'"
@@ -2788,6 +2835,9 @@ async def list_music_tracks(genre: str = Query("", max_length=40), q: str = Quer
         if genre and genre.lower() != "all":
             where.append("lower(genre) = lower(?)")
             params.append(genre.strip())
+        if eff_cefr in ("A1", "A2", "B1", "B2", "C1", "C2"):
+            where.append("upper(cefr) = ?")
+            params.append(eff_cefr)
         if q.strip():
             like = f"%{q.strip()}%"
             where.append("(title LIKE ? OR artist LIKE ? OR genre LIKE ?)")
@@ -2976,8 +3026,16 @@ async def stream_music_audio(
 # IELTS / TOEIC / APTIS / SCHOOL Exams & Weak-Topic Drills
 # ---------------------------------------------------------------------------
 @app.get("/api/exams")
-async def list_exams(request: Request, exam_type: str = Query("", max_length=20), skill: str = Query("", max_length=30)) -> dict[str, Any]:
+async def list_exams(
+    request: Request,
+    exam_type: str = Query("", max_length=20),
+    skill: str = Query("", max_length=30),
+    cefr: str = Query("", max_length=10),
+    level: str = Query("", max_length=10),
+    q: str = Query("", max_length=80),
+) -> dict[str, Any]:
     uid = resolve_user_id(request)
+    eff_cefr = (cefr or level).strip().upper()
 
     def _q(conn: sqlite3.Connection) -> list[dict[str, Any]]:
         where = ["1=1"]
@@ -2988,10 +3046,18 @@ async def list_exams(request: Request, exam_type: str = Query("", max_length=20)
         if skill:
             where.append("lower(skill) = lower(?)")
             params.append(skill.strip())
+        if eff_cefr in ("A1", "A2", "B1", "B2", "C1", "C2"):
+            where.append("upper(COALESCE(cefr, '')) = ?")
+            params.append(eff_cefr)
+        if q.strip():
+            like = f"%{q.strip()}%"
+            where.append("(title LIKE ? OR subtitle_vi LIKE ? OR difficulty_label LIKE ?)")
+            params.extend([like, like, like])
         where_sql = " AND ".join(where)
         rows = conn.execute(
             f"""
-            SELECT id, slug, exam_type, skill, title, subtitle_vi, duration_mins, difficulty_label, content_json, questions_json
+            SELECT id, slug, exam_type, skill, title, subtitle_vi, duration_mins, difficulty_label,
+                   COALESCE(cefr, '') AS cefr, content_json, questions_json
             FROM exam_sets
             WHERE {where_sql}
             ORDER BY id ASC
@@ -3356,19 +3422,22 @@ async def submit_exam(exam_id: int, payload: ExamSubmitPayload, request: Request
 @app.get("/api/immersion/stories")
 async def list_stories(
     cefr: str = Query("", max_length=10),
+    level: str = Query("", max_length=10),
     category: str = Query("", max_length=50),
     q: str = Query("", max_length=80),
     page: int = Query(1, ge=1),
     limit: int = Query(24, ge=1, le=100),
 ) -> dict[str, Any]:
+    eff_cefr = (cefr or level).strip().upper()
+
     def _q(conn: sqlite3.Connection) -> dict[str, Any]:
         if not _ro_table_exists(conn, "storybooks"):
             return {"stories": [], "total": 0, "page": page, "total_pages": 1}
         where = ["1=1"]
         params: list[Any] = []
-        if cefr and cefr.upper() in ("A1", "A2", "B1", "B2", "C1", "C2"):
+        if eff_cefr in ("A1", "A2", "B1", "B2", "C1", "C2"):
             where.append("cefr = ?")
-            params.append(cefr.upper())
+            params.append(eff_cefr)
         if category.strip():
             where.append("lower(category) LIKE ?")
             params.append(f"%{category.strip().lower()}%")
@@ -3409,18 +3478,28 @@ async def get_story_detail(story_id: int) -> dict[str, Any]:
 @app.get("/api/immersion/podcasts")
 async def list_podcasts(
     cefr: str = Query("", max_length=10),
+    level: str = Query("", max_length=10),
+    topic: str = Query("", max_length=50),
+    category: str = Query("", max_length=50),
     q: str = Query("", max_length=80),
     page: int = Query(1, ge=1),
     limit: int = Query(24, ge=1, le=120),
 ) -> dict[str, Any]:
+    eff_cefr = (cefr or level).strip().upper()
+    eff_topic = (topic or category).strip()
+
     def _q(conn: sqlite3.Connection) -> dict[str, Any]:
         if not _ro_table_exists(conn, "podcasts"):
             return {"podcasts": [], "total": 0, "page": page, "total_pages": 1}
         where = ["1=1"]
         params: list[Any] = []
-        if cefr and cefr.upper() in ("A1", "A2", "B1", "B2", "C1", "C2"):
+        if eff_cefr in ("A1", "A2", "B1", "B2", "C1", "C2"):
             where.append("cefr = ?")
-            params.append(cefr.upper())
+            params.append(eff_cefr)
+        if eff_topic and eff_topic.lower() != "all":
+            tlike = f"%{eff_topic.lower()}%"
+            where.append("(lower(topic_vi) LIKE ? OR lower(title) LIKE ? OR lower(host_a) LIKE ? OR lower(host_b) LIKE ?)")
+            params.extend([tlike, tlike, tlike, tlike])
         if q.strip():
             like = f"%{q.strip()}%"
             where.append("(title LIKE ? OR topic_vi LIKE ?)")
@@ -3459,8 +3538,12 @@ async def get_podcast_detail(podcast_id: int) -> dict[str, Any]:
 @app.get("/api/study-guides")
 async def list_study_guides(
     category: str = Query("", max_length=40),
+    cefr: str = Query("", max_length=10),
+    level: str = Query("", max_length=10),
     q: str = Query("", max_length=80),
 ) -> dict[str, Any]:
+    eff_cefr = (cefr or level).strip().upper()
+
     def _q(conn: sqlite3.Connection) -> list[dict[str, Any]]:
         if not _ro_table_exists(conn, "study_guides"):
             return []
@@ -3469,23 +3552,53 @@ async def list_study_guides(
         if category.strip():
             where.append("lower(category) = ?")
             params.append(category.strip().lower())
+        if eff_cefr in ("A1", "A2", "B1", "B2", "C1", "C2"):
+            where.append("upper(cefr) = ?")
+            params.append(eff_cefr)
         if q.strip():
             like = f"%{q.strip()}%"
             where.append("(title LIKE ? OR summary_vi LIKE ? OR content_json LIKE ?)")
             params.extend([like, like, like])
         rows = conn.execute(
-            f"SELECT * FROM study_guides WHERE {' AND '.join(where)} ORDER BY id ASC",
+            f"SELECT id, slug, category, cefr, title, summary_vi, content_json, COALESCE(drill_questions_json, '[]') AS drill_questions_json FROM study_guides WHERE {' AND '.join(where)} ORDER BY id ASC",
             params,
         ).fetchall()
         out = []
         for r in rows:
             d = dict(r)
             d["sections"] = json.loads(d.pop("content_json", "[]") or "[]")
+            drills = json.loads(d.pop("drill_questions_json", "[]") or "[]")
+            d["drill_count"] = len(drills) if isinstance(drills, list) else 0
             out.append(d)
         return out
 
     guides = await run_ro_db(_q)
     return {"guides": guides, "total": len(guides)}
+
+
+@app.get("/api/study-guides/{guide_id}")
+async def get_study_guide_detail(guide_id: str) -> dict[str, Any]:
+    def _q(conn: sqlite3.Connection) -> dict[str, Any] | None:
+        if not _ro_table_exists(conn, "study_guides"):
+            return None
+        key = guide_id.strip()
+        if key.isdigit():
+            row = conn.execute("SELECT * FROM study_guides WHERE id = ?", (int(key),)).fetchone()
+        else:
+            row = conn.execute("SELECT * FROM study_guides WHERE slug = ?", (key,)).fetchone()
+        if not row:
+            return None
+        d = dict(row)
+        d["sections"] = json.loads(d.pop("content_json", "[]") or "[]")
+        drills = json.loads(d.pop("drill_questions_json", "[]") or "[]")
+        d["drill_questions"] = drills if isinstance(drills, list) else []
+        d["drill_count"] = len(d["drill_questions"])
+        return d
+
+    guide = await run_ro_db(_q)
+    if not guide:
+        raise HTTPException(status_code=404, detail="Study guide not found")
+    return {"guide": guide}
 
 
 @app.get("/api/k12/curriculum")
@@ -3539,12 +3652,76 @@ async def list_k12_curriculum(
         school_exams = []
         if _ro_table_exists(conn, "exam_sets"):
             erows = conn.execute(
-                "SELECT id, slug, title, subtitle_vi, duration_mins, difficulty_label FROM exam_sets WHERE exam_type='SCHOOL' ORDER BY id DESC LIMIT 60"
+                "SELECT id, slug, title, subtitle_vi, duration_mins, difficulty_label, COALESCE(cefr, '') AS cefr FROM exam_sets WHERE exam_type='SCHOOL' ORDER BY id DESC LIMIT 100"
             ).fetchall()
             school_exams = [dict(e) for e in erows]
         return {"lessons": lessons, "school_exams": school_exams, "total": len(lessons)}
 
     return await run_ro_db(_q)
+
+
+@app.get("/api/k12/semesters")
+async def list_k12_semesters(
+    grade: int = Query(-1, ge=-1, le=12),
+    semester: str = Query("", max_length=16),
+) -> dict[str, Any]:
+    def _q(conn: sqlite3.Connection) -> dict[str, Any]:
+        if not _ro_table_exists(conn, "k12_semester_guides"):
+            return {"semesters": [], "total": 0}
+        where = ["1=1"]
+        params: list[Any] = []
+        if grade >= 1:
+            where.append("grade_num = ?")
+            params.append(grade)
+        if semester.strip():
+            where.append("upper(semester_code) = upper(?)")
+            params.append(semester.strip())
+        rows = conn.execute(
+            f"""
+            SELECT id, slug, grade_num, grade_label, semester_code, semester_label, cefr,
+                   title_vi, summary_vi, grammar_table_json, word_forms_json, questions_json
+            FROM k12_semester_guides
+            WHERE {' AND '.join(where)}
+            ORDER BY grade_num ASC, id ASC
+            """,
+            params,
+        ).fetchall()
+        items = []
+        for r in rows:
+            d = dict(r)
+            gt = json.loads(d.pop("grammar_table_json", "[]") or "[]")
+            wf = json.loads(d.pop("word_forms_json", "[]") or "[]")
+            qs = json.loads(d.pop("questions_json", "[]") or "[]")
+            d["grammar_count"] = len(gt) if isinstance(gt, list) else 0
+            d["word_form_count"] = len(wf) if isinstance(wf, list) else 0
+            d["question_count"] = len(qs) if isinstance(qs, list) else 0
+            items.append(d)
+        return {"semesters": items, "total": len(items)}
+
+    return await run_ro_db(_q)
+
+
+@app.get("/api/k12/semesters/{slug}")
+async def get_k12_semester_detail(slug: str) -> dict[str, Any]:
+    def _q(conn: sqlite3.Connection) -> dict[str, Any] | None:
+        if not _ro_table_exists(conn, "k12_semester_guides"):
+            return None
+        row = conn.execute(
+            "SELECT * FROM k12_semester_guides WHERE slug = ?", (slug.strip(),)
+        ).fetchone()
+        if not row:
+            return None
+        d = dict(row)
+        d["grammar_table"] = json.loads(d.pop("grammar_table_json", "[]") or "[]")
+        d["word_forms"] = json.loads(d.pop("word_forms_json", "[]") or "[]")
+        d["questions"] = json.loads(d.pop("questions_json", "[]") or "[]")
+        d["question_count"] = len(d["questions"]) if isinstance(d["questions"], list) else 0
+        return d
+
+    sem = await run_ro_db(_q)
+    if not sem:
+        raise HTTPException(status_code=404, detail="K12 semester guide not found")
+    return {"semester": sem}
 
 
 @app.get("/api/k12/lesson/{slug}")

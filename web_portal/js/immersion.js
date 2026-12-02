@@ -14,7 +14,11 @@
   let activeStory = null;
   let storyChapterIdx = 0;
   let storyShowVi = true;
-  let storyCefr = '';
+  let storyCefr = window.OmniState?.globalCefr || '';
+  let storyCefrOverridden = false;
+  let storyCategory = '';
+  let storyQuery = '';
+  let storyCatsCache = [];
 
   let podcastsList = [];
   let activePodcast = null;
@@ -22,6 +26,11 @@
   let podTurnIdx = 0;
   let podRate = '0%';
   let podShowVi = true;
+  let podCefr = window.OmniState?.globalCefr || '';
+  let podCefrOverridden = false;
+  let podTopic = '';
+  let podQuery = '';
+  let podTopicsCache = [];
 
   let reelsList = [];
   let activeReel = null;
@@ -119,45 +128,38 @@
   /* ========================================================================
      1. BILINGUAL STORYBOOKS (80+)
      ======================================================================== */
-  async function renderStoriesTab() {
-    const host = document.getElementById(immersionHostId) || document.getElementById('immersion-subview');
-    if (!host) return;
-    host.innerHTML = `<div class="glass-card p-6 text-sm text-theme-muted">Đang tải thư viện Truyện Song Ngữ...</div>`;
-
+  async function fetchAndDrawStories() {
+    const listBox = document.getElementById('st-list-box');
+    if (listBox) {
+      listBox.innerHTML = `<div class="p-4 text-center text-xs text-theme-muted">Đang lọc truyện...</div>`;
+    }
     try {
-      const q = storyCefr ? `?cefr=${encodeURIComponent(storyCefr)}&limit=100` : '?limit=100';
-      const res = await window.OmniAPI.get(`/api/immersion/stories${q}`);
+      const params = new URLSearchParams({ limit: '100' });
+      if (storyCefr) params.set('cefr', storyCefr);
+      if (storyCategory) params.set('category', storyCategory);
+      if (storyQuery) params.set('q', storyQuery);
+      const res = await window.OmniAPI.get(`/api/immersion/stories?${params.toString()}`);
       storiesList = Array.isArray(res) ? res : (res.stories || res.items || []);
 
-      if (!activeStory && storiesList.length) {
-        await loadStoryDetail(storiesList[0].id);
+      if (!storyCatsCache.length && storiesList.length) {
+        storyCatsCache = Array.from(new Set(storiesList.map((s) => s.category).filter(Boolean))).sort();
+        const catSel = document.getElementById('st-cat-select');
+        if (catSel && storyCatsCache.length) {
+          catSel.innerHTML = `<option value="">Tất cả thể loại</option>` + storyCatsCache.map((c) => `<option value="${escapeHtml(c)}" ${storyCategory === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('');
+        }
       }
 
-      const cefrs = ['', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
-      host.innerHTML = `
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <!-- Catalog -->
-          <div class="lg:col-span-4 glass-card p-4 space-y-3">
-            <div class="flex flex-wrap gap-1.5">
-              ${cefrs.map((c) => `
-                <button class="st-cefr-btn pill-tab text-xs py-1 px-2.5 ${storyCefr === c ? 'active' : ''}" data-cefr="${c}">${c || 'Tất cả'}</button>
-              `).join('')}
-            </div>
-            <input id="st-search-input" type="text" placeholder="Tìm tên truyện..." class="studio-input w-full px-3 py-2 text-xs" />
-            <div id="st-list-box" class="space-y-2 max-h-[600px] overflow-y-auto pr-1"></div>
-          </div>
+      const totalEl = document.querySelector('#st-glass-filter .glass-cefr-total');
+      if (totalEl) totalEl.textContent = `${storiesList.length} tác phẩm`;
 
-          <!-- Reader -->
-          <div class="lg:col-span-8 glass-card p-5 sm:p-6 space-y-4" id="st-reader-pane"></div>
-        </div>
-      `;
+      if (storiesList.length && (!activeStory || !storiesList.some((s) => Number(s.id) === Number(activeStory.id)))) {
+        await loadStoryDetail(storiesList[0].id);
+      } else if (!storiesList.length) {
+        activeStory = null;
+      }
 
-      const drawList = (filterText = '') => {
-        const listBox = document.getElementById('st-list-box');
-        if (!listBox) return;
-        const ft = filterText.trim().toLowerCase();
-        const filtered = storiesList.filter((s) => !ft || `${s.title} ${s.title_vi} ${s.category}`.toLowerCase().includes(ft));
-        listBox.innerHTML = filtered.map((s) => {
+      if (listBox) {
+        listBox.innerHTML = storiesList.map((s) => {
           const act = activeStory && Number(activeStory.id) === Number(s.id);
           return `
             <button class="st-item-btn w-full text-left p-3 rounded-xl border transition ${act ? 'border-indigo-500/50 bg-indigo-500/12' : 'border-transparent hover:bg-[var(--bg-hover)]'}" data-id="${s.id}">
@@ -178,26 +180,82 @@
           btn.addEventListener('click', async () => {
             window.OmniSFX?.play('click');
             await loadStoryDetail(Number(btn.dataset.id));
-            drawList(document.getElementById('st-search-input')?.value || '');
+            listBox.querySelectorAll('.st-item-btn').forEach((b) => {
+              const isAct = Number(b.dataset.id) === Number(activeStory?.id);
+              b.classList.toggle('border-indigo-500/50', isAct);
+              b.classList.toggle('bg-indigo-500/12', isAct);
+              b.classList.toggle('border-transparent', !isAct);
+            });
             drawStoryReader();
           });
         });
-      };
-
-      host.querySelectorAll('.st-cefr-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          storyCefr = btn.dataset.cefr;
-          activeStory = null;
-          renderStoriesTab();
-        });
-      });
-
-      document.getElementById('st-search-input')?.addEventListener('input', (e) => drawList(e.target.value));
-      drawList();
+      }
       drawStoryReader();
     } catch (err) {
-      host.innerHTML = `<div class="glass-card p-6 text-rose-400 text-sm">Lỗi tải truyện song ngữ: ${escapeHtml(err.message)}</div>`;
+      if (listBox) {
+        listBox.innerHTML = `<div class="p-4 text-rose-400 text-xs">Lỗi tải truyện: ${escapeHtml(err.message)}</div>`;
+      }
     }
+  }
+
+  async function renderStoriesTab() {
+    const host = document.getElementById(immersionHostId) || document.getElementById('immersion-subview');
+    if (!host) return;
+    if (!storyCefrOverridden) {
+      storyCefr = window.OmniState?.globalCefr || '';
+    }
+
+    const catOptions = storyCatsCache.length
+      ? storyCatsCache
+      : ['Classic Fiction', 'Adventure', 'Mystery', 'Science Fiction', 'Drama', 'Fables', 'History'];
+    const extraControlsHtml = `
+      <select id="st-cat-select" class="studio-input px-3 py-1.5 text-xs rounded-full font-semibold" aria-label="Lọc theo thể loại truyện">
+        <option value="" ${!storyCategory ? 'selected' : ''}>Tất cả thể loại</option>
+        ${catOptions.map((c) => `<option value="${escapeHtml(c)}" ${storyCategory === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
+      </select>
+    `;
+
+    host.innerHTML = `
+      <div class="space-y-4">
+        ${window.OmniUI.renderGlassCefrFilterBar({
+          id: 'st-glass-filter',
+          activeCefr: storyCefr,
+          extraControlsHtml,
+          searchValue: storyQuery,
+          searchPlaceholder: 'Tìm tên truyện, tác giả, chủ đề...',
+          totalLabel: 'Đang tải...',
+        })}
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-4 glass-card p-4">
+            <div id="st-list-box" class="space-y-2 max-h-[640px] overflow-y-auto pr-1"></div>
+          </div>
+          <div class="lg:col-span-8 glass-card p-5 sm:p-6 space-y-4" id="st-reader-pane"></div>
+        </div>
+      </div>
+    `;
+
+    window.OmniUI.bindGlassCefrFilterBar(host, {
+      onCefrChange: (lvl) => {
+        storyCefr = lvl;
+        storyCefrOverridden = true;
+        activeStory = null;
+        fetchAndDrawStories();
+      },
+      onSearchChange: (q) => {
+        storyQuery = q;
+        fetchAndDrawStories();
+      },
+    });
+
+    document.getElementById('st-cat-select')?.addEventListener('change', (e) => {
+      storyCategory = e.target.value || '';
+      activeStory = null;
+      fetchAndDrawStories();
+    });
+
+    await fetchAndDrawStories();
+    renderLucide();
   }
 
   async function loadStoryDetail(id) {
@@ -314,35 +372,38 @@
   /* ========================================================================
      2. PODCAST TOM (US) & ANNA (UK) DUAL-VOICE PLAYER (100+)
      ======================================================================== */
-  async function renderPodcastsTab() {
-    const host = document.getElementById(immersionHostId) || document.getElementById('immersion-subview');
-    if (!host) return;
-    host.innerHTML = `<div class="luxury-card p-6 text-sm text-theme-muted">Đang tải 70+ Tập Podcast Bản Ngữ RSS...</div>`;
-
+  async function fetchAndDrawPodcasts() {
+    const box = document.getElementById('pod-list-box');
+    if (box) {
+      box.innerHTML = `<div class="p-4 text-center text-xs text-theme-muted">Đang lọc tập podcast...</div>`;
+    }
     try {
-      const res = await window.OmniAPI.get('/api/immersion/podcasts?limit=120');
+      const params = new URLSearchParams({ limit: '120' });
+      if (podCefr) params.set('cefr', podCefr);
+      if (podTopic) params.set('topic', podTopic);
+      if (podQuery) params.set('q', podQuery);
+      const res = await window.OmniAPI.get(`/api/immersion/podcasts?${params.toString()}`);
       podcastsList = Array.isArray(res) ? res : (res.podcasts || res.items || []);
-      if (!activePodcast && podcastsList.length) {
-        await loadPodcastDetail(podcastsList[0].id);
+
+      if (!podTopicsCache.length && podcastsList.length) {
+        podTopicsCache = Array.from(new Set(podcastsList.map((p) => p.topic || p.host_a).filter(Boolean))).sort();
+        const topicSel = document.getElementById('pod-topic-select');
+        if (topicSel && podTopicsCache.length) {
+          topicSel.innerHTML = `<option value="">Tất cả nguồn / chủ đề</option>` + podTopicsCache.map((t) => `<option value="${escapeHtml(t)}" ${podTopic === t ? 'selected' : ''}>${escapeHtml(t)}</option>`).join('');
+        }
       }
 
-      host.innerHTML = `
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div class="lg:col-span-4 glass-card p-4 space-y-3">
-            <input id="pod-search-input" type="text" placeholder="Tìm tập podcast..." class="studio-input w-full px-3 py-2 text-xs" />
-            <div id="pod-list-box" class="space-y-2 max-h-[620px] overflow-y-auto pr-1"></div>
-          </div>
+      const totalEl = document.querySelector('#pod-glass-filter .glass-cefr-total');
+      if (totalEl) totalEl.textContent = `${podcastsList.length} tập`;
 
-          <div class="lg:col-span-8 glass-card p-5 sm:p-6 space-y-4" id="pod-player-pane"></div>
-        </div>
-      `;
+      if (podcastsList.length && (!activePodcast || !podcastsList.some((p) => Number(p.id) === Number(activePodcast.id)))) {
+        await loadPodcastDetail(podcastsList[0].id);
+      } else if (!podcastsList.length) {
+        activePodcast = null;
+      }
 
-      const drawPodList = (ft = '') => {
-        const box = document.getElementById('pod-list-box');
-        if (!box) return;
-        const q = ft.trim().toLowerCase();
-        const filtered = podcastsList.filter((p) => !q || `${p.title} ${p.topic_vi} ${p.cefr}`.toLowerCase().includes(q));
-        box.innerHTML = filtered.map((p) => {
+      if (box) {
+        box.innerHTML = podcastsList.map((p) => {
           const act = activePodcast && Number(activePodcast.id) === Number(p.id);
           return `
             <button class="pod-item-btn w-full text-left p-3 rounded-xl border transition ${act ? 'border-indigo-500/50 bg-indigo-500/12' : 'border-transparent hover:bg-[var(--bg-hover)]'}" data-id="${p.id}">
@@ -351,29 +412,108 @@
                 <span class="text-[10px] font-mono text-theme-muted">${formatDuration(p.duration_sec || 180)}</span>
               </div>
               <div class="text-xs sm:text-sm font-bold text-theme-primary mt-1 leading-snug">${escapeHtml(p.title)}</div>
-              <div class="text-[11px] text-theme-muted truncate">${escapeHtml(p.topic_vi || '')}</div>
+              <div class="text-[11px] text-theme-muted truncate">${escapeHtml(p.topic_vi || p.host_a || '')}</div>
             </button>
           `;
-        }).join('');
+        }).join('') || `<div class="p-6 text-center text-xs text-theme-muted">Không có tập podcast phù hợp.</div>`;
 
         box.querySelectorAll('.pod-item-btn').forEach((btn) => {
           btn.addEventListener('click', async () => {
             stopPodcastPlayback();
             window.OmniSFX?.play('click');
             await loadPodcastDetail(Number(btn.dataset.id));
-            drawPodList(document.getElementById('pod-search-input')?.value || '');
+            box.querySelectorAll('.pod-item-btn').forEach((b) => {
+              const isAct = Number(b.dataset.id) === Number(activePodcast?.id);
+              b.classList.toggle('border-indigo-500/50', isAct);
+              b.classList.toggle('bg-indigo-500/12', isAct);
+              b.classList.toggle('border-transparent', !isAct);
+            });
             drawPodcastPlayer();
           });
         });
-      };
-
-      document.getElementById('pod-search-input')?.addEventListener('input', (e) => drawPodList(e.target.value));
-      drawPodList();
+      }
       drawPodcastPlayer();
     } catch (err) {
-      host.innerHTML = `<div class="glass-card p-6 text-rose-400 text-sm">Lỗi tải Podcast: ${escapeHtml(err.message)}</div>`;
+      if (box) {
+        box.innerHTML = `<div class="p-4 text-rose-400 text-xs">Lỗi tải Podcast: ${escapeHtml(err.message)}</div>`;
+      }
     }
   }
+
+  async function renderPodcastsTab() {
+    const host = document.getElementById(immersionHostId) || document.getElementById('immersion-subview');
+    if (!host) return;
+    if (!podCefrOverridden) {
+      podCefr = window.OmniState?.globalCefr || '';
+    }
+
+    const topicOptions = podTopicsCache.length
+      ? podTopicsCache
+      : ['BBC 6 Minute English', 'VOA Learning English', 'TED Talks Daily', "Luke's ENGLISH Podcast", 'Culips ESL'];
+    const extraControlsHtml = `
+      <select id="pod-topic-select" class="studio-input px-3 py-1.5 text-xs rounded-full font-semibold" aria-label="Lọc theo chủ đề podcast">
+        <option value="" ${!podTopic ? 'selected' : ''}>Tất cả nguồn / chủ đề</option>
+        ${topicOptions.map((t) => `<option value="${escapeHtml(t)}" ${podTopic === t ? 'selected' : ''}>${escapeHtml(t)}</option>`).join('')}
+      </select>
+    `;
+
+    host.innerHTML = `
+      <div class="space-y-4">
+        ${window.OmniUI.renderGlassCefrFilterBar({
+          id: 'pod-glass-filter',
+          activeCefr: podCefr,
+          extraControlsHtml,
+          searchValue: podQuery,
+          searchPlaceholder: 'Tìm tập podcast, chủ đề...',
+          totalLabel: 'Đang tải...',
+        })}
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-4 glass-card p-4">
+            <div id="pod-list-box" class="space-y-2 max-h-[640px] overflow-y-auto pr-1"></div>
+          </div>
+          <div class="lg:col-span-8 glass-card p-5 sm:p-6 space-y-4" id="pod-player-pane"></div>
+        </div>
+      </div>
+    `;
+
+    window.OmniUI.bindGlassCefrFilterBar(host, {
+      onCefrChange: (lvl) => {
+        podCefr = lvl;
+        podCefrOverridden = true;
+        activePodcast = null;
+        fetchAndDrawPodcasts();
+      },
+      onSearchChange: (q) => {
+        podQuery = q;
+        fetchAndDrawPodcasts();
+      },
+    });
+
+    document.getElementById('pod-topic-select')?.addEventListener('change', (e) => {
+      podTopic = e.target.value || '';
+      activePodcast = null;
+      fetchAndDrawPodcasts();
+    });
+
+    await fetchAndDrawPodcasts();
+    renderLucide();
+  }
+
+  window.addEventListener('zopalish:cefr-change', (e) => {
+    const next = e?.detail?.cefr || '';
+    storyCefr = next;
+    storyCefrOverridden = false;
+    podCefr = next;
+    podCefrOverridden = false;
+    if (window.OmniState?.activeView === 'stories') {
+      activeStory = null;
+      renderStoriesTab();
+    } else if (window.OmniState?.activeView === 'podcasts') {
+      activePodcast = null;
+      renderPodcastsTab();
+    }
+  });
 
   async function loadPodcastDetail(id) {
     try {

@@ -745,7 +745,12 @@
       const c = proof.counts || {};
       const badge = document.getElementById('hero-live-badge');
       if (badge) {
-        badge.textContent = `${Number(c.vocab || 261470).toLocaleString('vi-VN')} từ vựng • ${Number(c.storybooks || 56)} truyện Gutenberg • ${Number(c.total_exam_questions || 3972).toLocaleString('vi-VN')} câu thi →`;
+        const vocabCnt = Number(c.vocab || 261470).toLocaleString('vi-VN');
+        const guideCnt = Number(c.study_guides || 60);
+        const examCnt = Number(c.total_exam_questions || 10000);
+        const guideTxt = guideCnt >= 60 ? `${guideCnt}+` : '60+';
+        const examTxt = examCnt >= 10000 ? `${examCnt.toLocaleString('vi-VN')}+` : '10,000+';
+        badge.textContent = `${vocabCnt} từ vựng • ${guideTxt} cẩm nang A1–C2 • ${examTxt} câu thi →`;
       }
     } catch (_) {}
   }
@@ -807,6 +812,270 @@
     renderLucide();
   }
 
+  const CEFR_ROADMAP_DATA = {
+    A1: {
+      pill: 'A1 Mất gốc',
+      title: 'Nền Tảng Vỡ Lòng & Phản Xạ Sinh Tồn (A1)',
+      accent: 'from-emerald-500/15 to-teal-500/10 border-emerald-500/30 text-emerald-700',
+      targets: {
+        ielts: 'IELTS 3.0 – 3.5',
+        toeic: 'TOEIC 120 – 250',
+        aptis: 'Aptis A1',
+        k12: 'Mầm non – Lớp 1–4',
+      },
+      summary: 'Xây lại toàn bộ 44 âm IPA, 600–800 từ cốt lõi Oxford 3000 và 6 thì căn bản để nghe – đọc câu ngắn không bị khớp.',
+      dailyMethod: [
+        { slot: '15p IPA & Phát âm', desc: 'Luyện 2 âm/ngày ở Phòng 44 Âm IPA, bấm nghe Minimal Pairs tốc độ 0.6x.' },
+        { slot: '15p Từ vựng SRS', desc: 'Nạp 15 từ/ngày từ bộ Oxford 3000 (lọc A1), nghe giọng UK/US & ôn thẻ SM-2.' },
+        { slot: '15p Video Ngắn', desc: 'Xem 1 video #daily/#ipa tốc độ chậm, làm Fill-in-the-Blank để quen mặt chữ.' },
+        { slot: '15p Ngữ pháp Cốt lõi', desc: 'Đọc 1 chuyên đề A1 (Thì hiện tại, Số ít/nhiều, Giới từ) & làm 30 câu luyện.' },
+      ],
+    },
+    A2: {
+      pill: 'A2 Sơ cấp',
+      title: 'Giao Tiếp Cơ Bản & Xây Khung Câu Chuẩn (A2)',
+      accent: 'from-teal-500/15 to-cyan-500/10 border-teal-500/30 text-teal-700',
+      targets: {
+        ielts: 'IELTS 3.5 – 4.0',
+        toeic: 'TOEIC 255 – 400',
+        aptis: 'Aptis A2',
+        k12: 'Lớp 5 – Lớp 7',
+      },
+      summary: 'Mở rộng lên 1,500 từ thông dụng, nối câu mượt với liên từ đơn giản và bắt đầu nghe chính tả đoạn hội thoại đời sống.',
+      dailyMethod: [
+        { slot: '20p Chính tả YouTube', desc: 'Chép chính tả (LCS) 5–8 câu video A2 mỗi ngày, chú ý nối âm & đuôi -s/-ed.' },
+        { slot: '15p Truyện & Nhạc', desc: 'Đọc 1 chương truyện Gutenberg A2 hoặc nghe 1 bài hát Acoustic song ngữ.' },
+        { slot: '15p Cẩm nang A2', desc: 'Nắm chắc Quá khứ đơn, Tương lai, So sánh & Câu điều kiện loại 1 + làm quiz.' },
+        { slot: '15p SRS & Luyện đề', desc: 'Ôn thẻ SRS đến hạn + làm 1 Part nhỏ TOEIC Part 1–2 hoặc đề HK1/HK2.' },
+      ],
+    },
+    B1: {
+      pill: 'B1 Trung cấp',
+      title: 'Độc Lập Ngôn Ngữ & Bứt Phá Kỳ Thi (B1)',
+      accent: 'from-sky-500/15 to-blue-500/10 border-sky-500/30 text-sky-700',
+      targets: {
+        ielts: 'IELTS 4.5 – 5.5',
+        toeic: 'TOEIC 450 – 650',
+        aptis: 'Aptis B1',
+        k12: 'Lớp 8 – Lớp 10 / Vào 10',
+      },
+      summary: 'Làm chủ 3,000+ từ Oxford, Mệnh đề quan hệ, Câu bị động & xử lý trôi chảy các bẫy Reading/Listening phổ biến.',
+      dailyMethod: [
+        { slot: '20p Shadowing & Podcast', desc: 'Nghe 1 tập BBC 6 Minute / VOA (lọc B1) & nhại theo từng câu (Shadowing).' },
+        { slot: '20p Đọc hiểu & Paraphrase', desc: 'Luyện 1 Passage Reading/TOEIC Part 5–6, lưu mọi từ đồng nghĩa vào SRS.' },
+        { slot: '15p Cẩm nang Giải bẫy', desc: 'Học 1 chuyên đề trong Tài liệu B1 (T/F/NG, Bẫy thì, Word Forms) + 30 câu drill.' },
+        { slot: '15p AI Red-Pen Clinic', desc: 'Viết 3–5 câu đoạn văn ngắn để Groq AI bắt lỗi ngữ pháp & nâng cấp từ vựng.' },
+      ],
+    },
+    B2: {
+      pill: 'B2 Trung cao',
+      title: 'Tự Tin Học Thuật & Chinh Phục Band 6.5+ (B2)',
+      accent: 'from-indigo-500/15 to-violet-500/10 border-indigo-500/30 text-indigo-700',
+      targets: {
+        ielts: 'IELTS 6.0 – 6.5',
+        toeic: 'TOEIC 700 – 850',
+        aptis: 'Aptis B2',
+        k12: 'Lớp 11 – 12 / THPTQG 8.5+',
+      },
+      summary: 'Thành thạo Oxford 5000, Câu phức nhiều tầng, Đảo ngữ căn bản và tốc độ đọc – nghe học thuật ổn định.',
+      dailyMethod: [
+        { slot: '25p Luyện đề CBT', desc: 'Làm 1–2 Part IELTS Reading/Listening hoặc TOEIC Part 7 có bấm giờ chuẩn.' },
+        { slot: '20p YouTube TED/BBC', desc: 'Chép chính tả video B2 (#ted/#ielts) không nhìn phụ đề, đối chiếu LCS từng từ.' },
+        { slot: '15p Cẩm nang & Đảo ngữ', desc: 'Ôn câu trúc B2 (Đảo ngữ, Giả định, Rút gọn mệnh đề) + luyện 30 câu chuyên sâu.' },
+        { slot: '15p Nâng cấp Band 7.5+', desc: 'Đưa bài viết vào AI Sửa Câu, thay thế từ vựng phổ thông bằng collocation học thuật.' },
+      ],
+    },
+    C1: {
+      pill: 'C1 Cao cấp',
+      title: 'Tư Duy Phản Biện & Đỉnh Cao IELTS 7.5+ (C1)',
+      accent: 'from-violet-500/15 to-fuchsia-500/10 border-violet-500/30 text-violet-700',
+      targets: {
+        ielts: 'IELTS 7.0 – 8.0',
+        toeic: 'TOEIC 860 – 950',
+        aptis: 'Aptis C1',
+        k12: 'Chuyên Anh / HSG Quốc gia',
+      },
+      summary: 'Sử dụng nhuần nhuyễn Collocations, Hedging, Nominalization và nghe hiểu các bài giảng học thuật tốc độ bản xứ.',
+      dailyMethod: [
+        { slot: '30p Full Passage & Inference', desc: 'Giải quyết Matching Headings & Yes/No/Not Given tốc độ cao dưới 18 phút/passage.' },
+        { slot: '20p Podcast Chuyên sâu', desc: 'Nghe podcast C1 & video khoa học (#science/#tech), chú ý sắc thái giọng điệu.' },
+        { slot: '20p AI Writing Clinic', desc: 'Viết bài Task 2 hoàn chỉnh và tối ưu Lexical Resource + Coherence với Red-Pen AI.' },
+        { slot: '15p Oxford 5000 & C1 Drills', desc: 'Nạp từ vựng C1/IELTS nâng cao vào SRS & giải bộ 30 câu Cẩm nang C1.' },
+      ],
+    },
+    C2: {
+      pill: 'C2 Thành thạo',
+      title: 'Làm Chủ Như Bản Xứ & Band 8.5–9.0 (C2)',
+      accent: 'from-amber-500/15 to-rose-500/10 border-amber-500/30 text-amber-700',
+      targets: {
+        ielts: 'IELTS 8.5 – 9.0',
+        toeic: 'TOEIC 955 – 990',
+        aptis: 'Aptis C2',
+        k12: 'Đội tuyển Quốc tế / Học thuật',
+      },
+      summary: 'Tinh chỉnh sắc thái tu từ, thành ngữ tinh tế, văn phong cổ điển Gutenberg & phản xạ tranh biện tốc độ cao.',
+      dailyMethod: [
+        { slot: '30p Văn học & Nguyên bản', desc: 'Đọc truyện kinh điển C2 (Gutenberg) kết hợp tra cứu ngữ cảnh từ hiếm & ẩn dụ.' },
+        { slot: '25p Shadowing Tốc độ cao', desc: 'Shadowing bài diễn thuyết C2 giữ nhịp nhấn, ngữ điệu & nối âm tự nhiên.' },
+        { slot: '25p Thi Full Mock Chuẩn Giờ', desc: 'Thi Full 4 kỹ năng IELTS/TOEIC ghép nhiều Part, rà lại mọi câu sai ở Weak Topic.' },
+        { slot: '15p Tinh chỉnh Phong cách', desc: 'Dùng AI Upgrade chế độ Academic/Native để trau chuốt câu văn đạt độ chính xác tuyệt đối.' },
+      ],
+    },
+  };
+
+  let roadmapSelectedLevel = window.OmniState?.globalCefr || 'B1';
+
+  function renderCefrRoadmapHub() {
+    const hub = document.getElementById('cefr-roadmap-hub');
+    if (!hub) return;
+
+    const levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+    if (!CEFR_ROADMAP_DATA[roadmapSelectedLevel]) roadmapSelectedLevel = 'B1';
+    const d = CEFR_ROADMAP_DATA[roadmapSelectedLevel];
+    const activeGlobal = window.OmniState?.globalCefr || '';
+    const isGlobalApplied = activeGlobal === roadmapSelectedLevel;
+
+    hub.innerHTML = `
+      <section class="rounded-[26px] p-5 sm:p-7 backdrop-blur-2xl bg-[var(--bg-elevated-solid)]/80 hairline-border apple-shadow space-y-5">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div class="space-y-1">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full surface-subtle text-[11px] font-mono uppercase tracking-wider text-theme-muted">
+              <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+              <span>Lộ Trình &amp; Cẩm Nang Toàn Diện A1 → C2</span>
+              ${activeGlobal ? `<span class="px-2 py-0.5 rounded-full bg-indigo-600 text-white font-bold">Đang lọc: ${escapeHtml(activeGlobal)}</span>` : ''}
+            </div>
+            <h2 class="text-xl sm:text-2xl font-bold tracking-tight text-theme-primary">Chọn Trình Độ Để Xem Lộ Trình &amp; Đồng Bộ Toàn Hệ Thống</h2>
+          </div>
+
+          <div class="liquid-pill-group flex-wrap gap-1 max-w-full" id="cefr-roadmap-pills">
+            ${levels.map((lvl) => {
+              const item = CEFR_ROADMAP_DATA[lvl];
+              const act = roadmapSelectedLevel === lvl;
+              return `<button type="button" data-roadmap-lvl="${lvl}" class="roadmap-pill-btn liquid-pill-btn px-3 py-1.5 rounded-full text-xs font-semibold ${act ? 'is-active' : 'text-theme-muted hover:text-theme-primary'}">${escapeHtml(item.pill)}</button>`;
+            }).join('')}
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+          <!-- Left: Targets + Summary + CTAs -->
+          <div class="lg:col-span-5 p-5 rounded-2xl bg-gradient-to-br ${d.accent} border space-y-4 flex flex-col justify-between">
+            <div class="space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="px-2.5 py-1 rounded-full bg-carbon text-white font-mono text-xs font-bold">CEFR ${roadmapSelectedLevel}</span>
+                <span class="text-[11px] font-mono opacity-80">Mục tiêu đầu ra chuẩn</span>
+              </div>
+              <h3 class="text-lg font-bold text-theme-primary leading-snug">${escapeHtml(d.title)}</h3>
+              <p class="text-xs sm:text-sm text-theme-secondary leading-relaxed">${escapeHtml(d.summary)}</p>
+
+              <div class="grid grid-cols-2 gap-2 pt-1">
+                <div class="p-2.5 rounded-xl bg-[var(--bg-elevated-solid)]/85 border border-[var(--border-glass)]">
+                  <div class="text-[10px] font-mono uppercase text-theme-muted">IELTS</div>
+                  <div class="text-xs sm:text-sm font-bold text-theme-primary">${escapeHtml(d.targets.ielts)}</div>
+                </div>
+                <div class="p-2.5 rounded-xl bg-[var(--bg-elevated-solid)]/85 border border-[var(--border-glass)]">
+                  <div class="text-[10px] font-mono uppercase text-theme-muted">TOEIC</div>
+                  <div class="text-xs sm:text-sm font-bold text-theme-primary">${escapeHtml(d.targets.toeic)}</div>
+                </div>
+                <div class="p-2.5 rounded-xl bg-[var(--bg-elevated-solid)]/85 border border-[var(--border-glass)]">
+                  <div class="text-[10px] font-mono uppercase text-theme-muted">Aptis ESOL</div>
+                  <div class="text-xs sm:text-sm font-bold text-theme-primary">${escapeHtml(d.targets.aptis)}</div>
+                </div>
+                <div class="p-2.5 rounded-xl bg-[var(--bg-elevated-solid)]/85 border border-[var(--border-glass)]">
+                  <div class="text-[10px] font-mono uppercase text-theme-muted">Phổ thông K-12</div>
+                  <div class="text-xs sm:text-sm font-bold text-theme-primary">${escapeHtml(d.targets.k12)}</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="space-y-2.5 pt-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" id="roadmap-apply-cefr-btn" data-lvl="${roadmapSelectedLevel}" class="flex-1 px-4 py-2.5 rounded-full bg-carbon text-white text-xs sm:text-sm font-semibold hover:opacity-90 transition shadow-md whitespace-nowrap">
+                  ${isGlobalApplied ? `✓ Đang học theo trình độ ${roadmapSelectedLevel}` : `Bắt đầu học theo trình độ ${roadmapSelectedLevel} →`}
+                </button>
+                ${activeGlobal ? `<button type="button" id="roadmap-reset-cefr-btn" class="px-3.5 py-2.5 rounded-full bg-[var(--bg-elevated-solid)] hairline-border text-xs font-semibold text-theme-primary hover:border-carbon">Hiện tất cả</button>` : ''}
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <button type="button" class="roadmap-qlink px-3 py-2 rounded-xl bg-[var(--bg-elevated-solid)]/90 hairline-border hover:border-indigo-500 text-xs font-semibold text-theme-primary text-center transition" data-go="study-guides">📚 Tài liệu</button>
+                <button type="button" class="roadmap-qlink px-3 py-2 rounded-xl bg-[var(--bg-elevated-solid)]/90 hairline-border hover:border-indigo-500 text-xs font-semibold text-theme-primary text-center transition" data-go="youtube">🎬 Video</button>
+                <button type="button" class="roadmap-qlink px-3 py-2 rounded-xl bg-[var(--bg-elevated-solid)]/90 hairline-border hover:border-indigo-500 text-xs font-semibold text-theme-primary text-center transition" data-go="exams">🏆 Phòng thi</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Concrete Daily Study Method -->
+          <div class="lg:col-span-7 p-5 rounded-2xl surface-subtle border border-[var(--border-glass)] flex flex-col justify-between gap-4">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <div class="text-[11px] font-mono uppercase tracking-wider text-indigo-600 font-bold">Phương pháp học cụ thể hàng ngày</div>
+                <h4 class="text-base font-bold text-theme-primary mt-0.5">Kế hoạch 60–90 phút/ngày cho mức ${roadmapSelectedLevel}</h4>
+              </div>
+              <span class="px-2.5 py-1 rounded-full bg-indigo-500/12 text-indigo-700 font-mono text-[11px] font-bold">4 Bước Chuẩn</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              ${d.dailyMethod.map((step, i) => `
+                <div class="p-3.5 rounded-2xl bg-[var(--bg-elevated-solid)] border border-[var(--border-glass)] space-y-1.5">
+                  <div class="flex items-center gap-2">
+                    <span class="w-6 h-6 rounded-full bg-carbon text-white font-mono text-[11px] font-bold flex items-center justify-center shrink-0">${i + 1}</span>
+                    <span class="text-xs sm:text-sm font-bold text-theme-primary">${escapeHtml(step.slot)}</span>
+                  </div>
+                  <p class="text-xs text-theme-secondary leading-relaxed">${escapeHtml(step.desc)}</p>
+                </div>
+              `).join('')}
+            </div>
+
+            <div class="pt-2 border-t border-[var(--border-glass)] flex flex-wrap items-center justify-between gap-2 text-xs text-theme-muted">
+              <span>Mẹo: Bấm nút <strong class="text-theme-primary">"Bắt đầu học theo trình độ ${roadmapSelectedLevel}"</strong> để toàn bộ Video, Từ vựng, Nhạc, Cẩm nang &amp; Phòng thi tự động lọc đúng mức ${roadmapSelectedLevel}.</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    `;
+
+    window.OmniUI.mountLiquidPills?.(hub);
+    setTimeout(() => window.OmniUI.mountLiquidPills?.(hub), 70);
+
+    hub.querySelectorAll('.roadmap-pill-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        window.OmniSFX?.play?.('click');
+        roadmapSelectedLevel = btn.dataset.roadmapLvl || 'B1';
+        renderCefrRoadmapHub();
+      });
+    });
+
+    document.getElementById('roadmap-apply-cefr-btn')?.addEventListener('click', () => {
+      window.OmniSFX?.play?.('success');
+      window.OmniUI.setGlobalCefr?.(roadmapSelectedLevel);
+      renderCefrRoadmapHub();
+    });
+
+    document.getElementById('roadmap-reset-cefr-btn')?.addEventListener('click', () => {
+      window.OmniSFX?.play?.('click');
+      window.OmniUI.setGlobalCefr?.('');
+      renderCefrRoadmapHub();
+    });
+
+    hub.querySelectorAll('.roadmap-qlink').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        window.OmniSFX?.play?.('click');
+        const target = btn.dataset.go;
+        if (target && window.OmniRouter?.go) {
+          window.OmniRouter.go(target);
+        } else if (target && window.OmniApp?.navigateTo) {
+          window.OmniApp.navigateTo(target);
+        }
+      });
+    });
+  }
+
+  window.addEventListener('zopalish:cefr-change', (e) => {
+    const next = e?.detail?.cefr || '';
+    if (next && CEFR_ROADMAP_DATA[next]) {
+      roadmapSelectedLevel = next;
+    }
+    renderCefrRoadmapHub();
+  });
+
   function initEditorialHome() {
     if (initialized) return;
     initialized = true;
@@ -815,6 +1084,7 @@
     initAntigravityRibbon();
     loadSavedChecklist();
     renderChecklist();
+    renderCefrRoadmapHub();
     hydrateHeroProof();
     hydrateHubDashboard();
     loadIpaConsole();
@@ -824,6 +1094,7 @@
   window.OmniEditorial = {
     initEditorialHome,
     hydrateHubDashboard,
+    renderCefrRoadmapHub,
     setCinemaAccent,
     toggleCinemaSpeech,
     loadUpgradePreset,

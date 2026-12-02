@@ -6,11 +6,18 @@
 
   const API_BASE = '';
 
+  const VALID_CEFR = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+  function normalizeCefr(lvl) {
+    const v = String(lvl || '').trim().toUpperCase();
+    return VALID_CEFR.includes(v) ? v : '';
+  }
+
   const OmniState = {
     skin: localStorage.getItem('omni_skin') || 'editorial-light',
     theme: localStorage.getItem('omni_theme') || 'daylight',
     sfxMuted: localStorage.getItem('omni_sfx_muted') === '1',
     activeView: localStorage.getItem('omni_active_view') || 'dashboard',
+    globalCefr: normalizeCefr(localStorage.getItem('zopalish_cefr') || ''),
     profile: { streak_days: 1, xp: 0, level: 1, total_minutes: 0 },
     decks: [],
     dashboardData: null,
@@ -373,6 +380,95 @@
     });
   }
 
+  function setGlobalCefr(lvl) {
+    const cefr = normalizeCefr(lvl);
+    OmniState.globalCefr = cefr;
+    try {
+      localStorage.setItem('zopalish_cefr', cefr);
+    } catch (_) {}
+    window.dispatchEvent(new CustomEvent('zopalish:cefr-change', { detail: { cefr } }));
+    toast(
+      cefr
+        ? `Đã kích hoạt lộ trình trình độ ${cefr} trên toàn hệ thống!`
+        : 'Đã chuyển bộ lọc toàn hệ thống về Tất cả trình độ (A1–C2).',
+      'success'
+    );
+    return cefr;
+  }
+
+  function renderGlassCefrFilterBar(opts = {}) {
+    const {
+      id = 'glass-cefr-bar',
+      activeCefr = '',
+      extraControlsHtml = '',
+      searchValue = '',
+      searchPlaceholder = 'Tìm kiếm...',
+      totalLabel = '',
+    } = opts;
+    const norm = normalizeCefr(activeCefr);
+    const levels = ['', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+
+    return `
+      <div id="${escapeHtml(id)}" data-glass-cefr-bar="1" class="sticky top-2 z-20 rounded-2xl px-3.5 py-2.5 sm:px-4 sm:py-3 backdrop-blur-2xl bg-[var(--bg-elevated-solid)]/85 border border-[var(--border-glass)] shadow-[0_12px_36px_-14px_rgba(15,17,21,0.16)] flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
+        <div class="flex flex-wrap items-center gap-2 min-w-0">
+          <div class="liquid-pill-group flex-wrap gap-0.5 max-w-full">
+            ${levels.map((lvl) => {
+              const isAct = norm === lvl;
+              return `<button type="button" class="liquid-pill-btn glass-cefr-pill px-2.5 sm:px-3 py-1 rounded-full text-xs font-semibold ${isAct ? 'is-active' : 'text-theme-muted hover:text-theme-primary'}" data-cefr="${lvl}">${lvl || 'Tất cả'}</button>`;
+            }).join('')}
+          </div>
+          ${totalLabel ? `<span class="glass-cefr-total px-2.5 py-1 rounded-full surface-subtle font-mono text-[11px] text-theme-muted whitespace-nowrap">${escapeHtml(totalLabel)}</span>` : ''}
+        </div>
+        <div class="flex flex-wrap sm:flex-nowrap items-center gap-2">
+          ${extraControlsHtml || ''}
+          ${searchPlaceholder !== false ? `
+            <div class="relative flex-1 sm:w-60 min-w-[170px]">
+              <input type="search" data-cefr-search="1" value="${escapeHtml(searchValue || '')}" placeholder="${escapeHtml(searchPlaceholder)}" class="studio-input w-full pl-9 pr-3 py-1.5 text-xs rounded-full" />
+              <i data-lucide="search" class="w-3.5 h-3.5 text-theme-muted absolute left-3 top-2 pointer-events-none"></i>
+            </div>
+          ` : ''}
+        </div>
+      </div>
+    `;
+  }
+
+  function bindGlassCefrFilterBar(rootEl, handlers = {}) {
+    const scope = typeof rootEl === 'string' ? document.querySelector(rootEl) : (rootEl || document);
+    if (!scope) return;
+    const { onCefrChange, onSearchChange } = handlers;
+
+    scope.querySelectorAll('[data-glass-cefr-bar="1"]').forEach((bar) => {
+      const pills = Array.from(bar.querySelectorAll('.glass-cefr-pill'));
+      pills.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          window.OmniSFX?.play?.('click');
+          const next = normalizeCefr(btn.dataset.cefr || '');
+          pills.forEach((p) => {
+            const act = p === btn;
+            p.classList.toggle('is-active', act);
+            p.classList.toggle('text-theme-muted', !act);
+            p.classList.toggle('hover:text-theme-primary', !act);
+          });
+          mountLiquidPills(bar);
+          if (typeof onCefrChange === 'function') onCefrChange(next);
+        });
+      });
+
+      const searchEl = bar.querySelector('[data-cefr-search="1"]');
+      if (searchEl && typeof onSearchChange === 'function') {
+        let debId = null;
+        searchEl.addEventListener('input', (e) => {
+          const val = e.target.value.trim();
+          clearTimeout(debId);
+          debId = setTimeout(() => onSearchChange(val), 240);
+        });
+      }
+
+      mountLiquidPills(bar);
+      setTimeout(() => mountLiquidPills(bar), 80);
+    });
+  }
+
   window.OmniState = OmniState;
   window.OmniAPI = OmniAPI;
   window.OmniTTS = OmniTTS;
@@ -386,5 +482,8 @@
     renderLucide,
     updateTopbarProfile,
     mountLiquidPills,
+    setGlobalCefr,
+    renderGlassCefrFilterBar,
+    bindGlassCefrFilterBar,
   };
 })();

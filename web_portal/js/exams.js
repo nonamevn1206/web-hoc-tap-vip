@@ -4,11 +4,14 @@
 (function () {
   'use strict';
 
-  const { escapeHtml, wrapClickableWords, formatDuration, toast, confetti, renderLucide } = window.OmniUI;
+  const { escapeHtml, wrapClickableWords, cefrClass, formatDuration, toast, confetti, renderLucide } = window.OmniUI;
 
   let currentExamType = ''; // '' = Level 1 System Cards | 'IELTS' | 'TOEIC' | 'APTIS' | 'SCHOOL'
   let activeVolumeFilter = 'all';
   let activePartFilter = 'all';
+  let examCefr = window.OmniState?.globalCefr || '';
+  let examCefrOverridden = false;
+  let examSearch = '';
   let allLoadedExams = [];
   let selectedMergeIds = new Set();
   let shuffleMode = false;
@@ -98,26 +101,28 @@
   let spkIsRec = false;
   let spkPrepInterval = null;
 
-  async function renderExamsLobby(examType = null) {
-    if (examType !== null) {
-      const up = String(examType).toUpperCase();
-      currentExamType = up === 'ALL' ? '' : up;
-      activeVolumeFilter = 'all';
-      activePartFilter = 'all';
-      selectedMergeIds.clear();
-    }
-    const container = document.getElementById('view-exams');
-    if (!container) return;
+  async function fetchFilteredExams() {
+    const params = new URLSearchParams();
+    if (currentExamType) params.set('exam_type', currentExamType);
+    if (examCefr) params.set('cefr', examCefr);
+    if (examSearch) params.set('q', examSearch);
+    const qs = params.toString();
+    const res = await window.OmniAPI.get(`/api/exams${qs ? `?${qs}` : ''}`);
+    const list = Array.isArray(res) ? res : (res.exams || res.items || []);
+    allLoadedExams = list;
+    window.OmniState.examsList = list;
+    return list;
+  }
 
-    cleanupExamTimers();
-    container.innerHTML = `<div class="glass-card p-6 text-sm text-theme-muted">Đang tải Phòng thi Chuyên sâu (3 Cấp)...</div>`;
+  async function renderExamsLobbyStage() {
+    const stage = document.getElementById('ex-lobby-stage');
+    if (!stage) return;
+    stage.innerHTML = `<div class="glass-card p-6 text-sm text-theme-muted">Đang lọc danh sách đề thi...</div>`;
 
     try {
-      if (!allLoadedExams.length) {
-        const res = await window.OmniAPI.get('/api/exams');
-        allLoadedExams = Array.isArray(res) ? res : (res.exams || res.items || []);
-        window.OmniState.examsList = allLoadedExams;
-      }
+      await fetchFilteredExams();
+      const totalEl = document.querySelector('#ex-glass-filter .glass-cefr-total');
+      if (totalEl) totalEl.textContent = `${allLoadedExams.length} đề thi`;
 
       const SYSTEMS = [
         {
@@ -154,15 +159,60 @@
         },
       ];
 
+      const renderExamCard = (ex) => {
+        const sk = String(ex.skill || '').toLowerCase();
+        const isChecked = selectedMergeIds.has(Number(ex.id));
+        const badgeCls = sk === 'reading'
+          ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
+          : sk === 'listening'
+            ? 'text-sky-700 bg-sky-50 border-sky-200'
+            : sk === 'writing'
+              ? 'text-indigo-700 bg-indigo-50 border-indigo-200'
+              : 'text-amber-700 bg-amber-50 border-amber-200';
+        return `
+          <div class="glass-card glass-card-interactive p-5 flex flex-col justify-between gap-4 ${isChecked ? 'ring-2 ring-indigo-500/45' : ''}">
+            <div class="space-y-2">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="badge-cefr ${cefrClass(ex.cefr || 'B1')}">${escapeHtml(ex.cefr || 'B1')}</span>
+                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${badgeCls}">${escapeHtml(ex.part || ex.skill)}</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="font-mono text-[11px] text-theme-muted">${ex.duration_mins || 20}p · ${ex.question_count || 0} câu</span>
+                  ${currentExamType ? `
+                    <label class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg surface-subtle border border-[var(--border-glass)] cursor-pointer text-[11px] font-semibold text-theme-primary" title="Tick để gộp nhiều Part">
+                      <input type="checkbox" class="ex-merge-chk accent-indigo-600" data-id="${ex.id}" ${isChecked ? 'checked' : ''} />
+                      <span>Gộp</span>
+                    </label>
+                  ` : ''}
+                </div>
+              </div>
+              ${ex.volume ? `<div class="font-mono text-[11px] text-blue-600 font-medium">${escapeHtml(ex.volume)}</div>` : ''}
+              <h3 class="text-base font-bold text-theme-primary leading-snug">${escapeHtml(ex.title)}</h3>
+              <p class="text-xs text-theme-muted leading-relaxed">${escapeHtml(ex.subtitle_vi || '')}</p>
+            </div>
+
+            <div class="pt-3 border-t border-[var(--border-glass)] flex items-center justify-between gap-2">
+              <div class="text-[11px] font-mono text-theme-muted truncate max-w-[155px]" title="${escapeHtml(ex.source_provenance || '')}">
+                ${ex.best_score != null ? `Kỷ lục: <strong class="text-emerald-600">${ex.best_score}</strong>` : escapeHtml(ex.source_provenance || 'Official Format')}
+              </div>
+              <button class="ex-start-btn btn-primary-gradient px-4 py-2 text-xs whitespace-nowrap" data-id="${ex.id}">
+                ${currentExamType ? 'Làm lẻ Part →' : 'Vào thi →'}
+              </button>
+            </div>
+          </div>
+        `;
+      };
+
       // LEVEL 1: SYSTEM SELECTOR CARDS
       if (!currentExamType) {
-        container.innerHTML = `
+        stage.innerHTML = `
           <div class="glass-card p-6 space-y-5">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div class="font-mono text-[11px] uppercase tracking-wider text-theme-muted mb-1">Cấp 1 / Chọn Hệ Thống Khảo Thí</div>
                 <h1 class="text-xl sm:text-2xl font-bold text-theme-primary">Phòng Thi Chuyên Sâu (Drill-Down 3 Cấp)</h1>
-                <p class="text-xs sm:text-sm text-theme-muted mt-1">Chọn hệ thống thi → Lọc theo Bộ đề / Kỹ năng / Part cụ thể → Vào phòng thi CBT chia đôi màn hình.</p>
+                <p class="text-xs sm:text-sm text-theme-muted mt-1">Chọn hệ thống thi → Lọc theo trình độ CEFR, Bộ đề &amp; Kỹ năng → Vào phòng thi CBT chia đôi màn hình.</p>
               </div>
               <button id="ex-quick-drill-btn" class="px-3.5 py-2 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold hover:bg-rose-100 whitespace-nowrap">
                 🎯 Luyện Bẫy T/F/NG &amp; Paraphrase
@@ -192,12 +242,29 @@
               }).join('')}
             </div>
           </div>
+
+          ${(examCefr || examSearch) ? `
+            <div class="space-y-3">
+              <div class="flex items-center justify-between">
+                <h2 class="text-base font-bold text-theme-primary">Đề thi phù hợp bộ lọc (${allLoadedExams.length})</h2>
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                ${allLoadedExams.slice(0, 18).map(renderExamCard).join('') || '<div class="col-span-full glass-card p-6 text-center text-sm text-theme-muted">Không có đề thi phù hợp trình độ/từ khóa này.</div>'}
+              </div>
+            </div>
+          ` : ''}
         `;
 
-        container.querySelectorAll('.ex-lvl1-card').forEach((btn) => {
+        stage.querySelectorAll('.ex-lvl1-card').forEach((btn) => {
           btn.addEventListener('click', () => {
             window.OmniSFX?.play('click');
             renderExamsLobby(btn.dataset.sys);
+          });
+        });
+        stage.querySelectorAll('.ex-start-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            window.OmniSFX?.play('click');
+            openExamSimulator(Number(btn.dataset.id));
           });
         });
         document.getElementById('ex-quick-drill-btn')?.addEventListener('click', () => {
@@ -221,7 +288,7 @@
         return volOk && partOk;
       });
 
-      container.innerHTML = `
+      stage.innerHTML = `
         <div class="glass-card p-6 space-y-4">
           <!-- Breadcrumb -->
           <div class="flex flex-wrap items-center justify-between gap-3">
@@ -293,45 +360,7 @@
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          ${filtered.map((ex) => {
-            const sk = String(ex.skill || '').toLowerCase();
-            const isChecked = selectedMergeIds.has(Number(ex.id));
-            const badgeCls = sk === 'reading'
-              ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
-              : sk === 'listening'
-                ? 'text-sky-700 bg-sky-50 border-sky-200'
-                : sk === 'writing'
-                  ? 'text-indigo-700 bg-indigo-50 border-indigo-200'
-                  : 'text-amber-700 bg-amber-50 border-amber-200';
-            return `
-              <div class="glass-card glass-card-interactive p-5 flex flex-col justify-between gap-4 ${isChecked ? 'ring-2 ring-indigo-500/45' : ''}">
-                <div class="space-y-2">
-                  <div class="flex items-center justify-between gap-2 flex-wrap">
-                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${badgeCls}">${escapeHtml(ex.part || ex.skill)}</span>
-                    <div class="flex items-center gap-2">
-                      <span class="font-mono text-[11px] text-theme-muted">${ex.duration_mins || 20}p · ${ex.question_count || 0} câu</span>
-                      <label class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg surface-subtle border border-[var(--border-glass)] cursor-pointer text-[11px] font-semibold text-theme-primary" title="Tick để gộp nhiều Part">
-                        <input type="checkbox" class="ex-merge-chk accent-indigo-600" data-id="${ex.id}" ${isChecked ? 'checked' : ''} />
-                        <span>Gộp</span>
-                      </label>
-                    </div>
-                  </div>
-                  ${ex.volume ? `<div class="font-mono text-[11px] text-blue-600 font-medium">${escapeHtml(ex.volume)}</div>` : ''}
-                  <h3 class="text-base font-bold text-theme-primary leading-snug">${escapeHtml(ex.title)}</h3>
-                  <p class="text-xs text-theme-muted leading-relaxed">${escapeHtml(ex.subtitle_vi || '')}</p>
-                </div>
-
-                <div class="pt-3 border-t border-[var(--border-glass)] flex items-center justify-between gap-2">
-                  <div class="text-[11px] font-mono text-theme-muted truncate max-w-[155px]" title="${escapeHtml(ex.source_provenance || '')}">
-                    ${ex.best_score != null ? `Kỷ lục: <strong class="text-emerald-600">${ex.best_score}</strong>` : escapeHtml(ex.source_provenance || 'Official Format')}
-                  </div>
-                  <button class="ex-start-btn btn-primary-gradient px-4 py-2 text-xs whitespace-nowrap" data-id="${ex.id}">
-                    Làm lẻ Part →
-                  </button>
-                </div>
-              </div>
-            `;
-          }).join('') || '<div class="col-span-full glass-card p-8 text-center text-sm text-theme-muted">Không có đề phù hợp bộ lọc này.</div>'}
+          ${filtered.map(renderExamCard).join('') || '<div class="col-span-full glass-card p-8 text-center text-sm text-theme-muted">Không có đề phù hợp bộ lọc này.</div>'}
         </div>
       `;
 
@@ -352,7 +381,7 @@
       };
       updateMergeBar();
 
-      container.querySelectorAll('.ex-merge-chk').forEach((chk) => {
+      stage.querySelectorAll('.ex-merge-chk').forEach((chk) => {
         chk.addEventListener('change', () => {
           const eid = Number(chk.dataset.id);
           if (chk.checked) selectedMergeIds.add(eid);
@@ -372,7 +401,7 @@
 
       document.getElementById('ex-preset-single')?.addEventListener('click', () => {
         selectedMergeIds.clear();
-        container.querySelectorAll('.ex-merge-chk').forEach((c) => {
+        stage.querySelectorAll('.ex-merge-chk').forEach((c) => {
           c.checked = false;
           c.closest('.glass-card')?.classList.remove('ring-2', 'ring-indigo-500/45');
         });
@@ -416,23 +445,23 @@
         renderExamsLobby();
       });
 
-      container.querySelectorAll('.ex-vol-pill').forEach((btn) => {
+      stage.querySelectorAll('.ex-vol-pill').forEach((btn) => {
         btn.addEventListener('click', () => {
           window.OmniSFX?.play('click');
           activeVolumeFilter = btn.dataset.vol;
-          renderExamsLobby();
+          renderExamsLobbyStage();
         });
       });
 
-      container.querySelectorAll('.ex-part-pill').forEach((btn) => {
+      stage.querySelectorAll('.ex-part-pill').forEach((btn) => {
         btn.addEventListener('click', () => {
           window.OmniSFX?.play('click');
           activePartFilter = btn.dataset.part;
-          renderExamsLobby();
+          renderExamsLobbyStage();
         });
       });
 
-      container.querySelectorAll('.ex-start-btn').forEach((btn) => {
+      stage.querySelectorAll('.ex-start-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
           window.OmniSFX?.play('click');
           openExamSimulator(Number(btn.dataset.id));
@@ -446,9 +475,58 @@
 
       renderLucide();
     } catch (err) {
-      container.innerHTML = `<div class="glass-card p-6 text-rose-500 text-sm">Lỗi tải danh sách đề thi: ${escapeHtml(err.message)}</div>`;
+      stage.innerHTML = `<div class="glass-card p-6 text-rose-500 text-sm">Lỗi tải danh sách đề thi: ${escapeHtml(err.message)}</div>`;
     }
   }
+
+  async function renderExamsLobby(examType = null) {
+    if (examType !== null) {
+      const up = String(examType).toUpperCase();
+      currentExamType = up === 'ALL' ? '' : up;
+      activeVolumeFilter = 'all';
+      activePartFilter = 'all';
+      selectedMergeIds.clear();
+    }
+    if (!examCefrOverridden) {
+      examCefr = window.OmniState?.globalCefr || '';
+    }
+    const container = document.getElementById('view-exams');
+    if (!container) return;
+
+    cleanupExamTimers();
+    container.innerHTML = `
+      ${window.OmniUI.renderGlassCefrFilterBar({
+        id: 'ex-glass-filter',
+        activeCefr: examCefr,
+        searchValue: examSearch,
+        searchPlaceholder: 'Tìm đề IELTS, TOEIC, Aptis, THPTQG...',
+        totalLabel: 'Đang tải...',
+      })}
+      <div id="ex-lobby-stage" class="space-y-6"></div>
+    `;
+
+    window.OmniUI.bindGlassCefrFilterBar(container, {
+      onCefrChange: (lvl) => {
+        examCefr = lvl;
+        examCefrOverridden = true;
+        renderExamsLobbyStage();
+      },
+      onSearchChange: (q) => {
+        examSearch = q;
+        renderExamsLobbyStage();
+      },
+    });
+
+    await renderExamsLobbyStage();
+  }
+
+  window.addEventListener('zopalish:cefr-change', (e) => {
+    examCefr = e?.detail?.cefr || '';
+    examCefrOverridden = false;
+    if (window.OmniState?.activeView === 'exams') {
+      renderExamsLobby();
+    }
+  });
 
   async function openExamSimulator(examId) {
     const container = document.getElementById('view-exams');

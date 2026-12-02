@@ -8,25 +8,63 @@
 (function () {
   'use strict';
 
-  const { escapeHtml, toast, confetti, renderLucide } = window.OmniUI;
+  const { escapeHtml, cefrClass, toast, confetti, renderLucide } = window.OmniUI;
 
   let k12Stage = 'preschool';
   let k12Grade = 0; // 0 = preschool | 1..12 = grade_num
   let k12Data = { lessons: [], school_exams: [] };
   let activeK12Lesson = null;
   let k12QuizStreak = 0;
+  let k12SemesterFilter = '';
+  let k12SemestersCache = [];
+  let activeK12Semester = null;
 
+  let guideCefr = window.OmniState?.globalCefr || '';
+  let guideCefrOverridden = false;
   let guideCategory = '';
   let guideQuery = '';
   let guideSubMode = 'guides'; // 'guides' | 'grammar' | 'tracks'
   let guidesCache = [];
+  let activeStudyGuideDrill = null;
 
   const STAGE_GRADES = {
-    preschool: [{ g: 0, label: 'Mầm non (12 Chủ đề)' }],
+    preschool: [{ g: 0, label: 'Mầm non (20 Chủ đề)' }],
     primary: [1, 2, 3, 4, 5].map((g) => ({ g, label: `Lớp ${g}` })),
     secondary: [6, 7, 8, 9].map((g) => ({ g, label: `Lớp ${g}` })),
     highschool: [10, 11, 12].map((g) => ({ g, label: `Lớp ${g}` })),
   };
+
+  function buildPreschoolSvgCard(v, idx) {
+    const palettes = [
+      ['#E0F2FE', '#BAE6FD', '#0284C7'],
+      ['#FCE7F3', '#FBCFE8', '#DB2777'],
+      ['#DCFCE7', '#BBF7D0', '#16A34A'],
+      ['#FEF3C7', '#FDE68A', '#D97706'],
+      ['#EDE9FE', '#DDD6FE', '#7C3AED'],
+      ['#FFEDD5', '#FED7AA', '#EA580C'],
+    ];
+    const wordStr = String(v?.word || 'word');
+    let h = 0;
+    for (let i = 0; i < wordStr.length; i++) h = (h * 31 + wordStr.charCodeAt(i)) >>> 0;
+    const [c1, c2, accent] = palettes[(h + idx) % palettes.length];
+    const gid = `k12svg-${idx}-${h % 997}`;
+    const emoji = escapeHtml(v?.emoji || '🌟');
+    return `
+      <svg viewBox="0 0 180 96" class="w-full h-24 rounded-xl mb-1.5 shadow-sm" role="img" aria-label="${escapeHtml(wordStr)}">
+        <defs>
+          <linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="${c1}" />
+            <stop offset="100%" stop-color="${c2}" />
+          </linearGradient>
+        </defs>
+        <rect width="180" height="96" rx="14" fill="url(#${gid})" />
+        <circle cx="24" cy="20" r="14" fill="#FFFFFF" opacity="0.45" />
+        <circle cx="158" cy="76" r="18" fill="#FFFFFF" opacity="0.38" />
+        <circle cx="152" cy="20" r="5" fill="${accent}" opacity="0.25" />
+        <text x="90" y="50" text-anchor="middle" dominant-baseline="central" font-size="44">${emoji}</text>
+      </svg>
+    `;
+  }
 
   /* ========================================================================
      1. MẦM NON & K12 (STAGE -> GRADE -> UNIT -> 4 SKILLS + PRESCHOOL GAMES)
@@ -36,9 +74,15 @@
       k12Stage = String(stageFilter);
       k12Grade = STAGE_GRADES[k12Stage][0].g;
       activeK12Lesson = null;
+      activeK12Semester = null;
     }
     const host = document.getElementById('ws-k12');
     if (!host) return;
+
+    if (activeK12Semester) {
+      renderK12SemesterDetail(host, activeK12Semester);
+      return;
+    }
 
     if (activeK12Lesson) {
       renderK12LessonDetail(host, activeK12Lesson);
@@ -52,14 +96,14 @@
           <div>
             <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/12 text-amber-700 border border-amber-500/25 mb-2">
               <i data-lucide="graduation-cap" class="w-3.5 h-3.5"></i>
-              <span>Zopalish K12 • Mầm Non 12 Chủ Đề &amp; Global Success Lớp 1–12</span>
+              <span>Zopalish K12 • Mầm Non 20 Chủ Đề &amp; Global Success Lớp 1–12</span>
             </span>
             <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-theme-primary">Tiếng Anh Mầm Non &amp; Phổ Thông K12</h1>
-            <p class="text-sm text-theme-muted mt-1">Chọn Cấp học → Lớp → Unit để luyện trọn bộ 4 Kỹ năng, Trò chơi Mầm non &amp; 20 Đề THPTQG Format Mới 2025–2026.</p>
+            <p class="text-sm text-theme-muted mt-1">Chọn Cấp học → Lớp → Unit để luyện trọn bộ 4 Kỹ năng, Trò chơi Mầm non, Đề cương Học kỳ (GK1/HK1/GK2/HK2) &amp; Đề THPTQG.</p>
           </div>
           <div class="flex flex-wrap gap-2">
             ${[
-              { id: 'preschool', label: 'Mầm non (3–6t)' },
+              { id: 'preschool', label: 'Mầm non (20 Chủ đề)' },
               { id: 'primary', label: 'Tiểu học (Lớp 1–5)' },
               { id: 'secondary', label: 'THCS (Lớp 6–9)' },
               { id: 'highschool', label: 'THPT & THPTQG' },
@@ -83,6 +127,8 @@
         <div class="omni-skeleton h-48"></div>
       </div>
 
+      ${k12Stage !== 'preschool' && k12Grade >= 1 ? `<div id="k12-semesters-box" class="luxury-card p-6 space-y-4"></div>` : ''}
+
       <div id="k12-school-exams-box" class="luxury-card p-6 space-y-4"></div>
     `;
 
@@ -92,6 +138,7 @@
     host.querySelectorAll('.k12-grade-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         k12Grade = Number(btn.dataset.grade || 0);
+        activeK12Semester = null;
         renderK12View();
       });
     });
@@ -155,6 +202,11 @@
       });
     }
 
+    const semBox = document.getElementById('k12-semesters-box');
+    if (semBox && k12Stage !== 'preschool' && k12Grade >= 1) {
+      await loadK12SemestersBox(host, semBox);
+    }
+
     const schoolBox = document.getElementById('k12-school-exams-box');
     if (schoolBox) {
       const exams = k12Data.school_exams || [];
@@ -204,9 +256,9 @@
 
     const renderVocabGrid = (items) => `
       <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-        ${items.map((v) => `
+        ${items.map((v, vIdx) => `
           <button type="button" class="k12-card-speak p-3.5 rounded-2xl surface-subtle hairline-border hover:border-indigo-500 text-left space-y-1.5 transition" data-word="${escapeHtml(v.word)}">
-            ${v.svg_html ? v.svg_html : `<div class="text-2xl">${escapeHtml(v.emoji || '📘')}</div>`}
+            ${v.svg_html ? v.svg_html : (isPre ? buildPreschoolSvgCard(v, vIdx) : `<div class="text-2xl">${escapeHtml(v.emoji || '📘')}</div>`)}
             <div class="flex items-baseline justify-between gap-1">
               <span class="text-sm font-extrabold text-theme-primary">${escapeHtml(v.word)}</span>
               <span class="text-[10px] font-mono text-indigo-600">${escapeHtml(v.pos || '')}</span>
@@ -626,12 +678,569 @@
     drawDetail();
   }
 
+  async function loadK12SemestersBox(host, semBox) {
+    const sems = [
+      { id: '', label: 'Tất cả học kỳ' },
+      { id: 'GK1', label: 'Giữa HK1 (GK1)' },
+      { id: 'HK1', label: 'Cuối HK1 (HK1)' },
+      { id: 'GK2', label: 'Giữa HK2 (GK2)' },
+      { id: 'HK2', label: 'Cuối HK2 (HK2)' },
+    ];
+    semBox.innerHTML = `
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div>
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-500/12 text-indigo-700 border border-indigo-500/25 mb-1">
+            📋 Lớp ${k12Grade} • Đề cương &amp; Kiểm tra Học kỳ
+          </div>
+          <h2 class="text-lg font-bold text-theme-primary">Đề cương Ôn tập &amp; Kiểm tra Học kỳ (GK1 • HK1 • GK2 • HK2)</h2>
+          <p class="text-xs text-theme-muted mt-0.5">Bảng tổng hợp Ngữ pháp trọng tâm, Word Forms chuẩn SGK và bộ đề 50 câu có chấm điểm + giải thích tiếng Việt.</p>
+        </div>
+        <div class="liquid-pill-group flex-wrap gap-0.5 text-xs" id="k12-sem-pills">
+          ${sems.map((s) => `
+            <button type="button" class="k12-sem-pill liquid-pill-btn px-3 py-1 rounded-full font-semibold ${k12SemesterFilter === s.id ? 'is-active' : 'text-theme-muted hover:text-theme-primary'}" data-sem="${s.id}">${s.label}</button>
+          `).join('')}
+        </div>
+      </div>
+      <div id="k12-sem-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="omni-skeleton h-32"></div>
+        <div class="omni-skeleton h-32"></div>
+      </div>
+    `;
+    window.OmniUI.mountLiquidPills?.(semBox);
+    setTimeout(() => window.OmniUI.mountLiquidPills?.(semBox), 70);
+
+    const drawSemGrid = async () => {
+      const grid = document.getElementById('k12-sem-grid');
+      if (!grid) return;
+      grid.innerHTML = `<div class="col-span-full py-4 text-xs text-theme-muted">Đang tải đề cương Lớp ${k12Grade}...</div>`;
+      try {
+        const params = new URLSearchParams({ grade: String(k12Grade) });
+        if (k12SemesterFilter) params.set('semester', k12SemesterFilter);
+        const res = await window.OmniAPI.get(`/api/k12/semesters?${params.toString()}`);
+        k12SemestersCache = res.semesters || res.items || (Array.isArray(res) ? res : []);
+      } catch (err) {
+        k12SemestersCache = [];
+        grid.innerHTML = `<div class="col-span-full text-xs text-rose-500">Chưa tải được đề cương học kỳ: ${escapeHtml(err.message)}</div>`;
+        return;
+      }
+
+      grid.innerHTML = k12SemestersCache.map((sem, idx) => {
+        const semCode = sem.semester_code || sem.semester || 'HK1';
+        const semTitle = sem.title_vi || sem.title || `Đề cương ${semCode} Lớp ${k12Grade}`;
+        return `
+        <button type="button" class="k12-sem-card p-4 rounded-2xl surface-subtle hairline-border hover:border-indigo-500 text-left flex flex-col justify-between gap-2.5 transition" data-idx="${idx}">
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-indigo-600 text-white">${escapeHtml(semCode)}</span>
+              <span class="text-[11px] font-mono text-theme-muted">${Number(sem.question_count || sem.questions?.length || 50)} câu</span>
+            </div>
+            <div class="text-sm font-bold text-theme-primary leading-snug">${escapeHtml(semTitle)}</div>
+            ${sem.summary_vi ? `<div class="text-[11px] text-theme-muted line-clamp-2">${escapeHtml(sem.summary_vi)}</div>` : ''}
+          </div>
+          <div class="text-xs font-semibold text-indigo-600 pt-2 border-t border-[var(--border-glass)]">Ôn tập &amp; Thi 50 câu →</div>
+        </button>
+      `;
+      }).join('') || `<div class="col-span-full text-xs text-theme-muted">Chưa có đề cương cho học kỳ này.</div>`;
+
+      grid.querySelectorAll('.k12-sem-card').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const item = k12SemestersCache[Number(btn.dataset.idx)];
+          if (!item) return;
+          host.innerHTML = `<div class="luxury-card p-8 text-center text-sm text-theme-muted">Đang tải đề cương &amp; bộ 50 câu ${escapeHtml(item.title || item.semester)}...</div>`;
+          try {
+            const det = await window.OmniAPI.get(`/api/k12/semesters/${encodeURIComponent(item.slug)}`);
+            activeK12Semester = det.semester || det || item;
+          } catch (_) {
+            activeK12Semester = item;
+          }
+          renderK12SemesterDetail(host, activeK12Semester);
+        });
+      });
+    };
+
+    semBox.querySelectorAll('.k12-sem-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        window.OmniSFX?.play?.('click');
+        k12SemesterFilter = btn.dataset.sem || '';
+        semBox.querySelectorAll('.k12-sem-pill').forEach((b) => {
+          const act = b === btn;
+          b.classList.toggle('is-active', act);
+          b.classList.toggle('text-theme-muted', !act);
+        });
+        window.OmniUI.mountLiquidPills?.(semBox);
+        drawSemGrid();
+      });
+    });
+
+    await drawSemGrid();
+  }
+
+  function renderK12SemesterDetail(host, sem) {
+    const grammarRows = Array.isArray(sem.grammar_table) ? sem.grammar_table : [];
+    const wordForms = Array.isArray(sem.word_forms) ? sem.word_forms : [];
+    const questions = Array.isArray(sem.questions) ? sem.questions : [];
+    let activeSemTab = 'grammar';
+    const userAnswers = {};
+    let submitted = false;
+
+    const drawSemView = () => {
+      const answeredCount = Object.keys(userAnswers).length;
+      let correctCount = 0;
+      if (submitted) {
+        questions.forEach((q, qi) => {
+          const opts = q.options || [];
+          const expected = q.answer !== undefined ? String(q.answer) : String(opts[q.ans] ?? '');
+          if (String(userAnswers[qi] ?? '').trim().toLowerCase() === expected.trim().toLowerCase()) {
+            correctCount++;
+          }
+        });
+      }
+      const pct = questions.length ? Math.round((correctCount / questions.length) * 100) : 0;
+      const band10 = questions.length ? ((correctCount / questions.length) * 10).toFixed(1) : '0.0';
+
+      host.innerHTML = `
+        <div class="luxury-card p-5 sm:p-7 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border-glass)]">
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <button id="k12-sem-back" class="px-3.5 py-1.5 rounded-full surface-subtle hairline-border text-xs font-bold text-theme-primary hover:border-carbon">← Quay lại Lớp ${k12Grade}</button>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-indigo-600 text-white">${escapeHtml(sem.semester_code || sem.semester || 'HK1')}</span>
+              <h2 class="text-lg sm:text-xl font-bold text-theme-primary">${escapeHtml(sem.title_vi || sem.title || 'Đề cương Ôn tập Học kỳ')}</h2>
+            </div>
+
+            <div class="liquid-pill-group flex-wrap text-xs" id="k12-semdet-pills">
+              <button type="button" data-stab="grammar" class="k12-semdet-tab liquid-pill-btn px-3 py-1.5 rounded-full font-bold ${activeSemTab === 'grammar' ? 'is-active' : 'text-theme-muted hover:text-theme-primary'}">1. Bảng Ngữ pháp (${grammarRows.length})</button>
+              <button type="button" data-stab="word_forms" class="k12-semdet-tab liquid-pill-btn px-3 py-1.5 rounded-full font-bold ${activeSemTab === 'word_forms' ? 'is-active' : 'text-theme-muted hover:text-theme-primary'}">2. Word Forms (${wordForms.length})</button>
+              <button type="button" data-stab="test" class="k12-semdet-tab liquid-pill-btn px-3 py-1.5 rounded-full font-bold ${activeSemTab === 'test' ? 'is-active' : 'text-theme-muted hover:text-theme-primary'}">3. Kiểm tra ${questions.length} câu</button>
+            </div>
+          </div>
+
+          <div id="k12-semdet-body" class="space-y-4"></div>
+        </div>
+      `;
+
+      window.OmniUI.mountLiquidPills?.(host);
+      setTimeout(() => window.OmniUI.mountLiquidPills?.(host), 60);
+
+      document.getElementById('k12-sem-back')?.addEventListener('click', () => {
+        activeK12Semester = null;
+        renderK12View();
+      });
+
+      host.querySelectorAll('.k12-semdet-tab').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          window.OmniSFX?.play?.('click');
+          activeSemTab = btn.dataset.stab;
+          drawSemView();
+        });
+      });
+
+      const body = document.getElementById('k12-semdet-body');
+      if (!body) return;
+
+      if (activeSemTab === 'grammar') {
+        body.innerHTML = grammarRows.length ? `
+          <div class="overflow-x-auto rounded-2xl border border-[var(--border-glass)]">
+            <table class="w-full text-left text-xs sm:text-sm">
+              <thead class="bg-[var(--bg-subtle)] text-theme-muted font-mono text-[11px] uppercase">
+                <tr>
+                  <th class="p-3">Chuyên đề / Cấu trúc</th>
+                  <th class="p-3">Công thức</th>
+                  <th class="p-3">Cách dùng &amp; Bẫy</th>
+                  <th class="p-3">Ví dụ</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[var(--border-glass)]">
+                ${grammarRows.map((row) => {
+                  const title = row.topic || row.structure || row.title || row.name || '';
+                  const formula = row.formula || row.pattern || '';
+                  const usage = row.usage_vi || row.explanation_vi || row.rules_vi || row.usage || '';
+                  const trap = row.trap_vi || row.traps_vi || row.note_vi || '';
+                  const sig = row.signal_words || '';
+                  const ex = Array.isArray(row.examples) ? row.examples.join(' • ') : (row.example_en || row.example || row.examples || '');
+                  return `
+                    <tr class="hover:bg-[var(--bg-hover)]/40">
+                      <td class="p-3 font-bold text-theme-primary align-top">${escapeHtml(title)}</td>
+                      <td class="p-3 font-mono text-xs text-indigo-600 align-top">
+                        <div>${escapeHtml(formula)}</div>
+                        ${sig ? `<div class="text-[11px] text-theme-muted mt-1">Dấu hiệu: ${escapeHtml(sig)}</div>` : ''}
+                      </td>
+                      <td class="p-3 text-theme-secondary align-top space-y-1">
+                        <div>${escapeHtml(usage)}</div>
+                        ${trap ? `<div class="text-[11px] text-amber-700 bg-amber-500/10 px-2 py-1 rounded-lg">⚠️ ${escapeHtml(trap)}</div>` : ''}
+                      </td>
+                      <td class="p-3 italic text-theme-muted align-top">${escapeHtml(ex)}</td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        ` : `<div class="p-6 text-center text-sm text-theme-muted">Chưa có dữ liệu bảng ngữ pháp cho học kỳ này.</div>`;
+      } else if (activeSemTab === 'word_forms') {
+        body.innerHTML = wordForms.length ? `
+          <div class="overflow-x-auto rounded-2xl border border-[var(--border-glass)]">
+            <table class="w-full text-left text-xs sm:text-sm">
+              <thead class="bg-[var(--bg-subtle)] text-theme-muted font-mono text-[11px] uppercase">
+                <tr>
+                  <th class="p-3">Từ gốc / Nghĩa</th>
+                  <th class="p-3">Noun (n)</th>
+                  <th class="p-3">Verb (v)</th>
+                  <th class="p-3">Adj (adj)</th>
+                  <th class="p-3">Adv (adv)</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[var(--border-glass)]">
+                ${wordForms.map((wf) => `
+                  <tr class="hover:bg-[var(--bg-hover)]/40">
+                    <td class="p-3 align-top">
+                      <button type="button" class="k12-wf-speak font-bold text-theme-primary hover:text-indigo-600" data-word="${escapeHtml(wf.base || wf.word || wf.noun || wf.verb || '')}">🔊 ${escapeHtml(wf.base || wf.word || '')}</button>
+                      ${wf.ipa ? `<div class="text-[11px] font-mono text-indigo-500">${escapeHtml(wf.ipa)}</div>` : ''}
+                      <div class="text-[11px] text-emerald-600 font-semibold">${escapeHtml(wf.meaning_vi || wf.vi || '')}</div>
+                    </td>
+                    <td class="p-3 font-mono text-xs text-theme-secondary align-top">${escapeHtml(wf.noun || wf.n || '—')}</td>
+                    <td class="p-3 font-mono text-xs text-theme-secondary align-top">${escapeHtml(wf.verb || wf.v || '—')}</td>
+                    <td class="p-3 font-mono text-xs text-theme-secondary align-top">${escapeHtml(wf.adj || wf.adjective || '—')}</td>
+                    <td class="p-3 font-mono text-xs text-theme-secondary align-top">${escapeHtml(wf.adv || wf.adverb || '—')}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        ` : `<div class="p-6 text-center text-sm text-theme-muted">Chưa có bảng Word Forms cho học kỳ này.</div>`;
+
+        body.querySelectorAll('.k12-wf-speak').forEach((btn) => {
+          btn.addEventListener('click', () => window.OmniTTS?.playWordAccent?.(btn.dataset.word, 'US', false));
+        });
+      } else {
+        body.innerHTML = `
+          <div class="p-4 rounded-2xl surface-subtle border border-[var(--border-glass)] flex flex-wrap items-center justify-between gap-3">
+            <div class="text-xs sm:text-sm font-semibold text-theme-primary">
+              Tiến độ: <span class="font-mono text-indigo-600">${answeredCount}/${questions.length} câu</span>
+              ${submitted ? ` • Kết quả: <span class="font-mono text-emerald-600 font-extrabold">${correctCount}/${questions.length} (${band10} điểm · ${pct}%)</span>` : ''}
+            </div>
+            <div class="flex items-center gap-2">
+              ${submitted ? `<button type="button" id="k12-sem-retry" class="px-4 py-2 rounded-full surface-subtle hairline-border text-xs font-bold text-theme-primary">Làm lại 50 câu</button>` : ''}
+              <button type="button" id="k12-sem-submit" class="px-5 py-2 rounded-full bg-carbon text-white text-xs font-bold hover:opacity-90">${submitted ? 'Đã chấm điểm' : 'Nộp bài & Chấm điểm →'}</button>
+            </div>
+          </div>
+
+          <div class="space-y-3">
+            ${questions.map((q, qi) => {
+              const opts = q.options || [];
+              const expected = q.answer !== undefined ? String(q.answer) : String(opts[q.ans] ?? '');
+              const picked = userAnswers[qi];
+              const isRight = submitted && String(picked ?? '').trim().toLowerCase() === expected.trim().toLowerCase();
+              return `
+                <div class="p-4 rounded-2xl surface-subtle border ${submitted ? (isRight ? 'border-emerald-500/45 bg-emerald-500/5' : 'border-rose-500/45 bg-rose-500/5') : 'border-[var(--border-glass)]'} space-y-3">
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="text-sm font-bold text-theme-primary">Câu ${qi + 1}. ${escapeHtml(q.prompt || q.q || q.question || '')}</div>
+                    ${q.tag || q.skill ? `<span class="px-2 py-0.5 rounded-full surface-subtle font-mono text-[10px] text-theme-muted shrink-0">${escapeHtml(q.tag || q.skill)}</span>` : ''}
+                  </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    ${opts.map((opt, oi) => {
+                      const optStr = String(opt);
+                      const isPicked = picked === optStr;
+                      const isCorrectOpt = optStr.trim().toLowerCase() === expected.trim().toLowerCase();
+                      let cls = 'bg-[var(--bg-elevated-solid)] hairline-border hover:border-indigo-500 text-theme-primary';
+                      if (submitted) {
+                        if (isCorrectOpt) cls = 'bg-emerald-500/15 border border-emerald-500 text-emerald-700 font-bold';
+                        else if (isPicked) cls = 'bg-rose-500/15 border border-rose-500 text-rose-700';
+                      } else if (isPicked) {
+                        cls = 'bg-indigo-600 text-white border border-indigo-600 font-bold';
+                      }
+                      return `
+                        <button type="button" class="k12-sem-opt px-3.5 py-2.5 rounded-xl text-left text-xs sm:text-sm transition ${cls}" data-qi="${qi}" data-val="${escapeHtml(optStr)}" ${submitted ? 'disabled' : ''}>
+                          <span class="font-mono font-bold mr-1.5">${String.fromCharCode(65 + oi)}.</span>${escapeHtml(optStr)}
+                        </button>
+                      `;
+                    }).join('')}
+                  </div>
+                  ${submitted ? `
+                    <div class="text-xs p-2.5 rounded-xl ${isRight ? 'bg-emerald-500/12 text-emerald-800' : 'bg-rose-500/12 text-rose-800'}">
+                      <strong>${isRight ? '✓ Chính xác!' : `✗ Đáp án đúng: ${escapeHtml(expected)}.`}</strong> ${escapeHtml(q.explanation_vi || q.explain_vi || '')}
+                    </div>
+                  ` : ''}
+                </div>
+              `;
+            }).join('') || `<div class="p-6 text-center text-sm text-theme-muted">Chưa có câu hỏi kiểm tra.</div>`}
+          </div>
+        `;
+
+        body.querySelectorAll('.k12-sem-opt').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            if (submitted) return;
+            window.OmniSFX?.play?.('click');
+            userAnswers[Number(btn.dataset.qi)] = btn.dataset.val;
+            drawSemView();
+          });
+        });
+
+        document.getElementById('k12-sem-submit')?.addEventListener('click', () => {
+          if (submitted) return;
+          submitted = true;
+          drawSemView();
+          let ok = 0;
+          questions.forEach((q, qi) => {
+            const opts = q.options || [];
+            const expected = q.answer !== undefined ? String(q.answer) : String(opts[q.ans] ?? '');
+            if (String(userAnswers[qi] ?? '').trim().toLowerCase() === expected.trim().toLowerCase()) ok++;
+          });
+          const p = questions.length ? Math.round((ok / questions.length) * 100) : 0;
+          window.OmniSFX?.play?.(p >= 70 ? 'success' : 'thud');
+          if (p >= 85) confetti();
+          toast(`Hoàn thành đề ${sem.semester_code || sem.semester || 'HK'}: ${ok}/${questions.length} câu (${p}%)!`, p >= 70 ? 'success' : 'warning');
+          window.OmniAPI?.post?.('/api/study/log', { skill: 'k12_semester', minutes_spent: 10, xp_earned: ok * 2 }).catch(() => {});
+        });
+
+        document.getElementById('k12-sem-retry')?.addEventListener('click', () => {
+          submitted = false;
+          Object.keys(userAnswers).forEach((k) => delete userAnswers[k]);
+          drawSemView();
+        });
+      }
+
+      renderLucide();
+    };
+
+    drawSemView();
+  }
+
   /* ========================================================================
      2. TÀI LIỆU & ĐỀ CƯƠNG (+ NGỮ PHÁP A1-C2 & 120 BÀI 4 KỸ NĂNG)
      ======================================================================== */
+  function renderStudyGuideDrillView(pane, guide) {
+    const questions = Array.isArray(guide.drill_questions) ? guide.drill_questions : [];
+    const sections = Array.isArray(guide.sections) ? guide.sections : [];
+    const userAns = {};
+    let submitted = false;
+
+    const drawDrill = () => {
+      const answered = Object.keys(userAns).length;
+      let correct = 0;
+      if (submitted) {
+        questions.forEach((q, qi) => {
+          const opts = q.options || [];
+          const exp = q.answer !== undefined ? String(q.answer) : String(opts[q.ans] ?? '');
+          if (String(userAns[qi] ?? '').trim().toLowerCase() === exp.trim().toLowerCase()) correct++;
+        });
+      }
+      const pct = questions.length ? Math.round((correct / questions.length) * 100) : 0;
+
+      pane.innerHTML = `
+        <div class="luxury-card p-5 sm:p-7 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border-glass)]">
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <button type="button" id="sg-drill-back" class="px-3.5 py-1.5 rounded-full surface-subtle hairline-border text-xs font-bold text-theme-primary hover:border-carbon">← Quay lại Tài liệu</button>
+              <span class="badge-cefr ${cefrClass(guide.cefr || 'B1')}">${escapeHtml(guide.cefr || 'B1')}</span>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-500/12 text-indigo-700">${escapeHtml(guide.category || 'Chuyên đề')}</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-mono text-theme-muted">Đã chọn: <strong class="text-theme-primary">${answered}/${questions.length}</strong></span>
+              ${submitted ? `<span class="px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-700 font-mono text-xs font-bold">${correct}/${questions.length} (${pct}%)</span>` : ''}
+            </div>
+          </div>
+
+          <div>
+            <h2 class="text-xl font-bold text-theme-primary">${escapeHtml(guide.title)}</h2>
+            <p class="text-xs sm:text-sm text-theme-secondary mt-1">${escapeHtml(guide.summary_vi || '')}</p>
+          </div>
+
+          ${sections.length ? `
+            <details class="rounded-2xl surface-subtle border border-[var(--border-glass)] p-3.5">
+              <summary class="text-xs font-bold text-indigo-600 cursor-pointer select-none">📖 Xem nhanh Tóm tắt Bí kíp trước khi làm ${questions.length} câu</summary>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
+                ${sections.map((sec) => `
+                  <div class="p-3 rounded-xl bg-[var(--bg-elevated-solid)] border border-[var(--border-glass)] space-y-1">
+                    <div class="text-xs font-bold text-theme-primary">${escapeHtml(sec.heading)}</div>
+                    <ul class="space-y-1 text-xs text-theme-secondary list-disc pl-4">
+                      ${(sec.bullets || []).map((b) => `<li>${escapeHtml(b)}</li>`).join('')}
+                    </ul>
+                  </div>
+                `).join('')}
+              </div>
+            </details>
+          ` : ''}
+
+          <div class="p-4 rounded-2xl surface-subtle border border-[var(--border-glass)] flex flex-wrap items-center justify-between gap-3">
+            <div class="text-xs sm:text-sm font-semibold text-theme-primary">
+              Bộ ${questions.length} câu luyện tập chuyên đề • Chấm điểm tự động &amp; Giải thích tiếng Việt
+            </div>
+            <div class="flex items-center gap-2">
+              ${submitted ? `<button type="button" id="sg-drill-retry" class="px-4 py-2 rounded-full surface-subtle hairline-border text-xs font-bold text-theme-primary">Làm lại</button>` : ''}
+              <button type="button" id="sg-drill-submit" class="px-5 py-2 rounded-full bg-carbon text-white text-xs font-bold hover:opacity-90">${submitted ? 'Đã chấm điểm' : 'Nộp bài & Chấm điểm →'}</button>
+            </div>
+          </div>
+
+          <div class="space-y-3">
+            ${questions.map((q, qi) => {
+              const opts = q.options || [];
+              const exp = q.answer !== undefined ? String(q.answer) : String(opts[q.ans] ?? '');
+              const picked = userAns[qi];
+              const isRight = submitted && String(picked ?? '').trim().toLowerCase() === exp.trim().toLowerCase();
+              return `
+                <div class="p-4 rounded-2xl surface-subtle border ${submitted ? (isRight ? 'border-emerald-500/45 bg-emerald-500/5' : 'border-rose-500/45 bg-rose-500/5') : 'border-[var(--border-glass)]'} space-y-2.5">
+                  <div class="text-sm font-bold text-theme-primary">Câu ${qi + 1}. ${escapeHtml(q.prompt || q.q || q.question || '')}</div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    ${opts.map((opt, oi) => {
+                      const optStr = String(opt);
+                      const isPicked = picked === optStr;
+                      const isExp = optStr.trim().toLowerCase() === exp.trim().toLowerCase();
+                      let cls = 'bg-[var(--bg-elevated-solid)] hairline-border hover:border-indigo-500 text-theme-primary';
+                      if (submitted) {
+                        if (isExp) cls = 'bg-emerald-500/15 border border-emerald-500 text-emerald-700 font-bold';
+                        else if (isPicked) cls = 'bg-rose-500/15 border border-rose-500 text-rose-700';
+                      } else if (isPicked) {
+                        cls = 'bg-indigo-600 text-white border border-indigo-600 font-bold';
+                      }
+                      return `
+                        <button type="button" class="sg-drill-opt px-3.5 py-2 rounded-xl text-left text-xs sm:text-sm transition ${cls}" data-qi="${qi}" data-val="${escapeHtml(optStr)}" ${submitted ? 'disabled' : ''}>
+                          <span class="font-mono font-bold mr-1.5">${String.fromCharCode(65 + oi)}.</span>${escapeHtml(optStr)}
+                        </button>
+                      `;
+                    }).join('')}
+                  </div>
+                  ${submitted ? `
+                    <div class="text-xs p-2.5 rounded-xl ${isRight ? 'bg-emerald-500/12 text-emerald-800' : 'bg-rose-500/12 text-rose-800'}">
+                      <strong>${isRight ? '✓ Chính xác!' : `✗ Đáp án đúng: ${escapeHtml(exp)}.`}</strong> ${escapeHtml(q.explanation_vi || q.explain_vi || '')}
+                    </div>
+                  ` : ''}
+                </div>
+              `;
+            }).join('') || `<div class="p-6 text-center text-sm text-theme-muted">Chưa có câu hỏi luyện tập cho tài liệu này.</div>`}
+          </div>
+        </div>
+      `;
+
+      document.getElementById('sg-drill-back')?.addEventListener('click', () => {
+        activeStudyGuideDrill = null;
+        renderStudyGuidesView('guides');
+      });
+      pane.querySelectorAll('.sg-drill-opt').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (submitted) return;
+          window.OmniSFX?.play?.('click');
+          userAns[Number(btn.dataset.qi)] = btn.dataset.val;
+          drawDrill();
+        });
+      });
+      document.getElementById('sg-drill-submit')?.addEventListener('click', () => {
+        if (submitted) return;
+        submitted = true;
+        drawDrill();
+        let ok = 0;
+        questions.forEach((q, qi) => {
+          const opts = q.options || [];
+          const exp = q.answer !== undefined ? String(q.answer) : String(opts[q.ans] ?? '');
+          if (String(userAns[qi] ?? '').trim().toLowerCase() === exp.trim().toLowerCase()) ok++;
+        });
+        const p = questions.length ? Math.round((ok / questions.length) * 100) : 0;
+        window.OmniSFX?.play?.(p >= 70 ? 'success' : 'thud');
+        if (p >= 85) confetti();
+        toast(`Hoàn thành luyện ${guide.title}: ${ok}/${questions.length} câu (${p}%)!`, p >= 70 ? 'success' : 'warning');
+        window.OmniAPI?.post?.('/api/study/log', { skill: 'study_guide_drill', minutes_spent: 8, xp_earned: ok * 3 }).catch(() => {});
+      });
+      document.getElementById('sg-drill-retry')?.addEventListener('click', () => {
+        submitted = false;
+        Object.keys(userAns).forEach((k) => delete userAns[k]);
+        drawDrill();
+      });
+      renderLucide();
+    };
+
+    drawDrill();
+  }
+
+  async function fetchAndRenderStudyGuidesGrid() {
+    const grid = document.getElementById('sg-cards-grid');
+    if (!grid) return;
+    grid.innerHTML = `<div class="col-span-full luxury-card p-6 text-center text-xs text-theme-muted">Đang lọc tài liệu...</div>`;
+
+    const qs = new URLSearchParams();
+    if (guideCefr) qs.set('cefr', guideCefr);
+    if (guideCategory) qs.set('category', guideCategory);
+    if (guideQuery) qs.set('q', guideQuery);
+
+    try {
+      const res = await window.OmniAPI.get(`/api/study-guides${qs.toString() ? `?${qs.toString()}` : ''}`);
+      guidesCache = res.guides || res.items || (Array.isArray(res) ? res : []);
+    } catch (err) {
+      guidesCache = [];
+      toast(err.message, 'error');
+    }
+
+    const totalEl = document.querySelector('#sg-glass-filter .glass-cefr-total');
+    if (totalEl) totalEl.textContent = `${guidesCache.length} cẩm nang`;
+
+    grid.innerHTML = guidesCache.map((g, idx) => {
+      const drillCnt = Number(g.drill_count || g.drill_questions?.length || 30);
+      return `
+        <article class="luxury-card p-5 space-y-3 flex flex-col justify-between">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-500/12 text-indigo-700 border border-indigo-500/20">${escapeHtml(g.category)}</span>
+                <span class="badge-cefr ${cefrClass(g.cefr || 'B1')}">${escapeHtml(g.cefr || 'B1')}</span>
+              </div>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-emerald-500/12 text-emerald-700 border border-emerald-500/25">${drillCnt} câu luyện tập</span>
+            </div>
+            <h3 class="text-base font-bold text-theme-primary">${escapeHtml(g.title)}</h3>
+            <p class="text-xs text-theme-secondary leading-relaxed">${escapeHtml(g.summary_vi)}</p>
+            <div class="space-y-2.5 pt-2 border-t border-[var(--border-glass)]">
+              ${(g.sections || []).slice(0, 2).map((sec) => `
+                <div class="p-3 rounded-2xl bg-[var(--bg-subtle)] space-y-1.5">
+                  <div class="text-xs font-bold text-theme-primary">${escapeHtml(sec.heading)}</div>
+                  <ul class="space-y-1 text-xs text-theme-secondary list-disc pl-4">
+                    ${(sec.bullets || []).slice(0, 3).map((b) => `<li>${escapeHtml(b)}</li>`).join('')}
+                  </ul>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--border-glass)]">
+            <button type="button" class="sg-copy-btn px-3 py-1.5 rounded-full surface-subtle text-[11px] font-semibold text-theme-primary hover:border-carbon" data-idx="${idx}">Sao chép đề cương</button>
+            <button type="button" class="sg-drill-btn px-4 py-1.5 rounded-full bg-carbon text-white text-xs font-semibold hover:opacity-90 transition" data-id="${escapeHtml(String(g.id))}" data-idx="${idx}">Luyện ${drillCnt} câu chuyên đề →</button>
+          </div>
+        </article>
+      `;
+    }).join('') || `<div class="col-span-full luxury-card p-6 text-sm text-theme-muted">Không tìm thấy tài liệu phù hợp.</div>`;
+
+    grid.querySelectorAll('.sg-copy-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const item = guidesCache[Number(btn.dataset.idx)];
+        if (!item) return;
+        const plain = `${item.title}\n${item.summary_vi}\n` + (item.sections || []).map((s) => `\n${s.heading}\n- ${(s.bullets || []).join('\n- ')}`).join('\n');
+        navigator.clipboard?.writeText(plain).then(() => toast('Đã sao chép đề cương vào bộ nhớ tạm!', 'success'));
+      });
+    });
+
+    grid.querySelectorAll('.sg-drill-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const gid = btn.dataset.id;
+        const fallbackItem = guidesCache[Number(btn.dataset.idx)];
+        const pane = document.getElementById('sg-guides-pane');
+        if (!pane) return;
+        pane.innerHTML = `<div class="luxury-card p-8 text-center text-sm text-theme-muted">Đang tải bộ ${fallbackItem?.drill_count || 30} câu luyện tập...</div>`;
+        try {
+          const det = await window.OmniAPI.get(`/api/study-guides/${encodeURIComponent(gid)}`);
+          activeStudyGuideDrill = det.guide || det || fallbackItem;
+        } catch (err) {
+          toast(err.message || 'Không tải được chi tiết tài liệu.', 'error');
+          activeStudyGuideDrill = fallbackItem;
+        }
+        renderStudyGuideDrillView(pane, activeStudyGuideDrill);
+      });
+    });
+
+    renderLucide();
+  }
+
   async function renderStudyGuidesView(subMode = null) {
     if (subMode && ['guides', 'grammar', 'tracks'].includes(subMode)) {
       guideSubMode = subMode;
+    }
+    if (!guideCefrOverridden) {
+      guideCefr = window.OmniState?.globalCefr || '';
     }
     const host = document.getElementById('ws-study-guides');
     if (!host) return;
@@ -642,13 +1251,13 @@
           <div>
             <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-500/12 text-indigo-700 border border-indigo-500/25 mb-2">
               <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
-              <span>Kho Đề Cương Tổng Hợp • IELTS • TOEIC • Aptis • THPTQG</span>
+              <span>Kho Đề Cương Tổng Hợp • 60+ Cẩm Nang A1–C2 • IELTS • TOEIC • Aptis • THPTQG</span>
             </span>
             <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-theme-primary">Tài Liệu &amp; Đề Cương Chuyên Sâu</h1>
-            <p class="text-sm text-theme-muted mt-1">Bí kíp giải bẫy phòng thi, 60 chuyên đề Ngữ pháp A1–C2 và Lộ trình 120 bài luyện 4 kỹ năng.</p>
+            <p class="text-sm text-theme-muted mt-1">Bí kíp giải bẫy phòng thi kèm 30 câu luyện tập mỗi chuyên đề, 60 chuyên đề Ngữ pháp A1–C2 và Lộ trình 120 bài.</p>
           </div>
           <div class="flex flex-wrap gap-2">
-            <button class="sg-sub-btn px-4 py-2 rounded-full text-xs font-semibold ${guideSubMode === 'guides' ? 'bg-carbon text-white' : 'bg-[var(--bg-subtle)] hairline-border text-theme-muted'}" data-mode="guides">Tài liệu &amp; Đề cương (24)</button>
+            <button class="sg-sub-btn px-4 py-2 rounded-full text-xs font-semibold ${guideSubMode === 'guides' ? 'bg-carbon text-white' : 'bg-[var(--bg-subtle)] hairline-border text-theme-muted'}" data-mode="guides">Tài liệu &amp; Đề cương (60+)</button>
             <button class="sg-sub-btn px-4 py-2 rounded-full text-xs font-semibold ${guideSubMode === 'grammar' ? 'bg-carbon text-white' : 'bg-[var(--bg-subtle)] hairline-border text-theme-muted'}" data-mode="grammar">Ngữ pháp A1–C2 (60)</button>
             <button class="sg-sub-btn px-4 py-2 rounded-full text-xs font-semibold ${guideSubMode === 'tracks' ? 'bg-carbon text-white' : 'bg-[var(--bg-subtle)] hairline-border text-theme-muted'}" data-mode="tracks">Lộ trình 120 Bài</button>
           </div>
@@ -661,7 +1270,10 @@
     `;
 
     host.querySelectorAll('.sg-sub-btn').forEach((btn) => {
-      btn.addEventListener('click', () => renderStudyGuidesView(btn.dataset.mode));
+      btn.addEventListener('click', () => {
+        activeStudyGuideDrill = null;
+        renderStudyGuidesView(btn.dataset.mode);
+      });
     });
 
     if (guideSubMode === 'grammar') {
@@ -678,84 +1290,58 @@
     const pane = document.getElementById('sg-guides-pane');
     if (!pane) return;
 
+    if (activeStudyGuideDrill) {
+      renderStudyGuideDrillView(pane, activeStudyGuideDrill);
+      return;
+    }
+
     const cats = ['', 'IELTS', 'TOEIC', 'Aptis', 'THPTQG', 'K12', 'IPA & Ngữ pháp'];
+    const extraControlsHtml = `
+      <select id="sg-cat-select" class="studio-input px-3 py-1.5 text-xs rounded-full font-semibold" aria-label="Lọc theo danh mục tài liệu">
+        ${cats.map((c) => `<option value="${escapeHtml(c)}" ${guideCategory === c ? 'selected' : ''}>${c ? escapeHtml(c) : 'Tất cả chuyên mục'}</option>`).join('')}
+      </select>
+    `;
+
     pane.innerHTML = `
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex flex-wrap gap-1.5">
-          ${cats.map((c) => `
-            <button class="sg-cat-btn px-3 py-1.5 rounded-full text-xs font-semibold ${guideCategory === c ? 'bg-carbon text-white' : 'bg-[var(--bg-subtle)] hairline-border text-theme-muted hover:text-theme-primary'}" data-cat="${escapeHtml(c)}">${c || 'Tất cả'}</button>
-          `).join('')}
-        </div>
-        <input id="sg-search-input" type="search" value="${escapeHtml(guideQuery)}" placeholder="Tìm bí kíp (vd: True False, Đảo ngữ, Part 5)..." class="studio-input px-3.5 py-2 text-xs w-full sm:w-72" />
-      </div>
+      ${window.OmniUI.renderGlassCefrFilterBar({
+        id: 'sg-glass-filter',
+        activeCefr: guideCefr,
+        extraControlsHtml,
+        searchValue: guideQuery,
+        searchPlaceholder: 'Tìm bí kíp (vd: True False, Đảo ngữ, Part 5)...',
+        totalLabel: 'Đang tải...',
+      })}
       <div id="sg-cards-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-5"></div>
     `;
 
-    if (!guidesCache.length || guideCategory || guideQuery) {
-      const qs = new URLSearchParams();
-      if (guideCategory) qs.set('category', guideCategory);
-      if (guideQuery) qs.set('q', guideQuery);
-      try {
-        const res = await window.OmniAPI.get(`/api/study-guides?${qs.toString()}`);
-        guidesCache = res.guides || [];
-      } catch (err) {
-        guidesCache = [];
-        toast(err.message, 'error');
-      }
-    }
-
-    const grid = document.getElementById('sg-cards-grid');
-    if (grid) {
-      grid.innerHTML = guidesCache.map((g, idx) => `
-        <article class="luxury-card p-5 space-y-3">
-          <div class="flex items-center justify-between gap-2">
-            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-500/12 text-indigo-700 border border-indigo-500/20">${escapeHtml(g.category)}</span>
-            <span class="font-mono text-[11px] text-theme-muted">${escapeHtml(g.cefr || 'B1')}</span>
-          </div>
-          <h3 class="text-base font-bold text-theme-primary">${escapeHtml(g.title)}</h3>
-          <p class="text-xs text-theme-secondary leading-relaxed">${escapeHtml(g.summary_vi)}</p>
-          <div class="space-y-2.5 pt-2 border-t border-[var(--border-glass)]">
-            ${(g.sections || []).map((sec) => `
-              <div class="p-3 rounded-2xl bg-[var(--bg-subtle)] space-y-1.5">
-                <div class="text-xs font-bold text-theme-primary">${escapeHtml(sec.heading)}</div>
-                <ul class="space-y-1 text-xs text-theme-secondary list-disc pl-4">
-                  ${(sec.bullets || []).map((b) => `<li>${escapeHtml(b)}</li>`).join('')}
-                </ul>
-              </div>
-            `).join('')}
-          </div>
-          <div class="flex justify-end pt-1">
-            <button type="button" class="sg-copy-btn px-3 py-1 rounded-full surface-subtle text-[11px] font-semibold text-theme-primary hover:border-carbon" data-idx="${idx}">Sao chép đề cương</button>
-          </div>
-        </article>
-      `).join('') || `<div class="col-span-full luxury-card p-6 text-sm text-theme-muted">Không tìm thấy tài liệu phù hợp.</div>`;
-
-      grid.querySelectorAll('.sg-copy-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const item = guidesCache[Number(btn.dataset.idx)];
-          if (!item) return;
-          const plain = `${item.title}\n${item.summary_vi}\n` + (item.sections || []).map((s) => `\n${s.heading}\n- ${(s.bullets || []).join('\n- ')}`).join('\n');
-          navigator.clipboard?.writeText(plain).then(() => toast('Đã sao chép đề cương vào bộ nhớ tạm!', 'success'));
-        });
-      });
-    }
-
-    pane.querySelectorAll('.sg-cat-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        guideCategory = btn.dataset.cat || '';
-        renderStudyGuidesView('guides');
-      });
+    window.OmniUI.bindGlassCefrFilterBar(pane, {
+      onCefrChange: (lvl) => {
+        guideCefr = lvl;
+        guideCefrOverridden = true;
+        fetchAndRenderStudyGuidesGrid();
+      },
+      onSearchChange: (q) => {
+        guideQuery = q;
+        fetchAndRenderStudyGuidesGrid();
+      },
     });
 
-    let tId = null;
-    document.getElementById('sg-search-input')?.addEventListener('input', (e) => {
-      guideQuery = e.target.value;
-      clearTimeout(tId);
-      tId = setTimeout(() => renderStudyGuidesView('guides'), 240);
+    document.getElementById('sg-cat-select')?.addEventListener('change', (e) => {
+      guideCategory = e.target.value || '';
+      fetchAndRenderStudyGuidesGrid();
     });
 
-    renderLucide();
+    await fetchAndRenderStudyGuidesGrid();
   }
+
+  window.addEventListener('zopalish:cefr-change', (e) => {
+    guideCefr = e?.detail?.cefr || '';
+    guideCefrOverridden = false;
+    activeStudyGuideDrill = null;
+    if (window.OmniState?.activeView === 'study-guides' && guideSubMode === 'guides') {
+      renderStudyGuidesView('guides');
+    }
+  });
 
   /* ========================================================================
      3. GÓI THÀNH VIÊN & VIETQR CHECKOUT (ZERO BETA/TRIAL FLAGS!)

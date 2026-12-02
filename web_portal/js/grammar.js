@@ -6,87 +6,95 @@
 
   const { escapeHtml, wrapClickableWords, cefrClass, toast, confetti, renderLucide } = window.OmniUI;
 
-  let activeCefr = 'Tất cả';
+  let activeCefr = window.OmniState?.globalCefr || '';
+  let cefrOverridden = false;
   let searchQuery = '';
   let selectedModuleId = null;
+
+  async function loadGrammarModules() {
+    const listPane = document.getElementById('grammar-list-pane');
+    if (listPane) {
+      listPane.innerHTML = `<div class="p-4 text-center text-xs text-theme-muted">Đang lọc chuyên đề...</div>`;
+    }
+    try {
+      const params = new URLSearchParams();
+      if (activeCefr) params.set('cefr', activeCefr);
+      if (searchQuery) params.set('q', searchQuery);
+      const qs = params.toString();
+      const res = await window.OmniAPI.get(`/api/grammar${qs ? `?${qs}` : ''}`);
+      const modules = Array.isArray(res) ? res : (res.modules || res.items || []);
+      window.OmniState.grammarModules = modules;
+
+      const completedCount = modules.filter((m) => Number(m.completed) === 1).length;
+      const doneEl = document.getElementById('grammar-completed-label');
+      if (doneEl) doneEl.textContent = `Hoàn thành: ${completedCount}/${modules.length}`;
+      const totalEl = document.querySelector('#grammar-glass-filter .glass-cefr-total');
+      if (totalEl) totalEl.textContent = `${modules.length} chuyên đề`;
+
+      if (!modules.some((m) => m.id === selectedModuleId)) {
+        selectedModuleId = modules[0]?.id || null;
+      }
+
+      renderModuleList(modules);
+      renderModuleDetail(modules.find((m) => m.id === selectedModuleId) || modules[0] || null);
+      renderLucide();
+    } catch (err) {
+      if (listPane) {
+        listPane.innerHTML = `<div class="p-4 text-rose-400 text-xs">Lỗi tải Ngữ pháp: ${escapeHtml(err.message)}</div>`;
+      }
+    }
+  }
 
   async function renderGrammarView() {
     const container = document.getElementById('view-grammar');
     if (!container) return;
-
-    container.innerHTML = `<div class="glass-card p-6 text-sm text-theme-muted">Đang tải 60+ chuyên đề Ngữ pháp A1–C2...</div>`;
-
-    try {
-      const res = await window.OmniAPI.get('/api/grammar');
-      const modules = Array.isArray(res) ? res : (res.modules || res.items || []);
-      window.OmniState.grammarModules = modules;
-      if (!selectedModuleId && modules.length) selectedModuleId = modules[0].id;
-
-      const cefrLevels = ['Tất cả', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
-      const completedCount = modules.filter((m) => Number(m.completed) === 1).length;
-
-      container.innerHTML = `
-        <div class="glass-card p-5 space-y-4">
-          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div>
-              <h1 class="text-xl sm:text-2xl font-extrabold text-theme-primary">Ngữ Pháp Tinh Gọn A1–C2 (${modules.length} Chuyên đề)</h1>
-              <p class="text-xs sm:text-sm text-theme-muted mt-1">Hiểu bản chất trong 60 giây: Công thức trực quan, bẫy đề thi IELTS / TOEIC / Aptis và bài tập kiểm tra ngay.</p>
-            </div>
-            <div class="flex items-center gap-3">
-              <div class="text-xs font-mono font-bold text-emerald-400">Hoàn thành: ${completedCount}/${modules.length}</div>
-              <div class="relative w-56">
-                <input id="grammar-search-input" type="text" value="${escapeHtml(searchQuery)}" placeholder="Tìm chuyên đề..." class="studio-input w-full pl-9 pr-3 py-2 text-xs" />
-                <i data-lucide="search" class="w-3.5 h-3.5 text-theme-muted absolute left-3 top-2.5"></i>
-              </div>
-            </div>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-2">
-            ${cefrLevels.map((lvl) => `
-              <button class="gr-cefr-pill pill-tab ${activeCefr === lvl ? 'active' : ''}" data-cefr="${lvl}">${lvl}</button>
-            `).join('')}
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div class="lg:col-span-4 glass-card p-3 space-y-1.5 max-h-[680px] overflow-y-auto" id="grammar-list-pane"></div>
-          <div class="lg:col-span-8 space-y-5" id="grammar-detail-pane"></div>
-        </div>
-      `;
-
-      renderModuleList(modules);
-      renderModuleDetail(modules.find((m) => m.id === selectedModuleId) || modules[0]);
-
-      container.querySelectorAll('.gr-cefr-pill').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          window.OmniSFX.play('click');
-          activeCefr = btn.dataset.cefr;
-          container.querySelectorAll('.gr-cefr-pill').forEach((b) => b.classList.toggle('active', b === btn));
-          renderModuleList(modules);
-        });
-      });
-
-      document.getElementById('grammar-search-input')?.addEventListener('input', (e) => {
-        searchQuery = e.target.value.trim().toLowerCase();
-        renderModuleList(modules);
-      });
-
-      renderLucide();
-    } catch (err) {
-      container.innerHTML = `<div class="glass-card p-6 text-rose-400 text-sm">Lỗi tải Ngữ pháp: ${escapeHtml(err.message)}</div>`;
+    if (!cefrOverridden) {
+      activeCefr = window.OmniState?.globalCefr || '';
     }
+
+    container.innerHTML = `
+      <div class="glass-card p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <h1 class="text-xl sm:text-2xl font-extrabold text-theme-primary">Ngữ Pháp Tinh Gọn A1–C2 (60+ Chuyên đề)</h1>
+          <p class="text-xs sm:text-sm text-theme-muted mt-1">Hiểu bản chất trong 60 giây: Công thức trực quan, bẫy đề thi IELTS / TOEIC / Aptis và bài tập kiểm tra ngay.</p>
+        </div>
+        <div id="grammar-completed-label" class="text-xs font-mono font-bold text-emerald-500 whitespace-nowrap">Hoàn thành: 0/0</div>
+      </div>
+
+      ${window.OmniUI.renderGlassCefrFilterBar({
+        id: 'grammar-glass-filter',
+        activeCefr,
+        searchValue: searchQuery,
+        searchPlaceholder: 'Tìm chuyên đề ngữ pháp...',
+        totalLabel: 'Đang tải...',
+      })}
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-4 glass-card p-3 space-y-1.5 max-h-[680px] overflow-y-auto" id="grammar-list-pane"></div>
+        <div class="lg:col-span-8 space-y-5" id="grammar-detail-pane"></div>
+      </div>
+    `;
+
+    window.OmniUI.bindGlassCefrFilterBar(container, {
+      onCefrChange: (lvl) => {
+        activeCefr = lvl;
+        cefrOverridden = true;
+        loadGrammarModules();
+      },
+      onSearchChange: (q) => {
+        searchQuery = q;
+        loadGrammarModules();
+      },
+    });
+
+    await loadGrammarModules();
   }
 
   function renderModuleList(modules) {
     const listPane = document.getElementById('grammar-list-pane');
     if (!listPane) return;
 
-    const filtered = modules.filter((m) => {
-      const okCefr = activeCefr === 'Tất cả' || String(m.cefr).toUpperCase() === activeCefr;
-      const hay = `${m.title_vi} ${m.title_en} ${m.summary_vi}`.toLowerCase();
-      const okQuery = !searchQuery || hay.includes(searchQuery);
-      return okCefr && okQuery;
-    });
+    const filtered = modules;
 
     listPane.innerHTML = filtered.map((m) => {
       const isActive = m.id === selectedModuleId;
@@ -261,6 +269,15 @@
     }
     return fallback;
   }
+
+  window.addEventListener('zopalish:cefr-change', (e) => {
+    activeCefr = e?.detail?.cefr || '';
+    cefrOverridden = false;
+    const gEl = document.getElementById('view-grammar');
+    if (gEl && !gEl.classList.contains('hidden')) {
+      renderGrammarView();
+    }
+  });
 
   window.OmniGrammar = { renderGrammarView };
 })();

@@ -23,6 +23,9 @@
   ];
 
   let activeTag = '';
+  let activeCefr = window.OmniState?.globalCefr || '';
+  let cefrOverridden = false;
+  let activeAccent = '';
   let searchQuery = '';
   let currentPage = 1;
   let totalVideos = 0;
@@ -52,14 +55,15 @@
   let isRecording = false;
   let revealedMaskWords = 0;
 
-  async function renderYouTubeStudio() {
-    const container = document.getElementById('view-youtube');
-    if (!container) return;
-
-    container.innerHTML = `<div class="glass-card p-6 text-sm text-theme-muted">Đang tải kho YouTube Studio (1,500+ Video)...</div>`;
+  async function loadYouTubeGrid() {
+    const gridStage = document.getElementById('yt-grid-stage');
+    if (!gridStage) return;
+    gridStage.innerHTML = `<div class="glass-card p-6 text-sm text-theme-muted">Đang lọc video theo trình độ ${escapeHtml(activeCefr || 'Tất cả')}...</div>`;
 
     try {
       const params = new URLSearchParams({
+        cefr: activeCefr,
+        accent: activeAccent,
         tag: activeTag,
         q: searchQuery,
         page: String(currentPage),
@@ -74,57 +78,23 @@
 
       const lessons = Array.isArray(res) ? res : (res.items || res.videos || res.lessons || []);
       totalVideos = Number(res.total || lessons.length || 0);
-      if (!activeTag && !searchQuery && totalVideos > 0) {
+      if (!activeTag && !activeCefr && !activeAccent && !searchQuery && totalVideos > 0) {
         window.OmniState.ytTotalCatalog = totalVideos;
       }
       const badgeTotal = window.OmniState.ytTotalCatalog || totalVideos;
       totalPages = Math.max(1, Number(res.total_pages || Math.ceil(totalVideos / 24) || 1));
       window.OmniState.ytLessons = lessons;
 
-      container.innerHTML = `
-        <!-- Header, Search & Bulk Importer -->
-        <div class="glass-card p-6 space-y-5">
-          <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-            <div>
-              <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-rose-500/15 text-rose-400 border border-rose-500/30 mb-2 whitespace-nowrap">
-                <i data-lucide="play-circle" class="w-3.5 h-3.5"></i>
-                <span>YouTube AI Studio — ${badgeTotal.toLocaleString('vi-VN')}+ Video • Không quảng cáo với YouTube Premium Cookie</span>
-              </div>
-              <h1 class="text-xl sm:text-2xl font-extrabold text-theme-primary">Luyện Nghe Chính Tả (LCS) & AI Shadowing</h1>
-              <p class="text-xs sm:text-sm text-theme-muted mt-1">Tìm kiếm trong kho 1,500–2,500+ video đa chủ đề hoặc dán link Video / Playlist / Channel để nhập hàng loạt.</p>
-            </div>
+      const badgeEl = document.getElementById('yt-catalog-badge-text');
+      if (badgeEl && badgeTotal > 0) {
+        badgeEl.textContent = `YouTube AI Studio — ${badgeTotal.toLocaleString('vi-VN')}+ Video • Không quảng cáo với YouTube Premium Cookie`;
+      }
+      const totalLabelEl = document.querySelector('#yt-glass-filter .glass-cefr-total');
+      if (totalLabelEl) {
+        totalLabelEl.textContent = `Trang ${currentPage}/${totalPages} • ${totalVideos.toLocaleString('vi-VN')} video`;
+      }
 
-            <!-- Bulk Video / Playlist / Channel Importer -->
-            <form id="yt-import-form" class="flex flex-col sm:flex-row gap-2 w-full xl:w-[500px]">
-              <input id="yt-import-input" type="text" required placeholder="Dán link Video, Playlist hoặc @Channel YouTube..." class="studio-input flex-1 px-3.5 py-2.5 text-xs sm:text-sm" />
-              <button id="yt-import-btn" type="submit" class="btn-primary-gradient px-4 py-2.5 text-xs sm:text-sm whitespace-nowrap flex items-center justify-center gap-1.5">
-                <i data-lucide="download" class="w-4 h-4"></i>
-                <span>Nhập Video / Playlist</span>
-              </button>
-            </form>
-          </div>
-
-          <!-- Search + Tag Filter Pills -->
-          <div class="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
-            <div class="relative flex-1 max-w-md">
-              <input id="yt-search-input" type="text" value="${escapeHtml(searchQuery)}" placeholder="Tìm tiêu đề, kênh (BBC, TED, VOA, Kurzgesagt)..." class="studio-input w-full pl-10 pr-4 py-2 text-xs sm:text-sm" />
-              <i data-lucide="search" class="w-4 h-4 text-theme-muted absolute left-3.5 top-2.5"></i>
-            </div>
-            <div class="text-xs font-mono text-theme-muted whitespace-nowrap">
-              Trang <strong class="text-theme-primary">${currentPage}</strong> / ${totalPages} • ${totalVideos.toLocaleString('vi-VN')} video
-            </div>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-2 pb-1">
-            ${YT_TAGS.map((t) => `
-              <button class="yt-tag-pill pill-tab ${activeTag === t.val ? 'active' : ''}" data-tag="${escapeHtml(t.val)}">
-                ${escapeHtml(t.label)}
-              </button>
-            `).join('')}
-          </div>
-        </div>
-
-        <!-- Lessons Grid -->
+      gridStage.innerHTML = `
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           ${lessons.map((lesson) => {
             const vid = lesson.video_id || lesson.id;
@@ -134,9 +104,10 @@
                 <div class="relative aspect-video bg-slate-900 overflow-hidden">
                   <img src="${escapeHtml(thumb)}" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='https://i.ytimg.com/vi/${escapeHtml(String(vid))}/mqdefault.jpg'" alt="${escapeHtml(lesson.title)}" class="w-full h-full object-cover" loading="lazy" />
                   <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent"></div>
-                  <div class="absolute top-2.5 left-2.5 flex items-center gap-1.5">
+                  <div class="absolute top-2.5 left-2.5 flex items-center gap-1.5 flex-wrap">
                     <span class="badge-cefr ${cefrClass(lesson.cefr)}">${escapeHtml(lesson.cefr || 'B1')}</span>
-                    <span class="px-2 py-0.5 rounded-full bg-black/65 text-white text-[10px] font-semibold backdrop-blur-sm truncate max-w-[130px]">${escapeHtml(lesson.tags || lesson.category || 'YouTube')}</span>
+                    ${lesson.accent ? `<span class="px-2 py-0.5 rounded-full bg-indigo-600/85 text-white text-[10px] font-mono font-bold backdrop-blur-sm">${escapeHtml(lesson.accent)}</span>` : ''}
+                    <span class="px-2 py-0.5 rounded-full bg-black/65 text-white text-[10px] font-semibold backdrop-blur-sm truncate max-w-[120px]">${escapeHtml(lesson.tags || lesson.category || 'YouTube')}</span>
                   </div>
                   <div class="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between text-[11px] text-white/90 font-mono">
                     <span>${lesson.sentence_count ? `${lesson.sentence_count} câu` : 'Live Transcript'}</span>
@@ -155,12 +126,11 @@
                 </div>
               </div>
             `;
-          }).join('') || '<div class="col-span-full glass-card p-8 text-center text-sm text-theme-muted">Không tìm thấy video phù hợp. Hãy thử tag hoặc từ khóa khác.</div>'}
+          }).join('') || '<div class="col-span-full glass-card p-8 text-center text-sm text-theme-muted">Không tìm thấy video phù hợp. Hãy thử trình độ, giọng hoặc từ khóa khác.</div>'}
         </div>
 
-        <!-- Pagination Bar -->
         ${totalPages > 1 ? `
-          <div class="flex items-center justify-center gap-2 pt-2">
+          <div class="flex items-center justify-center gap-2 pt-4">
             <button id="yt-page-prev" class="px-4 py-2 rounded-xl surface-subtle text-xs font-bold text-theme-primary ${currentPage <= 1 ? 'opacity-40 pointer-events-none' : 'hover:border-[var(--border-accent)]'}">← Trang trước</button>
             <span class="px-3 py-2 rounded-xl surface-subtle font-mono text-xs text-theme-secondary">Trang ${currentPage} / ${totalPages}</span>
             <button id="yt-page-next" class="px-4 py-2 rounded-xl surface-subtle text-xs font-bold text-theme-primary ${currentPage >= totalPages ? 'opacity-40 pointer-events-none' : 'hover:border-[var(--border-accent)]'}">Trang sau →</button>
@@ -168,69 +138,144 @@
         ` : ''}
       `;
 
-      container.querySelectorAll('.yt-tag-pill').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          window.OmniSFX.play('click');
-          activeTag = btn.dataset.tag;
-          currentPage = 1;
-          renderYouTubeStudio();
-        });
-      });
-
-      let searchDebounce = null;
-      document.getElementById('yt-search-input')?.addEventListener('input', (e) => {
-        searchQuery = e.target.value.trim();
-        currentPage = 1;
-        clearTimeout(searchDebounce);
-        searchDebounce = setTimeout(renderYouTubeStudio, 260);
-      });
-
       document.getElementById('yt-page-prev')?.addEventListener('click', () => {
-        if (currentPage > 1) { currentPage--; renderYouTubeStudio(); }
+        if (currentPage > 1) { currentPage--; loadYouTubeGrid(); }
       });
       document.getElementById('yt-page-next')?.addEventListener('click', () => {
-        if (currentPage < totalPages) { currentPage++; renderYouTubeStudio(); }
+        if (currentPage < totalPages) { currentPage++; loadYouTubeGrid(); }
       });
-
-      const form = document.getElementById('yt-import-form');
-      if (form) {
-        form.addEventListener('submit', async (e) => {
-          e.preventDefault();
-          const raw = document.getElementById('yt-import-input')?.value?.trim();
-          const btn = document.getElementById('yt-import-btn');
-          if (!raw) return;
-          btn.disabled = true;
-          btn.innerHTML = '<span>Đang nhập & trích phụ đề...</span>';
-          try {
-            let created;
-            try {
-              created = await window.OmniAPI.post('/api/youtube/import', { url: raw, tag: activeTag || '#daily' });
-            } catch (_) {
-              created = await window.OmniAPI.post('/api/youtube/create', { url: raw });
-            }
-            window.OmniSFX.play('success');
-            const cnt = created.imported_count || created.count || 1;
-            toast(`Đã nhập thành công ${cnt} video từ YouTube!`, 'success');
-            currentPage = 1;
-            await renderYouTubeStudio();
-            const firstVid = created.video_id || created.id || created.lesson?.video_id || created.items?.[0]?.video_id;
-            if (firstVid && cnt === 1) openModeSelector(firstVid);
-          } catch (err) {
-            window.OmniSFX.thud();
-            toast(`Lỗi nhập YouTube: ${err.message}`, 'error');
-          } finally {
-            btn.disabled = false;
-            btn.innerHTML = '<i data-lucide="download" class="w-4 h-4"></i><span>Nhập Video / Playlist</span>';
-            renderLucide();
-          }
-        });
-      }
-
       renderLucide();
     } catch (err) {
-      container.innerHTML = `<div class="glass-card p-6 text-rose-400 text-sm">Lỗi tải YouTube Studio: ${escapeHtml(err.message)}</div>`;
+      gridStage.innerHTML = `<div class="glass-card p-6 text-rose-400 text-sm">Lỗi tải danh sách YouTube: ${escapeHtml(err.message)}</div>`;
     }
   }
+
+  async function renderYouTubeStudio() {
+    const container = document.getElementById('view-youtube');
+    if (!container) return;
+    if (!cefrOverridden) {
+      activeCefr = window.OmniState?.globalCefr || '';
+    }
+
+    const badgeTotal = window.OmniState.ytTotalCatalog || totalVideos || 1500;
+    const extraControlsHtml = `
+      <select id="yt-accent-select" class="studio-input px-3 py-1.5 text-xs rounded-full font-semibold" aria-label="Lọc theo giọng">
+        <option value="" ${activeAccent === '' ? 'selected' : ''}>Mọi giọng</option>
+        <option value="UK" ${activeAccent === 'UK' ? 'selected' : ''}>🇬🇧 UK</option>
+        <option value="US" ${activeAccent === 'US' ? 'selected' : ''}>🇺🇸 US</option>
+        <option value="AUS" ${activeAccent === 'AUS' ? 'selected' : ''}>🇦🇺 AUS</option>
+      </select>
+      <select id="yt-tag-select" class="studio-input px-3 py-1.5 text-xs rounded-full font-semibold" aria-label="Lọc theo chủ đề">
+        ${YT_TAGS.map((t) => `<option value="${escapeHtml(t.val)}" ${activeTag === t.val ? 'selected' : ''}>${t.val === '' ? 'Mọi chủ đề' : escapeHtml(t.label)}</option>`).join('')}
+      </select>
+    `;
+
+    container.innerHTML = `
+      <div class="glass-card p-6 space-y-4">
+        <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+          <div>
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-rose-500/15 text-rose-400 border border-rose-500/30 mb-2 whitespace-nowrap">
+              <i data-lucide="play-circle" class="w-3.5 h-3.5"></i>
+              <span id="yt-catalog-badge-text">YouTube AI Studio — ${badgeTotal.toLocaleString('vi-VN')}+ Video • Không quảng cáo với YouTube Premium Cookie</span>
+            </div>
+            <h1 class="text-xl sm:text-2xl font-extrabold text-theme-primary">Luyện Nghe Chính Tả (LCS) & AI Shadowing</h1>
+            <p class="text-xs sm:text-sm text-theme-muted mt-1">Lọc theo trình độ CEFR, giọng Anh/Mỹ/Úc, chủ đề hoặc dán link Video / Playlist / Channel để nhập hàng loạt.</p>
+          </div>
+
+          <form id="yt-import-form" class="flex flex-col sm:flex-row gap-2 w-full xl:w-[500px]">
+            <input id="yt-import-input" type="text" required placeholder="Dán link Video, Playlist hoặc @Channel YouTube..." class="studio-input flex-1 px-3.5 py-2.5 text-xs sm:text-sm" />
+            <button id="yt-import-btn" type="submit" class="btn-primary-gradient px-4 py-2.5 text-xs sm:text-sm whitespace-nowrap flex items-center justify-center gap-1.5">
+              <i data-lucide="download" class="w-4 h-4"></i>
+              <span>Nhập Video / Playlist</span>
+            </button>
+          </form>
+        </div>
+      </div>
+
+      ${window.OmniUI.renderGlassCefrFilterBar({
+        id: 'yt-glass-filter',
+        activeCefr,
+        extraControlsHtml,
+        searchValue: searchQuery,
+        searchPlaceholder: 'Tìm tiêu đề, kênh (BBC, TED, VOA)...',
+        totalLabel: 'Đang tải...',
+      })}
+
+      <div id="yt-grid-stage" class="space-y-4"></div>
+    `;
+
+    window.OmniUI.bindGlassCefrFilterBar(container, {
+      onCefrChange: (lvl) => {
+        activeCefr = lvl;
+        cefrOverridden = true;
+        currentPage = 1;
+        loadYouTubeGrid();
+      },
+      onSearchChange: (q) => {
+        searchQuery = q;
+        currentPage = 1;
+        loadYouTubeGrid();
+      },
+    });
+
+    document.getElementById('yt-accent-select')?.addEventListener('change', (e) => {
+      activeAccent = e.target.value || '';
+      currentPage = 1;
+      loadYouTubeGrid();
+    });
+
+    document.getElementById('yt-tag-select')?.addEventListener('change', (e) => {
+      activeTag = e.target.value || '';
+      currentPage = 1;
+      loadYouTubeGrid();
+    });
+
+    const form = document.getElementById('yt-import-form');
+    if (form) {
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const raw = document.getElementById('yt-import-input')?.value?.trim();
+        const btn = document.getElementById('yt-import-btn');
+        if (!raw) return;
+        btn.disabled = true;
+        btn.innerHTML = '<span>Đang nhập & trích phụ đề...</span>';
+        try {
+          let created;
+          try {
+            created = await window.OmniAPI.post('/api/youtube/import', { url: raw, tag: activeTag || '#daily' });
+          } catch (_) {
+            created = await window.OmniAPI.post('/api/youtube/create', { url: raw });
+          }
+          window.OmniSFX.play('success');
+          const cnt = created.imported_count || created.count || 1;
+          toast(`Đã nhập thành công ${cnt} video từ YouTube!`, 'success');
+          currentPage = 1;
+          document.getElementById('yt-import-input').value = '';
+          await loadYouTubeGrid();
+          const firstVid = created.video_id || created.id || created.lesson?.video_id || created.items?.[0]?.video_id;
+          if (firstVid && cnt === 1) openModeSelector(firstVid);
+        } catch (err) {
+          window.OmniSFX.thud();
+          toast(`Lỗi nhập YouTube: ${err.message}`, 'error');
+        } finally {
+          btn.disabled = false;
+          btn.innerHTML = '<i data-lucide="download" class="w-4 h-4"></i><span>Nhập Video / Playlist</span>';
+          renderLucide();
+        }
+      });
+    }
+
+    await loadYouTubeGrid();
+  }
+
+  window.addEventListener('zopalish:cefr-change', (e) => {
+    activeCefr = e?.detail?.cefr || '';
+    cefrOverridden = false;
+    currentPage = 1;
+    if (window.OmniState?.activeView === 'youtube') {
+      renderYouTubeStudio();
+    }
+  });
 
   async function openModeSelector(videoOrLessonId) {
     const container = document.getElementById('view-youtube');
