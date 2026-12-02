@@ -1,29 +1,54 @@
 """
-OmniEnglish AI V3 — Production FastAPI Server (Port 8088 / OMNI_PORT).
-Serves `web_portal/` and all REST endpoints backed by `data/omni_english.db` (SQLite WAL + FTS5)
-plus 4-tier Neural/Dictionary Audio, 44-IPA Phonics Lab, 120 Skill Tracks, 2,400+ YouTube Videos,
-and 525+ IELTS / TOEIC / Aptis Exam Questions.
+OmniEnglish AI V9.0 — High-Concurrency Production FastAPI Server (200+ Async Users).
+
+Architecture:
+  - Database A (`data/omni_english.db`): STRICTLY Read-Only Curriculum (`?mode=ro` + threadpool semaphore).
+    Zero `.db-wal` / `.db-shm` writes, zero user tables.
+  - Database B (`CloudUserDB`): Dedicated Free External Cloud DB (Turso HTTP v2 -> Postgres -> Temp WAL SQLite).
+  - Audio Engine: <150ms 24 MB RAM-only LRU + edge-tts BytesIO streaming.
+  - WebSockets: Presence, Voice Rooms, and Live Vocab Battle Rooms.
+  - LMS & OCR: 100% in-RAM parsing via io.BytesIO (zero disk writes).
 """
 from __future__ import annotations
 
+import asyncio
+import csv
 import html
+import io
 import json
 import os
 import random
 import re
+import secrets
 import sqlite3
 import sys
 import time
-from datetime import date, datetime, timedelta
+import uuid
+from collections import OrderedDict
+from contextlib import asynccontextmanager
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+import bcrypt
 import httpx
+import jwt
 import uvicorn
 import yt_dlp
-from fastapi import FastAPI, HTTPException, Query
+from docx import Document as DocxDocument
+from fastapi import (
+    FastAPI,
+    File,
+    Form,
+    HTTPException,
+    Query,
+    Request,
+    UploadFile,
+    WebSocket,
+    WebSocketDisconnect,
+)
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from youtube_transcript_api import YouTubeTranscriptApi
@@ -39,9 +64,17 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from backend import ai_engine, audio_engine, phonics  # noqa: E402
+from backend.cloud_user_db import cloud_db  # noqa: E402
 
 DB_PATH = PROJECT_ROOT / "data" / "omni_english.db"
 WEB_DIR = PROJECT_ROOT / "web_portal"
+JWT_SECRET = os.environ.get("JWT_SECRET", "omnienglish-v9-dev-secret-change-in-prod")
+JWT_ALGO = "HS256"
+
+# Concurrency controls for 200+ async users
+_RO_DB_SEMAPHORE = asyncio.Semaphore(32)
+_YT_RAM_CACHE: OrderedDict[str, dict[str, Any]] = OrderedDict()
+_YT_RAM_CACHE_MAX = 200
 
 DEFAULT_SETTINGS: dict[str, str] = {
     "ai_provider": "offline",
@@ -72,7 +105,157 @@ WEAK_TOPIC_LABELS: dict[str, str] = {
     "Participles": "Mệnh đề phân từ & Rút gọn",
 }
 
-app = FastAPI(title="OmniEnglish AI V3 API", version="3.0.0")
+PLACEMENT_QUESTIONS: list[dict[str, Any]] = [
+    {
+        "id": "p1",
+        "cefr": "A1",
+        "prompt": "She ____ to English class every Tuesday and Thursday.",
+        "options": ["go", "goes", "going", "is go"],
+        "answer_index": 1,
+        "explanation_vi": "Thì hiện tại đơn với chủ ngữ ngôi thứ 3 số ít 'She' dùng 'goes'.",
+    },
+    {
+        "id": "p2",
+        "cefr": "A2",
+        "prompt": "We haven't seen each other ____ we graduated from high school.",
+        "options": ["for", "during", "since", "while"],
+        "answer_index": 2,
+        "explanation_vi": "'Since' đi với mốc thời gian (mệnh đề quá khứ đơn) trong thì hiện tại hoàn thành.",
+    },
+    {
+        "id": "p3",
+        "cefr": "B1",
+        "prompt": "If the company had invested earlier, it ____ a larger market share today.",
+        "options": ["will hold", "would hold", "held", "had held"],
+        "answer_index": 1,
+        "explanation_vi": "Câu điều kiện hỗn hợp (Mixed Conditional): giả thiết quá khứ (had V3) -> kết quả hiện tại (would + V).",
+    },
+    {
+        "id": "p4",
+        "cefr": "B1",
+        "prompt": "The quarterly report must be submitted ____ Friday at 5 p.m.",
+        "options": ["until", "by", "within", "along"],
+        "answer_index": 1,
+        "explanation_vi": "'By + mốc thời gian' mang nghĩa 'trước hoặc chậm nhất vào lúc'.",
+    },
+    {
+        "id": "p5",
+        "cefr": "B2",
+        "prompt": "____ the initial budget constraints, the engineering team delivered the prototype ahead of schedule.",
+        "options": ["Although", "Despite", "However", "Whereas"],
+        "answer_index": 1,
+        "explanation_vi": "'Despite' + cụm danh từ ('the initial budget constraints'); 'Although' cần một mệnh đề.",
+    },
+    {
+        "id": "p6",
+        "cefr": "B2",
+        "prompt": "Choose the closest academic synonym for 'make the problem worse':",
+        "options": ["mitigate", "alleviate", "exacerbate", "stabilize"],
+        "answer_index": 2,
+        "explanation_vi": "'Exacerbate' nghĩa là làm trầm trọng thêm vấn đề (rất hay gặp trong IELTS Writing/Reading).",
+    },
+    {
+        "id": "p7",
+        "cefr": "C1",
+        "prompt": "Seldom ____ such a comprehensive analysis of urban transport emissions.",
+        "options": ["we have encountered", "have we encountered", "we encountered", "did we encountered"],
+        "answer_index": 1,
+        "explanation_vi": "Đảo ngữ với trạng từ phủ định đầu câu 'Seldom' -> đảo trợ động từ 'have' lên trước chủ ngữ 'we'.",
+    },
+    {
+        "id": "p8",
+        "cefr": "C1",
+        "prompt": "The CEO's remarks were deliberately ____, leaving journalists guessing about the merger.",
+        "options": ["ambiguous", "transparent", "unanimous", "redundant"],
+        "answer_index": 0,
+        "explanation_vi": "'Ambiguous' = mơ hồ, đa nghĩa; khớp ngữ cảnh khiến báo giới phải đoán.",
+    },
+    {
+        "id": "p9",
+        "cefr": "C2",
+        "prompt": "Had it not been for the whistleblower's testimony, the fraud might have gone ____ for years.",
+        "options": ["undetected", "undetecting", "undetect", "to undetect"],
+        "answer_index": 0,
+        "explanation_vi": "'Go + past participle (adj)' mang nghĩa giữ nguyên trạng thái (go undetected = không bị phát hiện).",
+    },
+    {
+        "id": "p10",
+        "cefr": "C2",
+        "prompt": "Which sentence demonstrates the most natural Band 8.5+ academic cohesion?",
+        "options": [
+            "In today's fast-paced world, AI plays a pivotal role, however it has drawbacks.",
+            "While automation boosts industrial output, it simultaneously displaces routine clerical roles.",
+            "Every coin has two sides and AI is very good for people.",
+            "Despite of rapid AI growth, many things remain unclear.",
+        ],
+        "answer_index": 1,
+        "explanation_vi": "Câu B dùng mệnh đề nhượng bộ 'While...' chính xác, súc tích và không dính văn mẫu AI hay comma splice.",
+    },
+]
+
+
+# ---------------------------------------------------------------------------
+# Read-Only Curriculum DB Helper (Zero Locks / Zero WAL Creation)
+# ---------------------------------------------------------------------------
+def _open_ro_conn() -> sqlite3.Connection:
+    if not DB_PATH.exists():
+        raise HTTPException(status_code=503, detail="Curriculum database data/omni_english.db not found.")
+    uri = f"file:{DB_PATH.resolve().as_posix()}?mode=ro"
+    conn = sqlite3.connect(uri, uri=True, timeout=15.0, check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA query_only = ON;")
+    return conn
+
+
+async def run_ro_db(fn, *args, **kwargs):
+    async with _RO_DB_SEMAPHORE:
+        def _runner():
+            conn = _open_ro_conn()
+            try:
+                return fn(conn, *args, **kwargs)
+            finally:
+                conn.close()
+
+        return await asyncio.to_thread(_runner)
+
+
+def _ro_table_exists(conn: sqlite3.Connection, table_name: str) -> bool:
+    row = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type IN ('table','view') AND name = ?",
+        (table_name,),
+    ).fetchone()
+    return row is not None
+
+
+def _ro_columns(conn: sqlite3.Connection, table_name: str) -> set[str]:
+    if not _ro_table_exists(conn, table_name):
+        return set()
+    return {r["name"] for r in conn.execute(f"PRAGMA table_info({table_name})").fetchall()}
+
+
+# ---------------------------------------------------------------------------
+# Lifespan: CloudUserDB + Background Audio Pre-Warming
+# ---------------------------------------------------------------------------
+_prewarm_task: asyncio.Task | None = None
+
+
+@asynccontextmanager
+async def lifespan(app_instance: FastAPI):
+    global _prewarm_task
+    await cloud_db.init()
+    await cloud_db.ensure_user("guest")
+    if os.environ.get("OMNI_SKIP_PREWARM", "").strip() != "1":
+        _prewarm_task = asyncio.create_task(audio_engine.prewarm_top_clips())
+    try:
+        yield
+    finally:
+        if _prewarm_task and not _prewarm_task.done():
+            _prewarm_task.cancel()
+        await audio_engine.close_audio_engine()
+        await cloud_db.close()
+
+
+app = FastAPI(title="OmniEnglish AI V9.0 Cloud API", version="9.0.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -83,18 +266,62 @@ app.add_middleware(
 )
 
 
-def get_conn(readonly: bool = False) -> sqlite3.Connection:
-    if not DB_PATH.exists():
-        raise HTTPException(status_code=503, detail="Database not initialized. Run backend/harvester.py first.")
-    conn = sqlite3.connect(str(DB_PATH), timeout=20.0, check_same_thread=False)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys = ON;")
-    conn.execute("PRAGMA busy_timeout = 5000;")
-    if readonly:
-        conn.execute("PRAGMA query_only = ON;")
-    return conn
+# ---------------------------------------------------------------------------
+# Auth & User Identity Helpers
+# ---------------------------------------------------------------------------
+def _create_jwt(user_id: str, username: str) -> str:
+    now = datetime.now(timezone.utc)
+    payload = {
+        "sub": user_id,
+        "username": username,
+        "iat": int(now.timestamp()),
+        "exp": int((now + timedelta(days=30)).timestamp()),
+    }
+    return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGO)
 
 
+def _sanitize_uid(raw: str) -> str:
+    clean = re.sub(r"[^A-Za-z0-9_\-\.]", "", (raw or "").strip())[:64]
+    return clean or "guest"
+
+
+def resolve_user_id(request: Request, explicit_uid: str | None = None) -> str:
+    auth = request.headers.get("Authorization", "").strip()
+    if auth.lower().startswith("bearer "):
+        token = auth[7:].strip()
+        if token:
+            try:
+                decoded = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGO])
+                sub = str(decoded.get("sub") or "").strip()
+                if sub:
+                    return _sanitize_uid(sub)
+            except Exception:
+                pass
+    x_uid = request.headers.get("X-User-Id", "").strip()
+    if x_uid:
+        return _sanitize_uid(x_uid)
+    if explicit_uid:
+        return _sanitize_uid(explicit_uid)
+    return "guest"
+
+
+async def _hash_password(password: str) -> str:
+    return await asyncio.to_thread(
+        lambda: bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+    )
+
+
+async def _verify_password(password: str, pw_hash: str) -> bool:
+    if not pw_hash:
+        return False
+    return await asyncio.to_thread(
+        lambda: bcrypt.checkpw(password.encode("utf-8"), pw_hash.encode("utf-8"))
+    )
+
+
+# ---------------------------------------------------------------------------
+# Shared Text / Transcript / FTS Helpers
+# ---------------------------------------------------------------------------
 def build_fts_query(raw: str) -> str:
     tokens = re.findall(r"[A-Za-z0-9\u00C0-\u1EF9]+", raw or "")
     if not tokens:
@@ -158,14 +385,14 @@ def _clean_transcript_items(raw_items: list[Any]) -> list[dict[str, Any]]:
 
         joined = " ".join(buf_text).strip()
         span = buf_end - buf_start
-        if (joined.endswith((".", "!", "?")) and len(joined) >= 24) or span >= 7.5 or len(joined) >= 115:
+        if (joined.endswith((".", "!", "?")) and len(joined) >= 20) or span >= 6.0 or len(joined) >= 95:
             cleaned.append(
                 {
                     "idx": len(cleaned),
                     "start": round(buf_start, 2),
                     "start_sec": round(buf_start, 2),
-                    "duration": round(max(1.5, min(14.0, span)), 2),
-                    "duration_sec": round(max(1.5, min(14.0, span)), 2),
+                    "duration": round(max(1.5, min(10.0, span)), 2),
+                    "duration_sec": round(max(1.5, min(10.0, span)), 2),
                     "text": joined,
                     "cefr": estimate_cefr(joined),
                     "xray": _xray_sentence(joined),
@@ -182,62 +409,14 @@ def _clean_transcript_items(raw_items: list[Any]) -> list[dict[str, Any]]:
                 "idx": len(cleaned),
                 "start": round(buf_start, 2),
                 "start_sec": round(buf_start, 2),
-                "duration": round(max(1.5, min(14.0, buf_end - buf_start)), 2),
-                "duration_sec": round(max(1.5, min(14.0, buf_end - buf_start)), 2),
+                "duration": round(max(1.5, min(10.0, buf_end - buf_start)), 2),
+                "duration_sec": round(max(1.5, min(10.0, buf_end - buf_start)), 2),
                 "text": joined,
                 "cefr": estimate_cefr(joined),
                 "xray": _xray_sentence(joined),
             }
         )
     return cleaned
-
-
-def _fetch_transcript_via_ytdlp(video_id: str) -> list[dict[str, Any]]:
-    ydl_opts = {
-        "skip_download": True,
-        "writesubtitles": True,
-        "writeautomaticsub": True,
-        "subtitleslangs": ["en", "en-US", "en-GB", "en-orig"],
-        "quiet": True,
-        "no_warnings": True,
-        "socket_timeout": 10,
-    }
-    try:
-        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-            info = ydl.extract_info(f"https://www.youtube.com/watch?v={video_id}", download=False)
-            if not info:
-                return []
-            subs = info.get("subtitles") or {}
-            autos = info.get("automatic_captions") or {}
-            tracks = None
-            for src in (subs, autos):
-                for lang in ("en", "en-US", "en-GB", "en-orig"):
-                    if lang in src and src[lang]:
-                        tracks = src[lang]
-                        break
-                if tracks:
-                    break
-            if not tracks:
-                return []
-            json3_url = next((t.get("url") for t in tracks if t.get("ext") == "json3" and t.get("url")), None)
-            if json3_url:
-                r = httpx.get(json3_url, timeout=10.0)
-                if r.status_code == 200:
-                    data = r.json()
-                    raw_items: list[dict[str, Any]] = []
-                    for ev in data.get("events", []):
-                        segs = ev.get("segs") or []
-                        txt = "".join(s.get("utf8", "") for s in segs).replace("\n", " ").strip()
-                        if txt:
-                            raw_items.append({
-                                "text": txt,
-                                "start": float(ev.get("tStartMs", 0)) / 1000.0,
-                                "duration": max(1.0, float(ev.get("dDurationMs", 2500)) / 1000.0),
-                            })
-                    return _clean_transcript_items(raw_items)
-    except Exception:
-        return []
-    return []
 
 
 def _vtt_time_to_sec(ts: str) -> float:
@@ -311,7 +490,57 @@ def _fetch_via_invidious(vid: str) -> list[dict[str, Any]]:
     return []
 
 
-def fetch_youtube_transcript_segments(video_id: str) -> list[dict[str, Any]]:
+def _fetch_transcript_via_ytdlp(video_id: str) -> list[dict[str, Any]]:
+    ydl_opts = {
+        "skip_download": True,
+        "writesubtitles": True,
+        "writeautomaticsub": True,
+        "subtitleslangs": ["en", "en-US", "en-GB", "en-orig"],
+        "quiet": True,
+        "no_warnings": True,
+        "socket_timeout": 10,
+    }
+    try:
+        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+            info = ydl.extract_info(f"https://www.youtube.com/watch?v={video_id}", download=False)
+            if not info:
+                return []
+            subs = info.get("subtitles") or {}
+            autos = info.get("automatic_captions") or {}
+            tracks = None
+            for src in (subs, autos):
+                for lang in ("en", "en-US", "en-GB", "en-orig"):
+                    if lang in src and src[lang]:
+                        tracks = src[lang]
+                        break
+                if tracks:
+                    break
+            if not tracks:
+                return []
+            json3_url = next((t.get("url") for t in tracks if t.get("ext") == "json3" and t.get("url")), None)
+            if json3_url:
+                r = httpx.get(json3_url, timeout=10.0)
+                if r.status_code == 200:
+                    data = r.json()
+                    raw_items: list[dict[str, Any]] = []
+                    for ev in data.get("events", []):
+                        segs = ev.get("segs") or []
+                        txt = "".join(s.get("utf8", "") for s in segs).replace("\n", " ").strip()
+                        if txt:
+                            raw_items.append(
+                                {
+                                    "text": txt,
+                                    "start": float(ev.get("tStartMs", 0)) / 1000.0,
+                                    "duration": max(1.0, float(ev.get("dDurationMs", 2500)) / 1000.0),
+                                }
+                            )
+                    return _clean_transcript_items(raw_items)
+    except Exception:
+        return []
+    return []
+
+
+def fetch_youtube_transcript_segments_sync(video_id: str) -> list[dict[str, Any]]:
     inv_segs = _fetch_via_invidious(video_id)
     if inv_segs:
         return inv_segs
@@ -348,68 +577,41 @@ def fetch_youtube_transcript_segments(video_id: str) -> list[dict[str, Any]]:
     )
 
 
-def _get_settings_dict(conn: sqlite3.Connection) -> dict[str, str]:
-    settings = dict(DEFAULT_SETTINGS)
-    for row in conn.execute("SELECT key, value FROM app_settings").fetchall():
-        settings[row["key"]] = row["value"]
-    return settings
-
-
-def _record_study_and_xp(
-    conn: sqlite3.Connection,
-    skill: str = "general",
-    minutes_spent: int = 0,
-    cards_reviewed: int = 0,
-    xp_earned: int = 0,
-) -> dict[str, Any]:
-    today = date.today().isoformat()
-    yesterday = (date.today() - timedelta(days=1)).isoformat()
-
-    prof = conn.execute("SELECT * FROM user_profile WHERE id = 1").fetchone()
-    if prof is None:
-        conn.execute(
-            "INSERT INTO user_profile(id, streak_days, xp, level, last_study_date, total_minutes) VALUES (1, 1, 0, 1, ?, 0)",
-            (today,),
-        )
-        prof = conn.execute("SELECT * FROM user_profile WHERE id = 1").fetchone()
-
-    streak = int(prof["streak_days"])
-    last_d = prof["last_study_date"]
-    if last_d == yesterday:
-        streak += 1
-    elif last_d != today:
-        streak = max(1, streak if (minutes_spent == 0 and cards_reviewed == 0 and xp_earned == 0) else 1)
-
-    new_xp = int(prof["xp"]) + max(0, int(xp_earned))
-    new_level = 1 + (new_xp // 250)
-    new_mins = int(prof["total_minutes"]) + max(0, int(minutes_spent))
-
-    conn.execute(
-        """
-        UPDATE user_profile
-        SET streak_days = ?, xp = ?, level = ?, last_study_date = ?, total_minutes = ?
-        WHERE id = 1
-        """,
-        (streak, new_xp, new_level, today, new_mins),
-    )
-
-    if minutes_spent > 0 or cards_reviewed > 0 or xp_earned > 0:
-        conn.execute(
-            """
-            INSERT INTO study_activity(study_date, skill, minutes_spent, cards_reviewed, xp_earned)
-            VALUES (?, ?, ?, ?, ?)
-            """,
-            (today, skill, max(0, minutes_spent), max(0, cards_reviewed), max(0, xp_earned)),
-        )
-
-    updated = dict(conn.execute("SELECT * FROM user_profile WHERE id = 1").fetchone())
-    updated["next_level_xp"] = updated["level"] * 250
-    return updated
+def _put_yt_ram_cache(vid: str, lesson_obj: dict[str, Any]) -> None:
+    _YT_RAM_CACHE[vid] = lesson_obj
+    _YT_RAM_CACHE.move_to_end(vid)
+    while len(_YT_RAM_CACHE) > _YT_RAM_CACHE_MAX:
+        _YT_RAM_CACHE.popitem(last=False)
 
 
 # ---------------------------------------------------------------------------
-# Pydantic Models
+# Pydantic Payloads
 # ---------------------------------------------------------------------------
+class RegisterPayload(BaseModel):
+    username: str = Field(..., min_length=2, max_length=40)
+    password: str = Field(..., min_length=4, max_length=128)
+    email: str = ""
+    display_name: str = ""
+    cefr_level: str = "B1"
+    target_exam: str = "IELTS"
+
+
+class LoginPayload(BaseModel):
+    username: str = Field(..., min_length=1, max_length=80)
+    password: str = Field(..., min_length=1, max_length=128)
+
+
+class CloudSyncPayload(BaseModel):
+    profile: dict[str, Any] = Field(default_factory=dict)
+    srs_cards: list[dict[str, Any]] = Field(default_factory=list)
+    user_progress: list[dict[str, Any]] = Field(default_factory=list)
+    notes: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class PlacementSubmitPayload(BaseModel):
+    answers: dict[str, int] = Field(default_factory=dict)
+
+
 class StudyLogPayload(BaseModel):
     skill: str = "general"
     minutes_spent: int = 5
@@ -461,20 +663,326 @@ class ExamSubmitPayload(BaseModel):
 class AiEvaluatePayload(BaseModel):
     mode: str = "writing"
     text: str = ""
+    answer: str = ""
     task_type: str = "task2"
     part: str = "Part 2"
     prompt: str = ""
     duration_sec: int = 60
     model_answer: str = ""
+    context: dict[str, Any] = Field(default_factory=dict)
+
+
+class RoomCreatePayload(BaseModel):
+    name: str = Field(..., min_length=2, max_length=80)
+    kind: str = "voice"
+    topic: str = "IELTS Speaking & Vocab"
+
+
+class CommunityPostPayload(BaseModel):
+    title: str = Field(..., min_length=2, max_length=140)
+    body: str = Field(..., min_length=2, max_length=4000)
+    tag: str = "#ielts"
+    author_name: str = ""
+
+
+class NoteCreatePayload(BaseModel):
+    word_or_title: str = Field(..., min_length=1, max_length=120)
+    content: str = ""
+    tags: str = ""
+
+
+class ClassroomCreatePayload(BaseModel):
+    name: str = Field(..., min_length=2, max_length=100)
+
+
+class ClassroomJoinPayload(BaseModel):
+    code: str = Field(..., min_length=3, max_length=32)
+
+
+class AssessmentSubmitPayload(BaseModel):
+    answers: dict[str, Any] = Field(default_factory=dict)
+    tab_switches: int = Field(0, ge=0)
 
 
 # ---------------------------------------------------------------------------
-# IPA, Phonics & Spelling Arena + 4-Tier Neural Audio Engine
+# Health, Cloud Status & Read-Only DB Proof
+# ---------------------------------------------------------------------------
+@app.get("/health")
+async def health_check() -> dict[str, Any]:
+    return {
+        "status": "ok",
+        "service": "omnienglish-ai",
+        "version": "9.0.0",
+        "cloud_backend": cloud_db.backend,
+    }
+
+
+@app.get("/api/cloud/status")
+async def get_cloud_status() -> dict[str, Any]:
+    status = cloud_db.get_status()
+    status["audio_cache"] = audio_engine.get_audio_cache_stats()
+    return status
+
+
+@app.get("/api/db/proof")
+async def get_db_proof() -> dict[str, Any]:
+    def _collect(conn: sqlite3.Connection) -> dict[str, Any]:
+        tables = [
+            r["name"]
+            for r in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
+            ).fetchall()
+        ]
+        user_tables_forbidden = {
+            "users", "user_decks", "srs_cards", "exam_attempts",
+            "weak_topics", "study_activity", "user_profile", "app_settings",
+        }
+        found_user_tables = sorted(user_tables_forbidden.intersection(set(tables)))
+
+        curriculum_tables = [
+            "vocab", "vocab_fts", "ipa_phonemes", "videos", "video_segments",
+            "grammar_modules", "skill_tracks", "exam_sets", "roadmap_days",
+            "storybooks", "podcasts", "media_reels",
+        ]
+        counts: dict[str, int] = {}
+        for t in curriculum_tables:
+            if t in tables:
+                counts[t] = int(conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0])
+            else:
+                counts[t] = 0
+
+        exam_q_total = 0
+        if "exam_sets" in tables:
+            exam_q_total = sum(
+                len(json.loads(r[0] or "[]"))
+                for r in conn.execute("SELECT questions_json FROM exam_sets").fetchall()
+            )
+        counts["total_exam_questions"] = exam_q_total
+        counts["videos_with_transcript"] = (
+            int(conn.execute("SELECT COUNT(*) FROM videos WHERE has_transcript = 1").fetchone()[0])
+            if "videos" in tables
+            else 0
+        )
+        if "ipa_phonemes" in tables and "youtube_video_id" in _ro_columns(conn, "ipa_phonemes"):
+            counts["ipa_with_youtube"] = int(
+                conn.execute("SELECT COUNT(*) FROM ipa_phonemes WHERE youtube_video_id != ''").fetchone()[0]
+            )
+
+        size_bytes = DB_PATH.stat().st_size if DB_PATH.exists() else 0
+        size_mb = round(size_bytes / (1024 * 1024), 2)
+        return {
+            "read_only": True,
+            "tables": tables,
+            "user_tables_in_curriculum_db": found_user_tables,
+            "zero_user_tables_verified": len(found_user_tables) == 0,
+            "counts": counts,
+            "size_bytes": size_bytes,
+            "size_mb": size_mb,
+        }
+
+    proof = await run_ro_db(_collect)
+    proof["cloud_status"] = cloud_db.get_status()
+    return proof
+
+
+# ---------------------------------------------------------------------------
+# Auth, Placement & Cloud Sync
+# ---------------------------------------------------------------------------
+@app.post("/api/auth/register")
+async def auth_register(payload: RegisterPayload) -> dict[str, Any]:
+    uname = re.sub(r"[^A-Za-z0-9_\-\.]", "", payload.username.strip().lower())
+    if len(uname) < 2 or uname == "guest":
+        raise HTTPException(status_code=400, detail="Tên đăng nhập không hợp lệ.")
+    existing = await cloud_db.query_one("SELECT id FROM users WHERE lower(username) = ?", (uname,))
+    if existing:
+        raise HTTPException(status_code=409, detail="Tên đăng nhập đã tồn tại.")
+
+    uid = f"u_{uuid.uuid4().hex[:16]}"
+    pw_hash = await _hash_password(payload.password)
+    disp = (payload.display_name or payload.username).strip()[:80]
+    today = date.today().isoformat()
+    await cloud_db.execute(
+        """
+        INSERT INTO users(id, username, email, password_hash, display_name, cefr_level, target_exam, streak_days, xp, level, last_study_date)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 1, 20, 1, ?)
+        """,
+        (uid, uname, payload.email.strip(), pw_hash, disp, payload.cefr_level.upper(), payload.target_exam.upper(), today),
+    )
+    await cloud_db.execute(
+        "INSERT INTO user_decks(user_id, name, description) VALUES (?, 'Bộ thẻ của tôi', 'Bộ thẻ SRS mặc định')",
+        (uid,),
+    )
+    user = await cloud_db.query_one("SELECT * FROM users WHERE id = ?", (uid,))
+    assert user is not None
+    safe_user = {k: v for k, v in user.items() if k != "password_hash"}
+    safe_user["next_level_xp"] = int(safe_user.get("level") or 1) * 250
+    token = _create_jwt(uid, uname)
+    return {"ok": True, "token": token, "user": safe_user}
+
+
+@app.post("/api/auth/login")
+async def auth_login(payload: LoginPayload) -> dict[str, Any]:
+    uname = payload.username.strip().lower()
+    user = await cloud_db.query_one(
+        "SELECT * FROM users WHERE lower(username) = ? OR (email != '' AND lower(email) = ?)",
+        (uname, uname),
+    )
+    if not user or not await _verify_password(payload.password, str(user.get("password_hash") or "")):
+        raise HTTPException(status_code=401, detail="Sai tên đăng nhập hoặc mật khẩu.")
+    safe_user = {k: v for k, v in user.items() if k != "password_hash"}
+    safe_user["next_level_xp"] = int(safe_user.get("level") or 1) * 250
+    token = _create_jwt(str(user["id"]), str(user["username"]))
+    return {"ok": True, "token": token, "user": safe_user}
+
+
+@app.get("/api/auth/me")
+async def auth_me(request: Request) -> dict[str, Any]:
+    uid = resolve_user_id(request)
+    user = await cloud_db.ensure_user(uid)
+    safe_user = {k: v for k, v in user.items() if k != "password_hash"}
+    return {"user": safe_user, "is_guest": uid == "guest", "cloud": cloud_db.get_status()}
+
+
+@app.post("/api/auth/cloud-sync")
+async def auth_cloud_sync(payload: CloudSyncPayload, request: Request) -> dict[str, Any]:
+    uid = resolve_user_id(request)
+    return await cloud_db.merge_cloud_sync(uid, payload.model_dump())
+
+
+@app.get("/api/placement/questions")
+async def get_placement_questions(count: int = Query(10, ge=4, le=12)) -> dict[str, Any]:
+    qs = []
+    for q in PLACEMENT_QUESTIONS[:count]:
+        qs.append({k: v for k, v in q.items() if k != "answer_index"})
+    return {"questions": qs, "count": len(qs)}
+
+
+@app.post("/api/placement/submit")
+async def submit_placement(payload: PlacementSubmitPayload, request: Request) -> dict[str, Any]:
+    uid = resolve_user_id(request)
+    score = 0
+    results: list[dict[str, Any]] = []
+    for q in PLACEMENT_QUESTIONS:
+        qid = q["id"]
+        if qid not in payload.answers and not results and len(payload.answers) < 4:
+            continue
+        ans = payload.answers.get(qid)
+        if ans is None:
+            continue
+        ok = int(ans) == int(q["answer_index"])
+        if ok:
+            score += 1
+        results.append(
+            {
+                "id": qid,
+                "cefr": q["cefr"],
+                "is_correct": ok,
+                "correct_index": q["answer_index"],
+                "explanation_vi": q["explanation_vi"],
+            }
+        )
+
+    total = max(1, len(results))
+    pct = score / total
+    if pct < 0.25:
+        cefr = "A1"
+    elif pct < 0.45:
+        cefr = "A2"
+    elif pct < 0.65:
+        cefr = "B1"
+    elif pct < 0.80:
+        cefr = "B2"
+    elif pct < 0.92:
+        cefr = "C1"
+    else:
+        cefr = "C2"
+
+    await cloud_db.ensure_user(uid)
+    await cloud_db.execute("UPDATE users SET cefr_level = ? WHERE id = ?", (cefr, uid))
+    profile = await cloud_db.record_study_and_xp(uid, skill="placement", minutes_spent=3, xp_earned=35)
+    return {
+        "ok": True,
+        "score": score,
+        "total": total,
+        "cefr_level": cefr,
+        "results": results,
+        "profile": {k: v for k, v in profile.items() if k != "password_hash"},
+        "recommended_focus": f"Trình độ hiện tại: {cefr}. Đề xuất luyện Ngữ pháp {cefr}, Từ vựng SRS #{cefr.lower()} và IPA Phonics.",
+    }
+
+
+# ---------------------------------------------------------------------------
+# <150ms RAM-Only Audio Endpoints
+# ---------------------------------------------------------------------------
+@app.get("/api/audio/tts")
+async def audio_tts(
+    text: str = Query(..., min_length=1, max_length=800),
+    accent: str = Query("US", max_length=16),
+    rate: str = Query("+0%", max_length=12),
+    voice: str = Query("", max_length=40),
+) -> Response:
+    try:
+        audio_bytes, source, latency_ms = await audio_engine.synthesize_tts_bytes(
+            text=text, accent=accent, rate=rate, voice=voice
+        )
+        return Response(
+            content=audio_bytes,
+            media_type="audio/mpeg",
+            headers={
+                "Cache-Control": "public, max-age=604800",
+                "X-Audio-Source": source,
+                "X-Latency-Ms": str(latency_ms),
+            },
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Audio synthesis failed: {exc}")
+
+
+@app.get("/api/audio/word/{word}")
+async def audio_word(
+    word: str,
+    accent: str = Query("UK", max_length=16),
+    slow: int = Query(0, ge=0, le=1),
+    voice: str = Query("", max_length=40),
+) -> Response:
+    clean = re.sub(r"[^A-Za-z'\-\s]", "", word or "").strip()
+    if not clean:
+        raise HTTPException(status_code=400, detail="Invalid word")
+
+    def _get_url(conn: sqlite3.Connection) -> str:
+        col = "audio_uk_url" if accent.strip().upper() in ("UK", "GB", "EN-GB") else "audio_us_url"
+        row = conn.execute(
+            f"SELECT {col} AS url FROM vocab WHERE lower(word) = ? AND {col} != '' LIMIT 1",
+            (clean.lower(),),
+        ).fetchone()
+        return str(row["url"] or "") if row else ""
+
+    known_url = await run_ro_db(_get_url)
+    try:
+        audio_bytes, source, latency_ms = await audio_engine.get_word_audio_bytes(
+            clean, accent=accent, slow=bool(slow), voice=voice, known_audio_url=known_url
+        )
+        return Response(
+            content=audio_bytes,
+            media_type="audio/mpeg",
+            headers={
+                "Cache-Control": "public, max-age=604800",
+                "X-Audio-Source": source,
+                "X-Latency-Ms": str(latency_ms),
+            },
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Word audio failed: {exc}")
+
+
+# ---------------------------------------------------------------------------
+# IPA, Phonics & Spelling Arena
 # ---------------------------------------------------------------------------
 @app.get("/api/ipa/phonemes")
-def get_ipa_phonemes() -> dict[str, Any]:
-    conn = get_conn(readonly=True)
-    try:
+async def get_ipa_phonemes() -> dict[str, Any]:
+    def _q(conn: sqlite3.Connection) -> list[dict[str, Any]]:
         rows = conn.execute("SELECT * FROM ipa_phonemes ORDER BY id ASC").fetchall()
         items = []
         for r in rows:
@@ -482,37 +990,39 @@ def get_ipa_phonemes() -> dict[str, Any]:
             d["spelling_patterns"] = json.loads(d.get("spelling_patterns_json") or "[]")
             d["minimal_pairs"] = json.loads(d.get("minimal_pairs_json") or "[]")
             d["example_words"] = json.loads(d.get("example_words_json") or "[]")
+            d["youtube_video_id"] = d.get("youtube_video_id", "")
             items.append(d)
-        return {"phonemes": items, "count": len(items)}
-    finally:
-        conn.close()
+        return items
+
+    items = await run_ro_db(_q)
+    return {"phonemes": items, "count": len(items)}
 
 
 @app.get("/api/ipa/breakdown/{word}")
-def get_word_breakdown(word: str) -> dict[str, Any]:
+async def get_word_breakdown(word: str) -> dict[str, Any]:
     clean = re.sub(r"[^A-Za-z'\-\s]", "", word or "").strip()
     if not clean:
         raise HTTPException(status_code=400, detail="Invalid word")
     info = phonics.analyze_word_phonics(clean)
-    conn = get_conn(readonly=True)
-    try:
+
+    def _q(conn: sqlite3.Connection) -> dict[str, Any] | None:
         row = conn.execute(
             "SELECT ipa_uk, ipa_us, pos, cefr, meaning_vi, meaning_en FROM vocab WHERE lower(word) = ? ORDER BY enriched DESC, id ASC LIMIT 1",
             (clean.lower(),),
         ).fetchone()
-        if row:
-            info.update(dict(row))
-        else:
-            info.update({"ipa_uk": "", "ipa_us": "", "pos": "word", "cefr": "B2", "meaning_vi": "", "meaning_en": ""})
-        return info
-    finally:
-        conn.close()
+        return dict(row) if row else None
+
+    row_dict = await run_ro_db(_q)
+    if row_dict:
+        info.update(row_dict)
+    else:
+        info.update({"ipa_uk": "", "ipa_us": "", "pos": "word", "cefr": "B2", "meaning_vi": "", "meaning_en": ""})
+    return info
 
 
 @app.get("/api/spelling/arena")
-def get_spelling_arena(count: int = Query(12, ge=4, le=25)) -> dict[str, Any]:
-    conn = get_conn(readonly=True)
-    try:
+async def get_spelling_arena(count: int = Query(12, ge=4, le=25)) -> dict[str, Any]:
+    def _q(conn: sqlite3.Connection) -> list[dict[str, Any]]:
         rows = conn.execute(
             """
             SELECT id, word, ipa_uk, ipa_us, syllables, phonics_breakdown, pos, cefr, meaning_vi, meaning_en, example
@@ -542,220 +1052,16 @@ def get_spelling_arena(count: int = Query(12, ge=4, le=25)) -> dict[str, Any]:
                 d["syllables"] = d["syllables"] or syl
                 d["phonics_breakdown"] = d["phonics_breakdown"] or ph
             items.append(d)
-        return {"items": items, "count": len(items)}
-    finally:
-        conn.close()
+        return items
 
-
-@app.get("/api/audio/tts")
-async def audio_tts(
-    text: str = Query(..., min_length=1, max_length=800),
-    accent: str = Query("US", max_length=10),
-    rate: str = Query("+0%", max_length=10),
-) -> FileResponse:
-    try:
-        mp3_path = await audio_engine.synthesize_tts_mp3(text=text, accent=accent, rate=rate)
-        return FileResponse(str(mp3_path), media_type="audio/mpeg", headers={"Cache-Control": "public, max-age=604800"})
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Audio synthesis failed: {exc}")
-
-
-@app.get("/api/audio/word/{word}")
-async def audio_word(
-    word: str,
-    accent: str = Query("UK", max_length=10),
-    slow: int = Query(0, ge=0, le=1),
-) -> FileResponse:
-    clean = re.sub(r"[^A-Za-z'\-\s]", "", word or "").strip()
-    if not clean:
-        raise HTTPException(status_code=400, detail="Invalid word")
-    conn = get_conn()
-    try:
-        mp3_path = await audio_engine.get_word_audio_mp3(clean, accent=accent, slow=bool(slow), conn=conn)
-        return FileResponse(str(mp3_path), media_type="audio/mpeg", headers={"Cache-Control": "public, max-age=604800"})
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Word audio failed: {exc}")
-    finally:
-        conn.close()
+    items = await run_ro_db(_q)
+    return {"items": items, "count": len(items)}
 
 
 # ---------------------------------------------------------------------------
-# Dashboard, Roadmap & Study Activity
+# 261k+ Vocabulary FTS5 Search, Lookup, Stats & Arena
 # ---------------------------------------------------------------------------
-@app.get("/api/analytics/dashboard")
-def get_dashboard() -> dict[str, Any]:
-    conn = get_conn(readonly=True)
-    try:
-        prof_row = conn.execute("SELECT * FROM user_profile WHERE id = 1").fetchone()
-        profile = dict(prof_row) if prof_row else {
-            "id": 1, "streak_days": 1, "xp": 0, "level": 1,
-            "last_study_date": date.today().isoformat(), "total_minutes": 0,
-        }
-        profile["next_level_xp"] = profile["level"] * 250
-
-        today = date.today().isoformat()
-        today_agg = conn.execute(
-            """
-            SELECT COALESCE(SUM(minutes_spent),0) AS mins,
-                   COALESCE(SUM(cards_reviewed),0) AS cards,
-                   COALESCE(SUM(xp_earned),0) AS xp
-            FROM study_activity WHERE study_date = ?
-            """,
-            (today,),
-        ).fetchone()
-        today_exams = conn.execute(
-            "SELECT COUNT(*) AS c FROM exam_attempts WHERE date(created_at) = ?",
-            (today,),
-        ).fetchone()["c"]
-
-        cards_today = int(today_agg["cards"])
-        mins_today = int(today_agg["mins"])
-        daily_quests = [
-            {"id": "q_srs", "title_vi": "Ôn tập 10 thẻ từ vựng SRS", "progress": min(10, cards_today), "target": 10, "done": cards_today >= 10, "xp": 30},
-            {"id": "q_time", "title_vi": "Tập trung học 15 phút (YouTube / IPA / Ngữ pháp)", "progress": min(15, mins_today), "target": 15, "done": mins_today >= 15, "xp": 40},
-            {"id": "q_exam", "title_vi": "Hoàn thành 1 bài luyện thi IELTS / TOEIC / Aptis", "progress": min(1, int(today_exams)), "target": 1, "done": int(today_exams) >= 1, "xp": 50},
-        ]
-
-        srs_rows = conn.execute("SELECT status, COUNT(*) AS cnt FROM srs_cards GROUP BY status").fetchall()
-        status_map = {r["status"]: int(r["cnt"]) for r in srs_rows}
-        due_count = int(conn.execute("SELECT COUNT(*) FROM srs_cards WHERE next_review_date <= date('now', 'localtime')").fetchone()[0])
-
-        start_90 = (date.today() - timedelta(days=89)).isoformat()
-        heat_rows = conn.execute(
-            """
-            SELECT study_date, COALESCE(SUM(minutes_spent),0) AS mins,
-                   COALESCE(SUM(cards_reviewed),0) AS cards,
-                   COALESCE(SUM(xp_earned),0) AS xp
-            FROM study_activity
-            WHERE study_date >= ?
-            GROUP BY study_date
-            """,
-            (start_90,),
-        ).fetchall()
-        heat_map = {r["study_date"]: dict(r) for r in heat_rows}
-        heatmap = []
-        for i in range(90):
-            d_str = (date.today() - timedelta(days=89 - i)).isoformat()
-            info = heat_map.get(d_str, {"mins": 0, "cards": 0, "xp": 0})
-            xp_v = int(info["xp"])
-            lvl = 0 if xp_v == 0 else (1 if xp_v < 30 else (2 if xp_v < 70 else (3 if xp_v < 130 else 4)))
-            heatmap.append({"date": d_str, "minutes": int(info["mins"]), "cards": int(info["cards"]), "xp": xp_v, "level": lvl})
-
-        roadmap = [dict(r) for r in conn.execute("SELECT * FROM roadmap_days ORDER BY day_number ASC").fetchall()]
-        featured_youtube = [
-            dict(r)
-            for r in conn.execute(
-                """
-                SELECT id, video_id, title, channel_name, thumbnail_url, tags, cefr,
-                       duration_sec, has_transcript, sentence_count, last_sentence_idx,
-                       best_dictation_score, best_shadowing_score
-                FROM videos
-                ORDER BY has_transcript DESC, id ASC LIMIT 8
-                """
-            ).fetchall()
-        ]
-        attempts = [
-            dict(r)
-            for r in conn.execute(
-                """
-                SELECT ea.*, es.title AS exam_title
-                FROM exam_attempts ea
-                JOIN exam_sets es ON es.id = ea.exam_id
-                ORDER BY ea.created_at DESC LIMIT 30
-                """
-            ).fetchall()
-        ]
-        weak_topics = [dict(r) for r in conn.execute("SELECT * FROM weak_topics ORDER BY miss_count DESC, total_attempts DESC").fetchall()]
-
-        next_day = next((d for d in roadmap if not d["completed"]), roadmap[0] if roadmap else None)
-        next_grammar = conn.execute("SELECT id, slug, cefr, title_vi FROM grammar_modules WHERE completed = 0 ORDER BY order_num ASC LIMIT 1").fetchone()
-
-        wr_done = int(conn.execute("SELECT COUNT(*) FROM skill_tracks WHERE skill = 'writing' AND completed = 1").fetchone()[0])
-        sp_done = int(conn.execute("SELECT COUNT(*) FROM skill_tracks WHERE skill = 'speaking' AND completed = 1").fetchone()[0])
-        rl_done = int(conn.execute("SELECT COUNT(*) FROM skill_tracks WHERE skill IN ('reading', 'listening') AND completed = 1").fetchone()[0])
-        total_vids = int(conn.execute("SELECT COUNT(*) FROM videos").fetchone()[0])
-
-        return {
-            "profile": profile,
-            "daily_quests": daily_quests,
-            "quests_completed": sum(1 for q in daily_quests if q["done"]),
-            "srs_summary": {
-                "due_count": due_count,
-                "learning": status_map.get("learning", 0),
-                "reviewing": status_map.get("reviewing", 0),
-                "mastered": status_map.get("mastered", 0),
-                "total_cards": sum(status_map.values()),
-            },
-            "track_summary": {
-                "writing_done": wr_done,
-                "speaking_done": sp_done,
-                "rl_done": rl_done,
-            },
-            "total_videos": total_vids,
-            "heatmap": heatmap,
-            "roadmap": roadmap,
-            "roadmap_completed": sum(1 for d in roadmap if d["completed"]),
-            "featured_youtube": featured_youtube,
-            "exam_attempts": attempts,
-            "weak_topics": weak_topics,
-            "counts": {
-                "vocab": int(conn.execute("SELECT COUNT(*) FROM vocab").fetchone()[0]),
-                "videos": total_vids,
-                "grammar": int(conn.execute("SELECT COUNT(*) FROM grammar_modules").fetchone()[0]),
-                "tracks": int(conn.execute("SELECT COUNT(*) FROM skill_tracks").fetchone()[0]),
-                "exams": int(conn.execute("SELECT COUNT(*) FROM exam_sets").fetchone()[0]),
-            },
-            "quick_resume": {
-                "youtube": featured_youtube[0] if featured_youtube else None,
-                "roadmap_day": next_day,
-                "grammar": dict(next_grammar) if next_grammar else None,
-            },
-        }
-    finally:
-        conn.close()
-
-
-@app.post("/api/roadmap/{day_number}/toggle")
-def toggle_roadmap_day(day_number: int) -> dict[str, Any]:
-    conn = get_conn()
-    try:
-        row = conn.execute("SELECT * FROM roadmap_days WHERE day_number = ?", (day_number,)).fetchone()
-        if not row:
-            raise HTTPException(status_code=404, detail="Roadmap day not found")
-        new_state = 0 if row["completed"] else 1
-        completed_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S") if new_state else None
-        conn.execute("UPDATE roadmap_days SET completed = ?, completed_at = ? WHERE day_number = ?", (new_state, completed_at, day_number))
-        profile = _record_study_and_xp(conn, skill=row["focus_skill"], minutes_spent=15 if new_state else 0, xp_earned=25 if new_state else 0)
-        conn.commit()
-        updated = dict(conn.execute("SELECT * FROM roadmap_days WHERE day_number = ?", (day_number,)).fetchone())
-        return {"day": updated, "profile": profile}
-    finally:
-        conn.close()
-
-
-@app.post("/api/study/log")
-def log_study(payload: StudyLogPayload) -> dict[str, Any]:
-    conn = get_conn()
-    try:
-        profile = _record_study_and_xp(
-            conn,
-            skill=payload.skill,
-            minutes_spent=payload.minutes_spent,
-            cards_reviewed=payload.cards_reviewed,
-            xp_earned=payload.xp_earned,
-        )
-        conn.commit()
-        return {"ok": True, "profile": profile}
-    finally:
-        conn.close()
-
-
-# ---------------------------------------------------------------------------
-# 261k+ Vocabulary FTS5 Search, Lookup & Arena
-# ---------------------------------------------------------------------------
-def _serialize_vocab(row: sqlite3.Row) -> dict[str, Any]:
+def _serialize_vocab(row: sqlite3.Row | dict[str, Any]) -> dict[str, Any]:
     d = dict(row)
     d["definition_en"] = d.get("meaning_en", "")
     d["example_en"] = d.get("example", "")
@@ -769,7 +1075,8 @@ def _serialize_vocab(row: sqlite3.Row) -> dict[str, Any]:
 
 
 @app.get("/api/search")
-def search_vocab(
+async def search_vocab(
+    request: Request,
     q: str = Query("", max_length=100),
     tag: str = Query("", max_length=50),
     cefr: str = Query("", max_length=10),
@@ -777,16 +1084,15 @@ def search_vocab(
     offset: int = Query(0, ge=0),
 ) -> dict[str, Any]:
     t0 = time.perf_counter()
-    conn = get_conn(readonly=True)
-    try:
+    uid = resolve_user_id(request)
+
+    def _q(conn: sqlite3.Connection) -> list[dict[str, Any]]:
         fts_q = build_fts_query(q)
         where_clauses: list[str] = []
         params: list[Any] = []
-
         if cefr and cefr.upper() in ("A1", "A2", "B1", "B2", "C1", "C2"):
             where_clauses.append("v.cefr = ?")
             params.append(cefr.upper())
-
         if tag:
             clean_tag = tag.strip().lower()
             if not clean_tag.startswith("#"):
@@ -797,11 +1103,9 @@ def search_vocab(
         if fts_q:
             where_sql = (" AND " + " AND ".join(where_clauses)) if where_clauses else ""
             sql = f"""
-                SELECT v.*, bm25(vocab_fts) AS rank,
-                       CASE WHEN sc.id IS NOT NULL THEN 1 ELSE 0 END AS in_srs
+                SELECT v.*, bm25(vocab_fts) AS rank
                 FROM vocab_fts
                 JOIN vocab v ON v.id = vocab_fts.rowid
-                LEFT JOIN srs_cards sc ON sc.vocab_id = v.id
                 WHERE vocab_fts MATCH ? {where_sql}
                 ORDER BY
                     CASE WHEN lower(v.word) = lower(?) THEN 0
@@ -816,452 +1120,500 @@ def search_vocab(
         else:
             where_sql = ("WHERE " + " AND ".join(where_clauses)) if where_clauses else ""
             sql = f"""
-                SELECT v.*,
-                       CASE WHEN sc.id IS NOT NULL THEN 1 ELSE 0 END AS in_srs
+                SELECT v.*
                 FROM vocab v
-                LEFT JOIN srs_cards sc ON sc.vocab_id = v.id
                 {where_sql}
                 ORDER BY CASE WHEN v.meaning_vi != '' THEN 0 ELSE 1 END, v.id ASC
                 LIMIT ? OFFSET ?
             """
             rows = conn.execute(sql, [*params, limit, offset]).fetchall()
+        return [_serialize_vocab(r) for r in rows]
 
-        items = [_serialize_vocab(r) for r in rows]
-        elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
-        return {"items": items, "count": len(items), "elapsed_ms": elapsed_ms}
-    finally:
-        conn.close()
+    items = await run_ro_db(_q)
+    srs_rows = await cloud_db.query_all("SELECT word FROM srs_cards WHERE user_id = ?", (uid,))
+    srs_words = {str(r["word"]).lower() for r in srs_rows}
+    for it in items:
+        it["in_srs"] = 1 if str(it["word"]).lower() in srs_words else 0
+
+    elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+    return {"items": items, "count": len(items), "elapsed_ms": elapsed_ms}
 
 
 @app.get("/api/vocab/lookup/{word}")
-async def lookup_word(word: str) -> dict[str, Any]:
+async def lookup_word(word: str, request: Request) -> dict[str, Any]:
+    uid = resolve_user_id(request)
     clean_word = re.sub(r"[^A-Za-z0-9'\-\s]", "", word).strip().lower()
     if not clean_word:
         raise HTTPException(status_code=400, detail="Invalid word")
 
-    conn = get_conn()
-    try:
+    def _q(conn: sqlite3.Connection) -> dict[str, Any] | None:
         row = conn.execute(
             """
-            SELECT v.*, CASE WHEN sc.id IS NOT NULL THEN 1 ELSE 0 END AS in_srs
-            FROM vocab v
-            LEFT JOIN srs_cards sc ON sc.vocab_id = v.id
-            WHERE lower(v.word) = ?
-            ORDER BY v.enriched DESC, CASE WHEN v.meaning_vi != '' THEN 0 ELSE 1 END, v.id ASC
+            SELECT *
+            FROM vocab
+            WHERE lower(word) = ?
+            ORDER BY enriched DESC, CASE WHEN meaning_vi != '' THEN 0 ELSE 1 END, id ASC
             LIMIT 1
             """,
             (clean_word,),
         ).fetchone()
+        return dict(row) if row else None
 
-        need_fetch = row is None or (not row["ipa_uk"] and not row["audio_uk_url"] and not row["audio_us_url"]) or row["enriched"] == 0
-        if need_fetch and " " not in clean_word:
-            try:
-                async with httpx.AsyncClient(timeout=3.5) as client:
-                    resp = await client.get(f"https://api.dictionaryapi.dev/api/v2/entries/en/{clean_word}")
-                    if resp.status_code == 200:
-                        data = resp.json()
-                        if isinstance(data, list) and data:
-                            entry = data[0]
-                            ipa_uk = ""
-                            ipa_us = ""
-                            aud_uk = ""
-                            aud_us = ""
-                            for p in entry.get("phonetics", []):
-                                txt = p.get("text") or ""
-                                aud = p.get("audio") or ""
-                                if aud:
-                                    if "-uk" in aud.lower() and not aud_uk:
-                                        aud_uk = aud
-                                    elif "-us" in aud.lower() and not aud_us:
-                                        aud_us = aud
-                                    elif not aud_us:
-                                        aud_us = aud
-                                if txt:
-                                    if "-uk" in aud.lower() and not ipa_uk:
-                                        ipa_uk = txt
-                                    elif "-us" in aud.lower() and not ipa_us:
-                                        ipa_us = txt
-                                    elif not ipa_uk:
-                                        ipa_uk = txt
-                            ipa_us = ipa_us or ipa_uk or entry.get("phonetic") or ""
-                            ipa_uk = ipa_uk or ipa_us
-                            aud_uk = aud_uk or aud_us
-                            aud_us = aud_us or aud_uk
+    row = await run_ro_db(_q)
+    in_srs_row = await cloud_db.query_one(
+        "SELECT id FROM srs_cards WHERE user_id = ? AND lower(word) = ?", (uid, clean_word)
+    )
+    in_srs = 1 if in_srs_row else 0
 
-                            meanings = entry.get("meanings", [])
-                            pos = meanings[0].get("partOfSpeech", "noun") if meanings else "noun"
-                            defs = meanings[0].get("definitions", []) if meanings else []
-                            def_en = defs[0].get("definition", "") if defs else ""
-                            ex_en = defs[0].get("example", "") if defs else ""
-                            syl, phon = phonics.quick_syllables_and_phonics(clean_word)
+    # Live RAM enrichment if missing IPA/definition (never writes to read-only curriculum DB)
+    need_fetch = row is None or (not row["ipa_uk"] and not row["audio_uk_url"] and not row["audio_us_url"]) or row["enriched"] == 0
+    live_patch: dict[str, Any] = {}
+    if need_fetch and " " not in clean_word:
+        try:
+            async with httpx.AsyncClient(timeout=3.5) as client:
+                resp = await client.get(f"https://api.dictionaryapi.dev/api/v2/entries/en/{clean_word}")
+                if resp.status_code == 200:
+                    data = resp.json()
+                    if isinstance(data, list) and data:
+                        entry = data[0]
+                        ipa_uk, ipa_us, aud_uk, aud_us = "", "", "", ""
+                        for p in entry.get("phonetics", []):
+                            txt = p.get("text") or ""
+                            aud = p.get("audio") or ""
+                            if aud:
+                                if "-uk" in aud.lower() and not aud_uk:
+                                    aud_uk = aud
+                                elif "-us" in aud.lower() and not aud_us:
+                                    aud_us = aud
+                                elif not aud_us:
+                                    aud_us = aud
+                            if txt:
+                                if "-uk" in aud.lower() and not ipa_uk:
+                                    ipa_uk = txt
+                                elif "-us" in aud.lower() and not ipa_us:
+                                    ipa_us = txt
+                                elif not ipa_uk:
+                                    ipa_uk = txt
+                        ipa_us = ipa_us or ipa_uk or entry.get("phonetic") or ""
+                        ipa_uk = ipa_uk or ipa_us
+                        aud_uk = aud_uk or aud_us
+                        aud_us = aud_us or aud_uk
+                        meanings = entry.get("meanings", [])
+                        pos = meanings[0].get("partOfSpeech", "noun") if meanings else "noun"
+                        defs = meanings[0].get("definitions", []) if meanings else []
+                        def_en = defs[0].get("definition", "") if defs else ""
+                        ex_en = defs[0].get("example", "") if defs else ""
+                        syl, phon = phonics.quick_syllables_and_phonics(clean_word)
+                        live_patch = {
+                            "ipa_uk": ipa_uk,
+                            "ipa_us": ipa_us,
+                            "syllables": syl,
+                            "phonics_breakdown": phon,
+                            "pos": pos,
+                            "audio_uk_url": aud_uk,
+                            "audio_us_url": aud_us,
+                            "meaning_en": def_en,
+                            "example": ex_en,
+                        }
+        except Exception:
+            pass
 
-                            if row is not None:
-                                conn.execute(
-                                    """
-                                    UPDATE vocab
-                                    SET ipa_uk = CASE WHEN ipa_uk = '' THEN ? ELSE ipa_uk END,
-                                        ipa_us = CASE WHEN ipa_us = '' THEN ? ELSE ipa_us END,
-                                        syllables = CASE WHEN syllables = '' THEN ? ELSE syllables END,
-                                        phonics_breakdown = CASE WHEN phonics_breakdown = '' THEN ? ELSE phonics_breakdown END,
-                                        audio_uk_url = CASE WHEN audio_uk_url = '' THEN ? ELSE audio_uk_url END,
-                                        audio_us_url = CASE WHEN audio_us_url = '' THEN ? ELSE audio_us_url END,
-                                        meaning_en = CASE WHEN meaning_en = '' OR meaning_en LIKE 'CEFR %' THEN ? ELSE meaning_en END,
-                                        example = CASE WHEN example = '' THEN ? ELSE example END,
-                                        enriched = 1
-                                    WHERE id = ?
-                                    """,
-                                    (ipa_uk, ipa_us, syl, phon, aud_uk, aud_us, def_en, ex_en, row["id"]),
-                                )
-                            else:
-                                conn.execute(
-                                    """
-                                    INSERT OR IGNORE INTO vocab
-                                    (word, ipa_uk, ipa_us, syllables, phonics_breakdown, pos, cefr, meaning_vi, meaning_en, example, audio_uk_url, audio_us_url, tags, enriched)
-                                    VALUES (?, ?, ?, ?, ?, ?, 'B2', '', ?, ?, ?, ?, '#b2', 1)
-                                    """,
-                                    (clean_word, ipa_uk, ipa_us, syl, phon, pos, def_en, ex_en, aud_uk, aud_us),
-                                )
-                            conn.commit()
-                            row = conn.execute(
-                                """
-                                SELECT v.*, CASE WHEN sc.id IS NOT NULL THEN 1 ELSE 0 END AS in_srs
-                                FROM vocab v
-                                LEFT JOIN srs_cards sc ON sc.vocab_id = v.id
-                                WHERE lower(v.word) = ?
-                                ORDER BY v.enriched DESC, v.id ASC LIMIT 1
-                                """,
-                                (clean_word,),
-                            ).fetchone()
-            except Exception:
-                pass
+    if row is None:
+        syl, phon = phonics.quick_syllables_and_phonics(clean_word)
+        return {
+            "found": bool(live_patch),
+            "id": None,
+            "word": clean_word,
+            "pos": live_patch.get("pos", "word"),
+            "cefr": "B2",
+            "tags": "",
+            "ipa_uk": live_patch.get("ipa_uk", ""),
+            "ipa_us": live_patch.get("ipa_us", ""),
+            "syllables": live_patch.get("syllables", syl),
+            "phonics_breakdown": live_patch.get("phonics_breakdown", phon),
+            "audio_uk_url": live_patch.get("audio_uk_url", ""),
+            "audio_us_url": live_patch.get("audio_us_url", ""),
+            "audio_url": live_patch.get("audio_uk_url") or live_patch.get("audio_us_url") or "",
+            "meaning_en": live_patch.get("meaning_en") or "Chưa có định nghĩa trong từ điển cục bộ.",
+            "definition_en": live_patch.get("meaning_en") or "Chưa có định nghĩa trong từ điển cục bộ.",
+            "meaning_vi": "Chưa có nghĩa tiếng Việt",
+            "example": live_patch.get("example", ""),
+            "example_en": live_patch.get("example", ""),
+            "synonyms": [],
+            "in_srs": in_srs,
+        }
 
-        if row is None:
-            syl, phon = phonics.quick_syllables_and_phonics(clean_word)
-            return {
-                "found": False,
-                "id": None,
-                "word": clean_word,
-                "pos": "word",
-                "cefr": "B2",
-                "tags": "",
-                "ipa_uk": "",
-                "ipa_us": "",
-                "syllables": syl,
-                "phonics_breakdown": phon,
-                "audio_uk_url": "",
-                "audio_us_url": "",
-                "audio_url": "",
-                "meaning_en": "Chưa có định nghĩa trong từ điển cục bộ.",
-                "definition_en": "Chưa có định nghĩa trong từ điển cục bộ.",
-                "meaning_vi": "Chưa có nghĩa tiếng Việt",
-                "example": "",
-                "example_en": "",
-                "synonyms": [],
-                "in_srs": 0,
-            }
-
-        res = _serialize_vocab(row)
-        res["found"] = True
-        return res
-    finally:
-        conn.close()
+    for k, v in live_patch.items():
+        if v and (not row.get(k) or str(row.get(k)).startswith("CEFR ")):
+            row[k] = v
+    res = _serialize_vocab(row)
+    res["found"] = True
+    res["in_srs"] = in_srs
+    return res
 
 
 @app.get("/api/vocab/stats")
-def get_vocab_stats() -> dict[str, Any]:
-    conn = get_conn(readonly=True)
-    try:
+async def get_vocab_stats(request: Request) -> dict[str, Any]:
+    uid = resolve_user_id(request)
+
+    def _q(conn: sqlite3.Connection) -> dict[str, Any]:
         total = int(conn.execute("SELECT COUNT(*) FROM vocab").fetchone()[0])
         cefr_rows = conn.execute("SELECT cefr, COUNT(*) AS cnt FROM vocab GROUP BY cefr").fetchall()
         tag_counts = {}
         for t in ("#ielts", "#toeic", "#aptis", "#oxford", "#idioms", "#spelling", "#a1", "#a2", "#b1", "#b2", "#c1", "#c2"):
             tag_counts[t] = int(conn.execute("SELECT COUNT(*) FROM vocab WHERE tags LIKE ?", (f"%{t}%",)).fetchone()[0])
+        return {"total": total, "cefr": {r["cefr"]: int(r["cnt"]) for r in cefr_rows}, "tags": tag_counts}
 
-        srs_rows = conn.execute("SELECT status, COUNT(*) AS cnt FROM srs_cards GROUP BY status").fetchall()
-        srs_map = {r["status"]: int(r["cnt"]) for r in srs_rows}
-        due_count = int(conn.execute("SELECT COUNT(*) FROM srs_cards WHERE next_review_date <= date('now','localtime')").fetchone()[0])
-        return {
-            "total_vocabulary": total,
-            "cefr_distribution": {r["cefr"]: int(r["cnt"]) for r in cefr_rows},
-            "tag_counts": tag_counts,
-            "srs": {
-                "learning": srs_map.get("learning", 0),
-                "reviewing": srs_map.get("reviewing", 0),
-                "mastered": srs_map.get("mastered", 0),
-                "total": sum(srs_map.values()),
-                "due": due_count,
-            },
-        }
-    finally:
-        conn.close()
+    vocab_meta = await run_ro_db(_q)
+    srs_rows = await cloud_db.query_all(
+        "SELECT status, COUNT(*) AS cnt FROM srs_cards WHERE user_id = ? GROUP BY status", (uid,)
+    )
+    srs_map = {r["status"]: int(r["cnt"]) for r in srs_rows}
+    today = date.today().isoformat()
+    due_row = await cloud_db.query_one(
+        "SELECT COUNT(*) AS cnt FROM srs_cards WHERE user_id = ? AND next_review_date <= ?",
+        (uid, today),
+    )
+    return {
+        "total_vocabulary": vocab_meta["total"],
+        "cefr_distribution": vocab_meta["cefr"],
+        "tag_counts": vocab_meta["tags"],
+        "srs": {
+            "learning": srs_map.get("learning", 0),
+            "reviewing": srs_map.get("reviewing", 0),
+            "mastered": srs_map.get("mastered", 0),
+            "total": sum(srs_map.values()),
+            "due": int((due_row or {}).get("cnt") or 0),
+        },
+    }
+
+
+def _sample_arena_questions(conn: sqlite3.Connection, tag: str = "", cefr: str = "", count: int = 10) -> list[dict[str, Any]]:
+    where = ["meaning_vi != ''", "length(word) >= 3"]
+    params: list[Any] = []
+    if tag:
+        t = tag.strip().lower()
+        if not t.startswith("#"):
+            t = "#" + t
+        where.append("tags LIKE ?")
+        params.append(f"%{t}%")
+    if cefr and cefr.upper() in ("A1", "A2", "B1", "B2", "C1", "C2"):
+        where.append("cefr = ?")
+        params.append(cefr.upper())
+
+    where_sql = " AND ".join(where)
+    targets = conn.execute(
+        f"SELECT id, word, pos, cefr, tags, ipa_uk, syllables, phonics_breakdown, meaning_vi, meaning_en, example FROM vocab WHERE {where_sql} ORDER BY RANDOM() LIMIT ?",
+        [*params, count],
+    ).fetchall()
+    if len(targets) < 4:
+        targets = conn.execute(
+            "SELECT id, word, pos, cefr, tags, ipa_uk, syllables, phonics_breakdown, meaning_vi, meaning_en, example FROM vocab WHERE meaning_vi != '' ORDER BY RANDOM() LIMIT ?",
+            (count,),
+        ).fetchall()
+
+    distractor_pool = conn.execute("SELECT meaning_vi FROM vocab WHERE meaning_vi != '' ORDER BY RANDOM() LIMIT 80").fetchall()
+    pool_meanings = [r["meaning_vi"] for r in distractor_pool if r["meaning_vi"]]
+
+    questions = []
+    for idx, t in enumerate(targets):
+        correct = t["meaning_vi"]
+        wrongs = [m for m in pool_meanings if m != correct]
+        random.shuffle(wrongs)
+        opts = [correct, *wrongs[:3]]
+        random.shuffle(opts)
+        questions.append(
+            {
+                "id": f"arena_{t['id']}_{idx}",
+                "vocab_id": t["id"],
+                "word": t["word"],
+                "pos": t["pos"],
+                "cefr": t["cefr"],
+                "ipa": t["ipa_uk"],
+                "syllables": t["syllables"],
+                "phonics_breakdown": t["phonics_breakdown"],
+                "example_en": t["example"],
+                "options": opts,
+                "answer": correct,
+                "answer_index": opts.index(correct),
+            }
+        )
+    return questions
 
 
 @app.get("/api/vocab/arena")
-def get_vocab_arena(
+async def get_vocab_arena(
     tag: str = Query("", max_length=40),
     cefr: str = Query("", max_length=10),
     count: int = Query(10, ge=4, le=20),
 ) -> dict[str, Any]:
-    conn = get_conn(readonly=True)
-    try:
-        where = ["meaning_vi != ''", "length(word) >= 3"]
-        params: list[Any] = []
-        if tag:
-            t = tag.strip().lower()
-            if not t.startswith("#"):
-                t = "#" + t
-            where.append("tags LIKE ?")
-            params.append(f"%{t}%")
-        if cefr and cefr.upper() in ("A1", "A2", "B1", "B2", "C1", "C2"):
-            where.append("cefr = ?")
-            params.append(cefr.upper())
-
-        where_sql = " AND ".join(where)
-        targets = conn.execute(
-            f"SELECT id, word, pos, cefr, tags, ipa_uk, syllables, phonics_breakdown, meaning_vi, meaning_en, example FROM vocab WHERE {where_sql} ORDER BY RANDOM() LIMIT ?",
-            [*params, count],
-        ).fetchall()
-        if len(targets) < 4:
-            targets = conn.execute(
-                "SELECT id, word, pos, cefr, tags, ipa_uk, syllables, phonics_breakdown, meaning_vi, meaning_en, example FROM vocab WHERE meaning_vi != '' ORDER BY RANDOM() LIMIT ?",
-                (count,),
-            ).fetchall()
-
-        distractor_pool = conn.execute("SELECT meaning_vi FROM vocab WHERE meaning_vi != '' ORDER BY RANDOM() LIMIT 80").fetchall()
-        pool_meanings = [r["meaning_vi"] for r in distractor_pool if r["meaning_vi"]]
-
-        questions = []
-        for idx, t in enumerate(targets):
-            correct = t["meaning_vi"]
-            wrongs = [m for m in pool_meanings if m != correct]
-            random.shuffle(wrongs)
-            opts = [correct, *wrongs[:3]]
-            random.shuffle(opts)
-            questions.append(
-                {
-                    "id": f"arena_{t['id']}_{idx}",
-                    "vocab_id": t["id"],
-                    "word": t["word"],
-                    "pos": t["pos"],
-                    "cefr": t["cefr"],
-                    "ipa": t["ipa_uk"],
-                    "syllables": t["syllables"],
-                    "phonics_breakdown": t["phonics_breakdown"],
-                    "example_en": t["example"],
-                    "options": opts,
-                    "answer": correct,
-                    "answer_index": opts.index(correct),
-                }
-            )
-        return {"questions": questions, "count": len(questions)}
-    finally:
-        conn.close()
+    questions = await run_ro_db(_sample_arena_questions, tag, cefr, count)
+    return {"questions": questions, "count": len(questions)}
 
 
 # ---------------------------------------------------------------------------
-# Decks & SM-2 Spaced Repetition
+# SRS Decks & Cards (Backed by CloudUserDB + Hydrated from Read-Only Vocab)
 # ---------------------------------------------------------------------------
-@app.get("/api/decks")
-def list_decks() -> dict[str, Any]:
-    conn = get_conn(readonly=True)
-    try:
+async def _hydrate_srs_cards(raw_cards: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    if not raw_cards:
+        return []
+    words = sorted({str(c["word"]).lower() for c in raw_cards if c.get("word")})
+
+    def _q(conn: sqlite3.Connection) -> dict[str, dict[str, Any]]:
+        if not words:
+            return {}
+        placeholders = ",".join("?" for _ in words)
         rows = conn.execute(
-            """
-            SELECT d.*,
-                   COUNT(sc.id) AS card_count,
-                   SUM(CASE WHEN sc.next_review_date <= date('now','localtime') THEN 1 ELSE 0 END) AS due_count
-            FROM user_decks d
-            LEFT JOIN srs_cards sc ON sc.deck_id = d.id
-            GROUP BY d.id
-            ORDER BY d.id ASC
-            """
+            f"SELECT * FROM vocab WHERE lower(word) IN ({placeholders}) ORDER BY enriched DESC, id ASC",
+            words,
         ).fetchall()
-        return {"decks": [dict(r) for r in rows]}
-    finally:
-        conn.close()
+        by_word: dict[str, dict[str, Any]] = {}
+        for r in rows:
+            lw = str(r["word"]).lower()
+            if lw not in by_word:
+                by_word[lw] = _serialize_vocab(r)
+        return by_word
+
+    vocab_map = await run_ro_db(_q)
+    hydrated: list[dict[str, Any]] = []
+    for c in raw_cards:
+        w = str(c.get("word") or "").lower()
+        v = vocab_map.get(w, {})
+        syl, ph = phonics.quick_syllables_and_phonics(w)
+        item = {
+            **c,
+            "pos": v.get("pos", "word"),
+            "cefr": v.get("cefr", "B2"),
+            "tags": v.get("tags", ""),
+            "ipa_uk": v.get("ipa_uk", ""),
+            "ipa_us": v.get("ipa_us", ""),
+            "syllables": v.get("syllables") or syl,
+            "phonics_breakdown": v.get("phonics_breakdown") or ph,
+            "audio_uk_url": v.get("audio_uk_url", ""),
+            "audio_us_url": v.get("audio_us_url", ""),
+            "audio_url": v.get("audio_url", ""),
+            "definition_en": v.get("meaning_en", ""),
+            "meaning_vi": v.get("meaning_vi", ""),
+            "example_en": v.get("example", ""),
+            "synonyms": [],
+        }
+        hydrated.append(item)
+    return hydrated
 
 
+@app.get("/api/srs/decks")
+@app.get("/api/decks")
+async def list_decks(request: Request) -> dict[str, Any]:
+    uid = resolve_user_id(request)
+    await cloud_db.ensure_user(uid)
+    decks = await cloud_db.query_all("SELECT * FROM user_decks WHERE user_id = ? ORDER BY id ASC", (uid,))
+    today = date.today().isoformat()
+    cards = await cloud_db.query_all("SELECT deck_id, next_review_date FROM srs_cards WHERE user_id = ?", (uid,))
+    counts: dict[int, int] = {}
+    dues: dict[int, int] = {}
+    for c in cards:
+        did = int(c.get("deck_id") or 1)
+        counts[did] = counts.get(did, 0) + 1
+        if str(c.get("next_review_date") or "") <= today:
+            dues[did] = dues.get(did, 0) + 1
+    for d in decks:
+        did = int(d["id"])
+        d["card_count"] = counts.get(did, 0)
+        d["due_count"] = dues.get(did, 0)
+    return {"decks": decks}
+
+
+@app.post("/api/srs/decks")
 @app.post("/api/decks")
-def create_deck(payload: DeckCreatePayload) -> dict[str, Any]:
-    conn = get_conn()
-    try:
-        conn.execute("INSERT INTO user_decks(name, description) VALUES (?, ?)", (payload.name.strip(), payload.description.strip()))
-        conn.commit()
-        row = conn.execute("SELECT * FROM user_decks WHERE name = ?", (payload.name.strip(),)).fetchone()
-        return {"deck": dict(row)}
-    except sqlite3.IntegrityError:
+async def create_deck(payload: DeckCreatePayload, request: Request) -> dict[str, Any]:
+    uid = resolve_user_id(request)
+    await cloud_db.ensure_user(uid)
+    name = payload.name.strip()
+    existing = await cloud_db.query_one("SELECT id FROM user_decks WHERE user_id = ? AND name = ?", (uid, name))
+    if existing:
         raise HTTPException(status_code=409, detail="Tên bộ thẻ đã tồn tại.")
-    finally:
-        conn.close()
+    await cloud_db.execute(
+        "INSERT INTO user_decks(user_id, name, description) VALUES (?, ?, ?)",
+        (uid, name, payload.description.strip()),
+    )
+    row = await cloud_db.query_one("SELECT * FROM user_decks WHERE user_id = ? AND name = ?", (uid, name))
+    return {"deck": row}
+
+
+@app.get("/api/srs/cards")
+async def list_srs_cards(
+    request: Request,
+    deck_id: int | None = Query(None),
+    limit: int = Query(100, ge=1, le=500),
+) -> dict[str, Any]:
+    uid = resolve_user_id(request)
+    await cloud_db.ensure_user(uid)
+    if deck_id:
+        rows = await cloud_db.query_all(
+            "SELECT * FROM srs_cards WHERE user_id = ? AND deck_id = ? ORDER BY id DESC LIMIT ?",
+            (uid, deck_id, limit),
+        )
+    else:
+        rows = await cloud_db.query_all(
+            "SELECT * FROM srs_cards WHERE user_id = ? ORDER BY id DESC LIMIT ?",
+            (uid, limit),
+        )
+    cards = await _hydrate_srs_cards(rows)
+    return {"cards": cards, "count": len(cards)}
 
 
 @app.post("/api/srs/add")
-def add_srs_card(payload: SrsAddPayload) -> dict[str, Any]:
-    conn = get_conn()
-    try:
-        deck_id = payload.deck_id
-        if not deck_id:
-            drow = conn.execute("SELECT id FROM user_decks ORDER BY id ASC LIMIT 1").fetchone()
-            if not drow:
-                conn.execute("INSERT INTO user_decks(name, description) VALUES ('Bộ thẻ của tôi', 'Bộ thẻ SRS mặc định')")
-                drow = conn.execute("SELECT id FROM user_decks ORDER BY id ASC LIMIT 1").fetchone()
-            deck_id = int(drow["id"])
+async def add_srs_card(payload: SrsAddPayload, request: Request) -> dict[str, Any]:
+    uid = resolve_user_id(request)
+    await cloud_db.ensure_user(uid)
+    deck_id = payload.deck_id
+    if not deck_id:
+        drow = await cloud_db.query_one("SELECT id FROM user_decks WHERE user_id = ? ORDER BY id ASC LIMIT 1", (uid,))
+        if not drow:
+            await cloud_db.execute(
+                "INSERT INTO user_decks(user_id, name, description) VALUES (?, 'Bộ thẻ của tôi', 'Bộ thẻ SRS mặc định')",
+                (uid,),
+            )
+            drow = await cloud_db.query_one("SELECT id FROM user_decks WHERE user_id = ? ORDER BY id ASC LIMIT 1", (uid,))
+        assert drow is not None
+        deck_id = int(drow["id"])
 
-        vocab_id = payload.vocab_id
-        if not vocab_id and payload.word:
-            clean_w = payload.word.strip().lower()
-            vrow = conn.execute("SELECT id FROM vocab WHERE lower(word) = ? ORDER BY enriched DESC, id ASC LIMIT 1", (clean_w,)).fetchone()
-            if not vrow:
-                syl, ph = phonics.quick_syllables_and_phonics(clean_w)
-                conn.execute(
-                    "INSERT OR IGNORE INTO vocab(word, syllables, phonics_breakdown, pos, cefr, tags) VALUES (?, ?, ?, 'noun', 'B2', '#b2')",
-                    (clean_w, syl, ph),
-                )
-                vrow = conn.execute("SELECT id FROM vocab WHERE lower(word) = ? LIMIT 1", (clean_w,)).fetchone()
-            vocab_id = int(vrow["id"])
+    def _resolve_vocab(conn: sqlite3.Connection) -> dict[str, Any] | None:
+        if payload.vocab_id:
+            r = conn.execute("SELECT * FROM vocab WHERE id = ?", (payload.vocab_id,)).fetchone()
+            if r:
+                return dict(r)
+        if payload.word:
+            cw = payload.word.strip().lower()
+            r = conn.execute("SELECT * FROM vocab WHERE lower(word) = ? ORDER BY enriched DESC, id ASC LIMIT 1", (cw,)).fetchone()
+            if r:
+                return dict(r)
+        return None
 
-        if not vocab_id:
-            raise HTTPException(status_code=400, detail="Cần vocab_id hoặc word")
+    vrow = await run_ro_db(_resolve_vocab)
+    word = (vrow["word"] if vrow else (payload.word or "")).strip().lower()
+    if not word:
+        raise HTTPException(status_code=400, detail="Cần vocab_id hoặc word")
+    vocab_id = int(vrow["id"]) if vrow else int(payload.vocab_id or 0)
+    today = date.today().isoformat()
 
-        conn.execute(
-            """
-            INSERT INTO srs_cards(deck_id, vocab_id, ease_factor, interval, repetitions, next_review_date, status)
-            VALUES (?, ?, 2.5, 0, 0, date('now', 'localtime'), 'learning')
-            ON CONFLICT(vocab_id) DO UPDATE SET deck_id = excluded.deck_id
-            """,
-            (deck_id, vocab_id),
-        )
-        conn.commit()
-        card = conn.execute(
-            """
-            SELECT sc.*, v.word, v.pos, v.cefr, v.ipa_uk, v.ipa_us, v.syllables, v.phonics_breakdown,
-                   v.audio_uk_url, v.audio_us_url, v.meaning_en AS definition_en, v.meaning_vi, v.example AS example_en
-            FROM srs_cards sc
-            JOIN vocab v ON v.id = sc.vocab_id
-            WHERE sc.vocab_id = ?
-            """,
-            (vocab_id,),
-        ).fetchone()
-        return {"ok": True, "card": dict(card)}
-    finally:
-        conn.close()
+    await cloud_db.execute(
+        """
+        INSERT INTO srs_cards(user_id, deck_id, vocab_id, word, ease_factor, interval, repetitions, next_review_date, status)
+        VALUES (?, ?, ?, ?, 2.5, 0, 0, ?, 'learning')
+        ON CONFLICT(user_id, word) DO UPDATE SET deck_id = excluded.deck_id
+        """,
+        (uid, deck_id, vocab_id, word, today),
+    )
+    card_row = await cloud_db.query_one("SELECT * FROM srs_cards WHERE user_id = ? AND word = ?", (uid, word))
+    cards = await _hydrate_srs_cards([card_row] if card_row else [])
+    return {"ok": True, "card": cards[0] if cards else card_row}
 
 
 @app.get("/api/srs/due")
-def get_srs_due(
+async def get_srs_due(
+    request: Request,
     deck_id: int | None = Query(None),
     limit: int = Query(30, ge=1, le=100),
     include_all: bool = Query(False),
 ) -> dict[str, Any]:
-    conn = get_conn(readonly=True)
-    try:
-        where = ["1=1"]
-        params: list[Any] = []
-        if deck_id:
-            where.append("sc.deck_id = ?")
-            params.append(deck_id)
-        if not include_all:
-            where.append("sc.next_review_date <= date('now', 'localtime')")
+    uid = resolve_user_id(request)
+    await cloud_db.ensure_user(uid)
+    today = date.today().isoformat()
+    where = ["user_id = ?"]
+    params: list[Any] = [uid]
+    if deck_id:
+        where.append("deck_id = ?")
+        params.append(deck_id)
+    if not include_all:
+        where.append("next_review_date <= ?")
+        params.append(today)
 
-        where_sql = " AND ".join(where)
-        rows = conn.execute(
-            f"""
-            SELECT sc.*, d.name AS deck_name,
-                   v.word, v.pos, v.cefr, v.tags, v.ipa_uk, v.ipa_us, v.syllables, v.phonics_breakdown,
-                   v.audio_uk_url, v.audio_us_url, v.meaning_en AS definition_en, v.meaning_vi, v.example AS example_en
-            FROM srs_cards sc
-            JOIN vocab v ON v.id = sc.vocab_id
-            JOIN user_decks d ON d.id = sc.deck_id
-            WHERE {where_sql}
-            ORDER BY sc.next_review_date ASC, sc.id ASC
-            LIMIT ?
-            """,
-            [*params, limit],
-        ).fetchall()
+    where_sql = " AND ".join(where)
+    rows = await cloud_db.query_all(
+        f"SELECT * FROM srs_cards WHERE {where_sql} ORDER BY next_review_date ASC, id ASC LIMIT ?",
+        [*params, limit],
+    )
+    decks = await cloud_db.query_all("SELECT id, name FROM user_decks WHERE user_id = ?", (uid,))
+    deck_names = {int(d["id"]): d["name"] for d in decks}
+    cards = await _hydrate_srs_cards(rows)
+    for c in cards:
+        c["deck_name"] = deck_names.get(int(c.get("deck_id") or 1), "Bộ thẻ của tôi")
 
-        cards = []
-        for r in rows:
-            item = dict(r)
-            item["audio_url"] = item.get("audio_uk_url") or item.get("audio_us_url") or ""
-            item["synonyms"] = []
-            cards.append(item)
-
-        due_total = int(conn.execute("SELECT COUNT(*) FROM srs_cards WHERE next_review_date <= date('now','localtime')").fetchone()[0])
-        all_total = int(conn.execute("SELECT COUNT(*) FROM srs_cards").fetchone()[0])
-        return {"cards": cards, "due_count": due_total, "total_cards": all_total}
-    finally:
-        conn.close()
+    due_row = await cloud_db.query_one(
+        "SELECT COUNT(*) AS cnt FROM srs_cards WHERE user_id = ? AND next_review_date <= ?", (uid, today)
+    )
+    all_row = await cloud_db.query_one("SELECT COUNT(*) AS cnt FROM srs_cards WHERE user_id = ?", (uid,))
+    return {
+        "cards": cards,
+        "due_count": int((due_row or {}).get("cnt") or 0),
+        "total_cards": int((all_row or {}).get("cnt") or 0),
+    }
 
 
 @app.post("/api/srs/review")
-def review_srs_card(payload: SrsReviewPayload) -> dict[str, Any]:
-    conn = get_conn()
-    try:
-        row = conn.execute("SELECT * FROM srs_cards WHERE id = ?", (payload.card_id,)).fetchone()
-        if not row:
-            raise HTTPException(status_code=404, detail="Card not found")
+async def review_srs_card(payload: SrsReviewPayload, request: Request) -> dict[str, Any]:
+    uid = resolve_user_id(request)
+    row = await cloud_db.query_one("SELECT * FROM srs_cards WHERE id = ? AND user_id = ?", (payload.card_id, uid))
+    if not row:
+        raise HTTPException(status_code=404, detail="Card not found")
 
-        q = payload.quality
-        ef = float(row["ease_factor"])
-        interval = int(row["interval"])
-        reps = int(row["repetitions"])
+    q = payload.quality
+    ef = float(row.get("ease_factor") or 2.5)
+    interval = int(row.get("interval") or 0)
+    reps = int(row.get("repetitions") or 0)
 
-        if q < 3:
-            reps = 0
+    if q < 3:
+        reps = 0
+        interval = 1
+        status = "learning"
+    else:
+        if reps == 0:
             interval = 1
-            status = "learning"
+        elif reps == 1:
+            interval = 6
         else:
-            if reps == 0:
-                interval = 1
-            elif reps == 1:
-                interval = 6
-            else:
-                interval = max(1, round(interval * ef))
-            reps += 1
-            status = "mastered" if (interval >= 21 and reps >= 3) else "reviewing"
+            interval = max(1, round(interval * ef))
+        reps += 1
+        status = "mastered" if (interval >= 21 and reps >= 3) else "reviewing"
 
-        ef = max(1.3, round(ef + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02)), 4))
-        next_date = (date.today() + timedelta(days=interval)).isoformat()
-        now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    ef = max(1.3, round(ef + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02)), 4))
+    next_date = (date.today() + timedelta(days=interval)).isoformat()
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
-        conn.execute(
-            """
-            UPDATE srs_cards
-            SET ease_factor = ?, interval = ?, repetitions = ?, next_review_date = ?, status = ?, last_reviewed_at = ?
-            WHERE id = ?
-            """,
-            (ef, interval, reps, next_date, status, now_str, payload.card_id),
-        )
-        profile = _record_study_and_xp(conn, skill="vocab", minutes_spent=1, cards_reviewed=1, xp_earned=10)
-        conn.commit()
-        updated = dict(conn.execute("SELECT * FROM srs_cards WHERE id = ?", (payload.card_id,)).fetchone())
-        return {"ok": True, "card": updated, "profile": profile}
-    finally:
-        conn.close()
+    await cloud_db.execute(
+        """
+        UPDATE srs_cards
+        SET ease_factor = ?, interval = ?, repetitions = ?, next_review_date = ?, status = ?, last_reviewed_at = ?
+        WHERE id = ? AND user_id = ?
+        """,
+        (ef, interval, reps, next_date, status, now_str, payload.card_id, uid),
+    )
+    profile = await cloud_db.record_study_and_xp(uid, skill="vocab", minutes_spent=1, cards_reviewed=1, xp_earned=10)
+    updated = await cloud_db.query_one("SELECT * FROM srs_cards WHERE id = ?", (payload.card_id,))
+    return {
+        "ok": True,
+        "card": updated,
+        "profile": {k: v for k, v in profile.items() if k != "password_hash"},
+    }
 
 
 # ---------------------------------------------------------------------------
-# YouTube Studio (1,500-2,500+ Videos, Lazy Transcript Hydration, Bulk Importer)
+# YouTube Studio (Read-Only Curriculum + Cloud Progress + RAM Lazy Hydration)
 # ---------------------------------------------------------------------------
-def _resolve_video_row(conn: sqlite3.Connection, vid_or_id: str) -> sqlite3.Row | None:
-    s = str(vid_or_id).strip()
-    if s.isdigit():
-        row = conn.execute("SELECT * FROM videos WHERE id = ?", (int(s),)).fetchone()
-        if row:
-            return row
-    return conn.execute("SELECT * FROM videos WHERE video_id = ?", (s,)).fetchone()
-
-
-def _query_youtube_videos(
-    tag: str = "",
-    q: str = "",
-    cefr: str = "",
-    has_transcript: int | None = None,
-    page: int = 1,
-    limit: int = 24,
+@app.get("/api/youtube/videos")
+async def list_youtube_videos(
+    request: Request,
+    tag: str = Query("", max_length=60),
+    q: str = Query("", max_length=100),
+    cefr: str = Query("", max_length=10),
+    has_transcript: int | None = Query(None),
+    page: int = Query(1, ge=1),
+    limit: int = Query(24, ge=1, le=100),
 ) -> dict[str, Any]:
-    conn = get_conn(readonly=True)
-    try:
+    uid = resolve_user_id(request)
+
+    def _q(conn: sqlite3.Connection) -> tuple[list[dict[str, Any]], int]:
         where = ["1=1"]
         params: list[Any] = []
         if tag and tag.lower() != "all":
@@ -1301,111 +1653,139 @@ def _query_youtube_videos(
             d = dict(r)
             d["category"] = d["tags"]
             items.append(d)
-        total_pages = max(1, (total + limit - 1) // limit)
-        return {
-            "items": items,
-            "videos": items,
-            "lessons": items,
-            "total": total,
-            "page": page,
-            "limit": limit,
-            "total_pages": total_pages,
-        }
-    finally:
-        conn.close()
+        return items, total
 
+    items, total = await run_ro_db(_q)
+    prog_rows = await cloud_db.query_all(
+        "SELECT item_key, best_score, meta_json FROM user_progress WHERE user_id = ? AND kind = 'video'",
+        (uid,),
+    )
+    prog_map = {str(p["item_key"]): p for p in prog_rows}
+    for it in items:
+        p = prog_map.get(str(it["video_id"]))
+        if p:
+            try:
+                meta = json.loads(p.get("meta_json") or "{}")
+            except Exception:
+                meta = {}
+            it["best_dictation_score"] = max(float(it.get("best_dictation_score") or 0), float(meta.get("best_dictation_score") or 0))
+            it["best_shadowing_score"] = max(float(it.get("best_shadowing_score") or 0), float(meta.get("best_shadowing_score") or 0))
+            it["last_sentence_idx"] = int(meta.get("last_sentence_idx") or it.get("last_sentence_idx") or 0)
 
-@app.get("/api/youtube/videos")
-def list_youtube_videos(
-    tag: str = Query("", max_length=60),
-    q: str = Query("", max_length=100),
-    cefr: str = Query("", max_length=10),
-    has_transcript: int | None = Query(None),
-    page: int = Query(1, ge=1),
-    limit: int = Query(24, ge=1, le=100),
-) -> dict[str, Any]:
-    return _query_youtube_videos(tag=tag, q=q, cefr=cefr, has_transcript=has_transcript, page=page, limit=limit)
+    total_pages = max(1, (total + limit - 1) // limit)
+    return {
+        "items": items,
+        "videos": items,
+        "lessons": items,
+        "total": total,
+        "page": page,
+        "limit": limit,
+        "total_pages": total_pages,
+    }
 
 
 @app.get("/api/youtube/lessons")
-def list_youtube_lessons_alias(
+async def list_youtube_lessons_alias(
+    request: Request,
     category: str = Query("", max_length=60),
     cefr: str = Query("", max_length=10),
     limit: int = Query(48, ge=1, le=100),
 ) -> dict[str, Any]:
-    res = _query_youtube_videos(tag=category, q="", cefr=cefr, has_transcript=None, page=1, limit=limit)
+    res = await list_youtube_videos(request=request, tag=category, q="", cefr=cefr, has_transcript=None, page=1, limit=limit)
     return {"lessons": res["items"], "items": res["items"], "total": res["total"]}
 
 
 @app.get("/api/youtube/lesson/{vid}")
 @app.get("/api/youtube/lessons/{vid}")
-def get_youtube_lesson_detail(vid: str) -> dict[str, Any]:
-    conn = get_conn()
-    try:
-        row = _resolve_video_row(conn, vid)
+async def get_youtube_lesson_detail(vid: str, request: Request) -> dict[str, Any]:
+    uid = resolve_user_id(request)
+    s = str(vid).strip()
+
+    def _q(conn: sqlite3.Connection) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
+        row = None
+        if s.isdigit():
+            row = conn.execute("SELECT * FROM videos WHERE id = ?", (int(s),)).fetchone()
         if not row:
-            yt_id = extract_youtube_id(vid)
-            if not yt_id:
-                raise HTTPException(status_code=404, detail="YouTube video not found")
-            conn.execute(
-                "INSERT OR IGNORE INTO videos(video_id, title, channel_name, thumbnail_url, tags, cefr) VALUES (?, ?, 'YouTube Creator', ?, '#daily', 'B1')",
-                (yt_id, f"YouTube Lesson ({yt_id})", f"https://i.ytimg.com/vi/{yt_id}/hqdefault.jpg"),
-            )
-            conn.commit()
-            row = conn.execute("SELECT * FROM videos WHERE video_id = ?", (yt_id,)).fetchone()
+            row = conn.execute("SELECT * FROM videos WHERE video_id = ?", (s,)).fetchone()
+        if not row:
+            return None, []
+        segs = conn.execute("SELECT * FROM video_segments WHERE video_ref_id = ? ORDER BY idx ASC", (row["id"],)).fetchall()
+        return dict(row), [dict(sr) for sr in segs]
 
-        ref_id = int(row["id"])
-        seg_rows = conn.execute("SELECT * FROM video_segments WHERE video_ref_id = ? ORDER BY idx ASC", (ref_id,)).fetchall()
+    row_dict, seg_rows = await run_ro_db(_q)
+    yt_id = row_dict["video_id"] if row_dict else (extract_youtube_id(s) or "")
 
-        if not seg_rows:
-            segs = fetch_youtube_transcript_segments(row["video_id"])
-            for s in segs:
-                conn.execute(
-                    """
-                    INSERT OR IGNORE INTO video_segments(video_ref_id, idx, start_sec, duration_sec, text, cefr)
-                    VALUES (?, ?, ?, ?, ?, ?)
-                    """,
-                    (ref_id, s["idx"], s["start_sec"], s["duration_sec"], s["text"], s["cefr"]),
-                )
-            last_end = int(round(segs[-1]["start_sec"] + segs[-1]["duration_sec"])) if segs else 0
-            conn.execute(
-                """
-                UPDATE videos
-                SET has_transcript = 1, sentence_count = ?,
-                    duration_sec = CASE WHEN duration_sec = 0 THEN ? ELSE duration_sec END
-                WHERE id = ?
-                """,
-                (len(segs), last_end, ref_id),
-            )
-            conn.commit()
-            row = conn.execute("SELECT * FROM videos WHERE id = ?", (ref_id,)).fetchone()
-            seg_rows = conn.execute("SELECT * FROM video_segments WHERE video_ref_id = ? ORDER BY idx ASC", (ref_id,)).fetchall()
+    if not row_dict and yt_id in _YT_RAM_CACHE:
+        cached_lesson = dict(_YT_RAM_CACHE[yt_id])
+        return {"lesson": cached_lesson, "video": cached_lesson, "segments": cached_lesson.get("sentences", [])}
 
-        sentences = []
-        for sr in seg_rows:
-            sentences.append(
-                {
-                    "idx": sr["idx"],
-                    "start": sr["start_sec"],
-                    "start_sec": sr["start_sec"],
-                    "duration": sr["duration_sec"],
-                    "duration_sec": sr["duration_sec"],
-                    "text": sr["text"],
-                    "cefr": sr["cefr"],
-                    "xray": _xray_sentence(sr["text"]),
-                }
-            )
-        lesson = dict(row)
+    if row_dict and seg_rows:
+        sentences = [
+            {
+                "idx": sr["idx"],
+                "start": sr["start_sec"],
+                "start_sec": sr["start_sec"],
+                "duration": sr["duration_sec"],
+                "duration_sec": sr["duration_sec"],
+                "text": sr["text"],
+                "cefr": sr["cefr"],
+                "xray": _xray_sentence(sr["text"]),
+            }
+            for sr in seg_rows
+        ]
+        lesson = dict(row_dict)
         lesson["sentences"] = sentences
         lesson["segments"] = sentences
-        return {"lesson": lesson, "video": lesson, "segments": sentences}
-    finally:
-        conn.close()
+    else:
+        if not yt_id:
+            raise HTTPException(status_code=404, detail="YouTube video not found")
+        if yt_id in _YT_RAM_CACHE:
+            lesson = dict(_YT_RAM_CACHE[yt_id])
+            sentences = lesson.get("sentences", [])
+        else:
+            segs = await asyncio.to_thread(fetch_youtube_transcript_segments_sync, yt_id)
+            sentences = segs
+            last_end = int(round(segs[-1]["start_sec"] + segs[-1]["duration_sec"])) if segs else 0
+            lesson = dict(row_dict) if row_dict else {
+                "id": 0,
+                "video_id": yt_id,
+                "title": f"YouTube Lesson ({yt_id})",
+                "channel_name": "YouTube Creator",
+                "thumbnail_url": f"https://i.ytimg.com/vi/{yt_id}/hqdefault.jpg",
+                "tags": "#daily",
+                "cefr": estimate_cefr(" ".join(x["text"] for x in segs[:20])),
+                "duration_sec": last_end,
+                "last_sentence_idx": 0,
+                "best_dictation_score": 0,
+                "best_shadowing_score": 0,
+            }
+            lesson["has_transcript"] = 1
+            lesson["sentence_count"] = len(segs)
+            lesson["sentences"] = segs
+            lesson["segments"] = segs
+            _put_yt_ram_cache(yt_id, lesson)
+
+    # Overlay cloud progress for user
+    prog = await cloud_db.query_one(
+        "SELECT meta_json FROM user_progress WHERE user_id = ? AND kind = 'video' AND item_key = ?",
+        (uid, yt_id),
+    )
+    if prog:
+        try:
+            meta = json.loads(prog.get("meta_json") or "{}")
+            lesson["best_dictation_score"] = max(float(lesson.get("best_dictation_score") or 0), float(meta.get("best_dictation_score") or 0))
+            lesson["best_shadowing_score"] = max(float(lesson.get("best_shadowing_score") or 0), float(meta.get("best_shadowing_score") or 0))
+            lesson["last_sentence_idx"] = int(meta.get("last_sentence_idx") or lesson.get("last_sentence_idx") or 0)
+        except Exception:
+            pass
+
+    return {"lesson": lesson, "video": lesson, "segments": sentences}
 
 
 @app.post("/api/youtube/import")
 @app.post("/api/youtube/create")
-async def import_youtube(payload: YoutubeImportPayload) -> dict[str, Any]:
+async def import_youtube(payload: YoutubeImportPayload, request: Request) -> dict[str, Any]:
+    uid = resolve_user_id(request)
     raw_url = payload.url.strip()
     if not raw_url:
         raise HTTPException(status_code=400, detail="Cần cung cấp URL YouTube, Playlist hoặc @Channel.")
@@ -1417,70 +1797,83 @@ async def import_youtube(payload: YoutubeImportPayload) -> dict[str, Any]:
     is_collection = any(tok in raw_url for tok in ("playlist", "list=", "/@", "/channel/", "/c/", "/videos"))
     single_vid = extract_youtube_id(raw_url) if not is_collection else None
 
-    conn = get_conn()
-    try:
-        if single_vid:
-            existing = conn.execute("SELECT * FROM videos WHERE video_id = ?", (single_vid,)).fetchone()
-            if existing and int(existing["has_transcript"]) == 1:
-                detail = get_youtube_lesson_detail(single_vid)
-                return {**detail, "imported_count": 1, "created": False}
+    if single_vid:
+        def _find_existing(conn: sqlite3.Connection) -> dict[str, Any] | None:
+            r = conn.execute("SELECT * FROM videos WHERE video_id = ?", (single_vid,)).fetchone()
+            return dict(r) if r else None
 
-            segs = fetch_youtube_transcript_segments(single_vid)
-            title = f"YouTube Lesson ({single_vid})"
-            channel = "YouTube Creator"
-            thumb = f"https://i.ytimg.com/vi/{single_vid}/hqdefault.jpg"
-            try:
-                async with httpx.AsyncClient(timeout=5.0) as client:
-                    r = await client.get(f"https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v={single_vid}&format=json")
-                    if r.status_code == 200:
-                        meta = r.json()
-                        title = meta.get("title") or title
-                        channel = meta.get("author_name") or channel
-                        thumb = meta.get("thumbnail_url") or thumb
-            except Exception:
-                pass
+        existing = await run_ro_db(_find_existing)
+        if existing and int(existing.get("has_transcript") or 0) == 1:
+            detail = await get_youtube_lesson_detail(single_vid, request)
+            return {**detail, "imported_count": 1, "created": False, "video_id": single_vid}
 
-            last_end = int(round(segs[-1]["start_sec"] + segs[-1]["duration_sec"])) if segs else 0
-            overall_cefr = estimate_cefr(" ".join(s["text"] for s in segs[:20]))
-            conn.execute(
-                """
-                INSERT INTO videos(video_id, title, channel_name, thumbnail_url, tags, cefr, duration_sec, has_transcript, sentence_count)
-                VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)
-                ON CONFLICT(video_id) DO UPDATE SET
-                    title = excluded.title,
-                    has_transcript = 1,
-                    sentence_count = excluded.sentence_count
-                """,
-                (single_vid, title, channel, thumb, tag, overall_cefr, last_end, len(segs)),
-            )
-            ref_id = int(conn.execute("SELECT id FROM videos WHERE video_id = ?", (single_vid,)).fetchone()[0])
-            for s in segs:
-                conn.execute(
-                    "INSERT OR IGNORE INTO video_segments(video_ref_id, idx, start_sec, duration_sec, text, cefr) VALUES (?, ?, ?, ?, ?, ?)",
-                    (ref_id, s["idx"], s["start_sec"], s["duration_sec"], s["text"], s["cefr"]),
-                )
-            conn.commit()
-            detail = get_youtube_lesson_detail(single_vid)
-            return {**detail, "imported_count": 1, "created": True, "video_id": single_vid}
+        segs = await asyncio.to_thread(fetch_youtube_transcript_segments_sync, single_vid)
+        title = (existing or {}).get("title") or f"YouTube Lesson ({single_vid})"
+        channel = (existing or {}).get("channel_name") or "YouTube Creator"
+        thumb = (existing or {}).get("thumbnail_url") or f"https://i.ytimg.com/vi/{single_vid}/hqdefault.jpg"
+        try:
+            async with httpx.AsyncClient(timeout=5.0) as client:
+                r = await client.get(f"https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v={single_vid}&format=json")
+                if r.status_code == 200:
+                    meta = r.json()
+                    title = meta.get("title") or title
+                    channel = meta.get("author_name") or channel
+                    thumb = meta.get("thumbnail_url") or thumb
+        except Exception:
+            pass
 
-        # Bulk Playlist or @Channel import via yt-dlp
-        target_url = raw_url
-        if raw_url.startswith("@"):
-            target_url = f"https://www.youtube.com/{raw_url}/videos"
+        last_end = int(round(segs[-1]["start_sec"] + segs[-1]["duration_sec"])) if segs else 0
+        overall_cefr = estimate_cefr(" ".join(s["text"] for s in segs[:20]))
+        lesson_obj = {
+            "id": (existing or {}).get("id") or 0,
+            "video_id": single_vid,
+            "title": title,
+            "channel_name": channel,
+            "thumbnail_url": thumb,
+            "tags": tag,
+            "cefr": overall_cefr,
+            "duration_sec": last_end,
+            "has_transcript": 1,
+            "sentence_count": len(segs),
+            "last_sentence_idx": 0,
+            "best_dictation_score": 0,
+            "best_shadowing_score": 0,
+            "sentences": segs,
+            "segments": segs,
+        }
+        _put_yt_ram_cache(single_vid, lesson_obj)
+        await cloud_db.execute(
+            """
+            INSERT INTO user_progress(user_id, kind, item_key, completed, best_score, meta_json, updated_at)
+            VALUES (?, 'video_custom', ?, 0, 0, ?, ?)
+            ON CONFLICT(user_id, kind, item_key) DO UPDATE SET meta_json = excluded.meta_json, updated_at = excluded.updated_at
+            """,
+            (
+                uid,
+                single_vid,
+                json.dumps({"video_id": single_vid, "title": title, "channel_name": channel, "thumbnail_url": thumb, "tags": tag, "cefr": overall_cefr}, ensure_ascii=False),
+                datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            ),
+        )
+        return {"lesson": lesson_obj, "video": lesson_obj, "segments": segs, "imported_count": 1, "created": True, "video_id": single_vid}
 
+    # Bulk Playlist or @Channel import via yt-dlp in threadpool
+    target_url = f"https://www.youtube.com/{raw_url}/videos" if raw_url.startswith("@") else raw_url
+
+    def _extract_playlist() -> list[dict[str, Any]]:
         ydl_opts = {
             "extract_flat": "in_playlist",
-            "playlistend": 80,
+            "playlistend": 60,
             "quiet": True,
             "no_warnings": True,
             "ignoreerrors": True,
             "socket_timeout": 12,
         }
-        imported_items: list[dict[str, Any]] = []
+        out: list[dict[str, Any]] = []
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             info = ydl.extract_info(target_url, download=False)
             if not info:
-                raise HTTPException(status_code=400, detail="Không thể trích xuất danh sách video từ URL này.")
+                return []
             entries = info.get("entries") or ([info] if info.get("id") else [])
             ch_fallback = info.get("channel") or info.get("uploader") or "YouTube Channel"
             for e in entries:
@@ -1492,61 +1885,101 @@ async def import_youtube(payload: YoutubeImportPayload) -> dict[str, Any]:
                 title = (e.get("title") or f"Video {vid}").strip()
                 if title in ("[Private video]", "[Deleted video]"):
                     continue
-                dur = int(e.get("duration") or 0)
-                thumb = f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"
-                conn.execute(
-                    """
-                    INSERT OR IGNORE INTO videos(video_id, title, channel_name, thumbnail_url, tags, cefr, duration_sec)
-                    VALUES (?, ?, ?, ?, ?, 'B1', ?)
-                    """,
-                    (vid, title, e.get("channel") or ch_fallback, thumb, tag, dur),
+                out.append(
+                    {
+                        "video_id": vid,
+                        "title": title,
+                        "channel_name": e.get("channel") or ch_fallback,
+                        "thumbnail_url": f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg",
+                        "tags": tag,
+                        "duration_sec": int(e.get("duration") or 0),
+                    }
                 )
-                imported_items.append({"video_id": vid, "title": title})
-        conn.commit()
-        if not imported_items:
-            raise HTTPException(status_code=400, detail="Không tìm thấy video hợp lệ trong link vừa nhập.")
-        return {"ok": True, "imported_count": len(imported_items), "count": len(imported_items), "items": imported_items[:12]}
-    finally:
-        conn.close()
+        return out
+
+    imported_items = await asyncio.to_thread(_extract_playlist)
+    if not imported_items:
+        raise HTTPException(status_code=400, detail="Không tìm thấy video hợp lệ trong link vừa nhập.")
+
+    now_s = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    await cloud_db.execute_batch(
+        [
+            (
+                """
+                INSERT INTO user_progress(user_id, kind, item_key, completed, best_score, meta_json, updated_at)
+                VALUES (?, 'video_custom', ?, 0, 0, ?, ?)
+                ON CONFLICT(user_id, kind, item_key) DO UPDATE SET meta_json = excluded.meta_json, updated_at = excluded.updated_at
+                """,
+                [uid, it["video_id"], json.dumps(it, ensure_ascii=False), now_s],
+            )
+            for it in imported_items[:40]
+        ]
+    )
+    return {"ok": True, "imported_count": len(imported_items), "count": len(imported_items), "items": imported_items[:12]}
 
 
 @app.post("/api/youtube/lesson/{vid}/score")
 @app.post("/api/youtube/lessons/{vid}/score")
-def save_youtube_score(vid: str, payload: YoutubeScorePayload) -> dict[str, Any]:
-    conn = get_conn()
-    try:
-        row = _resolve_video_row(conn, vid)
-        if not row:
-            raise HTTPException(status_code=404, detail="YouTube video not found")
-        ref_id = int(row["id"])
-        if payload.mode == "shadowing":
-            new_best = max(float(row["best_shadowing_score"]), float(payload.score))
-            conn.execute(
-                "UPDATE videos SET best_shadowing_score = ?, last_sentence_idx = ? WHERE id = ?",
-                (new_best, payload.last_sentence_idx, ref_id),
-            )
-        else:
-            new_best = max(float(row["best_dictation_score"]), float(payload.score))
-            conn.execute(
-                "UPDATE videos SET best_dictation_score = ?, last_sentence_idx = ? WHERE id = ?",
-                (new_best, payload.last_sentence_idx, ref_id),
-            )
-        xp = max(10, payload.score // 4)
-        profile = _record_study_and_xp(conn, skill=f"youtube_{payload.mode}", minutes_spent=max(1, payload.minutes_spent), xp_earned=xp)
-        conn.commit()
-        updated = dict(conn.execute("SELECT * FROM videos WHERE id = ?", (ref_id,)).fetchone())
-        return {"ok": True, "lesson": updated, "profile": profile}
-    finally:
-        conn.close()
+async def save_youtube_score(vid: str, payload: YoutubeScorePayload, request: Request) -> dict[str, Any]:
+    uid = resolve_user_id(request)
+    s = str(vid).strip()
+
+    def _find(conn: sqlite3.Connection) -> dict[str, Any] | None:
+        if s.isdigit():
+            r = conn.execute("SELECT * FROM videos WHERE id = ?", (int(s),)).fetchone()
+            if r:
+                return dict(r)
+        r = conn.execute("SELECT * FROM videos WHERE video_id = ?", (s,)).fetchone()
+        return dict(r) if r else None
+
+    vrow = await run_ro_db(_find)
+    yt_id = vrow["video_id"] if vrow else (extract_youtube_id(s) or s)
+
+    existing = await cloud_db.query_one(
+        "SELECT best_score, meta_json FROM user_progress WHERE user_id = ? AND kind = 'video' AND item_key = ?",
+        (uid, yt_id),
+    )
+    meta: dict[str, Any] = {}
+    if existing:
+        try:
+            meta = json.loads(existing.get("meta_json") or "{}")
+        except Exception:
+            meta = {}
+
+    if payload.mode == "shadowing":
+        meta["best_shadowing_score"] = max(float(meta.get("best_shadowing_score") or 0), float(payload.score))
+    else:
+        meta["best_dictation_score"] = max(float(meta.get("best_dictation_score") or 0), float(payload.score))
+    meta["last_sentence_idx"] = payload.last_sentence_idx
+    best_overall = max(float(meta.get("best_dictation_score") or 0), float(meta.get("best_shadowing_score") or 0))
+
+    await cloud_db.execute(
+        """
+        INSERT INTO user_progress(user_id, kind, item_key, completed, best_score, meta_json, updated_at)
+        VALUES (?, 'video', ?, 1, ?, ?, ?)
+        ON CONFLICT(user_id, kind, item_key) DO UPDATE SET
+            completed = 1,
+            best_score = MAX(user_progress.best_score, excluded.best_score),
+            meta_json = excluded.meta_json,
+            updated_at = excluded.updated_at
+        """,
+        (uid, yt_id, best_overall, json.dumps(meta, ensure_ascii=False), datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+    )
+    xp = max(10, payload.score // 4)
+    profile = await cloud_db.record_study_and_xp(uid, skill=f"youtube_{payload.mode}", minutes_spent=max(1, payload.minutes_spent), xp_earned=xp)
+    lesson_out = dict(vrow or {"video_id": yt_id})
+    lesson_out.update(meta)
+    return {"ok": True, "lesson": lesson_out, "profile": {k: v for k, v in profile.items() if k != "password_hash"}}
 
 
 # ---------------------------------------------------------------------------
-# Grammar A1-C2 (60+) & 4-Skill Mastery Tracks (120)
+# Grammar A1-C2, 4-Skill Tracks & 40-Day Roadmap
 # ---------------------------------------------------------------------------
 @app.get("/api/grammar")
-def list_grammar(cefr: str = Query("", max_length=10), q: str = Query("", max_length=80)) -> dict[str, Any]:
-    conn = get_conn(readonly=True)
-    try:
+async def list_grammar(request: Request, cefr: str = Query("", max_length=10), q: str = Query("", max_length=80)) -> dict[str, Any]:
+    uid = resolve_user_id(request)
+
+    def _q(conn: sqlite3.Connection) -> list[dict[str, Any]]:
         where = ["1=1"]
         params: list[Any] = []
         if cefr and cefr.upper() in ("A1", "A2", "B1", "B2", "C1", "C2"):
@@ -1564,31 +1997,52 @@ def list_grammar(cefr: str = Query("", max_length=10), q: str = Query("", max_le
             item["examples"] = json.loads(item.pop("examples_json", "[]") or "[]")
             item["exercises"] = json.loads(item.pop("exercises_json", "[]") or "[]")
             modules.append(item)
-        return {"modules": modules, "count": len(modules)}
-    finally:
-        conn.close()
+        return modules
+
+    modules = await run_ro_db(_q)
+    prog_rows = await cloud_db.query_all("SELECT item_key, completed, best_score FROM user_progress WHERE user_id = ? AND kind = 'grammar'", (uid,))
+    prog_map = {str(p["item_key"]): p for p in prog_rows}
+    for m in modules:
+        p = prog_map.get(str(m["id"]))
+        if p:
+            m["completed"] = int(p.get("completed") or 0)
+            m["best_score"] = max(int(m.get("best_score") or 0), int(p.get("best_score") or 0))
+    return {"modules": modules, "count": len(modules)}
 
 
 @app.post("/api/grammar/{module_id}/complete")
-def complete_grammar(module_id: int, payload: CompleteScorePayload) -> dict[str, Any]:
-    conn = get_conn()
-    try:
-        row = conn.execute("SELECT * FROM grammar_modules WHERE id = ?", (module_id,)).fetchone()
-        if not row:
-            raise HTTPException(status_code=404, detail="Grammar module not found")
-        best = max(int(row["best_score"]), payload.score)
-        conn.execute("UPDATE grammar_modules SET completed = 1, best_score = ? WHERE id = ?", (best, module_id))
-        profile = _record_study_and_xp(conn, skill="grammar", minutes_spent=max(1, payload.minutes_spent), xp_earned=max(15, payload.score // 3))
-        conn.commit()
-        return {"ok": True, "id": module_id, "best_score": best, "profile": profile}
-    finally:
-        conn.close()
+async def complete_grammar(module_id: int, payload: CompleteScorePayload, request: Request) -> dict[str, Any]:
+    uid = resolve_user_id(request)
+    exists = await run_ro_db(lambda c: c.execute("SELECT id FROM grammar_modules WHERE id = ?", (module_id,)).fetchone() is not None)
+    if not exists:
+        raise HTTPException(status_code=404, detail="Grammar module not found")
+
+    await cloud_db.execute(
+        """
+        INSERT INTO user_progress(user_id, kind, item_key, completed, best_score, meta_json, updated_at)
+        VALUES (?, 'grammar', ?, 1, ?, '{}', ?)
+        ON CONFLICT(user_id, kind, item_key) DO UPDATE SET
+            completed = 1,
+            best_score = MAX(user_progress.best_score, excluded.best_score),
+            updated_at = excluded.updated_at
+        """,
+        (uid, str(module_id), float(payload.score), datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+    )
+    row = await cloud_db.query_one("SELECT best_score FROM user_progress WHERE user_id = ? AND kind = 'grammar' AND item_key = ?", (uid, str(module_id)))
+    profile = await cloud_db.record_study_and_xp(uid, skill="grammar", minutes_spent=max(1, payload.minutes_spent), xp_earned=max(15, payload.score // 3))
+    return {
+        "ok": True,
+        "id": module_id,
+        "best_score": int((row or {}).get("best_score") or payload.score),
+        "profile": {k: v for k, v in profile.items() if k != "password_hash"},
+    }
 
 
 @app.get("/api/tracks")
-def list_skill_tracks(skill: str = Query("", max_length=30)) -> dict[str, Any]:
-    conn = get_conn(readonly=True)
-    try:
+async def list_skill_tracks(request: Request, skill: str = Query("", max_length=30)) -> dict[str, Any]:
+    uid = resolve_user_id(request)
+
+    def _q(conn: sqlite3.Connection) -> list[dict[str, Any]]:
         sk = skill.strip().lower()
         if sk == "reading_listening":
             rows = conn.execute("SELECT * FROM skill_tracks WHERE skill IN ('reading', 'listening') ORDER BY skill ASC, unit_number ASC").fetchall()
@@ -1596,7 +2050,6 @@ def list_skill_tracks(skill: str = Query("", max_length=30)) -> dict[str, Any]:
             rows = conn.execute("SELECT * FROM skill_tracks WHERE lower(skill) = ? ORDER BY unit_number ASC", (sk,)).fetchall()
         else:
             rows = conn.execute("SELECT * FROM skill_tracks ORDER BY skill ASC, unit_number ASC").fetchall()
-
         tracks = []
         for r in rows:
             d = dict(r)
@@ -1612,37 +2065,104 @@ def list_skill_tracks(skill: str = Query("", max_length=30)) -> dict[str, Any]:
             d["prompt_en"] = ex.get("prompt", "") or cloze.get("prompt", "") or d.get("subtitle_vi", "")
             d["model_answer"] = ex.get("model_answer", "") or cloze.get("full_text", "")
             tracks.append(d)
-        return {"tracks": tracks, "count": len(tracks)}
-    finally:
-        conn.close()
+        return tracks
+
+    tracks = await run_ro_db(_q)
+    prog_rows = await cloud_db.query_all("SELECT item_key, completed, best_score FROM user_progress WHERE user_id = ? AND kind = 'track'", (uid,))
+    prog_map = {str(p["item_key"]): p for p in prog_rows}
+    for t in tracks:
+        p = prog_map.get(str(t["id"]))
+        if p:
+            t["completed"] = int(p.get("completed") or 0)
+            t["best_score"] = max(float(t.get("best_score") or 0), float(p.get("best_score") or 0))
+    return {"tracks": tracks, "count": len(tracks)}
 
 
 @app.post("/api/tracks/{track_id}/complete")
-def complete_skill_track(track_id: int, payload: CompleteScorePayload) -> dict[str, Any]:
-    conn = get_conn()
-    try:
-        row = conn.execute("SELECT * FROM skill_tracks WHERE id = ?", (track_id,)).fetchone()
-        if not row:
-            raise HTTPException(status_code=404, detail="Skill track not found")
-        best = max(float(row["best_score"]), float(payload.score))
-        conn.execute("UPDATE skill_tracks SET completed = 1, best_score = ? WHERE id = ?", (best, track_id))
-        profile = _record_study_and_xp(conn, skill=f"track_{row['skill']}", minutes_spent=max(1, payload.minutes_spent), xp_earned=max(20, payload.score // 3))
-        conn.commit()
-        return {"ok": True, "id": track_id, "best_score": best, "profile": profile}
-    finally:
-        conn.close()
+async def complete_skill_track(track_id: int, payload: CompleteScorePayload, request: Request) -> dict[str, Any]:
+    uid = resolve_user_id(request)
+    row = await run_ro_db(lambda c: dict(r) if (r := c.execute("SELECT id, skill FROM skill_tracks WHERE id = ?", (track_id,)).fetchone()) else None)
+    if not row:
+        raise HTTPException(status_code=404, detail="Skill track not found")
+
+    await cloud_db.execute(
+        """
+        INSERT INTO user_progress(user_id, kind, item_key, completed, best_score, meta_json, updated_at)
+        VALUES (?, 'track', ?, 1, ?, '{}', ?)
+        ON CONFLICT(user_id, kind, item_key) DO UPDATE SET
+            completed = 1,
+            best_score = MAX(user_progress.best_score, excluded.best_score),
+            updated_at = excluded.updated_at
+        """,
+        (uid, str(track_id), float(payload.score), datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+    )
+    prog = await cloud_db.query_one("SELECT best_score FROM user_progress WHERE user_id = ? AND kind = 'track' AND item_key = ?", (uid, str(track_id)))
+    profile = await cloud_db.record_study_and_xp(uid, skill=f"track_{row['skill']}", minutes_spent=max(1, payload.minutes_spent), xp_earned=max(20, payload.score // 3))
+    return {
+        "ok": True,
+        "id": track_id,
+        "best_score": float((prog or {}).get("best_score") or payload.score),
+        "profile": {k: v for k, v in profile.items() if k != "password_hash"},
+    }
+
+
+@app.get("/api/roadmap")
+async def get_roadmap(request: Request) -> dict[str, Any]:
+    uid = resolve_user_id(request)
+    days = await run_ro_db(lambda c: [dict(r) for r in c.execute("SELECT * FROM roadmap_days ORDER BY day_number ASC").fetchall()])
+    prog_rows = await cloud_db.query_all("SELECT item_key, completed, updated_at FROM user_progress WHERE user_id = ? AND kind = 'roadmap'", (uid,))
+    prog_map = {str(p["item_key"]): p for p in prog_rows}
+    for d in days:
+        p = prog_map.get(str(d["day_number"]))
+        d["completed"] = int(p.get("completed") or 0) if p else int(d.get("completed") or 0)
+        d["completed_at"] = (p.get("updated_at") if p and d["completed"] else None)
+    return {"roadmap": days, "count": len(days), "completed": sum(1 for d in days if d["completed"])}
+
+
+@app.post("/api/roadmap/{day_number}/toggle")
+async def toggle_roadmap_day(day_number: int, request: Request) -> dict[str, Any]:
+    uid = resolve_user_id(request)
+    day_row = await run_ro_db(lambda c: dict(r) if (r := c.execute("SELECT * FROM roadmap_days WHERE day_number = ?", (day_number,)).fetchone()) else None)
+    if not day_row:
+        raise HTTPException(status_code=404, detail="Roadmap day not found")
+
+    prev = await cloud_db.query_one("SELECT completed FROM user_progress WHERE user_id = ? AND kind = 'roadmap' AND item_key = ?", (uid, str(day_number)))
+    new_state = 0 if (prev and int(prev.get("completed") or 0) == 1) else 1
+    now_s = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    await cloud_db.execute(
+        """
+        INSERT INTO user_progress(user_id, kind, item_key, completed, best_score, meta_json, updated_at)
+        VALUES (?, 'roadmap', ?, ?, ?, '{}', ?)
+        ON CONFLICT(user_id, kind, item_key) DO UPDATE SET completed = excluded.completed, updated_at = excluded.updated_at
+        """,
+        (uid, str(day_number), new_state, float(new_state * 100), now_s),
+    )
+    profile = await cloud_db.record_study_and_xp(uid, skill=str(day_row.get("focus_skill") or "general"), minutes_spent=15 if new_state else 0, xp_earned=25 if new_state else 0)
+    day_row["completed"] = new_state
+    day_row["completed_at"] = now_s if new_state else None
+    return {"day": day_row, "profile": {k: v for k, v in profile.items() if k != "password_hash"}}
+
+
+@app.post("/api/study/log")
+async def log_study(payload: StudyLogPayload, request: Request) -> dict[str, Any]:
+    uid = resolve_user_id(request)
+    profile = await cloud_db.record_study_and_xp(
+        uid, skill=payload.skill, minutes_spent=payload.minutes_spent, cards_reviewed=payload.cards_reviewed, xp_earned=payload.xp_earned
+    )
+    return {"ok": True, "profile": {k: v for k, v in profile.items() if k != "password_hash"}}
 
 
 # ---------------------------------------------------------------------------
-# IELTS, TOEIC & Aptis CBT Exams + Weak-Topic Drills
+# IELTS / TOEIC / APTIS / SCHOOL Exams & Weak-Topic Drills
 # ---------------------------------------------------------------------------
 @app.get("/api/exams")
-def list_exams(exam_type: str = Query("", max_length=20), skill: str = Query("", max_length=30)) -> dict[str, Any]:
-    conn = get_conn(readonly=True)
-    try:
+async def list_exams(request: Request, exam_type: str = Query("", max_length=20), skill: str = Query("", max_length=30)) -> dict[str, Any]:
+    uid = resolve_user_id(request)
+
+    def _q(conn: sqlite3.Connection) -> list[dict[str, Any]]:
         where = ["1=1"]
         params: list[Any] = []
-        if exam_type:
+        if exam_type and exam_type.upper() != "ALL":
             where.append("upper(exam_type) = upper(?)")
             params.append(exam_type.strip())
         if skill:
@@ -1651,28 +2171,39 @@ def list_exams(exam_type: str = Query("", max_length=20), skill: str = Query("",
         where_sql = " AND ".join(where)
         rows = conn.execute(
             f"""
-            SELECT e.id, e.slug, e.exam_type, e.skill, e.title, e.subtitle_vi,
-                   e.duration_mins, e.difficulty_label,
-                   (SELECT MAX(score_converted) FROM exam_attempts a WHERE a.exam_id = e.id) AS best_score,
-                   (SELECT COUNT(*) FROM exam_attempts a WHERE a.exam_id = e.id) AS attempt_count
-            FROM exam_sets e
+            SELECT id, slug, exam_type, skill, title, subtitle_vi, duration_mins, difficulty_label
+            FROM exam_sets
             WHERE {where_sql}
-            ORDER BY e.id ASC
+            ORDER BY id ASC
             """,
             params,
         ).fetchall()
-        return {"exams": [dict(r) for r in rows]}
-    finally:
-        conn.close()
+        return [dict(r) for r in rows]
+
+    exams = await run_ro_db(_q)
+    attempts = await cloud_db.query_all("SELECT exam_id, score_converted FROM exam_attempts WHERE user_id = ?", (uid,))
+    best_map: dict[int, float] = {}
+    cnt_map: dict[int, int] = {}
+    for a in attempts:
+        eid = int(a["exam_id"])
+        sc = float(a.get("score_converted") or 0)
+        best_map[eid] = max(best_map.get(eid, 0.0), sc)
+        cnt_map[eid] = cnt_map.get(eid, 0) + 1
+    for e in exams:
+        eid = int(e["id"])
+        e["best_score"] = best_map.get(eid)
+        e["attempt_count"] = cnt_map.get(eid, 0)
+    return {"exams": exams}
 
 
 @app.get("/api/exams/drill/{tag:path}")
-def get_weak_topic_drill(tag: str) -> dict[str, Any]:
-    conn = get_conn(readonly=True)
-    try:
-        target_tag = tag.strip().lower()
+async def get_weak_topic_drill(tag: str, request: Request) -> dict[str, Any]:
+    uid = resolve_user_id(request)
+    target_tag = tag.strip().lower()
+
+    def _q(conn: sqlite3.Connection) -> list[dict[str, Any]]:
         rows = conn.execute("SELECT id, exam_type, skill, title, questions_json FROM exam_sets").fetchall()
-        matched_questions: list[dict[str, Any]] = []
+        matched: list[dict[str, Any]] = []
         for r in rows:
             qs = json.loads(r["questions_json"] or "[]")
             for q in qs:
@@ -1682,32 +2213,36 @@ def get_weak_topic_drill(tag: str) -> dict[str, Any]:
                     q_copy["exam_title"] = r["title"]
                     q_copy["exam_type"] = r["exam_type"]
                     q_copy["skill"] = r["skill"]
-                    matched_questions.append(q_copy)
+                    matched.append(q_copy)
+                    if len(matched) >= 15:
+                        return matched
+        return matched
 
-        topic_row = conn.execute("SELECT * FROM weak_topics WHERE lower(tag) = ?", (target_tag,)).fetchone()
-        return {
-            "tag": tag,
-            "label_vi": topic_row["label_vi"] if topic_row else WEAK_TOPIC_LABELS.get(tag, tag),
-            "questions": matched_questions[:15],
-            "count": len(matched_questions[:15]),
-        }
-    finally:
-        conn.close()
+    matched_questions = await run_ro_db(_q)
+    topic_row = await cloud_db.query_one("SELECT * FROM weak_topics WHERE user_id = ? AND lower(tag) = ?", (uid, target_tag))
+    return {
+        "tag": tag,
+        "label_vi": (topic_row or {}).get("label_vi") or WEAK_TOPIC_LABELS.get(tag, tag),
+        "questions": matched_questions,
+        "count": len(matched_questions),
+    }
 
 
 @app.get("/api/exams/{exam_id}")
-def get_exam_detail(exam_id: int) -> dict[str, Any]:
-    conn = get_conn(readonly=True)
-    try:
+async def get_exam_detail(exam_id: int) -> dict[str, Any]:
+    def _q(conn: sqlite3.Connection) -> dict[str, Any] | None:
         row = conn.execute("SELECT * FROM exam_sets WHERE id = ?", (exam_id,)).fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail="Exam set not found")
+            return None
         item = dict(row)
         item["content"] = json.loads(item.pop("content_json", "{}") or "{}")
         item["questions"] = json.loads(item.pop("questions_json", "[]") or "[]")
-        return {"exam": item}
-    finally:
-        conn.close()
+        return item
+
+    exam = await run_ro_db(_q)
+    if not exam:
+        raise HTTPException(status_code=404, detail="Exam set not found")
+    return {"exam": exam}
 
 
 def _convert_exam_score(exam_type: str, raw: float, max_score: float, ai_score: float | None = None) -> float:
@@ -1719,160 +2254,482 @@ def _convert_exam_score(exam_type: str, raw: float, max_score: float, ai_score: 
         return float(round(5 + ratio * 490))
     if et == "APTIS":
         return float(round(ratio * 50))
+    if et == "SCHOOL":
+        return round(ratio * 10.0, 2)
     band = 4.0 + ratio * 5.0
     return round(band * 2.0) / 2.0
 
 
 @app.post("/api/exams/{exam_id}/submit")
-def submit_exam(exam_id: int, payload: ExamSubmitPayload) -> dict[str, Any]:
-    conn = get_conn()
-    try:
-        row = conn.execute("SELECT * FROM exam_sets WHERE id = ?", (exam_id,)).fetchone()
-        if not row:
-            raise HTTPException(status_code=404, detail="Exam set not found")
+async def submit_exam(exam_id: int, payload: ExamSubmitPayload, request: Request) -> dict[str, Any]:
+    uid = resolve_user_id(request)
 
-        questions = json.loads(row["questions_json"] or "[]")
-        skill = row["skill"]
-        exam_type = row["exam_type"]
-        item_results: list[dict[str, Any]] = []
-        correct_count = 0
-        now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    def _q(conn: sqlite3.Connection) -> dict[str, Any] | None:
+        r = conn.execute("SELECT * FROM exam_sets WHERE id = ?", (exam_id,)).fetchone()
+        return dict(r) if r else None
 
-        if questions and skill.lower() not in ("writing", "speaking"):
-            for idx, q in enumerate(questions):
-                qid = str(q.get("id", f"q{idx + 1}"))
-                user_ans = str(payload.answers.get(qid, "")).strip()
-                expected = str(q.get("answer", "")).strip()
-                is_correct = user_ans.lower() == expected.lower() and expected != ""
-                if not is_correct and "answer_index" in q and user_ans.isdigit():
-                    is_correct = int(user_ans) == int(q["answer_index"])
-                if is_correct:
-                    correct_count += 1
+    row = await run_ro_db(_q)
+    if not row:
+        raise HTTPException(status_code=404, detail="Exam set not found")
 
-                tag = q.get("topic_tag") or ("Reading Inference" if "reading" in skill.lower() else "Listening Distractors")
-                label_vi = WEAK_TOPIC_LABELS.get(tag, tag)
-                conn.execute(
+    questions = json.loads(row["questions_json"] or "[]")
+    skill = str(row["skill"])
+    exam_type = str(row["exam_type"])
+    item_results: list[dict[str, Any]] = []
+    correct_count = 0
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    weak_stmts: list[tuple[str, list[Any]]] = []
+
+    if questions and skill.lower() not in ("writing", "speaking"):
+        for idx, q in enumerate(questions):
+            qid = str(q.get("id", f"q{idx + 1}"))
+            user_ans = str(payload.answers.get(qid, "")).strip()
+            expected = str(q.get("answer", "")).strip()
+            is_correct = user_ans.lower() == expected.lower() and expected != ""
+            if not is_correct and "answer_index" in q and user_ans.isdigit():
+                is_correct = int(user_ans) == int(q["answer_index"])
+            if is_correct:
+                correct_count += 1
+
+            tag = str(q.get("topic_tag") or ("Reading Inference" if "reading" in skill.lower() else "Listening Distractors"))
+            label_vi = WEAK_TOPIC_LABELS.get(tag, tag)
+            miss_inc = 0 if is_correct else 1
+            weak_stmts.append(
+                (
                     """
-                    INSERT INTO weak_topics(tag, label_vi, miss_count, total_attempts, last_missed_at)
-                    VALUES (?, ?, ?, 1, ?)
-                    ON CONFLICT(tag) DO UPDATE SET
+                    INSERT INTO weak_topics(user_id, tag, label_vi, miss_count, total_attempts, last_missed_at)
+                    VALUES (?, ?, ?, ?, 1, ?)
+                    ON CONFLICT(user_id, tag) DO UPDATE SET
                         total_attempts = weak_topics.total_attempts + 1,
                         miss_count = weak_topics.miss_count + ?,
                         last_missed_at = CASE WHEN ? > 0 THEN ? ELSE weak_topics.last_missed_at END
                     """,
-                    (tag, label_vi, 0 if is_correct else 1, now_str, 0 if is_correct else 1, 0 if is_correct else 1, now_str),
+                    [uid, tag, label_vi, miss_inc, now_str, miss_inc, miss_inc, now_str],
                 )
-                item_results.append(
-                    {
-                        "id": qid,
-                        "user_answer": user_ans,
-                        "correct_answer": expected,
-                        "is_correct": is_correct,
-                        "topic_tag": tag,
-                        "explanation_vi": q.get("explanation_vi", ""),
-                        "evidence_id": q.get("evidence_id", ""),
-                    }
-                )
-            max_score = float(len(questions))
-            raw_score = float(correct_count)
-            converted = _convert_exam_score(exam_type, raw_score, max_score, payload.ai_score)
-        else:
-            max_score = 9.0 if exam_type.upper() == "IELTS" else (50.0 if exam_type.upper() == "APTIS" else 200.0)
-            converted = float(payload.ai_score if payload.ai_score is not None else (6.5 if exam_type.upper() == "IELTS" else 35.0))
-            raw_score = converted
+            )
+            item_results.append(
+                {
+                    "id": qid,
+                    "user_answer": user_ans,
+                    "correct_answer": expected,
+                    "is_correct": is_correct,
+                    "topic_tag": tag,
+                    "explanation_vi": q.get("explanation_vi", ""),
+                    "evidence_id": q.get("evidence_id", ""),
+                }
+            )
+        max_score = float(len(questions))
+        raw_score = float(correct_count)
+        converted = _convert_exam_score(exam_type, raw_score, max_score, payload.ai_score)
+    else:
+        max_score = 9.0 if exam_type.upper() == "IELTS" else (50.0 if exam_type.upper() == "APTIS" else (10.0 if exam_type.upper() == "SCHOOL" else 200.0))
+        converted = float(payload.ai_score if payload.ai_score is not None else (6.5 if exam_type.upper() == "IELTS" else 35.0))
+        raw_score = converted
 
-        conn.execute(
-            """
-            INSERT INTO exam_attempts(exam_id, exam_type, skill, score_raw, score_converted, max_score, duration_sec, details_json)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (exam_id, exam_type, skill, raw_score, converted, max_score, max(10, payload.duration_sec), json.dumps({"item_results": item_results, "notes": payload.notes}, ensure_ascii=False)),
-        )
-        mins = max(2, round(payload.duration_sec / 60))
-        profile = _record_study_and_xp(conn, skill=f"{exam_type.lower()}_{skill.lower()}", minutes_spent=mins, xp_earned=50)
-        conn.commit()
-        weak = [dict(r) for r in conn.execute("SELECT * FROM weak_topics ORDER BY miss_count DESC").fetchall()]
-        return {
-            "ok": True,
-            "exam_id": exam_id,
-            "exam_type": exam_type,
-            "skill": skill,
-            "score_raw": raw_score,
-            "max_score": max_score,
-            "score_converted": converted,
-            "item_results": item_results,
-            "weak_topics": weak,
-            "profile": profile,
+    if weak_stmts:
+        await cloud_db.execute_batch(weak_stmts)
+
+    await cloud_db.execute(
+        """
+        INSERT INTO exam_attempts(user_id, exam_id, exam_type, skill, score_raw, score_converted, max_score, duration_sec, details_json)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (uid, exam_id, exam_type, skill, raw_score, converted, max_score, max(10, payload.duration_sec), json.dumps({"item_results": item_results, "notes": payload.notes}, ensure_ascii=False)),
+    )
+    mins = max(2, round(payload.duration_sec / 60))
+    profile = await cloud_db.record_study_and_xp(uid, skill=f"{exam_type.lower()}_{skill.lower()}", minutes_spent=mins, xp_earned=50)
+    weak = await cloud_db.query_all("SELECT * FROM weak_topics WHERE user_id = ? ORDER BY miss_count DESC", (uid,))
+    return {
+        "ok": True,
+        "exam_id": exam_id,
+        "exam_type": exam_type,
+        "skill": skill,
+        "score_raw": raw_score,
+        "max_score": max_score,
+        "score_converted": converted,
+        "item_results": item_results,
+        "weak_topics": weak,
+        "profile": {k: v for k, v in profile.items() if k != "password_hash"},
+    }
+
+
+# ---------------------------------------------------------------------------
+# Immersion Suite: Storybooks (80+), Podcasts (100+), Reels & Songs (30+)
+# ---------------------------------------------------------------------------
+@app.get("/api/immersion/stories")
+async def list_stories(
+    cefr: str = Query("", max_length=10),
+    category: str = Query("", max_length=50),
+    q: str = Query("", max_length=80),
+    page: int = Query(1, ge=1),
+    limit: int = Query(24, ge=1, le=100),
+) -> dict[str, Any]:
+    def _q(conn: sqlite3.Connection) -> dict[str, Any]:
+        if not _ro_table_exists(conn, "storybooks"):
+            return {"stories": [], "total": 0, "page": page, "total_pages": 1}
+        where = ["1=1"]
+        params: list[Any] = []
+        if cefr and cefr.upper() in ("A1", "A2", "B1", "B2", "C1", "C2"):
+            where.append("cefr = ?")
+            params.append(cefr.upper())
+        if category.strip():
+            where.append("lower(category) LIKE ?")
+            params.append(f"%{category.strip().lower()}%")
+        if q.strip():
+            like = f"%{q.strip()}%"
+            where.append("(title LIKE ? OR title_vi LIKE ? OR summary_vi LIKE ?)")
+            params.extend([like, like, like])
+        where_sql = " AND ".join(where)
+        total = int(conn.execute(f"SELECT COUNT(*) FROM storybooks WHERE {where_sql}", params).fetchone()[0])
+        offset = (page - 1) * limit
+        rows = conn.execute(
+            f"SELECT id, slug, title, title_vi, cefr, category, cover_emoji, summary_vi, word_count, created_at FROM storybooks WHERE {where_sql} ORDER BY id ASC LIMIT ? OFFSET ?",
+            [*params, limit, offset],
+        ).fetchall()
+        return {"stories": [dict(r) for r in rows], "total": total, "page": page, "total_pages": max(1, (total + limit - 1) // limit)}
+
+    return await run_ro_db(_q)
+
+
+@app.get("/api/immersion/stories/{story_id}")
+async def get_story_detail(story_id: int) -> dict[str, Any]:
+    def _q(conn: sqlite3.Connection) -> dict[str, Any] | None:
+        if not _ro_table_exists(conn, "storybooks"):
+            return None
+        row = conn.execute("SELECT * FROM storybooks WHERE id = ?", (story_id,)).fetchone()
+        if not row:
+            return None
+        item = dict(row)
+        item["chapters"] = json.loads(item.pop("chapters_json", "[]") or "[]")
+        return item
+
+    story = await run_ro_db(_q)
+    if not story:
+        raise HTTPException(status_code=404, detail="Storybook not found")
+    return {"story": story}
+
+
+@app.get("/api/immersion/podcasts")
+async def list_podcasts(
+    cefr: str = Query("", max_length=10),
+    q: str = Query("", max_length=80),
+    page: int = Query(1, ge=1),
+    limit: int = Query(24, ge=1, le=120),
+) -> dict[str, Any]:
+    def _q(conn: sqlite3.Connection) -> dict[str, Any]:
+        if not _ro_table_exists(conn, "podcasts"):
+            return {"podcasts": [], "total": 0, "page": page, "total_pages": 1}
+        where = ["1=1"]
+        params: list[Any] = []
+        if cefr and cefr.upper() in ("A1", "A2", "B1", "B2", "C1", "C2"):
+            where.append("cefr = ?")
+            params.append(cefr.upper())
+        if q.strip():
+            like = f"%{q.strip()}%"
+            where.append("(title LIKE ? OR topic_vi LIKE ?)")
+            params.extend([like, like])
+        where_sql = " AND ".join(where)
+        total = int(conn.execute(f"SELECT COUNT(*) FROM podcasts WHERE {where_sql}", params).fetchone()[0])
+        offset = (page - 1) * limit
+        rows = conn.execute(
+            f"SELECT id, slug, title, topic_vi, cefr, duration_sec, host_a, host_b FROM podcasts WHERE {where_sql} ORDER BY id ASC LIMIT ? OFFSET ?",
+            [*params, limit, offset],
+        ).fetchall()
+        return {"podcasts": [dict(r) for r in rows], "total": total, "page": page, "total_pages": max(1, (total + limit - 1) // limit)}
+
+    return await run_ro_db(_q)
+
+
+@app.get("/api/immersion/podcasts/{podcast_id}")
+async def get_podcast_detail(podcast_id: int) -> dict[str, Any]:
+    def _q(conn: sqlite3.Connection) -> dict[str, Any] | None:
+        if not _ro_table_exists(conn, "podcasts"):
+            return None
+        row = conn.execute("SELECT * FROM podcasts WHERE id = ?", (podcast_id,)).fetchone()
+        if not row:
+            return None
+        item = dict(row)
+        item["transcript"] = json.loads(item.pop("transcript_json", "[]") or "[]")
+        item["vocab_highlights"] = json.loads(item.pop("vocab_highlights_json", "[]") or "[]")
+        return item
+
+    pod = await run_ro_db(_q)
+    if not pod:
+        raise HTTPException(status_code=404, detail="Podcast episode not found")
+    return {"podcast": pod}
+
+
+@app.get("/api/immersion/reels")
+async def list_media_reels(
+    kind: str = Query("", max_length=20),
+    cefr: str = Query("", max_length=10),
+    limit: int = Query(50, ge=1, le=100),
+) -> dict[str, Any]:
+    def _q(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+        if not _ro_table_exists(conn, "media_reels"):
+            return []
+        where = ["1=1"]
+        params: list[Any] = []
+        if kind.strip():
+            where.append("lower(kind) = ?")
+            params.append(kind.strip().lower())
+        if cefr and cefr.upper() in ("A1", "A2", "B1", "B2", "C1", "C2"):
+            where.append("cefr = ?")
+            params.append(cefr.upper())
+        where_sql = " AND ".join(where)
+        rows = conn.execute(f"SELECT * FROM media_reels WHERE {where_sql} ORDER BY id ASC LIMIT ?", [*params, limit]).fetchall()
+        out = []
+        for r in rows:
+            d = dict(r)
+            d["lines"] = json.loads(d.pop("lines_json", "[]") or "[]")
+            out.append(d)
+        return out
+
+    items = await run_ro_db(_q)
+    return {"reels": items, "items": items, "count": len(items)}
+
+
+# ---------------------------------------------------------------------------
+# Dashboard & Analytics Overview (Curriculum Read-Only + CloudUserDB)
+# ---------------------------------------------------------------------------
+@app.get("/api/dashboard")
+@app.get("/api/analytics/dashboard")
+@app.get("/api/analytics/overview")
+async def get_dashboard(request: Request) -> dict[str, Any]:
+    uid = resolve_user_id(request)
+    profile = await cloud_db.ensure_user(uid)
+    safe_profile = {k: v for k, v in profile.items() if k != "password_hash"}
+
+    today = date.today().isoformat()
+    start_90 = (date.today() - timedelta(days=89)).isoformat()
+
+    today_acts = await cloud_db.query_all(
+        "SELECT minutes_spent, cards_reviewed, xp_earned FROM study_activity WHERE user_id = ? AND study_date = ?",
+        (uid, today),
+    )
+    mins_today = sum(int(a.get("minutes_spent") or 0) for a in today_acts)
+    cards_today = sum(int(a.get("cards_reviewed") or 0) for a in today_acts)
+
+    today_exam_row = await cloud_db.query_one(
+        "SELECT COUNT(*) AS c FROM exam_attempts WHERE user_id = ? AND substr(created_at, 1, 10) = ?",
+        (uid, today),
+    )
+    today_exams = int((today_exam_row or {}).get("c") or 0)
+
+    daily_quests = [
+        {"id": "q_srs", "title_vi": "Ôn tập 10 thẻ từ vựng SRS", "progress": min(10, cards_today), "target": 10, "done": cards_today >= 10, "xp": 30},
+        {"id": "q_time", "title_vi": "Tập trung học 15 phút (YouTube / IPA / Ngữ pháp)", "progress": min(15, mins_today), "target": 15, "done": mins_today >= 15, "xp": 40},
+        {"id": "q_exam", "title_vi": "Hoàn thành 1 bài luyện thi IELTS / TOEIC / Aptis", "progress": min(1, today_exams), "target": 1, "done": today_exams >= 1, "xp": 50},
+    ]
+
+    srs_rows = await cloud_db.query_all("SELECT status, COUNT(*) AS cnt FROM srs_cards WHERE user_id = ? GROUP BY status", (uid,))
+    status_map = {r["status"]: int(r["cnt"]) for r in srs_rows}
+    due_row = await cloud_db.query_one("SELECT COUNT(*) AS cnt FROM srs_cards WHERE user_id = ? AND next_review_date <= ?", (uid, today))
+    due_count = int((due_row or {}).get("cnt") or 0)
+
+    act_90 = await cloud_db.query_all(
+        "SELECT study_date, minutes_spent, cards_reviewed, xp_earned FROM study_activity WHERE user_id = ? AND study_date >= ?",
+        (uid, start_90),
+    )
+    heat_map: dict[str, dict[str, int]] = {}
+    for r in act_90:
+        d_s = str(r["study_date"])
+        cur = heat_map.setdefault(d_s, {"mins": 0, "cards": 0, "xp": 0})
+        cur["mins"] += int(r.get("minutes_spent") or 0)
+        cur["cards"] += int(r.get("cards_reviewed") or 0)
+        cur["xp"] += int(r.get("xp_earned") or 0)
+    heatmap = []
+    for i in range(90):
+        d_str = (date.today() - timedelta(days=89 - i)).isoformat()
+        info = heat_map.get(d_str, {"mins": 0, "cards": 0, "xp": 0})
+        xp_v = info["xp"]
+        lvl = 0 if xp_v == 0 else (1 if xp_v < 30 else (2 if xp_v < 70 else (3 if xp_v < 130 else 4)))
+        heatmap.append({"date": d_str, "minutes": info["mins"], "cards": info["cards"], "xp": xp_v, "level": lvl})
+
+    user_prog = await cloud_db.query_all("SELECT kind, item_key, completed FROM user_progress WHERE user_id = ?", (uid,))
+    roadmap_done = {p["item_key"] for p in user_prog if p["kind"] == "roadmap" and int(p["completed"] or 0) == 1}
+    grammar_done = {p["item_key"] for p in user_prog if p["kind"] == "grammar" and int(p["completed"] or 0) == 1}
+    track_done_ids = {p["item_key"] for p in user_prog if p["kind"] == "track" and int(p["completed"] or 0) == 1}
+
+    attempts = await cloud_db.query_all("SELECT * FROM exam_attempts WHERE user_id = ? ORDER BY created_at DESC LIMIT 30", (uid,))
+    weak_topics = await cloud_db.query_all("SELECT * FROM weak_topics WHERE user_id = ? ORDER BY miss_count DESC, total_attempts DESC", (uid,))
+
+    def _cur_data(conn: sqlite3.Connection) -> dict[str, Any]:
+        roadmap = [dict(r) for r in conn.execute("SELECT * FROM roadmap_days ORDER BY day_number ASC").fetchall()]
+        featured_youtube = [
+            dict(r)
+            for r in conn.execute(
+                """
+                SELECT id, video_id, title, channel_name, thumbnail_url, tags, cefr,
+                       duration_sec, has_transcript, sentence_count, last_sentence_idx,
+                       best_dictation_score, best_shadowing_score
+                FROM videos ORDER BY has_transcript DESC, id ASC LIMIT 8
+                """
+            ).fetchall()
+        ]
+        exam_titles = {int(r["id"]): r["title"] for r in conn.execute("SELECT id, title FROM exam_sets").fetchall()}
+        grammar_list = [dict(r) for r in conn.execute("SELECT id, slug, cefr, title_vi FROM grammar_modules ORDER BY order_num ASC").fetchall()]
+        track_skills = {str(r["id"]): r["skill"] for r in conn.execute("SELECT id, skill FROM skill_tracks").fetchall()}
+
+        counts = {
+            "vocab": int(conn.execute("SELECT COUNT(*) FROM vocab").fetchone()[0]),
+            "videos": int(conn.execute("SELECT COUNT(*) FROM videos").fetchone()[0]),
+            "grammar": len(grammar_list),
+            "tracks": len(track_skills),
+            "exams": len(exam_titles),
+            "storybooks": int(conn.execute("SELECT COUNT(*) FROM storybooks").fetchone()[0]) if _ro_table_exists(conn, "storybooks") else 0,
+            "podcasts": int(conn.execute("SELECT COUNT(*) FROM podcasts").fetchone()[0]) if _ro_table_exists(conn, "podcasts") else 0,
+            "media_reels": int(conn.execute("SELECT COUNT(*) FROM media_reels").fetchone()[0]) if _ro_table_exists(conn, "media_reels") else 0,
         }
-    finally:
-        conn.close()
+        return {
+            "roadmap": roadmap,
+            "featured_youtube": featured_youtube,
+            "exam_titles": exam_titles,
+            "grammar_list": grammar_list,
+            "track_skills": track_skills,
+            "counts": counts,
+        }
+
+    cur = await run_ro_db(_cur_data)
+
+    for d in cur["roadmap"]:
+        d["completed"] = 1 if str(d["day_number"]) in roadmap_done else 0
+    for a in attempts:
+        a["exam_title"] = cur["exam_titles"].get(int(a.get("exam_id") or 0), f"Exam #{a.get('exam_id')}")
+
+    next_day = next((d for d in cur["roadmap"] if not d["completed"]), cur["roadmap"][0] if cur["roadmap"] else None)
+    next_grammar = next((g for g in cur["grammar_list"] if str(g["id"]) not in grammar_done), cur["grammar_list"][0] if cur["grammar_list"] else None)
+
+    wr_done = sum(1 for tid in track_done_ids if cur["track_skills"].get(tid) == "writing")
+    sp_done = sum(1 for tid in track_done_ids if cur["track_skills"].get(tid) == "speaking")
+    rl_done = sum(1 for tid in track_done_ids if cur["track_skills"].get(tid) in ("reading", "listening"))
+
+    return {
+        "profile": safe_profile,
+        "cloud_status": cloud_db.get_status(),
+        "daily_quests": daily_quests,
+        "quests_completed": sum(1 for q in daily_quests if q["done"]),
+        "srs_summary": {
+            "due_count": due_count,
+            "learning": status_map.get("learning", 0),
+            "reviewing": status_map.get("reviewing", 0),
+            "mastered": status_map.get("mastered", 0),
+            "total_cards": sum(status_map.values()),
+        },
+        "track_summary": {"writing_done": wr_done, "speaking_done": sp_done, "rl_done": rl_done},
+        "total_videos": cur["counts"]["videos"],
+        "heatmap": heatmap,
+        "roadmap": cur["roadmap"],
+        "roadmap_completed": sum(1 for d in cur["roadmap"] if d["completed"]),
+        "featured_youtube": cur["featured_youtube"],
+        "exam_attempts": attempts,
+        "weak_topics": weak_topics,
+        "counts": cur["counts"],
+        "quick_resume": {
+            "youtube": cur["featured_youtube"][0] if cur["featured_youtube"] else None,
+            "roadmap_day": next_day,
+            "grammar": next_grammar,
+        },
+    }
 
 
 # ---------------------------------------------------------------------------
-# AI Router, Settings & Database Proof
+# AI Router, Settings & In-RAM Camera OCR
 # ---------------------------------------------------------------------------
+async def _get_user_settings(user_id: str) -> dict[str, str]:
+    settings = dict(DEFAULT_SETTINGS)
+    rows = await cloud_db.query_all("SELECT key, value FROM app_settings WHERE user_id = ?", (user_id,))
+    for r in rows:
+        settings[str(r["key"])] = str(r["value"])
+    return settings
+
+
 @app.post("/api/ai/evaluate")
-async def ai_evaluate(payload: AiEvaluatePayload) -> dict[str, Any]:
-    conn = get_conn(readonly=True)
-    try:
-        settings = _get_settings_dict(conn)
-    finally:
-        conn.close()
-
-    if payload.mode.lower() == "speaking":
-        return await ai_engine.evaluate_speaking(
-            settings=settings,
-            transcript=payload.text,
-            part=payload.part,
-            prompt=payload.prompt,
-            duration_sec=payload.duration_sec,
-            model_answer=payload.model_answer,
-        )
-    return await ai_engine.evaluate_writing(
-        settings=settings,
-        essay=payload.text,
-        task_type=payload.task_type,
+async def ai_evaluate(payload: AiEvaluatePayload, request: Request) -> dict[str, Any]:
+    uid = resolve_user_id(request)
+    settings = await _get_user_settings(uid)
+    answer_text = payload.answer or payload.text
+    ctx = dict(payload.context or {})
+    ctx.setdefault("task_type", payload.task_type)
+    ctx.setdefault("part", payload.part)
+    ctx.setdefault("duration_sec", payload.duration_sec)
+    ctx.setdefault("model_answer", payload.model_answer)
+    return await ai_engine.evaluate_submission(
+        mode=payload.mode,
         prompt=payload.prompt,
+        answer=answer_text,
+        context=ctx,
+        settings=settings,
     )
 
 
+@app.post("/api/ocr/scan")
+async def ocr_scan(request: Request, file: UploadFile = File(...)) -> dict[str, Any]:
+    uid = resolve_user_id(request)
+    settings = await _get_user_settings(uid)
+    image_bytes = await file.read()  # Pure RAM bytes, zero disk write
+    if len(image_bytes) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Ảnh vượt quá giới hạn 10 MB.")
+
+    # First extract text & tokens via ai_engine, then match against read-only vocab
+    res = await ai_engine.ocr_extract_bytes(image_bytes=image_bytes, filename=file.filename or "scan.jpg", settings=settings)
+    tokens = res.get("tokens") or []
+    if tokens:
+        def _match(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+            placeholders = ",".join("?" for _ in tokens)
+            rows = conn.execute(
+                f"SELECT * FROM vocab WHERE lower(word) IN ({placeholders}) ORDER BY enriched DESC, CASE WHEN meaning_vi != '' THEN 0 ELSE 1 END, id ASC",
+                tokens,
+            ).fetchall()
+            seen_w: set[str] = set()
+            matched: list[dict[str, Any]] = []
+            for r in rows:
+                lw = str(r["word"]).lower()
+                if lw not in seen_w:
+                    seen_w.add(lw)
+                    matched.append(_serialize_vocab(r))
+            return matched
+
+        res["matched_vocab"] = await run_ro_db(_match)
+    return res
+
+
 @app.get("/api/settings")
-def get_settings() -> dict[str, Any]:
-    conn = get_conn(readonly=True)
-    try:
-        settings = _get_settings_dict(conn)
-        safe = {}
-        for k, v in settings.items():
-            if "api_key" in k and v:
-                safe[k] = v[:4] + "****" + v[-4:] if len(v) > 10 else "****"
-                safe[f"{k}_configured"] = True
-            else:
-                safe[k] = v
-                if "api_key" in k:
-                    safe[f"{k}_configured"] = False
-        return {"settings": safe}
-    finally:
-        conn.close()
+async def get_settings(request: Request) -> dict[str, Any]:
+    uid = resolve_user_id(request)
+    settings = await _get_user_settings(uid)
+    safe: dict[str, Any] = {}
+    for k, v in settings.items():
+        if "api_key" in k and v:
+            safe[k] = v[:4] + "****" + v[-4:] if len(v) > 10 else "****"
+            safe[f"{k}_configured"] = True
+        else:
+            safe[k] = v
+            if "api_key" in k:
+                safe[f"{k}_configured"] = False
+    return {"settings": safe}
 
 
 @app.post("/api/settings")
-def update_settings(payload: dict[str, Any]) -> dict[str, Any]:
-    conn = get_conn()
-    try:
-        for k, v in payload.items():
-            if k not in DEFAULT_SETTINGS:
-                continue
-            val_str = str(v or "").strip()
-            if "api_key" in k and "****" in val_str:
-                continue
-            conn.execute(
-                "INSERT INTO app_settings(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-                (k, val_str),
+async def update_settings(payload: dict[str, Any], request: Request) -> dict[str, Any]:
+    uid = resolve_user_id(request)
+    await cloud_db.ensure_user(uid)
+    stmts: list[tuple[str, list[Any]]] = []
+    for k, v in payload.items():
+        if k not in DEFAULT_SETTINGS:
+            continue
+        val_str = str(v or "").strip()
+        if "api_key" in k and "****" in val_str:
+            continue
+        stmts.append(
+            (
+                "INSERT INTO app_settings(user_id, key, value) VALUES (?, ?, ?) ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value",
+                [uid, k, val_str],
             )
-        conn.commit()
-        return {"ok": True}
-    finally:
-        conn.close()
+        )
+    if stmts:
+        await cloud_db.execute_batch(stmts)
+    return {"ok": True}
 
 
 @app.get("/api/ai/ollama-models")
@@ -1880,35 +2737,563 @@ async def get_ollama_models(url: str = Query("http://localhost:11434")) -> dict[
     return await ai_engine.detect_ollama_models(url)
 
 
-@app.get("/api/db/proof")
-def get_db_proof() -> dict[str, Any]:
-    conn = get_conn(readonly=True)
+# ---------------------------------------------------------------------------
+# WebSockets: Presence, Voice Rooms & Live Vocab Battle
+# ---------------------------------------------------------------------------
+class RoomHub:
+    def __init__(self) -> None:
+        self.presence: dict[WebSocket, dict[str, Any]] = {}
+        self.voice_rooms: dict[str, dict[WebSocket, dict[str, Any]]] = {}
+        self.battle_rooms: dict[str, dict[str, Any]] = {}
+        self.catalog_rooms: dict[str, dict[str, Any]] = {
+            "ielts-speaking-club": {"room_id": "ielts-speaking-club", "name": "IELTS Speaking 7.5+ Club", "kind": "voice", "topic": "Part 2 & 3 Fluency"},
+            "vocab-arena-pro": {"room_id": "vocab-arena-pro", "name": "Đấu trường Từ vựng IELTS/TOEIC", "kind": "battle", "topic": "Speed Synonym & Meaning"},
+            "daily-chill-cafe": {"room_id": "daily-chill-cafe", "name": "English Coffee Chat", "kind": "voice", "topic": "Casual Conversation"},
+        }
+
+    async def broadcast_presence(self) -> None:
+        users = [meta for meta in self.presence.values()]
+        msg = json.dumps({"type": "presence", "online_count": len(users), "users": users[:30]}, ensure_ascii=False)
+        dead: list[WebSocket] = []
+        for ws in list(self.presence.keys()):
+            try:
+                await ws.send_text(msg)
+            except Exception:
+                dead.append(ws)
+        for ws in dead:
+            self.presence.pop(ws, None)
+
+    async def broadcast_voice(self, room_id: str, payload: dict[str, Any]) -> None:
+        room = self.voice_rooms.get(room_id) or {}
+        msg = json.dumps(payload, ensure_ascii=False)
+        dead: list[WebSocket] = []
+        for ws in list(room.keys()):
+            try:
+                await ws.send_text(msg)
+            except Exception:
+                dead.append(ws)
+        for ws in dead:
+            room.pop(ws, None)
+
+    def _get_or_create_battle(self, room_id: str) -> dict[str, Any]:
+        if room_id not in self.battle_rooms:
+            self.battle_rooms[room_id] = {
+                "clients": {},  # ws -> {user_id, name, score}
+                "active": False,
+                "questions": [],
+                "q_index": 0,
+                "task": None,
+            }
+        return self.battle_rooms[room_id]
+
+    async def broadcast_battle(self, room_id: str, payload: dict[str, Any]) -> None:
+        room = self.battle_rooms.get(room_id)
+        if not room:
+            return
+        msg = json.dumps(payload, ensure_ascii=False)
+        dead: list[WebSocket] = []
+        for ws in list(room["clients"].keys()):
+            try:
+                await ws.send_text(msg)
+            except Exception:
+                dead.append(ws)
+        for ws in dead:
+            room["clients"].pop(ws, None)
+
+    def battle_scoreboard(self, room_id: str) -> list[dict[str, Any]]:
+        room = self.battle_rooms.get(room_id)
+        if not room:
+            return []
+        return sorted(room["clients"].values(), key=lambda x: x.get("score", 0), reverse=True)
+
+
+hub = RoomHub()
+
+
+@app.websocket("/ws/presence")
+async def ws_presence(websocket: WebSocket) -> None:
+    await websocket.accept()
+    uid = _sanitize_uid(websocket.query_params.get("user_id", "guest"))
+    name = (websocket.query_params.get("name") or uid)[:40]
+    hub.presence[websocket] = {"user_id": uid, "name": name}
+    await hub.broadcast_presence()
     try:
-        tables = [
-            "vocab", "vocab_fts", "ipa_phonemes", "user_decks", "srs_cards",
-            "videos", "video_segments", "grammar_modules", "skill_tracks",
-            "exam_sets", "exam_attempts", "weak_topics", "study_activity",
-            "user_profile", "roadmap_days", "app_settings",
-        ]
-        counts = {t: int(conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]) for t in tables}
-        exam_q_total = sum(
-            len(json.loads(r[0] or "[]"))
-            for r in conn.execute("SELECT questions_json FROM exam_sets").fetchall()
+        while True:
+            raw = await websocket.receive_text()
+            try:
+                data = json.loads(raw)
+                if isinstance(data, dict) and data.get("name"):
+                    hub.presence[websocket]["name"] = str(data["name"])[:40]
+                if isinstance(data, dict) and data.get("type") == "ping":
+                    await websocket.send_text(json.dumps({"type": "pong", "online_count": len(hub.presence)}))
+                    continue
+            except Exception:
+                pass
+            await hub.broadcast_presence()
+    except WebSocketDisconnect:
+        hub.presence.pop(websocket, None)
+        await hub.broadcast_presence()
+
+
+@app.websocket("/ws/voice/{room_id}")
+async def ws_voice_room(websocket: WebSocket, room_id: str) -> None:
+    await websocket.accept()
+    uid = _sanitize_uid(websocket.query_params.get("user_id", "guest"))
+    name = (websocket.query_params.get("name") or uid)[:40]
+    room = hub.voice_rooms.setdefault(room_id, {})
+    room[websocket] = {"user_id": uid, "name": name, "speaking": False}
+    await hub.broadcast_voice(
+        room_id,
+        {"type": "room_state", "room_id": room_id, "participants": list(room.values())},
+    )
+    try:
+        while True:
+            raw = await websocket.receive_text()
+            try:
+                msg = json.loads(raw)
+            except Exception:
+                msg = {"type": "chat", "text": raw}
+            mtype = msg.get("type", "chat")
+            if mtype == "ptt":
+                room[websocket]["speaking"] = bool(msg.get("speaking"))
+                await hub.broadcast_voice(
+                    room_id,
+                    {"type": "room_state", "room_id": room_id, "participants": list(room.values())},
+                )
+            else:
+                await hub.broadcast_voice(
+                    room_id,
+                    {
+                        "type": mtype,
+                        "room_id": room_id,
+                        "user_id": uid,
+                        "name": name,
+                        "text": msg.get("text", ""),
+                        "audio_b64": msg.get("audio_b64", ""),
+                        "ts": int(time.time()),
+                    },
+                )
+    except WebSocketDisconnect:
+        room.pop(websocket, None)
+        await hub.broadcast_voice(
+            room_id,
+            {"type": "room_state", "room_id": room_id, "participants": list(room.values())},
         )
-        counts["total_exam_questions"] = exam_q_total
-        counts["videos_with_transcript"] = int(conn.execute("SELECT COUNT(*) FROM videos WHERE has_transcript = 1").fetchone()[0])
-        journal_mode = conn.execute("PRAGMA journal_mode;").fetchone()[0]
-        size_mb = round(DB_PATH.stat().st_size / (1024 * 1024), 2) if DB_PATH.exists() else 0.0
-        return {"counts": counts, "journal_mode": journal_mode, "size_mb": size_mb}
+
+
+async def _run_battle_countdown(room_id: str) -> None:
+    room = hub.battle_rooms.get(room_id)
+    if not room:
+        return
+    try:
+        questions = room["questions"]
+        for idx, q in enumerate(questions):
+            room["q_index"] = idx
+            safe_q = {k: v for k, v in q.items() if k != "answer_index"}
+            await hub.broadcast_battle(
+                room_id,
+                {"type": "question", "index": idx, "total": len(questions), "question": safe_q, "seconds": 12},
+            )
+            for sec in range(12, 0, -3):
+                await hub.broadcast_battle(room_id, {"type": "tick", "index": idx, "remaining": sec})
+                await asyncio.sleep(3)
+            await hub.broadcast_battle(
+                room_id,
+                {"type": "reveal", "index": idx, "answer": q["answer"], "answer_index": q["answer_index"], "scoreboard": hub.battle_scoreboard(room_id)},
+            )
+            await asyncio.sleep(2)
+        await hub.broadcast_battle(room_id, {"type": "battle_end", "scoreboard": hub.battle_scoreboard(room_id)})
     finally:
-        conn.close()
+        room["active"] = False
 
 
-@app.get("/health")
-def health_check() -> dict[str, str]:
-    return {"status": "ok", "service": "omnienglish-ai"}
+@app.websocket("/ws/battle/{room_id}")
+async def ws_battle_room(websocket: WebSocket, room_id: str) -> None:
+    await websocket.accept()
+    uid = _sanitize_uid(websocket.query_params.get("user_id", "guest"))
+    name = (websocket.query_params.get("name") or uid)[:40]
+    room = hub._get_or_create_battle(room_id)
+    room["clients"][websocket] = {"user_id": uid, "name": name, "score": 0}
+    await hub.broadcast_battle(room_id, {"type": "scoreboard", "scoreboard": hub.battle_scoreboard(room_id), "active": room["active"]})
+    try:
+        while True:
+            raw = await websocket.receive_text()
+            msg = json.loads(raw)
+            mtype = msg.get("type")
+            if mtype == "start" and not room["active"]:
+                for p in room["clients"].values():
+                    p["score"] = 0
+                room["questions"] = await run_ro_db(_sample_arena_questions, "", "", 8)
+                room["active"] = True
+                room["task"] = asyncio.create_task(_run_battle_countdown(room_id))
+            elif mtype == "answer" and room["active"]:
+                idx = int(msg.get("index", room["q_index"]))
+                ans_idx = int(msg.get("answer_index", -1))
+                if 0 <= idx < len(room["questions"]):
+                    q = room["questions"][idx]
+                    correct = ans_idx == int(q["answer_index"])
+                    if correct:
+                        room["clients"][websocket]["score"] += 100
+                    await hub.broadcast_battle(
+                        room_id,
+                        {
+                            "type": "answer_ack",
+                            "user_id": uid,
+                            "name": name,
+                            "correct": correct,
+                            "scoreboard": hub.battle_scoreboard(room_id),
+                        },
+                    )
+    except WebSocketDisconnect:
+        room["clients"].pop(websocket, None)
+        await hub.broadcast_battle(room_id, {"type": "scoreboard", "scoreboard": hub.battle_scoreboard(room_id), "active": room["active"]})
 
 
+# ---------------------------------------------------------------------------
+# Social Rooms, Community Posts, Personal Notes
+# ---------------------------------------------------------------------------
+@app.get("/api/social/rooms")
+async def list_social_rooms() -> dict[str, Any]:
+    rooms = []
+    for rid, meta in hub.catalog_rooms.items():
+        v_cnt = len(hub.voice_rooms.get(rid, {}))
+        b_cnt = len((hub.battle_rooms.get(rid) or {}).get("clients", {}))
+        rooms.append({**meta, "online": v_cnt + b_cnt})
+    return {"rooms": rooms, "online_total": len(hub.presence)}
+
+
+@app.post("/api/social/rooms")
+async def create_social_room(payload: RoomCreatePayload) -> dict[str, Any]:
+    slug = re.sub(r"[^a-z0-9\-]+", "-", payload.name.strip().lower()).strip("-") or f"room-{uuid.uuid4().hex[:6]}"
+    if slug in hub.catalog_rooms:
+        slug = f"{slug}-{uuid.uuid4().hex[:4]}"
+    room_obj = {"room_id": slug, "name": payload.name.strip(), "kind": payload.kind, "topic": payload.topic.strip()}
+    hub.catalog_rooms[slug] = room_obj
+    return {"ok": True, "room": {**room_obj, "online": 0}}
+
+
+@app.get("/api/community/posts")
+async def list_community_posts(tag: str = Query("", max_length=40), limit: int = Query(30, ge=1, le=100)) -> dict[str, Any]:
+    if tag.strip():
+        t = tag.strip().lower()
+        if not t.startswith("#"):
+            t = "#" + t
+        rows = await cloud_db.query_all(
+            "SELECT * FROM community_posts WHERE lower(tag) LIKE ? ORDER BY id DESC LIMIT ?",
+            (f"%{t}%", limit),
+        )
+    else:
+        rows = await cloud_db.query_all("SELECT * FROM community_posts ORDER BY id DESC LIMIT ?", (limit,))
+    return {"posts": rows, "count": len(rows)}
+
+
+@app.post("/api/community/posts")
+async def create_community_post(payload: CommunityPostPayload, request: Request) -> dict[str, Any]:
+    uid = resolve_user_id(request)
+    prof = await cloud_db.ensure_user(uid)
+    author = (payload.author_name or prof.get("display_name") or prof.get("username") or "Học viên Omni").strip()[:60]
+    tag = payload.tag.strip().lower()
+    if tag and not tag.startswith("#"):
+        tag = "#" + tag
+    res = await cloud_db.execute(
+        "INSERT INTO community_posts(user_id, author_name, title, body, tag, likes) VALUES (?, ?, ?, ?, ?, 0)",
+        (uid, author, payload.title.strip(), payload.body.strip(), tag or "#ielts"),
+    )
+    post = await cloud_db.query_one("SELECT * FROM community_posts WHERE id = ?", (res.get("last_insert_rowid"),))
+    if not post:
+        post = await cloud_db.query_one("SELECT * FROM community_posts WHERE user_id = ? ORDER BY id DESC LIMIT 1", (uid,))
+    await cloud_db.record_study_and_xp(uid, skill="community", minutes_spent=1, xp_earned=10)
+    return {"ok": True, "post": post}
+
+
+@app.post("/api/community/posts/{post_id}/like")
+async def like_community_post(post_id: int) -> dict[str, Any]:
+    post = await cloud_db.query_one("SELECT * FROM community_posts WHERE id = ?", (post_id,))
+    if not post:
+        raise HTTPException(status_code=404, detail="Post not found")
+    await cloud_db.execute("UPDATE community_posts SET likes = likes + 1 WHERE id = ?", (post_id,))
+    updated = await cloud_db.query_one("SELECT * FROM community_posts WHERE id = ?", (post_id,))
+    return {"ok": True, "post": updated}
+
+
+@app.get("/api/notes")
+async def list_notes(request: Request) -> dict[str, Any]:
+    uid = resolve_user_id(request)
+    rows = await cloud_db.query_all("SELECT * FROM user_notes WHERE user_id = ? ORDER BY updated_at DESC, id DESC LIMIT 200", (uid,))
+    return {"notes": rows, "count": len(rows)}
+
+
+@app.post("/api/notes")
+async def save_note(payload: NoteCreatePayload, request: Request) -> dict[str, Any]:
+    uid = resolve_user_id(request)
+    await cloud_db.ensure_user(uid)
+    now_s = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    title = payload.word_or_title.strip()
+    existing = await cloud_db.query_one(
+        "SELECT id FROM user_notes WHERE user_id = ? AND lower(word_or_title) = ?",
+        (uid, title.lower()),
+    )
+    if existing:
+        await cloud_db.execute(
+            "UPDATE user_notes SET content = ?, tags = ?, updated_at = ? WHERE id = ? AND user_id = ?",
+            (payload.content, payload.tags.strip(), now_s, existing["id"], uid),
+        )
+        note = await cloud_db.query_one("SELECT * FROM user_notes WHERE id = ?", (existing["id"],))
+    else:
+        res = await cloud_db.execute(
+            "INSERT INTO user_notes(user_id, word_or_title, content, tags, updated_at) VALUES (?, ?, ?, ?, ?)",
+            (uid, title, payload.content, payload.tags.strip(), now_s),
+        )
+        note = await cloud_db.query_one("SELECT * FROM user_notes WHERE id = ?", (res.get("last_insert_rowid"),))
+        if not note:
+            note = await cloud_db.query_one("SELECT * FROM user_notes WHERE user_id = ? ORDER BY id DESC LIMIT 1", (uid,))
+    return {"ok": True, "note": note}
+
+
+@app.delete("/api/notes/{note_id}")
+async def delete_note(note_id: int, request: Request) -> dict[str, Any]:
+    uid = resolve_user_id(request)
+    await cloud_db.execute("DELETE FROM user_notes WHERE id = ? AND user_id = ?", (note_id, uid))
+    return {"ok": True, "id": note_id}
+
+
+# ---------------------------------------------------------------------------
+# Teacher LMS Classrooms, In-RAM .docx/.csv/.txt Assessment Upload & Gradebook
+# ---------------------------------------------------------------------------
+def _parse_assessment_bytes(raw: bytes, filename: str) -> list[dict[str, Any]]:
+    """Parse .docx, .csv, or .txt test files 100% in io.BytesIO RAM."""
+    ext = os.path.splitext(filename or "")[1].lower()
+    questions: list[dict[str, Any]] = []
+
+    if ext == ".csv":
+        text = raw.decode("utf-8-sig", errors="replace")
+        reader = csv.DictReader(io.StringIO(text))
+        for idx, row in enumerate(reader):
+            q_text = str(row.get("question") or row.get("prompt") or row.get("Q") or "").strip()
+            if not q_text:
+                continue
+            opts = [
+                str(row.get(k) or "").strip()
+                for k in ("A", "B", "C", "D", "option_a", "option_b", "option_c", "option_d")
+                if str(row.get(k) or "").strip()
+            ][:4]
+            ans = str(row.get("answer") or row.get("Ans") or row.get("correct") or (opts[0] if opts else "")).strip()
+            questions.append({"id": f"lms_{idx+1}", "prompt": q_text, "options": opts, "answer": ans})
+        return questions
+
+    lines: list[str] = []
+    if ext == ".docx":
+        doc = DocxDocument(io.BytesIO(raw))
+        lines = [p.text.strip() for p in doc.paragraphs if p.text and p.text.strip()]
+    else:
+        text = raw.decode("utf-8-sig", errors="replace")
+        lines = [l.strip() for l in text.splitlines() if l.strip()]
+
+    cur_q: dict[str, Any] | None = None
+    for line in lines:
+        m_q = re.match(r"^(?:Q\d*|Question\s*\d*|\d+)[\.\:\)]\s*(.+)$", line, flags=re.IGNORECASE)
+        m_opt = re.match(r"^([A-Da-d])[\.\:\)]\s*(.+)$", line)
+        m_ans = re.match(r"^(?:Ans|Answer|Key|Đáp án)[\.\:\s]+(.+)$", line, flags=re.IGNORECASE)
+
+        if m_ans and cur_q is not None:
+            cur_q["answer"] = m_ans.group(1).strip()
+        elif m_opt and cur_q is not None:
+            cur_q["options"].append(m_opt.group(2).strip())
+        elif m_q:
+            if cur_q:
+                questions.append(cur_q)
+            cur_q = {"id": f"lms_{len(questions)+1}", "prompt": m_q.group(1).strip(), "options": [], "answer": ""}
+        else:
+            if cur_q is None:
+                cur_q = {"id": f"lms_{len(questions)+1}", "prompt": line, "options": [], "answer": ""}
+            elif not cur_q["options"]:
+                cur_q["prompt"] += " " + line
+
+    if cur_q:
+        questions.append(cur_q)
+
+    for q in questions:
+        ans = q.get("answer", "")
+        if len(ans) == 1 and ans.upper() in ("A", "B", "C", "D") and q["options"]:
+            idx = ord(ans.upper()) - ord("A")
+            if 0 <= idx < len(q["options"]):
+                q["answer"] = q["options"][idx]
+        if not q.get("answer") and q["options"]:
+            q["answer"] = q["options"][0]
+    return questions
+
+
+@app.get("/api/lms/classrooms")
+async def list_classrooms(request: Request) -> dict[str, Any]:
+    uid = resolve_user_id(request)
+    await cloud_db.ensure_user(uid)
+    rows = await cloud_db.query_all(
+        """
+        SELECT DISTINCT c.*
+        FROM classrooms c
+        LEFT JOIN classroom_members m ON m.classroom_id = c.id
+        WHERE c.teacher_id = ? OR m.user_id = ?
+        ORDER BY c.id DESC
+        """,
+        (uid, uid),
+    )
+    return {"classrooms": rows}
+
+
+@app.post("/api/lms/classrooms")
+async def create_classroom(payload: ClassroomCreatePayload, request: Request) -> dict[str, Any]:
+    uid = resolve_user_id(request)
+    await cloud_db.ensure_user(uid)
+    code = "OMNI-" + secrets.token_hex(2).upper()
+    res = await cloud_db.execute(
+        "INSERT INTO classrooms(code, name, teacher_id) VALUES (?, ?, ?)",
+        (code, payload.name.strip(), uid),
+    )
+    cls_row = await cloud_db.query_one("SELECT * FROM classrooms WHERE code = ?", (code,))
+    if cls_row:
+        await cloud_db.execute(
+            "INSERT INTO classroom_members(classroom_id, user_id, role) VALUES (?, ?, 'teacher') ON CONFLICT(classroom_id, user_id) DO NOTHING",
+            (cls_row["id"], uid),
+        )
+    return {"ok": True, "classroom": cls_row}
+
+
+@app.post("/api/lms/classrooms/join")
+async def join_classroom(payload: ClassroomJoinPayload, request: Request) -> dict[str, Any]:
+    uid = resolve_user_id(request)
+    await cloud_db.ensure_user(uid)
+    code = payload.code.strip().upper()
+    cls_row = await cloud_db.query_one("SELECT * FROM classrooms WHERE upper(code) = ?", (code,))
+    if not cls_row:
+        raise HTTPException(status_code=404, detail="Không tìm thấy mã lớp học.")
+    await cloud_db.execute(
+        "INSERT INTO classroom_members(classroom_id, user_id, role) VALUES (?, ?, 'student') ON CONFLICT(classroom_id, user_id) DO NOTHING",
+        (cls_row["id"], uid),
+    )
+    return {"ok": True, "classroom": cls_row}
+
+
+@app.get("/api/lms/classrooms/{classroom_id}")
+async def get_classroom_detail(classroom_id: int) -> dict[str, Any]:
+    cls_row = await cloud_db.query_one("SELECT * FROM classrooms WHERE id = ?", (classroom_id,))
+    if not cls_row:
+        raise HTTPException(status_code=404, detail="Classroom not found")
+    members = await cloud_db.query_all(
+        """
+        SELECT m.*, u.username, u.display_name, u.cefr_level
+        FROM classroom_members m
+        LEFT JOIN users u ON u.id = m.user_id
+        WHERE m.classroom_id = ?
+        """,
+        (classroom_id,),
+    )
+    assessments = await cloud_db.query_all(
+        "SELECT id, classroom_id, title, time_limit_mins, created_at FROM custom_assessments WHERE classroom_id = ? ORDER BY id DESC",
+        (classroom_id,),
+    )
+    return {"classroom": cls_row, "members": members, "assessments": assessments}
+
+
+@app.post("/api/lms/assessments/upload")
+async def upload_assessment(
+    classroom_id: int = Form(...),
+    title: str = Form(...),
+    time_limit_mins: int = Form(20),
+    file: UploadFile = File(...),
+) -> dict[str, Any]:
+    raw = await file.read()  # Pure RAM bytes
+    if not raw or len(raw) > 8 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="File đề thi không hợp lệ hoặc vượt quá 8 MB.")
+    questions = await asyncio.to_thread(_parse_assessment_bytes, raw, file.filename or "test.txt")
+    if not questions:
+        raise HTTPException(status_code=400, detail="Không trích xuất được câu hỏi nào từ tệp .docx/.csv/.txt.")
+    res = await cloud_db.execute(
+        "INSERT INTO custom_assessments(classroom_id, title, questions_json, time_limit_mins) VALUES (?, ?, ?, ?)",
+        (classroom_id, title.strip(), json.dumps(questions, ensure_ascii=False), max(5, time_limit_mins)),
+    )
+    row = await cloud_db.query_one("SELECT * FROM custom_assessments WHERE id = ?", (res.get("last_insert_rowid"),))
+    if not row:
+        row = await cloud_db.query_one("SELECT * FROM custom_assessments WHERE classroom_id = ? ORDER BY id DESC LIMIT 1", (classroom_id,))
+    return {"ok": True, "assessment": row, "question_count": len(questions)}
+
+
+@app.get("/api/lms/assessments/{assessment_id}")
+async def get_assessment(assessment_id: int) -> dict[str, Any]:
+    row = await cloud_db.query_one("SELECT * FROM custom_assessments WHERE id = ?", (assessment_id,))
+    if not row:
+        raise HTTPException(status_code=404, detail="Assessment not found")
+    item = dict(row)
+    item["questions"] = json.loads(item.pop("questions_json", "[]") or "[]")
+    return {"assessment": item}
+
+
+@app.post("/api/lms/assessments/{assessment_id}/submit")
+async def submit_assessment(assessment_id: int, payload: AssessmentSubmitPayload, request: Request) -> dict[str, Any]:
+    uid = resolve_user_id(request)
+    await cloud_db.ensure_user(uid)
+    row = await cloud_db.query_one("SELECT * FROM custom_assessments WHERE id = ?", (assessment_id,))
+    if not row:
+        raise HTTPException(status_code=404, detail="Assessment not found")
+    questions = json.loads(row.get("questions_json") or "[]")
+    correct = 0
+    for idx, q in enumerate(questions):
+        qid = str(q.get("id") or f"lms_{idx+1}")
+        uans = str(payload.answers.get(qid, "")).strip().lower()
+        exp = str(q.get("answer") or "").strip().lower()
+        if uans and exp and uans == exp:
+            correct += 1
+    max_sc = float(len(questions))
+    await cloud_db.execute(
+        """
+        INSERT INTO assessment_submissions(assessment_id, user_id, score, max_score, tab_switches, answers_json)
+        VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        (assessment_id, uid, float(correct), max_sc, payload.tab_switches, json.dumps(payload.answers, ensure_ascii=False)),
+    )
+    profile = await cloud_db.record_study_and_xp(uid, skill="lms_exam", minutes_spent=10, xp_earned=45)
+    return {
+        "ok": True,
+        "score": float(correct),
+        "max_score": max_sc,
+        "tab_switches": payload.tab_switches,
+        "profile": {k: v for k, v in profile.items() if k != "password_hash"},
+    }
+
+
+@app.get("/api/lms/classrooms/{classroom_id}/gradebook.csv")
+async def export_gradebook_csv(classroom_id: int) -> StreamingResponse:
+    rows = await cloud_db.query_all(
+        """
+        SELECT s.id, a.title AS assessment_title, s.user_id, u.display_name, u.username,
+               s.score, s.max_score, s.tab_switches, s.submitted_at
+        FROM assessment_submissions s
+        JOIN custom_assessments a ON a.id = s.assessment_id
+        LEFT JOIN users u ON u.id = s.user_id
+        WHERE a.classroom_id = ?
+        ORDER BY s.submitted_at DESC
+        """,
+        (classroom_id,),
+    )
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["Submission ID", "Assessment", "User ID", "Display Name", "Username", "Score", "Max Score", "Tab Switches", "Submitted At"])
+    for r in rows:
+        writer.writerow([
+            r.get("id"), r.get("assessment_title"), r.get("user_id"),
+            r.get("display_name") or "", r.get("username") or "",
+            r.get("score"), r.get("max_score"), r.get("tab_switches"), r.get("submitted_at"),
+        ])
+    buf.seek(0)
+    return StreamingResponse(
+        iter([buf.getvalue()]),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="gradebook_class_{classroom_id}.csv"'},
+    )
+
+
+# ---------------------------------------------------------------------------
+# Static Web Portal Mount
+# ---------------------------------------------------------------------------
 if WEB_DIR.exists():
     @app.get("/")
     def serve_index() -> FileResponse:
@@ -1918,5 +3303,5 @@ if WEB_DIR.exists():
 
 
 if __name__ == "__main__":
-    port = int(os.environ.get("PORT", os.environ.get("OMNI_PORT", "8088")))
+    port = int(os.environ.get("PORT", os.environ.get("OMNI_PORT", "8080")))
     uvicorn.run(app, host="0.0.0.0", port=port, proxy_headers=True, forwarded_allow_ips="*")

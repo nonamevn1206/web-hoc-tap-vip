@@ -267,6 +267,29 @@
         <div class="ipa-svg-wrap">${svgDiagram}</div>
       </div>
 
+      <!-- Embedded YouTube Mouth-Position Video Player -->
+      ${p.youtube_video_id ? `
+        <div class="p-3 rounded-2xl surface-subtle space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-rose-400 flex items-center gap-1.5">
+              <i data-lucide="play-circle" class="w-3.5 h-3.5"></i>
+              <span>Video Khẩu hình Phát âm Thực tế</span>
+            </span>
+            <span class="text-[10px] font-mono text-theme-muted">ID: ${escapeHtml(p.youtube_video_id)}</span>
+          </div>
+          <div class="aspect-video w-full rounded-xl overflow-hidden bg-slate-900 border border-[var(--border-glass)]">
+            <iframe
+              src="https://www.youtube.com/embed/${encodeURIComponent(p.youtube_video_id)}?rel=0&playsinline=1"
+              title="Video khẩu hình âm ${escapeHtml(sym)}"
+              class="w-full h-full"
+              frameborder="0"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowfullscreen
+              loading="lazy"></iframe>
+          </div>
+        </div>
+      ` : ''}
+
       <!-- Vietnamese Placement Tip -->
       <div class="p-3.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 space-y-1">
         <div class="text-xs font-bold text-emerald-400 flex items-center gap-1.5">

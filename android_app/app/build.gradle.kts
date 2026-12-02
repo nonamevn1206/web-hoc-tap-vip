@@ -9,13 +9,16 @@ android {
 
     defaultConfig {
         applicationId = "com.omnienglish.app"
-        minSdk = 26
+        minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "2.0.0"
 
-        // Default points to Android Emulator host loopback; overridable in-app for LAN devices
-        buildConfigField("String", "DEFAULT_SERVER_URL", "\"http://10.0.2.2:8088\"")
+        buildConfigField(
+            "String",
+            "DEFAULT_SERVER_URL",
+            "\"https://web-hoc-tap-vip.onrender.com\""
+        )
     }
 
     buildTypes {
@@ -49,5 +52,6 @@ dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.webkit:webkit:1.12.1")
+    implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
     implementation("com.google.android.material:material:1.12.0")
 }

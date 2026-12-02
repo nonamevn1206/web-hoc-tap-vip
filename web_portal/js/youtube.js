@@ -946,6 +946,7 @@
       } catch (_) {
         await window.OmniAPI.post(`/api/youtube/lessons/${currentLesson.id}/score`, payload);
       }
+      window.OmniVault?.saveProgressLocal?.('video', String(vid), 1, avg, { mode: currentMode || 'dictation' });
       window.OmniSFX.play('levelup');
       if (avg >= 80) confetti();
       toast(`Đã lưu điểm ${currentMode === 'shadowing' ? 'AI Shadowing' : 'Dictation'}: ${avg}%!`, 'success');
@@ -953,6 +954,25 @@
       renderYouTubeStudio();
     } catch (err) {
       toast(`Lỗi lưu điểm YouTube: ${err.message}`, 'error');
+    }
+  }
+
+  async function importAndOpenUrl(rawUrl) {
+    if (!rawUrl) return;
+    toast('Đang nhập video YouTube từ chia sẻ...', 'info');
+    try {
+      const res = await window.OmniAPI.post('/api/youtube/import', { url: rawUrl, tag: '#daily' });
+      const vid = res.video_id || res.lesson?.video_id || res.video?.video_id || res.items?.[0]?.video_id;
+      window.OmniSFX?.play('success');
+      if (vid) {
+        toast('Đã nhập video YouTube thành công! Đang mở bài học...', 'success');
+        await openModeSelector(String(vid));
+      } else {
+        toast(`Đã nhập ${res.imported_count || res.count || 1} video!`, 'success');
+        await renderYouTubeStudio();
+      }
+    } catch (err) {
+      toast(`Lỗi nhập video chia sẻ: ${err.message}`, 'error');
     }
   }
 
@@ -984,6 +1004,7 @@
   window.OmniYouTube = {
     renderYouTubeStudio,
     openModeSelector,
+    importAndOpenUrl,
     closeModal,
     finishLesson,
   };

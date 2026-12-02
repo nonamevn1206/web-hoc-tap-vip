@@ -1,29 +1,29 @@
 /* ==========================================================================
-   OmniEnglish AI — App Shell, Theme, Ctrl+K Spotlight, Word Popup & AI Router
+   OmniEnglish AI V9.0 — App Shell, 10-View Router, Mobile 5-Tab Nav,
+   VisualViewport Soft-Keyboard Guard, SW Registration & Spotlight Search
    ========================================================================== */
 (function () {
   'use strict';
 
   const { escapeHtml, cefrClass, toast, renderLucide, updateTopbarProfile } = window.OmniUI;
 
+  const QUICK_JUMP_MODULES = [
+    { title: 'AI Band 8.0+ Upgrade Studio', desc: 'Nâng cấp câu & đoạn văn lên chuẩn IELTS 8.0+', view: 'dashboard', kw: 'ai polish upgrade band 8 writing' },
+    { title: '44 Âm IPA, Video Khẩu Hình & Spelling Bee', desc: 'Sơ đồ SVG + Video YouTube + Micro', view: 'ipa', kw: 'ipa phonics spelling video mouth' },
+    { title: 'Từ Vựng 261k+, Vuốt Tinder SRS & Camera OCR', desc: 'Ôn thẻ thông minh + Quét ảnh sách', view: 'vocab', kw: 'vocab srs tinder ocr camera flashcard' },
+    { title: 'YouTube AI Studio (1,500+ Video)', desc: 'Chép chính tả LCS & AI Shadowing 3–6 giây', view: 'youtube', kw: 'youtube video dictation shadowing' },
+    { title: 'Truyện Song Ngữ (80+) & Podcast Tom & Anna (100+)', desc: 'Tắm ngôn ngữ đọc truyện, podcast 2 giọng, reels nhạc', view: 'immersion', kw: 'truyen story podcast tom anna reels nhac music' },
+    { title: 'Ngữ Pháp A1–C2 (60+ Chuyên đề)', desc: 'Công thức, bẫy thi & quiz tức thì', view: 'grammar', kw: 'grammar ngu phap a1 b2 c1 c2' },
+    { title: 'Lộ Trình 120 Bài 4 Kỹ Năng', desc: '40 Writing Cloze • 50 Speaking • 30 R&L', view: 'tracks', kw: 'tracks lo trinh 120 writing speaking cloze' },
+    { title: 'Phòng Thi CBT (IELTS • TOEIC • Aptis • THPTQG)', desc: 'Split-screen, Highlight, Đếm giờ & Drill điểm yếu', view: 'exams', kw: 'exam thi ielts toeic aptis school thpt' },
+    { title: 'Phòng Voice Live, Đấu 1v1, Cộng Đồng & LMS', desc: 'WebSocket Live, Sổ tay & Lớp học Giáo viên', view: 'social', kw: 'social live voice battle lms classroom notes' },
+    { title: 'Phân Tích Radar 6 Kỹ Năng & Điểm Yếu', desc: 'Heatmap 90 ngày & Drill sửa lỗi', view: 'analytics', kw: 'analytics radar heatmap weak topics' },
+  ];
+
   let spotlightTimer = null;
   let spotlightItems = [];
   let spotlightSelectedIdx = 0;
   let activeLookupWord = null;
-
-  function applyTheme(theme) {
-    const isLight = theme === 'daylight';
-    window.OmniState.theme = isLight ? 'daylight' : 'aurora';
-    localStorage.setItem('omni_theme', window.OmniState.theme);
-    document.documentElement.classList.toggle('theme-daylight', isLight);
-    document.documentElement.classList.toggle('dark', !isLight);
-
-    const icon = document.getElementById('theme-icon');
-    const label = document.getElementById('theme-label');
-    if (icon) icon.setAttribute('data-lucide', isLight ? 'moon' : 'sun');
-    if (label) label.textContent = isLight ? 'Daylight' : 'Aurora';
-    renderLucide();
-  }
 
   function applySfxState() {
     const muted = window.OmniSFX ? window.OmniSFX.isMuted() : window.OmniState.sfxMuted;
@@ -37,14 +37,30 @@
     renderLucide();
   }
 
+  function updateMobileBottomNav(view) {
+    let activeMob = 'home';
+    if (view === 'dashboard') activeMob = 'home';
+    else if (['ipa', 'vocab', 'grammar', 'tracks', 'immersion'].includes(view)) activeMob = 'learn';
+    else if (view === 'youtube') activeMob = 'video';
+    else if (view === 'exams') activeMob = 'exam';
+    else if (['social', 'analytics'].includes(view)) activeMob = 'me';
+
+    document.querySelectorAll('.mobile-tab-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.mobtab === activeMob);
+    });
+  }
+
   async function navigateTo(view, subArg = null) {
-    let target = view;
-    if (target === 'ielts' || target === 'toeic' || target === 'aptis') {
+    let target = String(view || 'dashboard').toLowerCase();
+    if (['ielts', 'toeic', 'aptis', 'school'].includes(target)) {
       subArg = target.toUpperCase();
       target = 'exams';
     }
-    const valid = ['dashboard', 'ipa', 'youtube', 'vocab', 'grammar', 'tracks', 'exams', 'analytics'];
+    const valid = ['dashboard', 'ipa', 'vocab', 'youtube', 'immersion', 'grammar', 'tracks', 'exams', 'social', 'analytics'];
     if (!valid.includes(target)) target = 'dashboard';
+
+    if (target !== 'immersion') window.OmniImmersion?.stopPodcastPlayback?.();
+    if (target !== 'social') window.OmniSocialLMS?.cleanupSocialSockets?.();
 
     window.OmniState.activeView = target;
     localStorage.setItem('omni_active_view', target);
@@ -52,6 +68,7 @@
     document.querySelectorAll('.nav-item').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.view === target);
     });
+    updateMobileBottomNav(target);
 
     document.querySelectorAll('.view-section').forEach((sec) => {
       sec.classList.toggle('hidden', sec.id !== `view-${target}`);
@@ -59,21 +76,102 @@
 
     document.getElementById('sidebar')?.classList.remove('mobile-open');
     document.getElementById('sidebar-backdrop')?.classList.add('hidden');
+    closeMobileSheet();
 
     if (target === 'dashboard' && window.OmniDashboard) await window.OmniDashboard.renderDashboard();
     else if (target === 'ipa' && window.OmniIpaLab) await window.OmniIpaLab.renderIpaLab();
-    else if (target === 'youtube' && window.OmniYouTube) await window.OmniYouTube.renderYouTubeStudio();
     else if (target === 'vocab' && window.OmniVocab) await window.OmniVocab.renderVocabView();
+    else if (target === 'youtube' && window.OmniYouTube) await window.OmniYouTube.renderYouTubeStudio();
+    else if (target === 'immersion' && window.OmniImmersion) await window.OmniImmersion.renderImmersionView(subArg);
     else if (target === 'grammar' && window.OmniGrammar) await window.OmniGrammar.renderGrammarView();
     else if (target === 'tracks' && window.OmniTracks) await window.OmniTracks.renderTracksView();
-    else if (target === 'exams' && window.OmniExams) await window.OmniExams.renderExamsLobby(subArg || 'IELTS');
+    else if (target === 'exams' && window.OmniExams) await window.OmniExams.renderExamsLobby(subArg || 'ALL');
+    else if (target === 'social' && window.OmniSocialLMS) await window.OmniSocialLMS.renderSocialView(subArg);
     else if (target === 'analytics' && window.OmniAnalytics) await window.OmniAnalytics.renderAnalyticsView();
+  }
+
+  /* ---------------- Mobile Quick-Sheet ("Học" & "Tôi") ---------------- */
+  function closeMobileSheet() {
+    const m = document.getElementById('mobile-sheet-modal');
+    if (m) {
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+  }
+
+  function openMobileSheet(kind) {
+    const m = document.getElementById('mobile-sheet-modal');
+    const box = document.getElementById('mobile-sheet-box');
+    if (!m || !box) return;
+
+    const learnItems = [
+      { view: 'ipa', icon: 'audio-waveform', color: 'text-cyan-400', title: 'IPA 44 Âm & Video', sub: 'Khẩu hình + Spelling Bee' },
+      { view: 'vocab', icon: 'layers', color: 'text-emerald-400', title: 'Từ vựng SRS & OCR', sub: 'Vuốt Tinder + Quét Camera' },
+      { view: 'immersion', icon: 'headphones', color: 'text-violet-400', title: 'Truyện & Podcast', sub: '80+ Truyện, 100+ Tom & Anna' },
+      { view: 'grammar', icon: 'book-open-check', color: 'text-amber-400', title: 'Ngữ pháp A1–C2', sub: '60+ chuyên đề + quiz' },
+      { view: 'tracks', icon: 'graduation-cap', color: 'text-indigo-400', title: 'Lộ trình 120 Bài', sub: 'Writing Cloze & Speaking' },
+    ];
+
+    const meItems = [
+      { action: 'auth', icon: 'user-circle', color: 'text-emerald-400', title: 'Tài khoản & Cloud Sync', sub: 'Đăng nhập / IndexedDB Vault' },
+      { view: 'social', subArg: 'live', icon: 'users', color: 'text-cyan-400', title: 'Phòng Live & Đấu 1v1', sub: 'Voice Room & Vocab Battle' },
+      { view: 'social', subArg: 'community', icon: 'book-open', color: 'text-amber-400', title: 'Cộng đồng & Sổ tay', sub: 'Chia sẻ mẹo & Ghi chú' },
+      { view: 'social', subArg: 'lms', icon: 'school', color: 'text-indigo-400', title: 'Lớp học LMS Giáo viên', sub: 'Nộp bài & Thi chống gian lận' },
+      { view: 'analytics', icon: 'line-chart', color: 'text-rose-400', title: 'Phân tích & Điểm yếu', sub: 'Radar 6 kỹ năng + Heatmap' },
+    ];
+
+    const items = kind === 'learn' ? learnItems : meItems;
+    const title = kind === 'learn' ? 'Chọn Phân Hệ Học Tập' : 'Hồ Sơ, Cộng Đồng & LMS';
+
+    box.innerHTML = `
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-theme-primary">${title}</h3>
+        <button id="mob-sheet-close" class="p-1.5 rounded-lg surface-subtle text-theme-muted"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="grid grid-cols-1 gap-2">
+        ${items.map((it, idx) => `
+          <button class="mob-sheet-item w-full p-3 rounded-2xl surface-subtle hover:border-[var(--border-accent)] flex items-center gap-3 text-left" data-idx="${idx}">
+            <div class="w-9 h-9 rounded-xl bg-[var(--bg-elevated-solid)] border border-[var(--border-glass)] flex items-center justify-center shrink-0">
+              <i data-lucide="${it.icon}" class="w-4 h-4 ${it.color}"></i>
+            </div>
+            <div class="min-w-0">
+              <div class="text-sm font-bold text-theme-primary">${escapeHtml(it.title)}</div>
+              <div class="text-[11px] text-theme-muted">${escapeHtml(it.sub)}</div>
+            </div>
+          </button>
+        `).join('')}
+      </div>
+    `;
+
+    m.classList.remove('hidden');
+    m.classList.add('flex');
+
+    document.getElementById('mob-sheet-close')?.addEventListener('click', closeMobileSheet);
+    box.querySelectorAll('.mob-sheet-item').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const it = items[Number(btn.dataset.idx)];
+        closeMobileSheet();
+        window.OmniSFX?.play('click');
+        if (it.action === 'auth') {
+          window.OmniVault?.openAuthModal?.();
+        } else {
+          navigateTo(it.view, it.subArg || null);
+        }
+      });
+    });
+
+    renderLucide();
   }
 
   /* ---------------- Decks Cache for Spotlight & Word Popup ---------------- */
   async function loadDecksDropdowns() {
     try {
-      const res = await window.OmniAPI.get('/api/decks');
+      let res;
+      try {
+        res = await window.OmniAPI.get('/api/srs/decks');
+      } catch (_) {
+        res = await window.OmniAPI.get('/api/decks');
+      }
       const decks = res.decks || res.items || (Array.isArray(res) ? res : []);
       window.OmniState.decks = decks;
       const html = decks.map((d) => `<option value="${d.id}">${escapeHtml(d.name)}</option>`).join('');
@@ -84,7 +182,7 @@
     } catch (_) {}
   }
 
-  /* ---------------- Global Ctrl+K Spotlight Drawer ---------------- */
+  /* ---------------- Global ⌘K / Ctrl+K Spotlight Drawer ---------------- */
   function openSpotlight() {
     const modal = document.getElementById('spotlight-modal');
     const input = document.getElementById('spotlight-input');
@@ -109,6 +207,11 @@
     const meta = document.getElementById('spotlight-meta');
     if (!box) return;
 
+    const qLower = q.toLowerCase();
+    const matchedModules = qLower
+      ? QUICK_JUMP_MODULES.filter((m) => `${m.title} ${m.desc} ${m.kw}`.toLowerCase().includes(qLower)).slice(0, 3)
+      : [];
+
     try {
       let tagParam = '';
       let qParam = q;
@@ -117,31 +220,42 @@
         tagParam = tagMatch[0];
         qParam = q.replace(tagMatch[0], '').trim();
       }
-      const params = new URLSearchParams({ q: qParam, tag: tagParam, limit: '20' });
+      const params = new URLSearchParams({ q: qParam, tag: tagParam, limit: '18' });
       const res = await window.OmniAPI.get(`/api/search?${params.toString()}`);
       spotlightItems = res.items || res.results || (Array.isArray(res) ? res : []);
       spotlightSelectedIdx = 0;
 
       if (meta) {
-        meta.textContent = `${spotlightItems.length} kết quả • ${res.elapsed_ms ?? '<5'}ms (FTS5)`;
+        meta.textContent = `${spotlightItems.length} từ vựng + ${matchedModules.length} lối tắt • ${res.elapsed_ms ?? '<5'}ms (FTS5)`;
       }
 
-      if (!spotlightItems.length) {
-        box.innerHTML = `<div class="p-6 text-center text-xs text-theme-muted">Không tìm thấy từ phù hợp. Hãy thử gõ từ tiếng Anh hoặc tag như <code class="font-mono text-indigo-400">#ielts</code>, <code class="font-mono text-indigo-400">#toeic</code>.</div>`;
+      if (!spotlightItems.length && !matchedModules.length) {
+        box.innerHTML = `<div class="p-6 text-center text-xs text-theme-muted">Không tìm thấy kết quả. Hãy thử từ tiếng Anh, tên module hoặc tag <code class="font-mono text-indigo-400">#ielts</code>.</div>`;
         return;
       }
 
-      renderSpotlightItems();
+      renderSpotlightItems(matchedModules);
     } catch (err) {
       box.innerHTML = `<div class="p-4 text-xs text-rose-400">Lỗi tìm kiếm: ${escapeHtml(err.message)}</div>`;
     }
   }
 
-  function renderSpotlightItems() {
+  function renderSpotlightItems(matchedModules = []) {
     const box = document.getElementById('spotlight-results');
     if (!box) return;
-    box.innerHTML = spotlightItems.map((item, idx) => `
-      <div class="sp-row p-3 rounded-xl flex items-start justify-between gap-3 transition ${idx === spotlightSelectedIdx ? 'bg-indigo-500/15 border border-indigo-500/35' : 'hover:bg-[var(--bg-hover)]'}" data-idx="${idx}">
+
+    const moduleHtml = matchedModules.map((m) => `
+      <button class="sp-mod-jump w-full text-left p-2.5 rounded-xl bg-indigo-500/8 hover:bg-indigo-500/15 border border-indigo-500/20 flex items-center justify-between gap-3 mb-1" data-view="${m.view}">
+        <div>
+          <div class="text-xs sm:text-sm font-extrabold text-indigo-400">↗ Mở nhanh: ${escapeHtml(m.title)}</div>
+          <div class="text-[11px] text-theme-muted">${escapeHtml(m.desc)}</div>
+        </div>
+        <span class="text-[11px] font-mono text-indigo-400 shrink-0">Đi tới →</span>
+      </button>
+    `).join('');
+
+    const wordsHtml = spotlightItems.map((item, idx) => `
+      <div class="sp-row p-3 rounded-xl flex items-start justify-between gap-3 transition ${idx === spotlightSelectedIdx ? 'bg-indigo-500/12 border border-indigo-500/35' : 'hover:bg-[var(--bg-hover)]'}" data-idx="${idx}">
         <div class="min-w-0 flex-1">
           <div class="flex items-center gap-2 flex-wrap">
             <span class="text-sm sm:text-base font-extrabold text-theme-primary">${escapeHtml(item.word)}</span>
@@ -150,7 +264,7 @@
             <span class="badge-cefr ${cefrClass(item.cefr)}">${escapeHtml(item.cefr || 'B2')}</span>
             <span class="text-xs font-mono text-theme-muted">${escapeHtml(item.ipa_uk || item.ipa_us || '')}</span>
           </div>
-          ${item.phonics_breakdown ? `<div class="text-[11px] font-mono text-indigo-300 mt-0.5">${escapeHtml(item.phonics_breakdown)}</div>` : ''}
+          ${item.phonics_breakdown ? `<div class="text-[11px] font-mono text-indigo-400 mt-0.5">${escapeHtml(item.phonics_breakdown)}</div>` : ''}
           <div class="text-xs font-semibold text-emerald-400 mt-0.5">${escapeHtml(item.meaning_vi || item.meaning_en || item.definition_en || '')}</div>
           ${item.tags ? `<div class="text-[11px] font-mono text-theme-muted mt-0.5 truncate">${escapeHtml(item.tags)}</div>` : ''}
         </div>
@@ -158,12 +272,21 @@
           <button class="sp-uk-btn px-2 py-1 rounded-lg surface-subtle text-[11px] font-bold hover:border-indigo-400/50" data-idx="${idx}" title="Giọng Anh-Anh (UK)">🇬🇧</button>
           <button class="sp-us-btn px-2 py-1 rounded-lg surface-subtle text-[11px] font-bold hover:border-indigo-400/50" data-idx="${idx}" title="Giọng Anh-Mỹ (US)">🇺🇸</button>
           <button class="sp-slow-btn px-2 py-1 rounded-lg bg-cyan-500/15 text-cyan-400 text-[11px] font-bold hover:bg-cyan-500/25" data-idx="${idx}" title="Đọc chậm tách âm tiết">🐢</button>
-          <button class="sp-add-btn px-2.5 py-1.5 rounded-lg bg-indigo-500/20 text-indigo-300 border border-indigo-500/35 hover:bg-indigo-500/30 text-xs font-bold whitespace-nowrap" data-idx="${idx}">
+          <button class="sp-add-btn px-2.5 py-1.5 rounded-lg bg-indigo-500/15 text-indigo-400 border border-indigo-500/35 hover:bg-indigo-500/25 text-xs font-bold whitespace-nowrap" data-idx="${idx}">
             ${item.in_srs ? '✓ Đã lưu' : '+ SRS'}
           </button>
         </div>
       </div>
     `).join('');
+
+    box.innerHTML = moduleHtml + wordsHtml;
+
+    box.querySelectorAll('.sp-mod-jump').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        closeSpotlight();
+        navigateTo(btn.dataset.view);
+      });
+    });
 
     box.querySelectorAll('.sp-uk-btn').forEach((btn) => {
       btn.addEventListener('click', (e) => {
@@ -222,10 +345,10 @@
 
     const rect = anchorEl.getBoundingClientRect();
     const popW = Math.min(400, window.innerWidth - 24);
-    let left = Math.min(window.innerWidth - popW - 12, Math.max(12, rect.left));
+    const left = Math.min(window.innerWidth - popW - 12, Math.max(12, rect.left));
     let top = rect.bottom + 8;
-    if (top + 320 > window.innerHeight) {
-      top = Math.max(12, rect.top - 310);
+    if (top + 330 > window.innerHeight) {
+      top = Math.max(12, rect.top - 320);
     }
     popup.style.left = `${left}px`;
     popup.style.top = `${top}px`;
@@ -320,7 +443,7 @@
           const videoCnt = c.videos ?? c.youtube_lessons ?? 0;
           const trackCnt = c.skill_tracks ?? 0;
           const ipaCnt = c.ipa_phonemes ?? 44;
-          proofEl.innerHTML = `Vocab: <strong>${vocabCnt.toLocaleString('vi-VN')}</strong> • IPA: <strong>${ipaCnt}</strong> • Grammar: <strong>${c.grammar_modules || 0}</strong> • Tracks: <strong>${trackCnt}</strong> • YouTube: <strong>${videoCnt}</strong> • Exams: <strong>${c.exam_sets || 0}</strong> • WAL: <strong>${escapeHtml(proofRes.journal_mode || 'wal')}</strong>`;
+          proofEl.innerHTML = `Vocab: <strong>${vocabCnt.toLocaleString('vi-VN')}</strong> • IPA: <strong>${ipaCnt}</strong> • Stories: <strong>${c.storybooks || 0}</strong> • Podcasts: <strong>${c.podcasts || 0}</strong> • Tracks: <strong>${trackCnt}</strong> • YouTube: <strong>${videoCnt}</strong> • Exam Qs: <strong>${c.total_exam_questions || c.exam_sets || 0}</strong>`;
         }
       }
       refreshOllamaModels();
@@ -381,9 +504,32 @@
     }
   }
 
+  /* ---------------- VisualViewport Soft-Keyboard Guard & PWA SW ---------------- */
+  function setupVisualViewportGuard() {
+    if (!window.visualViewport) return;
+    const baseHeight = window.innerHeight;
+    const checkKb = () => {
+      const vvHeight = window.visualViewport.height;
+      const kbOpen = vvHeight < baseHeight * 0.78;
+      document.body.classList.toggle('keyboard-open', kbOpen);
+    };
+    window.visualViewport.addEventListener('resize', checkKb);
+  }
+
+  function registerServiceWorker() {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+  }
+
   /* ---------------- Boot & Global Listeners ---------------- */
-  function initApp() {
-    applyTheme(window.OmniState.theme);
+  async function initApp() {
+    window.OmniSkin?.applySkin?.(localStorage.getItem('omni_skin') || 'editorial-light', true);
+    window.OmniSkin?.bindSkinDropdown?.();
+    window.OmniVault?.initVault?.();
+    window.OmniSocialLMS?.initPresenceSocket?.();
+    setupVisualViewportGuard();
+    registerServiceWorker();
     applySfxState();
 
     document.querySelectorAll('.nav-item').forEach((btn) => {
@@ -391,6 +537,23 @@
         window.OmniSFX.play('click');
         navigateTo(btn.dataset.view);
       });
+    });
+
+    // Mobile 5-tab bar
+    document.querySelectorAll('.mobile-tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        window.OmniSFX?.play('click');
+        const tab = btn.dataset.mobtab;
+        if (tab === 'home') navigateTo('dashboard');
+        else if (tab === 'learn') openMobileSheet('learn');
+        else if (tab === 'video') navigateTo('youtube');
+        else if (tab === 'exam') navigateTo('exams');
+        else if (tab === 'me') openMobileSheet('me');
+      });
+    });
+
+    document.getElementById('mobile-sheet-modal')?.addEventListener('click', (e) => {
+      if (e.target.id === 'mobile-sheet-modal') closeMobileSheet();
     });
 
     document.getElementById('btn-collapse-sidebar')?.addEventListener('click', () => {
@@ -401,16 +564,18 @@
       document.getElementById('sidebar')?.classList.add('mobile-open');
       document.getElementById('sidebar-backdrop')?.classList.remove('hidden');
     });
-    document.getElementById('sidebar-backdrop')?.addEventListener('click', () => {
+    const closeMobileDrawer = () => {
       document.getElementById('sidebar')?.classList.remove('mobile-open');
       document.getElementById('sidebar-backdrop')?.classList.add('hidden');
+    };
+    document.getElementById('sidebar-backdrop')?.addEventListener('click', closeMobileDrawer);
+    window.addEventListener('resize', () => {
+      if (window.innerWidth >= 1024) closeMobileDrawer();
     });
 
-    document.getElementById('btn-toggle-theme')?.addEventListener('click', () => {
-      window.OmniSFX.play('click');
-      applyTheme(window.OmniState.theme === 'aurora' ? 'daylight' : 'aurora');
-      if (window.OmniState.activeView === 'vocab' && window.OmniVocab) window.OmniVocab.renderVocabView();
-      if (window.OmniState.activeView === 'analytics' && window.OmniAnalytics) window.OmniAnalytics.renderAnalyticsView();
+    document.getElementById('btn-open-auth')?.addEventListener('click', () => {
+      window.OmniSFX?.play('click');
+      window.OmniVault?.openAuthModal?.();
     });
 
     document.getElementById('btn-toggle-sfx')?.addEventListener('click', () => {
@@ -451,20 +616,25 @@
       } else if (e.key === 'Escape') {
         closeSpotlight();
         closeWordPopup();
+        closeMobileSheet();
         window.OmniYouTube?.closeModal?.();
-        const dm = document.getElementById('drill-modal');
-        if (dm && !dm.classList.contains('hidden')) {
-          dm.classList.add('hidden');
-          dm.classList.remove('flex');
-        }
+        ['drill-modal', 'auth-modal', 'placement-modal', 'qr-modal', 'ocr-modal'].forEach((mid) => {
+          const m = document.getElementById(mid);
+          if (m && !m.classList.contains('hidden')) {
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+          }
+        });
       }
     });
 
-    document.getElementById('drill-modal')?.addEventListener('click', (e) => {
-      if (e.target.id === 'drill-modal') {
-        e.target.classList.add('hidden');
-        e.target.classList.remove('flex');
-      }
+    ['drill-modal', 'auth-modal', 'placement-modal', 'qr-modal', 'ocr-modal'].forEach((mid) => {
+      document.getElementById(mid)?.addEventListener('click', (e) => {
+        if (e.target.id === mid) {
+          e.target.classList.add('hidden');
+          e.target.classList.remove('flex');
+        }
+      });
     });
 
     document.addEventListener('click', (e) => {
@@ -490,6 +660,22 @@
     });
     document.getElementById('wp-slow-btn')?.addEventListener('click', () => {
       if (activeLookupWord?.word) window.OmniTTS.playWordAccent(activeLookupWord.word, 'US', true);
+    });
+    document.getElementById('wp-save-note-btn')?.addEventListener('click', async () => {
+      if (!activeLookupWord?.word) return;
+      const content = [activeLookupWord.ipa_uk, activeLookupWord.meaning_vi, activeLookupWord.example || activeLookupWord.example_en].filter(Boolean).join(' • ');
+      try {
+        const res = await window.OmniAPI.post('/api/notes', {
+          word_or_title: activeLookupWord.word,
+          content: content || 'Từ vựng đã lưu từ từ điển',
+          tags: activeLookupWord.cefr || 'vocab',
+        });
+        window.OmniVault?.saveNoteLocal?.(res.note || { word_or_title: activeLookupWord.word, content });
+        window.OmniSFX.play('success');
+        toast(`Đã lưu "${activeLookupWord.word}" vào Sổ tay!`, 'success');
+      } catch (err) {
+        toast(`Lỗi lưu sổ tay: ${err.message}`, 'error');
+      }
     });
     document.getElementById('wp-add-srs-btn')?.addEventListener('click', async () => {
       if (!activeLookupWord) return;
@@ -523,7 +709,21 @@
       .then((dash) => updateTopbarProfile(dash.profile))
       .catch(() => {});
 
-    navigateTo(window.OmniState.activeView);
+    // Check URL startup params (?import_yt=... from Android Share Intent, or ?view=...)
+    const params = new URLSearchParams(window.location.search);
+    const importYt = params.get('import_yt');
+    const urlView = params.get('view');
+
+    if (importYt) {
+      await navigateTo('youtube');
+      window.history.replaceState({}, '', window.location.pathname);
+      window.OmniYouTube?.importAndOpenUrl?.(importYt);
+    } else if (urlView) {
+      await navigateTo(urlView);
+    } else {
+      await navigateTo(window.OmniState.activeView);
+    }
+
     renderLucide();
   }
 

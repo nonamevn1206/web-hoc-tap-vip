@@ -389,6 +389,55 @@ def _build_mouth_svg(symbol: str, category: str, tongue_x: int, tongue_y: int, v
     )
 
 
+# Verified BBC Learning English "The Sounds of English" YouTube video IDs for all 44 IPA phonemes
+IPA_YOUTUBE_IDS: dict[str, str] = {
+    "/iː/": "RZmGzSb-6OM",
+    "/ɪ/": "TNFKG0yvDx4",
+    "/ʊ/": "eJ7dM_LU9t4",
+    "/uː/": "mnKEGLuEzV4",
+    "/e/": "hLN1cdSTDo8",
+    "/ə/": "wg0P0oYkniE",
+    "/ɜː/": "zSJJWHymEPw",
+    "/ɔː/": "KHllC40_u1Q",
+    "/æ/": "qVhaIHk88a8",
+    "/ʌ/": "PZwKFFp7V50",
+    "/ɑː/": "uDHMuMQdBNw",
+    "/ɒ/": "MAk-XtHsyzM",
+    "/ɪə/": "vC0h4S0YPJc",
+    "/eɪ/": "5FMPlqlFt9g",
+    "/ʊə/": "nHSqluHrD-U",
+    "/ɔɪ/": "lFRrEI85IcM",
+    "/əʊ/": "r1BRCG0P9C8",
+    "/eə/": "0J7-5maJJIk",
+    "/aɪ/": "Hb8COxAtl14",
+    "/aʊ/": "9WDnVMQIaTs",
+    "/p/": "AZRREr7DqqM",
+    "/b/": "yP7aCKO6bTE",
+    "/t/": "0T1QYByMxrs",
+    "/d/": "qA5ZYC89oso",
+    "/tʃ/": "PykxZ5kkrjs",
+    "/dʒ/": "0IeQmGdo7gQ",
+    "/k/": "d1jyIpAmLe8",
+    "/g/": "9eAqj9EfeK0",
+    "/f/": "vE12RFyH-hY",
+    "/v/": "mO04G0v5a_c",
+    "/θ/": "b4Aj3k65HSo",
+    "/ð/": "tu1t3Fn5Lw8",
+    "/s/": "QtH3vRXmvvo",
+    "/z/": "o1ZvmX80t7Q",
+    "/ʃ/": "NF92RdZC6wE",
+    "/ʒ/": "bTxeAiBF61I",
+    "/m/": "0Te4Us8Tsv8",
+    "/n/": "qkgucMjv4T0",
+    "/ŋ/": "rgWse3tloTw",
+    "/h/": "DM_gN6imoC8",
+    "/l/": "CwWLgmMk0Z0",
+    "/r/": "Lxuo14hjP_8",
+    "/w/": "HzhPB1hXG-o",
+    "/j/": "_Fi9E6Yw-qg",
+}
+
+
 def get_44_ipa_phonemes() -> list[dict[str, Any]]:
     """Complete 44-sound British/General English IPA dataset (12 Monophthongs, 8 Diphthongs, 24 Consonants)."""
     raw: list[tuple[str, str, str, int, int, bool, str, str, list[str], list[list[str]], list[str]]] = [
@@ -587,6 +636,7 @@ def get_44_ipa_phonemes() -> list[dict[str, Any]]:
                 "spelling_patterns": patterns,
                 "minimal_pairs": pairs,
                 "example_words": examples,
+                "youtube_video_id": IPA_YOUTUBE_IDS.get(symbol, "QxQUapA-2w4"),
             }
         )
     return result

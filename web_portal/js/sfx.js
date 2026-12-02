@@ -1,6 +1,5 @@
 /* ==========================================================================
-   OmniEnglish AI — 0 KB WebAudio SFX Synthesizer (window.OmniSFX)
-   Harmonic chimes, tactile 3D card flip, combo x1–x4 fanfare, soft typo thud
+   OmniEnglish AI — 0 KB WebAudio SFX Synthesizer & Haptic Feedback
    ========================================================================== */
 (function () {
   'use strict';
@@ -85,17 +84,23 @@
       return next;
     },
 
+    vibrate(ms = 15) {
+      try {
+        if (navigator && typeof navigator.vibrate === 'function') {
+          navigator.vibrate(ms);
+        }
+      } catch (_) {}
+    },
+
     play(kind, comboLevel = 1) {
       if (muted) return;
       try {
         if (kind === 'click') {
           playTactileClick(580);
         } else if (kind === 'flip') {
-          // Tactile 3D card whoosh + subtle snap
           playTactileClick(460);
           scheduleTone(540, 0.075, 'sine', 0.045, 0.025, 760);
         } else if (kind === 'success' || kind === 'chime') {
-          // Warm harmonic triad chime (C5 -> E5 -> G5)
           scheduleTone(523.25, 0.16, 'sine', 0.075, 0);
           scheduleTone(659.25, 0.18, 'triangle', 0.065, 0.065);
           scheduleTone(783.99, 0.24, 'sine', 0.08, 0.13);
@@ -111,7 +116,6 @@
             scheduleTone(f, 0.2, idx % 2 === 0 ? 'sine' : 'triangle', 0.075, idx * 0.065);
           });
         } else if (kind === 'error' || kind === 'thud') {
-          // Soft low thud (gentle, non-jarring) on typos/mistakes
           scheduleTone(165, 0.14, 'sine', 0.085, 0, 82);
           scheduleTone(124, 0.16, 'triangle', 0.055, 0.04, 68);
         } else if (kind === 'levelup') {
@@ -120,14 +124,6 @@
           });
         }
       } catch (_) {}
-    },
-
-    combo(level = 2) {
-      this.play('combo', level);
-    },
-
-    thud() {
-      this.play('thud');
     },
   };
 

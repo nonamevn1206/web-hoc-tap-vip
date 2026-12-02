@@ -538,6 +538,7 @@
       if (score === 100) confetti();
       try {
         await window.OmniAPI.post(`/api/tracks/${track.id}/complete`, { score });
+        window.OmniVault?.saveProgressLocal?.('track', String(track.id), 1, score, { skill: track.skill });
         track.completed = 1;
         track.best_score = Math.max(Number(track.best_score || 0), score);
         toast(`Đã hoàn thành bài học (${score}%)!`, 'success');

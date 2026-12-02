@@ -243,6 +243,7 @@
       if (score === 100) confetti();
       try {
         await window.OmniAPI.post(`/api/grammar/${mod.id}/complete`, { score });
+        window.OmniVault?.saveProgressLocal?.('grammar', String(mod.id), 1, score);
         toast(`Đã chấm ${correct}/${exercises.length} câu (${score}%)!`, score >= 67 ? 'success' : 'warning');
         renderGrammarView();
       } catch (err) {

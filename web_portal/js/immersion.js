@@ -1,0 +1,663 @@
+/* ==========================================================================
+   OmniEnglish AI V9.0 — Immersion Suite
+   1. 80+ Bilingual Storybooks (A1-C2)
+   2. 100+ Dual-Voice Podcasts (TOM US & ANNA UK)
+   3. 30+ Interactive Reels & Lyrical Music Gap-Fill
+   ========================================================================== */
+(function () {
+  'use strict';
+
+  const { escapeHtml, wrapClickableWords, cefrClass, formatDuration, toast, confetti, renderLucide } = window.OmniUI;
+
+  let activeTab = 'stories'; // 'stories' | 'podcasts' | 'reels'
+  let storiesList = [];
+  let activeStory = null;
+  let storyChapterIdx = 0;
+  let storyShowVi = true;
+  let storyCefr = '';
+
+  let podcastsList = [];
+  let activePodcast = null;
+  let podPlaying = false;
+  let podTurnIdx = 0;
+  let podRate = '0%';
+  let podShowVi = true;
+
+  let reelsList = [];
+  let activeReel = null;
+  let reelKindFilter = '';
+
+  async function renderImmersionView(subTab = null) {
+    if (subTab && ['stories', 'podcasts', 'reels'].includes(subTab)) {
+      activeTab = subTab;
+    }
+    const container = document.getElementById('view-immersion');
+    if (!container) return;
+
+    stopPodcastPlayback();
+    container.innerHTML = `<div class="glass-card p-6 text-sm text-theme-muted">Đang tải Không gian Tắm Ngôn Ngữ (Truyện • Podcast • Reels & Nhạc)...</div>`;
+
+    container.innerHTML = `
+      <div class="glass-card p-6 space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-violet-500/15 text-violet-400 border border-violet-500/30 mb-2 whitespace-nowrap">
+              <i data-lucide="headphones" class="w-3.5 h-3.5"></i>
+              <span>Tắm Ngôn Ngữ Tự Nhiên • Input Đọc & Nghe Thụ Động + Chủ Động</span>
+            </span>
+            <h1 class="text-xl sm:text-2xl font-extrabold text-theme-primary">Truyện Song Ngữ, Podcast Tom & Anna, Reels & Nhạc</h1>
+            <p class="text-xs sm:text-sm text-theme-muted mt-1">Bấm vào bất kỳ từ nào trong truyện hay lời bài hát để tra từ điển 261k+ và lưu SRS tức thì.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button class="imm-tab-btn pill-tab ${activeTab === 'stories' ? 'active' : ''}" data-tab="stories">📖 Truyện song ngữ (80+)</button>
+            <button class="imm-tab-btn pill-tab ${activeTab === 'podcasts' ? 'active' : ''}" data-tab="podcasts">🎙️ Podcast Tom & Anna (100+)</button>
+            <button class="imm-tab-btn pill-tab ${activeTab === 'reels' ? 'active' : ''}" data-tab="reels">🎵 Reels & Nhạc (30+)</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="immersion-subview"></div>
+    `;
+
+    container.querySelectorAll('.imm-tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        window.OmniSFX?.play('click');
+        stopPodcastPlayback();
+        activeTab = btn.dataset.tab;
+        container.querySelectorAll('.imm-tab-btn').forEach((b) => b.classList.toggle('active', b === btn));
+        renderSubTab();
+      });
+    });
+
+    await renderSubTab();
+    renderLucide();
+  }
+
+  async function renderSubTab() {
+    if (activeTab === 'stories') return renderStoriesTab();
+    if (activeTab === 'podcasts') return renderPodcastsTab();
+    return renderReelsTab();
+  }
+
+  /* ========================================================================
+     1. BILINGUAL STORYBOOKS (80+)
+     ======================================================================== */
+  async function renderStoriesTab() {
+    const host = document.getElementById('immersion-subview');
+    if (!host) return;
+    host.innerHTML = `<div class="glass-card p-6 text-sm text-theme-muted">Đang tải thư viện Truyện Song Ngữ...</div>`;
+
+    try {
+      const q = storyCefr ? `?cefr=${encodeURIComponent(storyCefr)}&limit=100` : '?limit=100';
+      const res = await window.OmniAPI.get(`/api/immersion/stories${q}`);
+      storiesList = Array.isArray(res) ? res : (res.stories || res.items || []);
+
+      if (!activeStory && storiesList.length) {
+        await loadStoryDetail(storiesList[0].id);
+      }
+
+      const cefrs = ['', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+      host.innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- Catalog -->
+          <div class="lg:col-span-4 glass-card p-4 space-y-3">
+            <div class="flex flex-wrap gap-1.5">
+              ${cefrs.map((c) => `
+                <button class="st-cefr-btn pill-tab text-xs py-1 px-2.5 ${storyCefr === c ? 'active' : ''}" data-cefr="${c}">${c || 'Tất cả'}</button>
+              `).join('')}
+            </div>
+            <input id="st-search-input" type="text" placeholder="Tìm tên truyện..." class="studio-input w-full px-3 py-2 text-xs" />
+            <div id="st-list-box" class="space-y-2 max-h-[600px] overflow-y-auto pr-1"></div>
+          </div>
+
+          <!-- Reader -->
+          <div class="lg:col-span-8 glass-card p-5 sm:p-6 space-y-4" id="st-reader-pane"></div>
+        </div>
+      `;
+
+      const drawList = (filterText = '') => {
+        const listBox = document.getElementById('st-list-box');
+        if (!listBox) return;
+        const ft = filterText.trim().toLowerCase();
+        const filtered = storiesList.filter((s) => !ft || `${s.title} ${s.title_vi} ${s.category}`.toLowerCase().includes(ft));
+        listBox.innerHTML = filtered.map((s) => {
+          const act = activeStory && Number(activeStory.id) === Number(s.id);
+          return `
+            <button class="st-item-btn w-full text-left p-3 rounded-xl border transition ${act ? 'border-indigo-500/50 bg-indigo-500/12' : 'border-transparent hover:bg-[var(--bg-hover)]'}" data-id="${s.id}">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-base">${escapeHtml(s.cover_emoji || '📖')}</span>
+                <div class="flex items-center gap-1.5">
+                  <span class="badge-cefr ${cefrClass(s.cefr)}">${escapeHtml(s.cefr || 'B1')}</span>
+                  <span class="text-[10px] font-mono text-theme-muted">${s.word_count || 0} từ</span>
+                </div>
+              </div>
+              <div class="text-xs sm:text-sm font-bold text-theme-primary mt-1 leading-snug">${escapeHtml(s.title)}</div>
+              <div class="text-[11px] text-theme-muted truncate">${escapeHtml(s.title_vi || '')}</div>
+            </button>
+          `;
+        }).join('') || `<div class="p-6 text-center text-xs text-theme-muted">Không có truyện phù hợp.</div>`;
+
+        listBox.querySelectorAll('.st-item-btn').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            window.OmniSFX?.play('click');
+            await loadStoryDetail(Number(btn.dataset.id));
+            drawList(document.getElementById('st-search-input')?.value || '');
+            drawStoryReader();
+          });
+        });
+      };
+
+      host.querySelectorAll('.st-cefr-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          storyCefr = btn.dataset.cefr;
+          activeStory = null;
+          renderStoriesTab();
+        });
+      });
+
+      document.getElementById('st-search-input')?.addEventListener('input', (e) => drawList(e.target.value));
+      drawList();
+      drawStoryReader();
+    } catch (err) {
+      host.innerHTML = `<div class="glass-card p-6 text-rose-400 text-sm">Lỗi tải truyện song ngữ: ${escapeHtml(err.message)}</div>`;
+    }
+  }
+
+  async function loadStoryDetail(id) {
+    try {
+      const res = await window.OmniAPI.get(`/api/immersion/stories/${id}`);
+      activeStory = res.story || res;
+      storyChapterIdx = 0;
+    } catch (_) {
+      activeStory = storiesList.find((x) => Number(x.id) === Number(id)) || null;
+    }
+  }
+
+  function drawStoryReader() {
+    const pane = document.getElementById('st-reader-pane');
+    if (!pane) return;
+    if (!activeStory) {
+      pane.innerHTML = `<div class="p-8 text-center text-sm text-theme-muted">Chọn một cuốn truyện ở danh sách bên trái để bắt đầu đọc.</div>`;
+      return;
+    }
+
+    const chapters = parseJsonSafe(activeStory.chapters || activeStory.chapters_json, []);
+    const ch = chapters[storyChapterIdx] || chapters[0] || { chapter: 1, title: activeStory.title, en: activeStory.summary_vi || '', vi: '' };
+
+    pane.innerHTML = `
+      <div class="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[var(--border-glass)]">
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-xl">${escapeHtml(activeStory.cover_emoji || '📖')}</span>
+            <span class="badge-cefr ${cefrClass(activeStory.cefr)}">${escapeHtml(activeStory.cefr || 'B1')}</span>
+            <span class="text-xs font-mono text-indigo-400">${escapeHtml(activeStory.category || 'Story')}</span>
+          </div>
+          <h2 class="font-serif-editorial text-xl sm:text-2xl font-bold text-theme-primary mt-1">${escapeHtml(activeStory.title)}</h2>
+          <div class="text-xs text-theme-muted">${escapeHtml(activeStory.title_vi || '')}</div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button id="st-toggle-vi" class="px-3 py-1.5 rounded-xl surface-subtle text-xs font-bold ${storyShowVi ? 'text-emerald-400 border-emerald-500/35' : 'text-theme-muted'}">
+            ${storyShowVi ? '🇻🇳 Song ngữ: BẬT' : '🇬🇧 Chỉ Tiếng Anh'}
+          </button>
+          <button id="st-tts-uk" class="btn-primary-gradient px-3 py-1.5 text-xs whitespace-nowrap">🇬🇧 Nghe đọc</button>
+          <button id="st-tts-us" class="px-3 py-1.5 rounded-xl surface-subtle text-xs font-bold whitespace-nowrap">🇺🇸 US</button>
+          <button id="st-tts-stop" class="px-2.5 py-1.5 rounded-xl surface-subtle text-xs font-bold text-rose-400">⏹</button>
+        </div>
+      </div>
+
+      ${chapters.length > 1 ? `
+        <div class="flex flex-wrap items-center gap-1.5">
+          ${chapters.map((c, idx) => `
+            <button class="st-ch-btn pill-tab text-xs py-1 px-3 ${idx === storyChapterIdx ? 'active' : ''}" data-ci="${idx}">
+              Chương ${c.chapter || idx + 1}
+            </button>
+          `).join('')}
+        </div>
+      ` : ''}
+
+      <div class="space-y-4">
+        <h3 class="text-sm sm:text-base font-extrabold text-indigo-400">
+          Chương ${ch.chapter || storyChapterIdx + 1}: ${escapeHtml(ch.title || '')}
+        </h3>
+        <div class="p-4 sm:p-5 rounded-2xl surface-subtle font-serif-editorial text-base sm:text-lg leading-relaxed text-theme-primary select-text space-y-3">
+          ${String(ch.en || '').split(/\n+/).map((para) => `<p>${wrapClickableWords(para)}</p>`).join('')}
+        </div>
+        ${storyShowVi && ch.vi ? `
+          <div class="p-4 rounded-2xl border border-emerald-500/25 bg-emerald-500/5 text-xs sm:text-sm leading-relaxed text-theme-secondary space-y-2">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">Bản dịch Tiếng Việt tham khảo</div>
+            ${String(ch.vi).split(/\n+/).map((para) => `<p>${escapeHtml(para)}</p>`).join('')}
+          </div>
+        ` : ''}
+      </div>
+
+      <div class="flex items-center justify-between pt-3 border-t border-[var(--border-glass)]">
+        <button id="st-prev-ch" class="px-3.5 py-2 rounded-xl surface-subtle text-xs font-bold" ${storyChapterIdx === 0 ? 'disabled' : ''}>← Chương trước</button>
+        <button id="st-done-ch" class="btn-primary-gradient px-4 py-2 text-xs">✓ Đánh dấu đã đọc (+15 XP)</button>
+        <button id="st-next-ch" class="px-3.5 py-2 rounded-xl surface-subtle text-xs font-bold" ${storyChapterIdx >= chapters.length - 1 ? 'disabled' : ''}>Chương sau →</button>
+      </div>
+    `;
+
+    pane.querySelectorAll('.st-ch-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        window.OmniTTS.stop();
+        storyChapterIdx = Number(btn.dataset.ci);
+        drawStoryReader();
+      });
+    });
+
+    document.getElementById('st-toggle-vi')?.addEventListener('click', () => {
+      storyShowVi = !storyShowVi;
+      drawStoryReader();
+    });
+    document.getElementById('st-tts-uk')?.addEventListener('click', () => {
+      window.OmniTTS.playNeuralTts(String(ch.en || '').slice(0, 750), 'UK', '0%', null, activeStory.title);
+    });
+    document.getElementById('st-tts-us')?.addEventListener('click', () => {
+      window.OmniTTS.playNeuralTts(String(ch.en || '').slice(0, 750), 'US', '0%', null, activeStory.title);
+    });
+    document.getElementById('st-tts-stop')?.addEventListener('click', () => window.OmniTTS.stop());
+
+    document.getElementById('st-prev-ch')?.addEventListener('click', () => {
+      if (storyChapterIdx > 0) { storyChapterIdx--; drawStoryReader(); }
+    });
+    document.getElementById('st-next-ch')?.addEventListener('click', () => {
+      if (storyChapterIdx < chapters.length - 1) { storyChapterIdx++; drawStoryReader(); }
+    });
+    document.getElementById('st-done-ch')?.addEventListener('click', () => {
+      window.OmniVault?.saveProgressLocal?.('story', String(activeStory.id), 1, 100);
+      window.OmniAPI.post('/api/study/log', { skill: 'story_reading', minutes_spent: 5, xp_earned: 15 }).catch(() => {});
+      window.OmniSFX?.play('success');
+      toast('Đã ghi nhận hoàn thành đọc truyện! +15 XP', 'success');
+    });
+
+    renderLucide();
+  }
+
+  /* ========================================================================
+     2. PODCAST TOM (US) & ANNA (UK) DUAL-VOICE PLAYER (100+)
+     ======================================================================== */
+  async function renderPodcastsTab() {
+    const host = document.getElementById('immersion-subview');
+    if (!host) return;
+    host.innerHTML = `<div class="glass-card p-6 text-sm text-theme-muted">Đang tải 100+ Tập Podcast Tom (US) & Anna (UK)...</div>`;
+
+    try {
+      const res = await window.OmniAPI.get('/api/immersion/podcasts?limit=120');
+      podcastsList = Array.isArray(res) ? res : (res.podcasts || res.items || []);
+      if (!activePodcast && podcastsList.length) {
+        await loadPodcastDetail(podcastsList[0].id);
+      }
+
+      host.innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-4 glass-card p-4 space-y-3">
+            <input id="pod-search-input" type="text" placeholder="Tìm tập podcast..." class="studio-input w-full px-3 py-2 text-xs" />
+            <div id="pod-list-box" class="space-y-2 max-h-[620px] overflow-y-auto pr-1"></div>
+          </div>
+
+          <div class="lg:col-span-8 glass-card p-5 sm:p-6 space-y-4" id="pod-player-pane"></div>
+        </div>
+      `;
+
+      const drawPodList = (ft = '') => {
+        const box = document.getElementById('pod-list-box');
+        if (!box) return;
+        const q = ft.trim().toLowerCase();
+        const filtered = podcastsList.filter((p) => !q || `${p.title} ${p.topic_vi} ${p.cefr}`.toLowerCase().includes(q));
+        box.innerHTML = filtered.map((p) => {
+          const act = activePodcast && Number(activePodcast.id) === Number(p.id);
+          return `
+            <button class="pod-item-btn w-full text-left p-3 rounded-xl border transition ${act ? 'border-indigo-500/50 bg-indigo-500/12' : 'border-transparent hover:bg-[var(--bg-hover)]'}" data-id="${p.id}">
+              <div class="flex items-center justify-between gap-2">
+                <span class="badge-cefr ${cefrClass(p.cefr)}">${escapeHtml(p.cefr || 'B1')}</span>
+                <span class="text-[10px] font-mono text-theme-muted">${formatDuration(p.duration_sec || 180)}</span>
+              </div>
+              <div class="text-xs sm:text-sm font-bold text-theme-primary mt-1 leading-snug">${escapeHtml(p.title)}</div>
+              <div class="text-[11px] text-theme-muted truncate">${escapeHtml(p.topic_vi || '')}</div>
+            </button>
+          `;
+        }).join('');
+
+        box.querySelectorAll('.pod-item-btn').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            stopPodcastPlayback();
+            window.OmniSFX?.play('click');
+            await loadPodcastDetail(Number(btn.dataset.id));
+            drawPodList(document.getElementById('pod-search-input')?.value || '');
+            drawPodcastPlayer();
+          });
+        });
+      };
+
+      document.getElementById('pod-search-input')?.addEventListener('input', (e) => drawPodList(e.target.value));
+      drawPodList();
+      drawPodcastPlayer();
+    } catch (err) {
+      host.innerHTML = `<div class="glass-card p-6 text-rose-400 text-sm">Lỗi tải Podcast: ${escapeHtml(err.message)}</div>`;
+    }
+  }
+
+  async function loadPodcastDetail(id) {
+    try {
+      const res = await window.OmniAPI.get(`/api/immersion/podcasts/${id}`);
+      activePodcast = res.podcast || res;
+      podTurnIdx = 0;
+    } catch (_) {
+      activePodcast = podcastsList.find((x) => Number(x.id) === Number(id)) || null;
+    }
+  }
+
+  function stopPodcastPlayback() {
+    podPlaying = false;
+    window.OmniTTS?.stop();
+  }
+
+  function playPodcastTurn(turns, idx) {
+    if (!podPlaying || idx >= turns.length) {
+      podPlaying = false;
+      updatePodcastActiveTurnUi();
+      return;
+    }
+    podTurnIdx = idx;
+    updatePodcastActiveTurnUi();
+
+    const turn = turns[idx];
+    const speaker = String(turn.speaker || 'Tom');
+    const accent = turn.accent || (speaker.toLowerCase().includes('anna') ? 'UK' : 'US');
+
+    // Preload next turn in Client RAM Audio cache
+    if (idx + 1 < turns.length) {
+      const nxt = turns[idx + 1];
+      const nxtAcc = nxt.accent || (String(nxt.speaker || '').toLowerCase().includes('anna') ? 'UK' : 'US');
+      window.OmniTTS.preload(`/api/audio/tts?text=${encodeURIComponent(nxt.text)}&accent=${nxtAcc}&rate=${encodeURIComponent(podRate)}`);
+    }
+
+    window.OmniTTS.playNeuralTts(
+      turn.text,
+      accent,
+      podRate,
+      () => {
+        if (podPlaying) playPodcastTurn(turns, idx + 1);
+      },
+      `${activePodcast?.title || 'Podcast'} • ${speaker}`
+    );
+  }
+
+  function updatePodcastActiveTurnUi() {
+    document.querySelectorAll('.pod-turn-card').forEach((el) => {
+      const i = Number(el.dataset.ti);
+      const act = i === podTurnIdx && podPlaying;
+      el.classList.toggle('ring-2', act);
+      el.classList.toggle('ring-indigo-500', act);
+      el.classList.toggle('bg-indigo-500/10', act);
+      if (act) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    });
+    const playBtn = document.getElementById('pod-play-btn');
+    if (playBtn) {
+      playBtn.innerHTML = podPlaying
+        ? '<i data-lucide="pause" class="w-4 h-4"></i><span>Tạm dừng</span>'
+        : '<i data-lucide="play" class="w-4 h-4"></i><span>Phát Hội thoại 2 Giọng</span>';
+      renderLucide();
+    }
+  }
+
+  function drawPodcastPlayer() {
+    const pane = document.getElementById('pod-player-pane');
+    if (!pane) return;
+    if (!activePodcast) {
+      pane.innerHTML = `<div class="p-8 text-center text-sm text-theme-muted">Chọn 1 tập podcast Tom & Anna để bắt đầu nghe.</div>`;
+      return;
+    }
+
+    const turns = parseJsonSafe(activePodcast.transcript || activePodcast.transcript_json, []);
+    const vocabs = parseJsonSafe(activePodcast.vocab_highlights || activePodcast.vocab_highlights_json, []);
+
+    pane.innerHTML = `
+      <div class="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[var(--border-glass)]">
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="badge-cefr ${cefrClass(activePodcast.cefr)}">${escapeHtml(activePodcast.cefr || 'B1')}</span>
+            <span class="text-xs font-mono text-cyan-400">🇺🇸 ${escapeHtml(activePodcast.host_a || 'Tom')} & 🇬🇧 ${escapeHtml(activePodcast.host_b || 'Anna')}</span>
+          </div>
+          <h2 class="text-lg sm:text-xl font-extrabold text-theme-primary mt-1">${escapeHtml(activePodcast.title)}</h2>
+          <div class="text-xs text-theme-muted">${escapeHtml(activePodcast.topic_vi || '')}</div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="pod-play-btn" class="btn-primary-gradient px-4 py-2 text-xs flex items-center gap-1.5 whitespace-nowrap">
+            <i data-lucide="play" class="w-4 h-4"></i>
+            <span>Phát Hội thoại 2 Giọng</span>
+          </button>
+          <select id="pod-rate-sel" class="studio-input px-2.5 py-1.5 text-xs font-mono">
+            <option value="-15%" ${podRate === '-15%' ? 'selected' : ''}>0.85x Chậm</option>
+            <option value="0%" ${podRate === '0%' ? 'selected' : ''}>1.0x Chuẩn</option>
+            <option value="+15%" ${podRate === '+15%' ? 'selected' : ''}>1.15x Nhanh</option>
+          </select>
+          <button id="pod-vi-toggle" class="px-3 py-1.5 rounded-xl surface-subtle text-xs font-bold">${podShowVi ? '🇻🇳 Dịch: BẬT' : 'Ẩn dịch'}</button>
+        </div>
+      </div>
+
+      ${vocabs.length ? `
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-[11px] font-bold text-theme-muted mr-1">Từ đắt giá:</span>
+          ${vocabs.map((v) => {
+            const w = typeof v === 'string' ? v : (v.word || v.phrase || '');
+            return `<span class="editorial-word word-clickable text-xs" data-word="${escapeHtml(w)}">${escapeHtml(w)}</span>`;
+          }).join('')}
+        </div>
+      ` : ''}
+
+      <div class="space-y-2.5 max-h-[520px] overflow-y-auto pr-1">
+        ${turns.map((t, idx) => {
+          const isAnna = String(t.speaker || '').toLowerCase().includes('anna');
+          return `
+            <div class="pod-turn-card p-3.5 rounded-2xl surface-subtle border border-[var(--border-glass)] hover:border-[var(--border-accent)] transition cursor-pointer" data-ti="${idx}">
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <span class="text-xs font-extrabold ${isAnna ? 'text-rose-400' : 'text-cyan-400'}">
+                  ${isAnna ? '🇬🇧 Anna' : '🇺🇸 Tom'}
+                </span>
+                <span class="text-[10px] font-mono text-theme-muted">Lượt #${idx + 1} • Bấm để nghe từ đây</span>
+              </div>
+              <div class="text-sm font-medium text-theme-primary leading-relaxed">${wrapClickableWords(t.text || '')}</div>
+              ${podShowVi && t.vi ? `<div class="text-xs text-theme-muted mt-1 italic">${escapeHtml(t.vi)}</div>` : ''}
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+
+    document.getElementById('pod-play-btn')?.addEventListener('click', () => {
+      if (podPlaying) {
+        stopPodcastPlayback();
+        updatePodcastActiveTurnUi();
+      } else {
+        podPlaying = true;
+        playPodcastTurn(turns, podTurnIdx);
+      }
+    });
+
+    document.getElementById('pod-rate-sel')?.addEventListener('change', (e) => {
+      podRate = e.target.value;
+    });
+
+    document.getElementById('pod-vi-toggle')?.addEventListener('click', () => {
+      podShowVi = !podShowVi;
+      drawPodcastPlayer();
+    });
+
+    pane.querySelectorAll('.pod-turn-card').forEach((card) => {
+      card.addEventListener('click', (e) => {
+        if (e.target.closest('.word-clickable')) return;
+        podPlaying = true;
+        playPodcastTurn(turns, Number(card.dataset.ti));
+      });
+    });
+
+    renderLucide();
+  }
+
+  /* ========================================================================
+     3. REELS & LYRICAL MUSIC GAP-FILL (30+)
+     ======================================================================== */
+  async function renderReelsTab() {
+    const host = document.getElementById('immersion-subview');
+    if (!host) return;
+    host.innerHTML = `<div class="glass-card p-6 text-sm text-theme-muted">Đang tải Reels & Nhạc tiếng Anh tương tác...</div>`;
+
+    try {
+      const q = reelKindFilter ? `?kind=${encodeURIComponent(reelKindFilter)}` : '';
+      const res = await window.OmniAPI.get(`/api/immersion/reels${q}`);
+      reelsList = Array.isArray(res) ? res : (res.reels || res.items || []);
+      if (!activeReel && reelsList.length) activeReel = reelsList[0];
+
+      host.innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-4 glass-card p-4 space-y-3">
+            <div class="flex items-center gap-1.5">
+              <button class="rl-kind-btn pill-tab text-xs py-1 px-3 ${reelKindFilter === '' ? 'active' : ''}" data-kind="">Tất cả</button>
+              <button class="rl-kind-btn pill-tab text-xs py-1 px-3 ${reelKindFilter === 'reel' ? 'active' : ''}" data-kind="reel">🎬 Reels</button>
+              <button class="rl-kind-btn pill-tab text-xs py-1 px-3 ${reelKindFilter === 'song' ? 'active' : ''}" data-kind="song">🎵 Nhạc</button>
+            </div>
+            <div class="space-y-2 max-h-[580px] overflow-y-auto pr-1">
+              ${reelsList.map((r) => {
+                const act = activeReel && Number(activeReel.id) === Number(r.id);
+                return `
+                  <button class="rl-item-btn w-full text-left p-3 rounded-xl border transition ${act ? 'border-indigo-500/50 bg-indigo-500/12' : 'border-transparent hover:bg-[var(--bg-hover)]'}" data-id="${r.id}">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-[11px] font-mono font-bold uppercase ${r.kind === 'song' ? 'text-rose-400' : 'text-cyan-400'}">${r.kind === 'song' ? '🎵 Song' : '🎬 Reel'}</span>
+                      <span class="badge-cefr ${cefrClass(r.cefr)}">${escapeHtml(r.cefr || 'B1')}</span>
+                    </div>
+                    <div class="text-xs sm:text-sm font-bold text-theme-primary mt-1 leading-snug">${escapeHtml(r.title)}</div>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <div class="lg:col-span-8 glass-card p-5 sm:p-6 space-y-4" id="rl-player-pane"></div>
+        </div>
+      `;
+
+      host.querySelectorAll('.rl-kind-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          reelKindFilter = btn.dataset.kind;
+          activeReel = null;
+          renderReelsTab();
+        });
+      });
+
+      host.querySelectorAll('.rl-item-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeReel = reelsList.find((x) => Number(x.id) === Number(btn.dataset.id)) || activeReel;
+          renderReelsTab();
+        });
+      });
+
+      drawReelWorkspace();
+    } catch (err) {
+      host.innerHTML = `<div class="glass-card p-6 text-rose-400 text-sm">Lỗi tải Reels & Nhạc: ${escapeHtml(err.message)}</div>`;
+    }
+  }
+
+  function drawReelWorkspace() {
+    const pane = document.getElementById('rl-player-pane');
+    if (!pane) return;
+    if (!activeReel) {
+      pane.innerHTML = `<div class="p-8 text-center text-sm text-theme-muted">Chọn 1 Reel hoặc Bài hát ở cột bên trái.</div>`;
+      return;
+    }
+
+    const lines = parseJsonSafe(activeReel.lines || activeReel.lines_json, []);
+    const ytId = activeReel.youtube_id || '';
+
+    pane.innerHTML = `
+      <div class="flex items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-extrabold text-theme-primary">${escapeHtml(activeReel.title)}</h2>
+          ${activeReel.trap_note_vi ? `<p class="text-xs text-amber-400 mt-0.5">💡 ${escapeHtml(activeReel.trap_note_vi)}</p>` : ''}
+        </div>
+        <button id="rl-check-btn" class="btn-primary-gradient px-4 py-2 text-xs whitespace-nowrap">Chấm điểm điền từ</button>
+      </div>
+
+      ${ytId ? `
+        <div class="aspect-video w-full rounded-2xl overflow-hidden bg-slate-900 border border-[var(--border-glass)]">
+          <iframe
+            src="https://www.youtube.com/embed/${encodeURIComponent(ytId)}?enablejsapi=1&rel=0&playsinline=1"
+            title="${escapeHtml(activeReel.title)}"
+            class="w-full h-full"
+            frameborder="0"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowfullscreen></iframe>
+        </div>
+      ` : ''}
+
+      <div class="space-y-2.5 max-h-[380px] overflow-y-auto pr-1">
+        ${lines.map((ln, idx) => {
+          const text = String(ln.text || '');
+          const blank = String(ln.blank_word || '').trim();
+          let renderedLine = wrapClickableWords(text);
+          if (blank && text.toLowerCase().includes(blank.toLowerCase())) {
+            const re = new RegExp(`\\b${blank.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
+            renderedLine = escapeHtml(text).replace(
+              re,
+              `<input type="text" class="cloze-blank-input rl-blank-input" data-ans="${escapeHtml(blank)}" placeholder="(${blank.length} ký tự)" />`
+            );
+          }
+          return `
+            <div class="p-3 rounded-xl surface-subtle space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <div class="text-sm font-medium text-theme-primary leading-relaxed">${renderedLine}</div>
+                <button class="rl-say-line px-2 py-1 rounded-lg bg-[var(--bg-elevated-solid)] border border-[var(--border-glass)] text-[11px] font-bold shrink-0" data-text="${escapeHtml(text)}">🔊</button>
+              </div>
+              ${ln.vi ? `<div class="text-xs text-theme-muted">${escapeHtml(ln.vi)}</div>` : ''}
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+
+    pane.querySelectorAll('.rl-say-line').forEach((btn) => {
+      btn.addEventListener('click', () => window.OmniTTS.playNeuralTts(btn.dataset.text, 'US', '0%'));
+    });
+
+    document.getElementById('rl-check-btn')?.addEventListener('click', () => {
+      const inputs = Array.from(pane.querySelectorAll('.rl-blank-input'));
+      if (!inputs.length) {
+        toast('Bài này không có ô điền từ!', 'info');
+        return;
+      }
+      let ok = 0;
+      inputs.forEach((inp) => {
+        const expected = String(inp.dataset.ans || '').trim().toLowerCase();
+        const got = inp.value.trim().toLowerCase();
+        inp.classList.remove('correct', 'wrong');
+        if (got === expected && expected) {
+          ok++;
+          inp.classList.add('correct');
+        } else {
+          inp.classList.add('wrong');
+          if (!got) inp.value = inp.dataset.ans;
+        }
+      });
+      const pct = Math.round((ok / inputs.length) * 100);
+      window.OmniSFX?.play(pct >= 70 ? 'success' : 'error');
+      if (pct === 100) confetti();
+      window.OmniAPI.post('/api/study/log', { skill: 'music_reels', minutes_spent: 4, xp_earned: Math.max(10, Math.round(pct / 4)) }).catch(() => {});
+      toast(`Bạn điền đúng ${ok}/${inputs.length} từ (${pct}%)!`, pct >= 70 ? 'success' : 'warning');
+    });
+
+    renderLucide();
+  }
+
+  function parseJsonSafe(raw, fallback) {
+    if (Array.isArray(raw)) return raw;
+    if (typeof raw === 'string') {
+      try { return JSON.parse(raw); } catch (_) { return fallback; }
+    }
+    return fallback;
+  }
+
+  window.OmniImmersion = { renderImmersionView, stopPodcastPlayback };
+})();

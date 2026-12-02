@@ -8,6 +8,7 @@
 
   let ieltsChart = null;
   let toeicChart = null;
+  let radarChart = null;
 
   const DEFAULT_TAGS = [
     { tag: 'T/F/NG Logic', label_vi: 'Bẫy True / False / Not Given', miss_count: 0, total_attempts: 0 },
@@ -74,12 +75,22 @@
           </div>
         </div>
 
-        <!-- Score Line Charts -->
-        <div class="grid grid-cols-1 xl:grid-cols-2 gap-5">
+        <!-- 6-Axis Skill Radar + Score Line Charts -->
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-5">
+          <div class="glass-card p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-sm sm:text-base font-extrabold text-theme-primary">Radar 6 Trụ Cột Kỹ Năng</h2>
+              <span class="text-[11px] font-mono text-indigo-400">0–100%</span>
+            </div>
+            <div class="h-64">
+              <canvas id="analytics-radar-chart"></canvas>
+            </div>
+          </div>
+
           <div class="glass-card p-5 space-y-3">
             <div class="flex items-center justify-between">
               <h2 class="text-sm sm:text-base font-extrabold text-theme-primary">Xu hướng Điểm IELTS (Band 4.0–9.0)</h2>
-              <span class="text-[11px] font-mono text-theme-muted">Listening / Reading / Writing / Speaking</span>
+              <span class="text-[11px] font-mono text-theme-muted">L / R / W / S</span>
             </div>
             <div class="h-64">
               <canvas id="analytics-ielts-chart"></canvas>
@@ -88,7 +99,7 @@
 
           <div class="glass-card p-5 space-y-3">
             <div class="flex items-center justify-between">
-              <h2 class="text-sm sm:text-base font-extrabold text-theme-primary">Xu hướng Điểm TOEIC & Aptis</h2>
+              <h2 class="text-sm sm:text-base font-extrabold text-theme-primary">Xu hướng Điểm TOEIC, Aptis & THPT</h2>
               <span class="text-[11px] font-mono text-theme-muted">Thang điểm quy đổi</span>
             </div>
             <div class="h-64">
@@ -153,6 +164,7 @@
         </div>
       `;
 
+      renderSkillRadarChart(dash, attempts, srs);
       renderScoreLineChart('analytics-ielts-chart', ieltsAttempts, true);
       renderScoreLineChart('analytics-toeic-chart', toeicAttempts, false);
 
@@ -166,15 +178,73 @@
     }
   }
 
+  function renderSkillRadarChart(dash, attempts, srs) {
+    const ctx = document.getElementById('analytics-radar-chart');
+    if (!ctx || typeof Chart === 'undefined') return;
+    if (radarChart) radarChart.destroy();
+
+    const isDark = window.OmniSkin ? window.OmniSkin.isDark() : false;
+    const tickColor = isDark ? '#CBD5E1' : '#334155';
+    const gridColor = isDark ? 'rgba(255,255,255,0.1)' : 'rgba(15,23,42,0.1)';
+
+    const radar = dash.skill_radar || {};
+    const avgSkill = (sk, fallback) => {
+      if (typeof radar[sk] === 'number') return Math.min(100, Math.max(15, radar[sk]));
+      const hits = attempts.filter((a) => String(a.skill || '').toLowerCase().includes(sk));
+      if (!hits.length) return fallback;
+      const avg = hits.reduce((acc, a) => acc + (Number(a.score_raw || 0) / Math.max(1, Number(a.max_score || 9))) * 100, 0) / hits.length;
+      return Math.min(100, Math.max(20, Math.round(avg)));
+    };
+    const vocabScore = Math.min(100, 35 + Number(srs.mastered || 0) * 5 + Number(srs.reviewing || 0) * 2);
+    const grammarScore = Math.min(100, 40 + Number(dash.track_summary?.grammar_done || 0) * 4);
+
+    radarChart = new Chart(ctx, {
+      type: 'radar',
+      data: {
+        labels: ['Listening', 'Reading', 'Writing', 'Speaking', 'Vocab SRS', 'Grammar'],
+        datasets: [{
+          label: 'Năng lực hiện tại',
+          data: [
+            avgSkill('listening', 58),
+            avgSkill('reading', 64),
+            avgSkill('writing', 54),
+            avgSkill('speaking', 52),
+            vocabScore,
+            grammarScore,
+          ],
+          backgroundColor: 'rgba(79, 70, 229, 0.22)',
+          borderColor: '#4F46E5',
+          pointBackgroundColor: '#0284C7',
+          borderWidth: 2,
+        }],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          r: {
+            min: 0,
+            max: 100,
+            ticks: { display: false, stepSize: 25 },
+            grid: { color: gridColor },
+            angleLines: { color: gridColor },
+            pointLabels: { color: tickColor, font: { size: 11, weight: '700' } },
+          },
+        },
+      },
+    });
+  }
+
   function renderScoreLineChart(canvasId, attempts, isIelts) {
     const ctx = document.getElementById(canvasId);
     if (!ctx || typeof Chart === 'undefined') return;
     if (isIelts && ieltsChart) ieltsChart.destroy();
     if (!isIelts && toeicChart) toeicChart.destroy();
 
-    const isLight = document.documentElement.classList.contains('theme-daylight');
-    const tickColor = isLight ? '#475569' : '#94A3B8';
-    const gridColor = isLight ? 'rgba(15,23,42,0.07)' : 'rgba(255,255,255,0.07)';
+    const isDark = window.OmniSkin ? window.OmniSkin.isDark() : false;
+    const tickColor = isDark ? '#94A3B8' : '#475569';
+    const gridColor = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(15,23,42,0.07)';
 
     const labels = attempts.length
       ? attempts.map((a, i) => `${a.skill.slice(0, 1).toUpperCase()} #${i + 1}`)
@@ -336,5 +406,5 @@
     }
   }
 
-  window.OmniAnalytics = { renderAnalyticsView };
+  window.OmniAnalytics = { renderAnalyticsView, openWeakTopicDrill };
 })();

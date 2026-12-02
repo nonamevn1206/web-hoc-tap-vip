@@ -1,5 +1,5 @@
 /* ==========================================================================
-   OmniEnglish AI — API Client, 3-Accent Neural Audio/TTS & UI Helpers
+   OmniEnglish AI V9.0 — API Client, RAM Audio Preloader & MediaSession API
    ========================================================================== */
 (function () {
   'use strict';
@@ -7,7 +7,8 @@
   const API_BASE = '';
 
   const OmniState = {
-    theme: localStorage.getItem('omni_theme') || 'aurora',
+    skin: localStorage.getItem('omni_skin') || 'editorial-light',
+    theme: localStorage.getItem('omni_theme') || 'daylight',
     sfxMuted: localStorage.getItem('omni_sfx_muted') === '1',
     activeView: localStorage.getItem('omni_active_view') || 'dashboard',
     profile: { streak_days: 1, xp: 0, level: 1, total_minutes: 0 },
@@ -18,13 +19,16 @@
     examsList: [],
   };
 
-  async function request(method, path, body = null) {
-    const opts = {
-      method,
-      headers: { 'Content-Type': 'application/json' },
-    };
+  function buildAuthHeaders(extra = {}) {
+    const vaultHeaders = window.OmniVault?.getAuthHeaders ? window.OmniVault.getAuthHeaders() : {};
+    return { ...vaultHeaders, ...extra };
+  }
+
+  async function request(method, path, body = null, isFormData = false) {
+    const headers = buildAuthHeaders(isFormData ? {} : { 'Content-Type': 'application/json' });
+    const opts = { method, headers };
     if (body !== null) {
-      opts.body = JSON.stringify(body);
+      opts.body = isFormData ? body : JSON.stringify(body);
     }
     const res = await fetch(`${API_BASE}${path}`, opts);
     if (!res.ok) {
@@ -35,16 +39,77 @@
       } catch (_) {}
       throw new Error(detail);
     }
-    return res.json();
+    const ct = res.headers.get('content-type') || '';
+    if (ct.includes('application/json')) return res.json();
+    return res.text();
   }
 
   const OmniAPI = {
     get: (path) => request('GET', path),
     post: (path, body = {}) => request('POST', path, body),
+    del: (path) => request('DELETE', path),
+    upload: (path, formData) => request('POST', path, formData, true),
   };
 
-  /* ---------------- 3-Accent Neural Audio & Speech Synthesis ---------------- */
+  /* ---------------- Client RAM Audio Preloader & MediaSession ---------------- */
+  const audioBlobCache = new Map(); // url -> objectUrl
+  const MAX_AUDIO_CACHE = 48;
   let currentAudioEl = null;
+
+  function cacheAudioBlob(url, blobUrl) {
+    if (audioBlobCache.has(url)) {
+      audioBlobCache.delete(url);
+    }
+    audioBlobCache.set(url, blobUrl);
+    if (audioBlobCache.size > MAX_AUDIO_CACHE) {
+      const oldestKey = audioBlobCache.keys().next().value;
+      const oldUrl = audioBlobCache.get(oldestKey);
+      audioBlobCache.delete(oldestKey);
+      if (oldUrl && oldUrl.startsWith('blob:')) {
+        try { URL.revokeObjectURL(oldUrl); } catch (_) {}
+      }
+    }
+  }
+
+  async function resolveCachedAudioUrl(url) {
+    if (!url || !url.startsWith('/api/audio/')) return url;
+    if (audioBlobCache.has(url)) {
+      const hit = audioBlobCache.get(url);
+      // refresh LRU position
+      audioBlobCache.delete(url);
+      audioBlobCache.set(url, hit);
+      return hit;
+    }
+    const res = await fetch(url, { headers: buildAuthHeaders() });
+    if (!res.ok) throw new Error(`Audio HTTP ${res.status}`);
+    const blob = await res.blob();
+    const objUrl = URL.createObjectURL(blob);
+    cacheAudioBlob(url, objUrl);
+    return objUrl;
+  }
+
+  function updateMediaSession(title, artist = 'OmniEnglish AI Neural Voice') {
+    try {
+      if (!('mediaSession' in navigator)) return;
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: String(title || 'OmniEnglish Audio').slice(0, 80),
+        artist,
+        album: 'OmniEnglish AI V9.0',
+      });
+      navigator.mediaSession.setActionHandler('play', () => {
+        currentAudioEl?.play?.().catch(() => {});
+        navigator.mediaSession.playbackState = 'playing';
+      });
+      navigator.mediaSession.setActionHandler('pause', () => {
+        currentAudioEl?.pause?.();
+        navigator.mediaSession.playbackState = 'paused';
+      });
+      navigator.mediaSession.setActionHandler('stop', () => {
+        OmniTTS.stop();
+        navigator.mediaSession.playbackState = 'none';
+      });
+    } catch (_) {}
+  }
 
   const OmniTTS = {
     stop() {
@@ -58,42 +123,73 @@
       if ('speechSynthesis' in window) {
         try { window.speechSynthesis.cancel(); } catch (_) {}
       }
+      try {
+        if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'none';
+      } catch (_) {}
     },
 
-    speak(text, accent = 'en-US', rate = 0.96) {
-      if (!text || !('speechSynthesis' in window)) return;
+    speak(text, accent = 'en-US', rate = 0.96, onEnd = null) {
+      if (!text || !('speechSynthesis' in window)) {
+        if (onEnd) setTimeout(onEnd, 400);
+        return;
+      }
       try {
         window.speechSynthesis.cancel();
         const utter = new SpeechSynthesisUtterance(String(text));
-        const normAccent = accent === 'UK' || accent === 'en-GB' ? 'en-GB' : 'en-US';
+        const acc = String(accent || '').toUpperCase();
+        const normAccent = acc === 'UK' || acc === 'EN-GB' ? 'en-GB' : (acc === 'AU' || acc === 'EN-AU' ? 'en-AU' : 'en-US');
         utter.lang = normAccent;
         utter.rate = rate;
         const voices = window.speechSynthesis.getVoices() || [];
         const preferred = voices.find((v) => v.lang.toLowerCase().startsWith(normAccent.toLowerCase()))
           || voices.find((v) => v.lang.toLowerCase().startsWith('en'));
         if (preferred) utter.voice = preferred;
+        if (onEnd) utter.onend = onEnd;
+        utter.onerror = () => { if (onEnd) onEnd(); };
         window.speechSynthesis.speak(utter);
+      } catch (_) {
+        if (onEnd) setTimeout(onEnd, 400);
+      }
+    },
+
+    async preload(url) {
+      try {
+        await resolveCachedAudioUrl(url);
       } catch (_) {}
     },
 
-    playUrl(url, fallbackText = '', accent = 'en-US', rate = 0.96, onEnd = null) {
+    playUrl(url, fallbackText = '', accent = 'en-US', rate = 0.96, onEnd = null, label = '') {
       this.stop();
+      updateMediaSession(label || fallbackText || 'OmniEnglish Audio', `Giọng ${accent}`);
       if (url) {
-        try {
-          const audio = new Audio(url);
-          currentAudioEl = audio;
-          if (onEnd) {
-            audio.addEventListener('ended', onEnd, { once: true });
-          }
-          audio.play().catch(() => {
-            if (fallbackText) this.speak(fallbackText, accent, rate);
-            if (onEnd) setTimeout(onEnd, 700);
+        const audio = new Audio();
+        currentAudioEl = audio;
+        let endedFired = false;
+        const fireEnd = () => {
+          if (endedFired) return;
+          endedFired = true;
+          if (onEnd) onEnd();
+        };
+        audio.addEventListener('ended', fireEnd, { once: true });
+
+        resolveCachedAudioUrl(url)
+          .then((srcUrl) => {
+            if (currentAudioEl !== audio) return;
+            audio.src = srcUrl;
+            try {
+              if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
+            } catch (_) {}
+            return audio.play();
+          })
+          .catch(() => {
+            if (currentAudioEl !== audio) return;
+            if (fallbackText) this.speak(fallbackText, accent, rate, fireEnd);
+            else fireEnd();
           });
-          return audio;
-        } catch (_) {}
+        return audio;
       }
-      if (fallbackText) this.speak(fallbackText, accent, rate);
-      if (onEnd) setTimeout(onEnd, 700);
+      if (fallbackText) this.speak(fallbackText, accent, rate, onEnd);
+      else if (onEnd) setTimeout(onEnd, 500);
       return null;
     },
 
@@ -104,21 +200,24 @@
     playWordAccent(word, accent = 'US', slow = false) {
       if (!word) return null;
       const clean = String(word).trim();
-      const acc = String(accent || 'US').toUpperCase() === 'UK' ? 'UK' : 'US';
+      const accRaw = String(accent || 'US').toUpperCase();
+      const acc = accRaw === 'UK' ? 'UK' : (accRaw === 'AU' ? 'AU' : 'US');
       if (slow) {
         const ttsUrl = `/api/audio/tts?text=${encodeURIComponent(clean)}&accent=${acc}&rate=-35%`;
-        return this.playUrl(ttsUrl, clean, acc === 'UK' ? 'en-GB' : 'en-US', 0.65);
+        return this.playUrl(ttsUrl, clean, acc === 'UK' ? 'en-GB' : 'en-US', 0.65, null, clean);
       }
       const wordUrl = `/api/audio/word/${encodeURIComponent(clean)}?accent=${acc}`;
-      return this.playUrl(wordUrl, clean, acc === 'UK' ? 'en-GB' : 'en-US', 0.96);
+      return this.playUrl(wordUrl, clean, acc === 'UK' ? 'en-GB' : 'en-US', 0.96, null, clean);
     },
 
-    playNeuralTts(text, accent = 'US', rateParam = '0%', onEnd = null) {
+    playNeuralTts(text, accent = 'US', rateParam = '0%', onEnd = null, label = '') {
       if (!text) return null;
-      const acc = String(accent || 'US').toUpperCase() === 'UK' ? 'UK' : 'US';
+      const accRaw = String(accent || 'US').toUpperCase();
+      const acc = accRaw === 'UK' ? 'UK' : (accRaw === 'AU' ? 'AU' : 'US');
       const url = `/api/audio/tts?text=${encodeURIComponent(String(text))}&accent=${acc}&rate=${encodeURIComponent(rateParam)}`;
       const fallbackRate = String(rateParam).includes('-') ? 0.65 : 0.96;
-      return this.playUrl(url, String(text), acc === 'UK' ? 'en-GB' : 'en-US', fallbackRate, onEnd);
+      const speechAcc = acc === 'UK' ? 'en-GB' : (acc === 'AU' ? 'en-AU' : 'en-US');
+      return this.playUrl(url, String(text), speechAcc, fallbackRate, onEnd, label || text);
     },
   };
 
@@ -168,7 +267,7 @@
   function toast(message, type = 'info') {
     const container = document.getElementById('toast-container');
     if (!container) return;
-    const colors = {
+    const darkColors = {
       success: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300',
       error: 'border-rose-500/40 bg-rose-500/15 text-rose-300',
       warning: 'border-amber-500/40 bg-amber-500/15 text-amber-300',
@@ -180,8 +279,8 @@
       warning: 'border-amber-300 bg-amber-50 text-amber-800',
       info: 'border-indigo-300 bg-indigo-50 text-indigo-800',
     };
-    const isLight = document.documentElement.classList.contains('theme-daylight');
-    const cls = (isLight ? lightColors : colors)[type] || (isLight ? lightColors.info : colors.info);
+    const isDark = window.OmniSkin ? window.OmniSkin.isDark() : false;
+    const cls = (isDark ? darkColors : lightColors)[type] || (isDark ? darkColors.info : lightColors.info);
     const el = document.createElement('div');
     el.className = `pointer-events-auto px-4 py-3 rounded-xl border backdrop-blur-xl shadow-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition-all duration-300 ${cls}`;
     el.innerHTML = `<span>${escapeHtml(message)}</span>`;
@@ -200,7 +299,7 @@
     canvas.width = window.innerWidth;
     canvas.height = window.innerHeight;
     const ctx = canvas.getContext('2d');
-    const palette = ['#6366F1', '#10B981', '#06B6D4', '#F59E0B', '#F43F5E', '#8B5CF6'];
+    const palette = ['#4F46E5', '#059669', '#0284C7', '#D97706', '#E11D48', '#7C3AED'];
     const particles = Array.from({ length: 85 }, () => ({
       x: Math.random() * canvas.width,
       y: -20 - Math.random() * 140,
@@ -253,13 +352,11 @@
     if (streakEl) streakEl.textContent = OmniState.profile.streak_days ?? 1;
     if (xpEl) xpEl.textContent = `${OmniState.profile.xp ?? 0} XP`;
     if (lvlEl) lvlEl.textContent = `Lv.${OmniState.profile.level ?? 1}`;
+    window.OmniVault?.saveProfileSnapshot?.(OmniState.profile);
   }
 
   window.OmniState = OmniState;
   window.OmniAPI = OmniAPI;
-  if (!window.OmniSFX) {
-    window.OmniSFX = { play: () => {}, isMuted: () => true, setMuted: () => true, toggleMute: () => true };
-  }
   window.OmniTTS = OmniTTS;
   window.OmniUI = {
     escapeHtml,

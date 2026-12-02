@@ -6,13 +6,14 @@
 
   const { escapeHtml, wrapClickableWords, formatDuration, toast, confetti, renderLucide } = window.OmniUI;
 
-  let currentExamType = 'IELTS'; // 'IELTS' | 'TOEIC' | 'APTIS'
+  let currentExamType = 'ALL'; // 'ALL' | 'IELTS' | 'TOEIC' | 'APTIS' | 'SCHOOL'
   let activeSkillFilter = 'all';
   let activeExam = null;
   let timerInterval = null;
   let remainingSec = 0;
   let elapsedSec = 0;
   let highContrastCbt = false;
+  let prevSkinBeforeCbt = null;
   let lastAiEval = null;
 
   // Listening scrubber state
@@ -35,11 +36,22 @@
     container.innerHTML = `<div class="glass-card p-6 text-sm text-theme-muted">Đang tải Phòng thi ${escapeHtml(currentExamType)}...</div>`;
 
     try {
-      const res = await window.OmniAPI.get(`/api/exams?exam_type=${encodeURIComponent(currentExamType)}`);
+      const apiPath = currentExamType === 'ALL'
+        ? '/api/exams'
+        : `/api/exams?exam_type=${encodeURIComponent(currentExamType)}`;
+      const res = await window.OmniAPI.get(apiPath);
       const exams = Array.isArray(res) ? res : (res.exams || res.items || []);
       window.OmniState.examsList = exams;
 
       const skillsBySystem = {
+        ALL: [
+          { id: 'all', label: 'Tất cả kỹ năng' },
+          { id: 'reading', label: 'Reading' },
+          { id: 'listening', label: 'Listening' },
+          { id: 'writing', label: 'Writing' },
+          { id: 'speaking', label: 'Speaking' },
+          { id: 'grammar', label: 'Grammar & THPT' },
+        ],
         IELTS: [
           { id: 'all', label: 'Tất cả kỹ năng' },
           { id: 'reading', label: 'Reading' },
@@ -60,18 +72,33 @@
           { id: 'writing', label: 'Writing' },
           { id: 'speaking', label: 'Speaking' },
         ],
+        SCHOOL: [
+          { id: 'all', label: 'Tất cả đề THPTQG & HSG' },
+          { id: 'grammar', label: 'Ngữ âm & Ngữ pháp' },
+          { id: 'reading', label: 'Đọc hiểu & Cloze' },
+        ],
       };
 
-      const skills = skillsBySystem[currentExamType] || skillsBySystem.IELTS;
+      const skills = skillsBySystem[currentExamType] || skillsBySystem.ALL;
       const filtered = activeSkillFilter === 'all'
         ? exams
         : exams.filter((e) => String(e.skill).toLowerCase().includes(activeSkillFilter));
 
       const titles = {
+        ALL: 'Kho Đề Thi Tổng Hợp (IELTS • TOEIC • Aptis • THPTQG)',
         IELTS: 'Phòng Thi IELTS 4 Kỹ Năng & AI Red-Pen Clinic',
         TOEIC: 'Phòng Thi TOEIC Listening & Reading (Parts 1–7)',
         APTIS: 'Phòng Thi British Council Aptis ESOL (A1–C2)',
+        SCHOOL: 'Phòng Thi THPT Quốc Gia, Chuyên Anh & HSG (Lớp 10–12)',
       };
+
+      const systems = [
+        { id: 'ALL', label: 'ALL' },
+        { id: 'IELTS', label: 'IELTS' },
+        { id: 'TOEIC', label: 'TOEIC' },
+        { id: 'APTIS', label: 'APTIS' },
+        { id: 'SCHOOL', label: 'SCHOOL (THPT)' },
+      ];
 
       container.innerHTML = `
         <div class="glass-card p-6 space-y-4">
@@ -79,28 +106,33 @@
             <div>
               <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 mb-2 whitespace-nowrap">
                 <i data-lucide="award" class="w-3.5 h-3.5"></i>
-                <span>Phòng thi Chuẩn Quốc Tế (Computer-Delivered CBT)</span>
+                <span>Phòng thi Chuẩn Quốc Tế CBT • ${exams.length} Đề thi sẵn sàng</span>
               </span>
-              <h1 class="text-xl sm:text-2xl font-extrabold text-theme-primary">${titles[currentExamType] || titles.IELTS}</h1>
+              <h1 class="text-xl sm:text-2xl font-extrabold text-theme-primary">${titles[currentExamType] || titles.ALL}</h1>
               <p class="text-xs sm:text-sm text-theme-muted mt-1">
-                Chia đôi màn hình, bấm tra bất kỳ từ nào, tô màu highlight, âm thanh Neural TTS, đồng hồ đếm ngược và chấm điểm AI chi tiết.
+                Chia đôi màn hình, bấm tra bất kỳ từ nào, tô màu highlight, âm thanh Neural TTS, đồng hồ đếm ngược và Drill sửa điểm yếu tức thì.
               </p>
             </div>
 
-            <!-- 3 Exam Systems Switcher -->
-            <div class="flex items-center gap-2 shrink-0">
-              ${['IELTS', 'TOEIC', 'APTIS'].map((sys) => `
-                <button class="ex-sys-pill pill-tab ${currentExamType === sys ? 'active' : ''}" data-sys="${sys}">
-                  ${sys === 'APTIS' ? 'Aptis' : sys}
+            <!-- 5 Exam Systems Switcher -->
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              ${systems.map((sys) => `
+                <button class="ex-sys-pill pill-tab ${currentExamType === sys.id ? 'active' : ''}" data-sys="${sys.id}">
+                  ${escapeHtml(sys.label)}
                 </button>
               `).join('')}
             </div>
           </div>
 
-          <div class="flex flex-wrap items-center gap-2">
-            ${skills.map((s) => `
-              <button class="ex-skill-pill pill-tab ${activeSkillFilter === s.id ? 'active' : ''}" data-skill="${s.id}">${escapeHtml(s.label)}</button>
-            `).join('')}
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+              ${skills.map((s) => `
+                <button class="ex-skill-pill pill-tab ${activeSkillFilter === s.id ? 'active' : ''}" data-skill="${s.id}">${escapeHtml(s.label)}</button>
+              `).join('')}
+            </div>
+            <button id="ex-quick-drill-btn" class="px-3 py-1.5 rounded-xl bg-rose-500/12 text-rose-400 border border-rose-500/30 text-xs font-bold hover:bg-rose-500/20 whitespace-nowrap">
+              🎯 Luyện Bẫy T/F/NG & Paraphrase
+            </button>
           </div>
         </div>
 
@@ -160,6 +192,11 @@
           window.OmniSFX.play('click');
           openExamSimulator(Number(btn.dataset.id));
         });
+      });
+
+      document.getElementById('ex-quick-drill-btn')?.addEventListener('click', () => {
+        window.OmniSFX.play('click');
+        window.OmniAnalytics?.openWeakTopicDrill?.('T/F/NG Logic');
       });
 
       renderLucide();
@@ -230,8 +267,15 @@
       });
       document.getElementById('cbt-contrast-btn')?.addEventListener('click', () => {
         highContrastCbt = !highContrastCbt;
-        document.documentElement.classList.toggle('theme-daylight', highContrastCbt);
-        toast(highContrastCbt ? 'Đã bật giao diện Phòng thi tương phản cao' : 'Đã quay lại giao diện Studio', 'info');
+        if (window.OmniSkin) {
+          if (highContrastCbt) {
+            prevSkinBeforeCbt = window.OmniSkin.getSkin();
+            window.OmniSkin.applySkin('exam-contrast');
+          } else {
+            window.OmniSkin.applySkin(prevSkinBeforeCbt || 'editorial-light');
+          }
+        }
+        toast(highContrastCbt ? 'Đã bật giao diện Phòng thi IDP/BC tương phản cao' : 'Đã quay lại giao diện trước đó', 'info');
       });
 
       const leftPane = document.getElementById('cbt-left-pane');
@@ -888,7 +932,8 @@
         });
       });
 
-      const unitLabel = exam.exam_type === 'IELTS' ? 'Band' : (exam.exam_type === 'APTIS' ? 'điểm Aptis' : 'điểm TOEIC');
+      const unitLabel = exam.exam_type === 'IELTS' ? 'Band' : (exam.exam_type === 'APTIS' ? 'điểm Aptis' : (exam.exam_type === 'SCHOOL' ? 'điểm THPT' : 'điểm TOEIC'));
+      window.OmniVault?.saveProgressLocal?.('exam', String(exam.id), 1, res.score_converted, { exam_type: exam.exam_type, skill: exam.skill });
       const resultArea = document.getElementById('cbt-result-area');
       if (resultArea) {
         resultArea.classList.remove('hidden');

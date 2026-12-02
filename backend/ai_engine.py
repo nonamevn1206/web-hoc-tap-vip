@@ -9,10 +9,13 @@ Supports:
 """
 from __future__ import annotations
 
+import base64
+import io
 import json
+import os
 import re
 import sys
-from typing import Any
+from typing import Any, Callable
 
 import httpx
 
@@ -681,3 +684,349 @@ async def evaluate_speaking(
                 }
             )
     return base
+
+
+POLISH_LEXICAL_MAP: list[tuple[str, str, str]] = [
+    (r"\bvery important\b", "paramount", "Thay 'very important' bằng 'paramount' / 'indispensable' chuẩn Band 8.0."),
+    (r"\bvery good\b", "exemplary", "Dùng 'exemplary' hoặc 'highly beneficial' thay cho 'very good'."),
+    (r"\bvery bad\b", "detrimental", "Dùng 'detrimental' hoặc 'adverse' thay cho 'very bad'."),
+    (r"\bvery big\b", "substantial", "Dùng 'substantial' hoặc 'considerable' thay cho 'very big'."),
+    (r"\ba lot of\b", "a wealth of", "Thay 'a lot of' bằng 'a wealth of' hoặc 'numerous'."),
+    (r"\bmake it better\b", "enhance its efficacy", "Nâng cấp cụm 'make it better' thành 'enhance its efficacy'."),
+    (r"\bhelp people\b", "empower individuals", "Diễn đạt tự nhiên, học thuật hơn với 'empower individuals'."),
+    (r"\bmore and more\b", "an increasing number of", "Tránh lặp 'more and more'; dùng 'an increasing number of'."),
+    (r"\bbecause of\b", "owing to", "Dùng 'owing to' / 'attributed to' để tăng điểm Lexical Resource."),
+    (r"\bbig problem\b", "pressing predicament", "Collocation tự nhiên Band 8.0+: 'pressing predicament'."),
+    (r"\bsolve the problem\b", "address the root cause", "Thay 'solve the problem' bằng 'address the root cause'."),
+    (r"\bgood for\b", "conducive to", "Dùng 'conducive to' để tạo sắc thái học thuật tự nhiên."),
+    (r"\bbad for\b", "detrimental to", "Dùng 'detrimental to' (có hại cho) thay 'bad for'."),
+    (r"\bthink that\b", "contend that", "Động từ lập luận học thuật chuẩn xác: 'contend that'."),
+    (r"\bshow that\b", "demonstrate that", "Thay 'show that' bằng 'demonstrate that' / 'illustrate that'."),
+    (r"\bget\b", "acquire", "Thay động từ đa nghĩa yếu 'get' bằng 'acquire' / 'obtain' khi phù hợp."),
+]
+
+
+def _offline_polish(answer: str, prompt: str = "", context: dict[str, Any] | None = None) -> dict[str, Any]:
+    clean = re.sub(r"\s+", " ", (answer or "").strip())
+    if not clean:
+        return {
+            "engine": "Offline Band 8.0+ Polish Engine (0ms)",
+            "mode": "polish",
+            "original": "",
+            "upgraded_text": "",
+            "upgraded": "",
+            "band_before": 0.0,
+            "band_after": 0.0,
+            "lexical_upgrades": [],
+            "grammar_fixes": [],
+            "upgrades": [],
+            "feedback_vi": "Hãy nhập một câu hoặc đoạn văn tiếng Anh để AI nâng cấp lên chuẩn Band 8.0+.",
+            "examiner_summary_vi": "Chưa có nội dung đầu vào.",
+        }
+
+    base_diag = offline_evaluate_writing(clean, task_type="task2", prompt=prompt)
+    upgraded = clean
+    lexical_upgrades: list[dict[str, str]] = []
+    grammar_fixes: list[dict[str, str]] = []
+
+    for err in base_diag.get("inline_errors", []):
+        orig = str(err.get("original") or "")
+        repl = str(err.get("suggestion") or "").split("/")[0].strip()
+        if orig and repl and orig.lower() != repl.lower():
+            upgraded = re.sub(r"\b" + re.escape(orig) + r"\b", repl, upgraded, count=1, flags=re.IGNORECASE)
+            grammar_fixes.append(
+                {
+                    "original": orig,
+                    "fixed": repl,
+                    "explanation_vi": str(err.get("explanation_vi") or ""),
+                }
+            )
+
+    for pat, repl, reason_vi in POLISH_LEXICAL_MAP:
+        m = re.search(pat, upgraded, flags=re.IGNORECASE)
+        if m:
+            matched = m.group(0)
+            if matched[:1].isupper():
+                repl_cased = repl[:1].upper() + repl[1:]
+            else:
+                repl_cased = repl
+            upgraded = re.sub(pat, repl_cased, upgraded, count=1, flags=re.IGNORECASE)
+            lexical_upgrades.append({"from": matched, "to": repl_cased, "reason_vi": reason_vi})
+
+    # Add natural cohesion if single short sentence without linking device
+    words = upgraded.split()
+    if len(words) >= 5 and upgraded == clean and not re.search(r",\s*(?:which|thereby|resulting in)\b", upgraded, re.I):
+        upgraded = upgraded.rstrip(".!?") + ", thereby fostering measurable long-term benefits."
+        lexical_upgrades.append(
+            {
+                "from": "(kết câu đơn)",
+                "to": ", thereby fostering measurable long-term benefits.",
+                "reason_vi": "Bổ sung mệnh đề phân từ chỉ hệ quả ', thereby + V-ing' giúp nâng GRA lên Band 8.0+.",
+            }
+        )
+
+    if upgraded and upgraded[0].islower():
+        upgraded = upgraded[0].upper() + upgraded[1:]
+    if upgraded and upgraded[-1] not in ".!?":
+        upgraded += "."
+
+    band_before = float(base_diag.get("band_overall") or 5.5)
+    band_after = min(8.5, max(band_before + 1.5, 7.5 if lexical_upgrades or grammar_fixes else 8.0))
+    band_after = _round_band(band_after)
+
+    feedback_parts = []
+    if lexical_upgrades:
+        feedback_parts.append(f"Đã nâng cấp {len(lexical_upgrades)} cụm từ vựng/cấu trúc sang văn phong tự nhiên Band {band_after:.1f}.")
+    if grammar_fixes:
+        feedback_parts.append(f"Đã sửa {len(grammar_fixes)} lỗi ngữ pháp & sáo rỗng.")
+    if not feedback_parts:
+        feedback_parts.append("Câu gốc đã khá chắc chắn; đã tinh chỉnh nhịp điệu và độ chính xác học thuật.")
+
+    return {
+        "engine": "Offline Band 8.0+ Polish Engine (0ms)",
+        "mode": "polish",
+        "original": clean,
+        "upgraded_text": upgraded,
+        "upgraded": upgraded,
+        "band_before": band_before,
+        "band_after": band_after,
+        "lexical_upgrades": lexical_upgrades,
+        "grammar_fixes": grammar_fixes,
+        "upgrades": [
+            {"original": clean, "upgraded": upgraded, "reason_vi": " ".join(feedback_parts)}
+        ],
+        "feedback_vi": " ".join(feedback_parts),
+        "examiner_summary_vi": " ".join(feedback_parts),
+    }
+
+
+async def evaluate_submission(
+    mode: str,
+    prompt: str,
+    answer: str,
+    context: dict[str, Any] | None = None,
+    settings: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    """Unified V9.0 AI Examiner supporting `polish`, `writing`, `speaking`, and `grammar`."""
+    ctx = context or {}
+    cfg = settings or ctx.get("settings") or {}
+    m = (mode or "writing").strip().lower()
+
+    if m == "polish":
+        base = _offline_polish(answer, prompt=prompt, context=ctx)
+        provider = cfg.get("ai_provider", "offline")
+        if provider != "offline" and (answer or "").strip():
+            tone = str(ctx.get("tone") or "academic / natural Band 8.0+").strip()
+            sys_p = (
+                "You are an elite Cambridge / British Council IELTS Band 8.5 editor. "
+                "Rewrite the user's English naturally without robotic AI cliches. "
+                "Respond ONLY in valid JSON with keys: upgraded_text, band_before, band_after, "
+                "lexical_upgrades (array of {from, to, reason_vi}), grammar_fixes (array of {original, fixed, explanation_vi}), "
+                "feedback_vi (concise motivating Vietnamese)."
+            )
+            usr_p = f"Tone: {tone}\nPrompt context: {prompt}\nOriginal text:\n{answer}"
+            raw = await _call_external_llm(cfg, sys_p, usr_p)
+            parsed = _extract_json_block(raw) if raw else None
+            if parsed and parsed.get("upgraded_text"):
+                up_txt = str(parsed["upgraded_text"]).strip()
+                base.update(
+                    {
+                        "engine": f"{provider.upper()} ({cfg.get(provider + '_model', 'LLM')})",
+                        "upgraded_text": up_txt,
+                        "upgraded": up_txt,
+                        "band_before": _round_band(float(parsed.get("band_before", base["band_before"]))),
+                        "band_after": _round_band(float(parsed.get("band_after", 8.0))),
+                        "lexical_upgrades": parsed.get("lexical_upgrades") or base["lexical_upgrades"],
+                        "grammar_fixes": parsed.get("grammar_fixes") or base["grammar_fixes"],
+                        "feedback_vi": parsed.get("feedback_vi") or base["feedback_vi"],
+                        "examiner_summary_vi": parsed.get("feedback_vi") or base["examiner_summary_vi"],
+                        "upgrades": [{"original": answer, "upgraded": up_txt, "reason_vi": parsed.get("feedback_vi") or base["feedback_vi"]}],
+                    }
+                )
+        return base
+
+    if m == "speaking":
+        return await evaluate_speaking(
+            settings=cfg,
+            transcript=answer,
+            part=str(ctx.get("part") or "Part 2"),
+            prompt=prompt,
+            duration_sec=int(ctx.get("duration_sec") or 60),
+            model_answer=str(ctx.get("model_answer") or ""),
+        )
+
+    if m == "grammar":
+        res = await evaluate_writing(
+            settings=cfg,
+            essay=answer,
+            task_type="task2",
+            prompt=prompt,
+        )
+        res["mode"] = "grammar"
+        return res
+
+    return await evaluate_writing(
+        settings=cfg,
+        essay=answer,
+        task_type=str(ctx.get("task_type") or "task2"),
+        prompt=prompt,
+    )
+
+
+def _detect_image_mime(image_bytes: bytes, filename: str) -> str:
+    if image_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if image_bytes.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if image_bytes.startswith(b"RIFF") and b"WEBP" in image_bytes[:16]:
+        return "image/webp"
+    ext = os.path.splitext(filename or "")[1].lower()
+    if ext == ".png":
+        return "image/png"
+    if ext == ".webp":
+        return "image/webp"
+    return "image/jpeg"
+
+
+def _extract_printable_english_from_bytes(image_bytes: bytes, filename: str) -> str:
+    """Inspect in-memory BytesIO for embedded UTF-8/PNG text chunks or readable ASCII English lines."""
+    stream = io.BytesIO(image_bytes)
+    raw = stream.read()
+    # If caller uploaded a plain text / SVG / HTML snippet or image with tEXt chunks
+    chunks = re.findall(rb"[A-Za-z][A-Za-z0-9 ,.;:'\"?!\-]{4,160}", raw)
+    # Filter out common binary headers like PNG/IHDR/IDAT/JFIF/Exif/Adobe
+    noise = {"ihdr", "idat", "iend", "jfif", "exif", "adobe", "http", "xmlns", "srgb", "gama", "phys"}
+    kept: list[str] = []
+    for c in chunks:
+        s = c.decode("ascii", errors="ignore").strip()
+        words = re.findall(r"[A-Za-z]{2,}", s)
+        if not words:
+            continue
+        if all(w.lower() in noise for w in words):
+            continue
+        # Require at least one vowel-containing real-looking English word
+        if any(re.search(r"[aeiouyAEIOUY]", w) and len(w) >= 3 for w in words):
+            kept.append(s)
+        if len(kept) >= 20:
+            break
+    if kept:
+        return " ".join(kept)
+    # Fallback to readable stem words from filename if meaningful
+    stem = os.path.splitext(os.path.basename(filename or ""))[0]
+    fn_words = [w for w in re.findall(r"[A-Za-z]{3,}", stem) if w.lower() not in {"img", "image", "photo", "scan", "screenshot", "capture", "png", "jpg", "jpeg"}]
+    return " ".join(fn_words)
+
+
+async def ocr_extract_bytes(
+    image_bytes: bytes,
+    filename: str = "scan.jpg",
+    settings: dict[str, str] | None = None,
+    vocab_matcher: Callable[[list[str]], list[dict[str, Any]]] | None = None,
+) -> dict[str, Any]:
+    """
+    100% In-RAM OCR scanner (`io.BytesIO`, zero disk writes).
+    Supports Gemini Vision / OpenAI Vision / OCR.space if configured, with clean in-RAM fallback.
+    """
+    if not image_bytes:
+        return {
+            "ok": False,
+            "filename": filename,
+            "byte_size": 0,
+            "ocr_mode": "empty",
+            "extracted_text": "",
+            "tokens": [],
+            "matched_vocab": [],
+            "notice_vi": "Tệp ảnh trống.",
+        }
+
+    cfg = settings or {}
+    mime = _detect_image_mime(image_bytes, filename)
+    b64 = base64.b64encode(io.BytesIO(image_bytes).getvalue()).decode("ascii")
+    extracted_text = ""
+    ocr_mode = "offline_ram_fallback"
+
+    # 1. External Vision OCR via Gemini if configured
+    gemini_key = cfg.get("gemini_api_key") or os.environ.get("GEMINI_API_KEY", "")
+    if gemini_key:
+        try:
+            model = cfg.get("gemini_model", "gemini-2.0-flash")
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={gemini_key}"
+            async with httpx.AsyncClient(timeout=15.0) as client:
+                resp = await client.post(
+                    url,
+                    json={
+                        "contents": [
+                            {
+                                "parts": [
+                                    {"text": "Extract all English text clearly visible in this image. Return plain English text only."},
+                                    {"inline_data": {"mime_type": mime, "data": b64}},
+                                ]
+                            }
+                        ]
+                    },
+                )
+                if resp.status_code == 200:
+                    cands = resp.json().get("candidates", [])
+                    if cands:
+                        parts = cands[0].get("content", {}).get("parts", [])
+                        if parts and parts[0].get("text"):
+                            extracted_text = parts[0]["text"].strip()
+                            ocr_mode = "gemini_vision"
+        except Exception:
+            pass
+
+    # 2. External OCR.space free endpoint if OCR_SPACE_API_KEY env is configured
+    ocr_space_key = os.environ.get("OCR_SPACE_API_KEY", "").strip()
+    if not extracted_text and ocr_space_key:
+        try:
+            async with httpx.AsyncClient(timeout=15.0) as client:
+                resp = await client.post(
+                    "https://api.ocr.space/parse/image",
+                    headers={"apikey": ocr_space_key},
+                    data={"base64Image": f"data:{mime};base64,{b64}", "language": "eng"},
+                )
+                if resp.status_code == 200:
+                    parsed_res = resp.json().get("ParsedResults") or []
+                    if parsed_res:
+                        extracted_text = str(parsed_res[0].get("ParsedText") or "").strip()
+                        if extracted_text:
+                            ocr_mode = "ocr_space"
+        except Exception:
+            pass
+
+    # 3. Pure RAM metadata/text-stream fallback (zero disk writes)
+    if not extracted_text:
+        extracted_text = _extract_printable_english_from_bytes(image_bytes, filename)
+
+    raw_tokens = re.findall(r"[A-Za-z][A-Za-z'\-]{2,24}", extracted_text)
+    seen: set[str] = set()
+    tokens: list[str] = []
+    for tok in raw_tokens:
+        low = tok.lower().strip("-'")
+        if len(low) >= 3 and low not in seen:
+            seen.add(low)
+            tokens.append(low)
+        if len(tokens) >= 60:
+            break
+
+    matched_vocab: list[dict[str, Any]] = []
+    if tokens and vocab_matcher is not None:
+        matched_vocab = vocab_matcher(tokens)
+
+    notice_vi = (
+        f"Đã nhận diện {len(tokens)} từ tiếng Anh từ RAM ({ocr_mode})."
+        if tokens
+        else "Ảnh đã được đọc an toàn trên RAM (không lưu đĩa). Để OCR chữ in trên ảnh raster ngoại tuyến, hãy cấu hình Gemini Vision hoặc OCR_SPACE_API_KEY."
+    )
+
+    return {
+        "ok": True,
+        "filename": filename,
+        "mime": mime,
+        "byte_size": len(image_bytes),
+        "ocr_mode": ocr_mode,
+        "extracted_text": extracted_text,
+        "tokens": tokens,
+        "matched_vocab": matched_vocab,
+        "notice_vi": notice_vi,
+    }

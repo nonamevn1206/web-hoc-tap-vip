@@ -1,0 +1,77 @@
+/* ==========================================================================
+   OmniEnglish AI V9.0 — Resilient Static Shell Service Worker
+   Never stalls /api/*, /ws/*, /health, or external streaming requests.
+   ========================================================================== */
+const CACHE_NAME = 'omni-v9-shell-v1';
+
+const SHELL_ASSETS = [
+  '/',
+  '/manifest.json',
+  '/css/studio.css',
+  '/js/skin_engine.js',
+  '/js/client_vault.js',
+  '/js/sfx.js',
+  '/js/api.js',
+  '/js/dashboard.js',
+  '/js/ipa_lab.js',
+  '/js/vocab_srs.js',
+  '/js/youtube.js',
+  '/js/grammar.js',
+  '/js/tracks.js',
+  '/js/exams.js',
+  '/js/immersion.js',
+  '/js/social_lms.js',
+  '/js/analytics.js',
+  '/js/app.js',
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) =>
+      Promise.allSettled(SHELL_ASSETS.map((url) => cache.add(url)))
+    ).then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(
+        keys
+          .filter((k) => k !== CACHE_NAME)
+          .map((k) => caches.delete(k))
+      )
+    ).then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+
+  const url = new URL(req.url);
+
+  // Bypass non-same-origin, API calls, WebSockets, SSE, and health checks
+  if (url.origin !== self.location.origin) return;
+  if (
+    url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/ws/') ||
+    url.pathname === '/health' ||
+    req.headers.get('accept')?.includes('text/event-stream')
+  ) {
+    return;
+  }
+
+  // Network-first with fast cache fallback for static shell assets
+  event.respondWith(
+    fetch(req)
+      .then((res) => {
+        if (res && res.status === 200 && res.type === 'basic') {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => {});
+        }
+        return res;
+      })
+      .catch(() => caches.match(req).then((cached) => cached || caches.match('/')))
+  );
+});

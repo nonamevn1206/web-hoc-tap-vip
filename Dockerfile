@@ -15,9 +15,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY backend/ ./backend/
 COPY web_portal/ ./web_portal/
-COPY data/ ./data/
-
-RUN mkdir -p /app/data/audio_cache
+COPY data/omni_english.db ./data/omni_english.db
 
 EXPOSE 8080
 

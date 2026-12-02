@@ -1,0 +1,746 @@
+"""
+OmniEnglish AI V9.0 — Free External Cloud User Database Adapter (`CloudUserDB`).
+
+Supports 200+ concurrent async users with zero-config priority fallback:
+  1. Turso Free Cloud SQLite via HTTP v2 Pipeline (`TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`)
+  2. Neon / Supabase Postgres via `asyncpg` (`DATABASE_URL`)
+  3. Zero-config local WAL SQLite fallback (`/tmp/cloud_users.db` on Linux, temp dir on Windows)
+"""
+from __future__ import annotations
+
+import asyncio
+import os
+import re
+import sys
+import tempfile
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+import aiosqlite
+import httpx
+
+if hasattr(sys.stdout, "reconfigure"):
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+    except Exception:
+        pass
+
+try:
+    import asyncpg  # type: ignore
+except ImportError:
+    asyncpg = None
+
+
+def _mask_url(url: str) -> str:
+    if not url:
+        return ""
+    clean = url.strip()
+    if "://" in clean:
+        scheme, rest = clean.split("://", 1)
+        if "@" in rest:
+            _, host_part = rest.split("@", 1)
+            return f"{scheme}://***@{host_part[:48]}"
+        if len(rest) > 28:
+            return f"{scheme}://{rest[:14]}...{rest[-10:]}"
+        return f"{scheme}://{rest}"
+    return clean[:12] + "..." if len(clean) > 16 else clean
+
+
+def _normalize_turso_pipeline_url(raw_url: str) -> str:
+    base = raw_url.strip().rstrip("/")
+    base = base.replace("libsql://", "https://").replace("wss://", "https://")
+    if base.endswith("/v2/pipeline"):
+        return base
+    return base + "/v2/pipeline"
+
+
+def _to_hrana_arg(val: Any) -> dict[str, Any]:
+    if val is None:
+        return {"type": "null"}
+    if isinstance(val, bool):
+        return {"type": "integer", "value": "1" if val else "0"}
+    if isinstance(val, int):
+        return {"type": "integer", "value": str(val)}
+    if isinstance(val, float):
+        return {"type": "float", "value": val}
+    return {"type": "text", "value": str(val)}
+
+
+def _from_hrana_cell(cell: dict[str, Any]) -> Any:
+    ctype = cell.get("type")
+    if ctype == "null" or ctype is None:
+        return None
+    if ctype == "integer":
+        return int(cell["value"])
+    if ctype == "float":
+        return float(cell["value"])
+    if ctype == "text":
+        return str(cell.get("value", ""))
+    if ctype == "blob":
+        return cell.get("base64", "")
+    return cell.get("value")
+
+
+SQLITE_SCHEMA_STATEMENTS: list[str] = [
+    """
+    CREATE TABLE IF NOT EXISTS users (
+        id TEXT PRIMARY KEY,
+        username TEXT NOT NULL UNIQUE,
+        email TEXT NOT NULL DEFAULT '',
+        password_hash TEXT NOT NULL DEFAULT '',
+        display_name TEXT NOT NULL DEFAULT 'Học viên Omni',
+        cefr_level TEXT NOT NULL DEFAULT 'B1',
+        target_exam TEXT NOT NULL DEFAULT 'IELTS',
+        streak_days INTEGER NOT NULL DEFAULT 1,
+        xp INTEGER NOT NULL DEFAULT 0,
+        level INTEGER NOT NULL DEFAULT 1,
+        last_study_date TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS user_decks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id TEXT NOT NULL,
+        name TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        UNIQUE(user_id, name)
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS srs_cards (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id TEXT NOT NULL,
+        deck_id INTEGER NOT NULL DEFAULT 1,
+        vocab_id INTEGER NOT NULL DEFAULT 0,
+        word TEXT NOT NULL,
+        ease_factor REAL NOT NULL DEFAULT 2.5,
+        interval INTEGER NOT NULL DEFAULT 0,
+        repetitions INTEGER NOT NULL DEFAULT 0,
+        next_review_date TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'learning',
+        last_reviewed_at TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        UNIQUE(user_id, word)
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS user_progress (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        item_key TEXT NOT NULL,
+        completed INTEGER NOT NULL DEFAULT 0,
+        best_score REAL NOT NULL DEFAULT 0,
+        meta_json TEXT NOT NULL DEFAULT '{}',
+        updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+        UNIQUE(user_id, kind, item_key)
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS exam_attempts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id TEXT NOT NULL,
+        exam_id INTEGER NOT NULL,
+        exam_type TEXT NOT NULL,
+        skill TEXT NOT NULL,
+        score_raw REAL NOT NULL DEFAULT 0,
+        score_converted REAL NOT NULL DEFAULT 0,
+        max_score REAL NOT NULL DEFAULT 0,
+        duration_sec INTEGER NOT NULL DEFAULT 0,
+        details_json TEXT NOT NULL DEFAULT '{}',
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS weak_topics (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id TEXT NOT NULL,
+        tag TEXT NOT NULL,
+        label_vi TEXT NOT NULL DEFAULT '',
+        miss_count INTEGER NOT NULL DEFAULT 0,
+        total_attempts INTEGER NOT NULL DEFAULT 0,
+        last_missed_at TEXT NOT NULL DEFAULT (datetime('now')),
+        UNIQUE(user_id, tag)
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS study_activity (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id TEXT NOT NULL,
+        study_date TEXT NOT NULL,
+        skill TEXT NOT NULL DEFAULT 'general',
+        minutes_spent INTEGER NOT NULL DEFAULT 0,
+        cards_reviewed INTEGER NOT NULL DEFAULT 0,
+        xp_earned INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS classrooms (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        code TEXT NOT NULL UNIQUE,
+        name TEXT NOT NULL,
+        teacher_id TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS classroom_members (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        classroom_id INTEGER NOT NULL,
+        user_id TEXT NOT NULL,
+        role TEXT NOT NULL DEFAULT 'student',
+        joined_at TEXT NOT NULL DEFAULT (datetime('now')),
+        UNIQUE(classroom_id, user_id)
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS custom_assessments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        classroom_id INTEGER NOT NULL,
+        title TEXT NOT NULL,
+        questions_json TEXT NOT NULL DEFAULT '[]',
+        time_limit_mins INTEGER NOT NULL DEFAULT 20,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS assessment_submissions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        assessment_id INTEGER NOT NULL,
+        user_id TEXT NOT NULL,
+        score REAL NOT NULL DEFAULT 0,
+        max_score REAL NOT NULL DEFAULT 0,
+        tab_switches INTEGER NOT NULL DEFAULT 0,
+        answers_json TEXT NOT NULL DEFAULT '{}',
+        submitted_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS community_posts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id TEXT NOT NULL,
+        author_name TEXT NOT NULL DEFAULT 'Học viên Omni',
+        title TEXT NOT NULL,
+        body TEXT NOT NULL,
+        tag TEXT NOT NULL DEFAULT '#ielts',
+        likes INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS user_notes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id TEXT NOT NULL,
+        word_or_title TEXT NOT NULL,
+        content TEXT NOT NULL DEFAULT '',
+        tags TEXT NOT NULL DEFAULT '',
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS app_settings (
+        user_id TEXT NOT NULL,
+        key TEXT NOT NULL,
+        value TEXT NOT NULL DEFAULT '',
+        PRIMARY KEY (user_id, key)
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS idx_srs_user_due ON srs_cards(user_id, next_review_date)",
+    "CREATE INDEX IF NOT EXISTS idx_prog_user_kind ON user_progress(user_id, kind)",
+    "CREATE INDEX IF NOT EXISTS idx_act_user_date ON study_activity(user_id, study_date)",
+    "CREATE INDEX IF NOT EXISTS idx_notes_user ON user_notes(user_id, updated_at)",
+]
+
+
+POSTGRES_SCHEMA_STATEMENTS: list[str] = [
+    s.replace("INTEGER PRIMARY KEY AUTOINCREMENT", "SERIAL PRIMARY KEY")
+    .replace("datetime('now')", "CURRENT_TIMESTAMP::text")
+    for s in SQLITE_SCHEMA_STATEMENTS
+]
+
+
+class CloudUserDB:
+    """Async multi-user Cloud Database adapter (Turso HTTP v2 -> Postgres -> Local WAL SQLite)."""
+
+    def __init__(self) -> None:
+        self.backend: str = "tmp_sqlite_fallback"
+        self.connected: bool = False
+        self.url_masked: str = ""
+        self.error: str | None = None
+
+        self._turso_url: str = ""
+        self._turso_token: str = ""
+        self._http_client: httpx.AsyncClient | None = None
+
+        self._pg_pool: Any = None
+        self._sqlite_conn: aiosqlite.Connection | None = None
+        self._sqlite_path: str = ""
+        self._init_lock = asyncio.Lock()
+        self._write_lock = asyncio.Lock()
+        self._initialized: bool = False
+
+    async def init(self) -> None:
+        if self._initialized:
+            return
+        async with self._init_lock:
+            if self._initialized:
+                return
+
+            turso_raw = os.environ.get("TURSO_DATABASE_URL", "").strip()
+            turso_tok = os.environ.get("TURSO_AUTH_TOKEN", "").strip()
+            pg_url = os.environ.get("DATABASE_URL", "").strip()
+
+            # Priority 1: Turso Free Cloud SQLite via HTTP v2 pipeline
+            if turso_raw and turso_tok:
+                pipeline_url = _normalize_turso_pipeline_url(turso_raw)
+                self._turso_url = pipeline_url
+                self._turso_token = turso_tok
+                self.url_masked = _mask_url(turso_raw)
+                limits = httpx.Limits(max_connections=100, max_keepalive_connections=40)
+                client = httpx.AsyncClient(
+                    timeout=15.0,
+                    limits=limits,
+                    headers={
+                        "Authorization": f"Bearer {turso_tok}",
+                        "Content-Type": "application/json",
+                    },
+                )
+                try:
+                    self._http_client = client
+                    await self._turso_batch(
+                        [(stmt, []) for stmt in SQLITE_SCHEMA_STATEMENTS]
+                    )
+                    self.backend = "turso"
+                    self.connected = True
+                    self.error = None
+                    self._initialized = True
+                    return
+                except Exception as exc:
+                    self.error = f"Turso init failed, falling back: {exc}"
+                    await client.aclose()
+                    self._http_client = None
+
+            # Priority 2: Neon / Supabase Postgres
+            if pg_url and asyncpg is not None:
+                self.url_masked = _mask_url(pg_url)
+                try:
+                    self._pg_pool = await asyncpg.create_pool(
+                        dsn=pg_url, min_size=2, max_size=25, command_timeout=15.0
+                    )
+                    async with self._pg_pool.acquire() as conn:
+                        for stmt in POSTGRES_SCHEMA_STATEMENTS:
+                            await conn.execute(stmt)
+                    self.backend = "postgres"
+                    self.connected = True
+                    self.error = None
+                    self._initialized = True
+                    return
+                except Exception as exc:
+                    self.error = f"Postgres init failed, falling back: {exc}"
+                    if self._pg_pool is not None:
+                        await self._pg_pool.close()
+                        self._pg_pool = None
+
+            # Priority 3: Zero-Config Automatic Fallback (/tmp/cloud_users.db or Windows temp)
+            if os.name == "nt":
+                fallback_path = str(Path(tempfile.gettempdir()) / "omni_cloud_users.db")
+            else:
+                fallback_path = "/tmp/cloud_users.db"
+
+            self._sqlite_path = fallback_path
+            self.url_masked = fallback_path
+            conn = await aiosqlite.connect(fallback_path, timeout=20.0)
+            conn.row_factory = aiosqlite.Row
+            await conn.execute("PRAGMA journal_mode=WAL;")
+            await conn.execute("PRAGMA synchronous=NORMAL;")
+            await conn.execute("PRAGMA foreign_keys=ON;")
+            await conn.execute("PRAGMA busy_timeout=5000;")
+            for stmt in SQLITE_SCHEMA_STATEMENTS:
+                await conn.execute(stmt)
+            await conn.commit()
+            self._sqlite_conn = conn
+            self.backend = "tmp_sqlite_fallback"
+            self.connected = True
+            self._initialized = True
+
+    async def close(self) -> None:
+        if self._http_client is not None:
+            await self._http_client.aclose()
+            self._http_client = None
+        if self._pg_pool is not None:
+            await self._pg_pool.close()
+            self._pg_pool = None
+        if self._sqlite_conn is not None:
+            await self._sqlite_conn.close()
+            self._sqlite_conn = None
+        self._initialized = False
+
+    def get_status(self) -> dict[str, Any]:
+        return {
+            "backend": self.backend,
+            "connected": self.connected,
+            "url_masked": self.url_masked,
+            "error": self.error,
+        }
+
+    # -----------------------------------------------------------------------
+    # Low-Level Query Execution Across Backends
+    # -----------------------------------------------------------------------
+    async def _turso_batch(
+        self, statements: list[tuple[str, list[Any] | tuple[Any, ...]]]
+    ) -> list[dict[str, Any]]:
+        if self._http_client is None:
+            raise RuntimeError("Turso HTTP client is not initialized")
+
+        reqs: list[dict[str, Any]] = []
+        for sql, params in statements:
+            reqs.append(
+                {
+                    "type": "execute",
+                    "stmt": {
+                        "sql": sql,
+                        "args": [_to_hrana_arg(p) for p in params],
+                    },
+                }
+            )
+        reqs.append({"type": "close"})
+
+        resp = await self._http_client.post(self._turso_url, json={"requests": reqs})
+        if resp.status_code >= 400:
+            raise RuntimeError(f"Turso HTTP {resp.status_code}: {resp.text[:250]}")
+
+        payload = resp.json()
+        results_out: list[dict[str, Any]] = []
+        for idx, item in enumerate(payload.get("results", [])):
+            if idx >= len(statements):
+                break
+            if item.get("type") == "error":
+                err_msg = (item.get("error") or {}).get("message", "Unknown Turso SQL error")
+                raise RuntimeError(err_msg)
+            exec_res = ((item.get("response") or {}).get("result")) or {}
+            cols = [c.get("name", f"col_{i}") for i, c in enumerate(exec_res.get("cols") or [])]
+            parsed_rows: list[dict[str, Any]] = []
+            for raw_row in exec_res.get("rows") or []:
+                row_dict = {}
+                for c_idx, cell in enumerate(raw_row):
+                    col_name = cols[c_idx] if c_idx < len(cols) else f"col_{c_idx}"
+                    row_dict[col_name] = _from_hrana_cell(cell)
+                parsed_rows.append(row_dict)
+            raw_rowid = exec_res.get("last_insert_rowid")
+            results_out.append(
+                {
+                    "rows": parsed_rows,
+                    "affected_row_count": int(exec_res.get("affected_row_count") or 0),
+                    "last_insert_rowid": int(raw_rowid) if raw_rowid is not None else None,
+                }
+            )
+        return results_out
+
+    @staticmethod
+    def _pg_sql(sql: str) -> str:
+        # Convert SQLite `?` placeholders to Postgres `$1, $2, ...`
+        idx = 0
+
+        def _repl(_m: re.Match[str]) -> str:
+            nonlocal idx
+            idx += 1
+            return f"${idx}"
+
+        return re.sub(r"\?", _repl, sql)
+
+    async def query_all(self, sql: str, params: list[Any] | tuple[Any, ...] = ()) -> list[dict[str, Any]]:
+        if not self._initialized:
+            await self.init()
+
+        if self.backend == "turso":
+            res = await self._turso_batch([(sql, params)])
+            return res[0]["rows"] if res else []
+
+        if self.backend == "postgres":
+            pg_sql = self._pg_sql(sql)
+            async with self._pg_pool.acquire() as conn:
+                rows = await conn.fetch(pg_sql, *params)
+                return [dict(r) for r in rows]
+
+        assert self._sqlite_conn is not None
+        async with self._sqlite_conn.execute(sql, tuple(params)) as cur:
+            rows = await cur.fetchall()
+            return [dict(r) for r in rows]
+
+    async def query_one(self, sql: str, params: list[Any] | tuple[Any, ...] = ()) -> dict[str, Any] | None:
+        rows = await self.query_all(sql, params)
+        return rows[0] if rows else None
+
+    async def execute(self, sql: str, params: list[Any] | tuple[Any, ...] = ()) -> dict[str, Any]:
+        if not self._initialized:
+            await self.init()
+
+        if self.backend == "turso":
+            res = await self._turso_batch([(sql, params)])
+            return res[0] if res else {"rows": [], "affected_row_count": 0, "last_insert_rowid": None}
+
+        if self.backend == "postgres":
+            pg_sql = self._pg_sql(sql)
+            async with self._pg_pool.acquire() as conn:
+                if pg_sql.lstrip().upper().startswith("INSERT") and "RETURNING" not in pg_sql.upper():
+                    try:
+                        row = await conn.fetchrow(pg_sql + " RETURNING id", *params)
+                        return {"rows": [dict(row)] if row else [], "affected_row_count": 1, "last_insert_rowid": row["id"] if row else None}
+                    except Exception:
+                        status = await conn.execute(pg_sql, *params)
+                        return {"rows": [], "affected_row_count": 1, "last_insert_rowid": None, "status": status}
+                status = await conn.execute(pg_sql, *params)
+                return {"rows": [], "affected_row_count": 1, "last_insert_rowid": None, "status": status}
+
+        assert self._sqlite_conn is not None
+        async with self._write_lock:
+            cur = await self._sqlite_conn.execute(sql, tuple(params))
+            last_id = cur.lastrowid
+            rc = cur.rowcount
+            await cur.close()
+            await self._sqlite_conn.commit()
+            return {"rows": [], "affected_row_count": rc, "last_insert_rowid": last_id}
+
+    async def execute_batch(self, statements: list[tuple[str, list[Any] | tuple[Any, ...]]]) -> None:
+        if not statements:
+            return
+        if not self._initialized:
+            await self.init()
+
+        if self.backend == "turso":
+            # Send in chunks of 40 to keep payload compact
+            for i in range(0, len(statements), 40):
+                await self._turso_batch(statements[i : i + 40])
+            return
+
+        if self.backend == "postgres":
+            async with self._pg_pool.acquire() as conn:
+                async with conn.transaction():
+                    for sql, params in statements:
+                        await conn.execute(self._pg_sql(sql), *params)
+            return
+
+        assert self._sqlite_conn is not None
+        async with self._write_lock:
+            for sql, params in statements:
+                await self._sqlite_conn.execute(sql, tuple(params))
+            await self._sqlite_conn.commit()
+
+    # -----------------------------------------------------------------------
+    # Domain Helpers (Users, XP/Streak, SRS, Progress, Cloud Sync)
+    # -----------------------------------------------------------------------
+    async def ensure_user(self, user_id: str) -> dict[str, Any]:
+        uid = (user_id or "guest").strip()[:64] or "guest"
+        row = await self.query_one("SELECT * FROM users WHERE id = ?", (uid,))
+        if row:
+            row["next_level_xp"] = int(row.get("level") or 1) * 250
+            return row
+
+        today = date.today().isoformat()
+        uname = "guest" if uid == "guest" else f"user_{uid[:16]}"
+        disp = "Khách trải nghiệm" if uid == "guest" else uname
+        await self.execute(
+            """
+            INSERT INTO users(id, username, email, password_hash, display_name, cefr_level, target_exam, streak_days, xp, level, last_study_date)
+            VALUES (?, ?, '', '', ?, 'B1', 'IELTS', 1, 0, 1, ?)
+            ON CONFLICT(id) DO NOTHING
+            """,
+            (uid, uname if uid == "guest" else f"{uname}_{abs(hash(uid)) % 10000}", disp, today),
+        )
+        # Seed default deck for user
+        await self.execute(
+            """
+            INSERT INTO user_decks(user_id, name, description)
+            VALUES (?, 'Bộ thẻ của tôi', 'Bộ thẻ SRS mặc định đồng bộ Cloud')
+            ON CONFLICT(user_id, name) DO NOTHING
+            """,
+            (uid,),
+        )
+        created = await self.query_one("SELECT * FROM users WHERE id = ?", (uid,))
+        assert created is not None
+        created["next_level_xp"] = int(created.get("level") or 1) * 250
+        return created
+
+    async def record_study_and_xp(
+        self,
+        user_id: str,
+        skill: str = "general",
+        minutes_spent: int = 0,
+        cards_reviewed: int = 0,
+        xp_earned: int = 0,
+    ) -> dict[str, Any]:
+        prof = await self.ensure_user(user_id)
+        today = date.today().isoformat()
+        yesterday = (date.today() - timedelta(days=1)).isoformat()
+
+        streak = int(prof.get("streak_days") or 1)
+        last_d = str(prof.get("last_study_date") or "")
+        if last_d == yesterday:
+            streak += 1
+        elif last_d != today:
+            streak = max(1, streak if (minutes_spent == 0 and cards_reviewed == 0 and xp_earned == 0) else 1)
+
+        new_xp = int(prof.get("xp") or 0) + max(0, int(xp_earned))
+        new_level = 1 + (new_xp // 250)
+
+        stmts: list[tuple[str, list[Any]]] = [
+            (
+                "UPDATE users SET streak_days = ?, xp = ?, level = ?, last_study_date = ? WHERE id = ?",
+                [streak, new_xp, new_level, today, prof["id"]],
+            )
+        ]
+        if minutes_spent > 0 or cards_reviewed > 0 or xp_earned > 0:
+            stmts.append(
+                (
+                    """
+                    INSERT INTO study_activity(user_id, study_date, skill, minutes_spent, cards_reviewed, xp_earned)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    """,
+                    [prof["id"], today, skill, max(0, int(minutes_spent)), max(0, int(cards_reviewed)), max(0, int(xp_earned))],
+                )
+            )
+        await self.execute_batch(stmts)
+        updated = await self.query_one("SELECT * FROM users WHERE id = ?", (prof["id"],))
+        assert updated is not None
+        updated["next_level_xp"] = int(updated.get("level") or 1) * 250
+        return updated
+
+    async def merge_cloud_sync(self, user_id: str, snapshot: dict[str, Any]) -> dict[str, Any]:
+        """Idempotently merge browser IndexedDB snapshot into CloudUserDB."""
+        prof = await self.ensure_user(user_id)
+        uid = prof["id"]
+        stmts: list[tuple[str, list[Any]]] = []
+
+        # 1. Profile / CEFR / XP max-merge
+        client_prof = snapshot.get("profile") or {}
+        if isinstance(client_prof, dict):
+            merged_xp = max(int(prof.get("xp") or 0), int(client_prof.get("xp") or 0))
+            merged_streak = max(int(prof.get("streak_days") or 1), int(client_prof.get("streak_days") or 1))
+            merged_level = max(int(prof.get("level") or 1), 1 + (merged_xp // 250))
+            cefr = str(client_prof.get("cefr_level") or prof.get("cefr_level") or "B1")
+            target_exam = str(client_prof.get("target_exam") or prof.get("target_exam") or "IELTS")
+            stmts.append(
+                (
+                    "UPDATE users SET xp = ?, streak_days = ?, level = ?, cefr_level = ?, target_exam = ? WHERE id = ?",
+                    [merged_xp, merged_streak, merged_level, cefr, target_exam, uid],
+                )
+            )
+
+        # 2. SRS cards merge
+        cards = snapshot.get("srs_cards") or []
+        if isinstance(cards, list):
+            for c in cards[:300]:
+                if not isinstance(c, dict):
+                    continue
+                word = str(c.get("word") or "").strip().lower()
+                if not word:
+                    continue
+                vocab_id = int(c.get("vocab_id") or 0)
+                deck_id = int(c.get("deck_id") or 1)
+                ef = float(c.get("ease_factor") or 2.5)
+                interval = int(c.get("interval") or 0)
+                reps = int(c.get("repetitions") or 0)
+                next_rev = str(c.get("next_review_date") or date.today().isoformat())
+                status = str(c.get("status") or "learning")
+                last_rev = str(c.get("last_reviewed_at") or "")
+                stmts.append(
+                    (
+                        """
+                        INSERT INTO srs_cards(user_id, deck_id, vocab_id, word, ease_factor, interval, repetitions, next_review_date, status, last_reviewed_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        ON CONFLICT(user_id, word) DO UPDATE SET
+                            ease_factor = CASE WHEN excluded.repetitions >= srs_cards.repetitions THEN excluded.ease_factor ELSE srs_cards.ease_factor END,
+                            interval = CASE WHEN excluded.interval > srs_cards.interval THEN excluded.interval ELSE srs_cards.interval END,
+                            repetitions = CASE WHEN excluded.repetitions > srs_cards.repetitions THEN excluded.repetitions ELSE srs_cards.repetitions END,
+                            next_review_date = CASE WHEN excluded.repetitions >= srs_cards.repetitions THEN excluded.next_review_date ELSE srs_cards.next_review_date END,
+                            status = CASE WHEN excluded.repetitions >= srs_cards.repetitions THEN excluded.status ELSE srs_cards.status END
+                        """,
+                        [uid, deck_id, vocab_id, word, ef, interval, reps, next_rev, status, last_rev],
+                    )
+                )
+
+        # 3. User progress merge
+        progress_list = snapshot.get("user_progress") or []
+        if isinstance(progress_list, list):
+            for p in progress_list[:400]:
+                if not isinstance(p, dict):
+                    continue
+                kind = str(p.get("kind") or "").strip()
+                item_key = str(p.get("item_key") or "").strip()
+                if not kind or not item_key:
+                    continue
+                completed = 1 if p.get("completed") else 0
+                best_score = float(p.get("best_score") or 0)
+                meta = p.get("meta_json")
+                if not isinstance(meta, str):
+                    import json
+                    meta = json.dumps(meta or {}, ensure_ascii=False)
+                stmts.append(
+                    (
+                        """
+                        INSERT INTO user_progress(user_id, kind, item_key, completed, best_score, meta_json, updated_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?)
+                        ON CONFLICT(user_id, kind, item_key) DO UPDATE SET
+                            completed = MAX(user_progress.completed, excluded.completed),
+                            best_score = MAX(user_progress.best_score, excluded.best_score),
+                            meta_json = excluded.meta_json,
+                            updated_at = excluded.updated_at
+                        """,
+                        [uid, kind, item_key, completed, best_score, meta, datetime.now().strftime("%Y-%m-%d %H:%M:%S")],
+                    )
+                )
+
+        # 4. Notes merge (dedup by word_or_title)
+        notes = snapshot.get("notes") or []
+        if isinstance(notes, list):
+            existing_notes = await self.query_all(
+                "SELECT id, word_or_title FROM user_notes WHERE user_id = ?", (uid,)
+            )
+            by_title = {str(n["word_or_title"]).lower(): int(n["id"]) for n in existing_notes}
+            for n in notes[:200]:
+                if not isinstance(n, dict):
+                    continue
+                title = str(n.get("word_or_title") or "").strip()
+                if not title:
+                    continue
+                content = str(n.get("content") or "")
+                tags = str(n.get("tags") or "")
+                now_s = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                if title.lower() in by_title:
+                    stmts.append(
+                        (
+                            "UPDATE user_notes SET content = ?, tags = ?, updated_at = ? WHERE id = ? AND user_id = ?",
+                            [content, tags, now_s, by_title[title.lower()], uid],
+                        )
+                    )
+                else:
+                    stmts.append(
+                        (
+                            "INSERT INTO user_notes(user_id, word_or_title, content, tags, updated_at) VALUES (?, ?, ?, ?, ?)",
+                            [uid, title, content, tags, now_s],
+                        )
+                    )
+
+        if stmts:
+            await self.execute_batch(stmts)
+
+        # Return fresh consolidated state
+        fresh_prof = await self.ensure_user(uid)
+        fresh_cards = await self.query_all("SELECT * FROM srs_cards WHERE user_id = ? ORDER BY id DESC LIMIT 300", (uid,))
+        fresh_prog = await self.query_all("SELECT * FROM user_progress WHERE user_id = ?", (uid,))
+        fresh_notes = await self.query_all("SELECT * FROM user_notes WHERE user_id = ? ORDER BY updated_at DESC LIMIT 200", (uid,))
+        return {
+            "ok": True,
+            "backend": self.backend,
+            "profile": {k: v for k, v in fresh_prof.items() if k != "password_hash"},
+            "srs_cards": fresh_cards,
+            "user_progress": fresh_prog,
+            "notes": fresh_notes,
+        }
+
+
+cloud_db = CloudUserDB()

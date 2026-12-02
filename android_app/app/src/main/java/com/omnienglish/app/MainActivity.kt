@@ -2,22 +2,28 @@ package com.omnienglish.app
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.MediaStore
 import android.view.View
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
+import android.webkit.MimeTypeMap
 import android.webkit.PermissionRequest
+import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -34,14 +40,23 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import org.json.JSONObject
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
 
+    private lateinit var swipeRefreshLayout: SwipeRefreshLayout
     private lateinit var webView: WebView
     private lateinit var loadingBar: ProgressBar
     private lateinit var offlineOverlay: LinearLayout
+    private lateinit var offlineTitle: TextView
     private lateinit var offlineErrorDetail: TextView
+    private lateinit var debugServerPanel: LinearLayout
     private lateinit var serverUrlInput: EditText
     private lateinit var fullscreenContainer: FrameLayout
     private lateinit var audioManager: AudioManager
@@ -49,7 +64,12 @@ class MainActivity : AppCompatActivity() {
     private var customView: View? = null
     private var customViewCallback: WebChromeClient.CustomViewCallback? = null
     private var pendingWebPermissionRequest: PermissionRequest? = null
+    private var filePathCallback: ValueCallback<Array<Uri>>? = null
+    private var pendingFileChooserParams: WebChromeClient.FileChooserParams? = null
+    private var pendingCameraPhotoUri: Uri? = null
     private var mainFrameFailed = false
+    private var pendingTargetUrl: String? = null
+    private var debugTapCount = 0
 
     @Volatile
     private var backgroundAudioEnabled = false
@@ -57,17 +77,27 @@ class MainActivity : AppCompatActivity() {
     private var hasAudioFocus = false
     private var receiverRegistered = false
 
-    private val micPermissionLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            val pending = pendingWebPermissionRequest
-            pendingWebPermissionRequest = null
-            if (pending != null) {
-                if (granted && pending.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) {
-                    pending.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
-                } else {
-                    pending.deny()
-                }
+    private val hardwarePermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { _ ->
+            resolvePendingWebPermissionRequest()
+            pendingFileChooserParams?.let { params ->
+                pendingFileChooserParams = null
+                launchFileChooserInternal(params)
             }
+        }
+
+    private val fileChooserLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            val callback = filePathCallback
+            filePathCallback = null
+            if (callback == null) {
+                pendingCameraPhotoUri = null
+                return@registerForActivityResult
+            }
+
+            val uris = extractSelectedFileUris(result.resultCode, result.data)
+            pendingCameraPhotoUri = null
+            callback.onReceiveValue(uris)
         }
 
     private val notificationPermissionLauncher =
@@ -110,25 +140,42 @@ class MainActivity : AppCompatActivity() {
         backgroundAudioEnabled = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getBoolean(KEY_BACKGROUND_AUDIO, false)
 
+        swipeRefreshLayout = findViewById(R.id.swipeRefreshLayout)
         webView = findViewById(R.id.omniWebView)
         loadingBar = findViewById(R.id.loadingBar)
         offlineOverlay = findViewById(R.id.offlineOverlay)
+        offlineTitle = findViewById(R.id.offlineTitle)
         offlineErrorDetail = findViewById(R.id.offlineErrorDetail)
+        debugServerPanel = findViewById(R.id.debugServerPanel)
         serverUrlInput = findViewById(R.id.serverUrlInput)
         fullscreenContainer = findViewById(R.id.fullscreenContainer)
 
         registerServiceStateReceiver()
         setupCookiePersistence()
+        setupSwipeRefresh()
         setupWebView()
         setupOfflineControls()
         setupBackNavigation()
-        ensureMicrophonePermission()
+        requestStartupHardwarePermissions()
 
         if (backgroundAudioEnabled) {
             applyBackgroundAudioState(true)
         }
 
-        loadPortal()
+        val sharedYoutubeUrl = extractSharedYoutubeUrl(intent)
+        val initialUrl = if (sharedYoutubeUrl != null) {
+            buildImportYoutubeUrl(sharedYoutubeUrl)
+        } else {
+            getServerUrl()
+        }
+        loadPortal(initialUrl)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val sharedYoutubeUrl = extractSharedYoutubeUrl(intent) ?: return
+        loadPortal(buildImportYoutubeUrl(sharedYoutubeUrl))
     }
 
     private fun registerServiceStateReceiver() {
@@ -147,6 +194,24 @@ class MainActivity : AppCompatActivity() {
         val cookieManager = CookieManager.getInstance()
         cookieManager.setAcceptCookie(true)
         cookieManager.setAcceptThirdPartyCookies(webView, true)
+    }
+
+    private fun setupSwipeRefresh() {
+        swipeRefreshLayout.setColorSchemeColors(
+            Color.parseColor("#6366F1"),
+            Color.parseColor("#10B981")
+        )
+        swipeRefreshLayout.setProgressBackgroundColorSchemeColor(Color.parseColor("#161C2D"))
+        swipeRefreshLayout.setOnChildScrollUpCallback { _, _ ->
+            webView.scrollY > 0 || customView != null || offlineOverlay.visibility == View.VISIBLE
+        }
+        swipeRefreshLayout.setOnRefreshListener {
+            if (mainFrameFailed || offlineOverlay.visibility == View.VISIBLE) {
+                loadPortal(pendingTargetUrl ?: getServerUrl())
+            } else {
+                webView.reload()
+            }
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -197,6 +262,7 @@ class MainActivity : AppCompatActivity() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
                 loadingBar.visibility = View.GONE
+                swipeRefreshLayout.isRefreshing = false
                 CookieManager.getInstance().flush()
                 if (!mainFrameFailed) {
                     offlineOverlay.visibility = View.GONE
@@ -213,6 +279,7 @@ class MainActivity : AppCompatActivity() {
                 super.onReceivedError(view, request, error)
                 if (request?.isForMainFrame == true) {
                     mainFrameFailed = true
+                    swipeRefreshLayout.isRefreshing = false
                     showOfflineOverlay(
                         "Không thể kết nối tới ${getServerUrl()} (${error?.description ?: "Network error"})"
                     )
@@ -229,17 +296,38 @@ class MainActivity : AppCompatActivity() {
             override fun onPermissionRequest(request: PermissionRequest?) {
                 if (request == null) return
                 runOnUiThread {
-                    val wantsAudio = request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)
-                    if (!wantsAudio) {
+                    if (!isTrustedOrigin(request.origin)) {
                         request.deny()
                         return@runOnUiThread
                     }
-                    if (hasMicrophonePermission()) {
-                        request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+
+                    val requestedResources = request.resources.toSet()
+                    val wantsAudio = requestedResources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)
+                    val wantsVideo = requestedResources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)
+                    if (!wantsAudio && !wantsVideo) {
+                        request.deny()
+                        return@runOnUiThread
+                    }
+
+                    val missingPermissions = mutableListOf<String>()
+                    if (wantsAudio && !hasMicrophonePermission()) {
+                        missingPermissions.add(Manifest.permission.RECORD_AUDIO)
+                    }
+                    if (wantsVideo && !hasCameraPermission()) {
+                        missingPermissions.add(Manifest.permission.CAMERA)
+                    }
+
+                    if (missingPermissions.isEmpty()) {
+                        val granted = buildGrantedMediaResources(request)
+                        if (granted.isNotEmpty()) {
+                            request.grant(granted)
+                        } else {
+                            request.deny()
+                        }
                     } else {
                         pendingWebPermissionRequest?.deny()
                         pendingWebPermissionRequest = request
-                        micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                        hardwarePermissionLauncher.launch(missingPermissions.toTypedArray())
                     }
                 }
             }
@@ -248,6 +336,29 @@ class MainActivity : AppCompatActivity() {
                 if (request != null && request == pendingWebPermissionRequest) {
                     pendingWebPermissionRequest = null
                 }
+            }
+
+            override fun onShowFileChooser(
+                webView: WebView?,
+                filePathCallback: ValueCallback<Array<Uri>>?,
+                fileChooserParams: FileChooserParams?
+            ): Boolean {
+                if (filePathCallback == null) return false
+
+                // Cancel any uncompleted previous chooser so <input type="file"> never deadlocks
+                this@MainActivity.filePathCallback?.onReceiveValue(null)
+                this@MainActivity.filePathCallback = filePathCallback
+
+                if (fileChooserParams?.isCaptureEnabled == true &&
+                    hasCameraHardware() &&
+                    !hasCameraPermission()
+                ) {
+                    pendingFileChooserParams = fileChooserParams
+                    hardwarePermissionLauncher.launch(arrayOf(Manifest.permission.CAMERA))
+                    return true
+                }
+
+                return launchFileChooserInternal(fileChooserParams)
             }
 
             override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
@@ -273,27 +384,249 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun resolvePendingWebPermissionRequest() {
+        val pending = pendingWebPermissionRequest ?: return
+        pendingWebPermissionRequest = null
+        val granted = buildGrantedMediaResources(pending)
+        if (granted.isNotEmpty()) {
+            pending.grant(granted)
+        } else {
+            pending.deny()
+        }
+    }
+
+    private fun buildGrantedMediaResources(request: PermissionRequest): Array<String> {
+        val granted = mutableListOf<String>()
+        for (resource in request.resources) {
+            when (resource) {
+                PermissionRequest.RESOURCE_AUDIO_CAPTURE -> {
+                    if (hasMicrophonePermission()) granted.add(resource)
+                }
+                PermissionRequest.RESOURCE_VIDEO_CAPTURE -> {
+                    if (hasCameraPermission()) granted.add(resource)
+                }
+            }
+        }
+        return granted.toTypedArray()
+    }
+
+    private fun isTrustedOrigin(origin: Uri?): Boolean {
+        if (origin == null) return false
+        val originHost = origin.host?.lowercase(Locale.ROOT) ?: return false
+        val originScheme = origin.scheme?.lowercase(Locale.ROOT) ?: return false
+
+        if (originScheme == "https" && originHost == PRODUCTION_HOST) {
+            return true
+        }
+
+        val configuredUri = Uri.parse(getServerUrl())
+        val configuredHost = configuredUri.host?.lowercase(Locale.ROOT)
+        val configuredScheme = configuredUri.scheme?.lowercase(Locale.ROOT)
+        return configuredHost != null &&
+            originHost == configuredHost &&
+            originScheme == configuredScheme
+    }
+
+    private fun launchFileChooserInternal(fileChooserParams: WebChromeClient.FileChooserParams?): Boolean {
+        val acceptTypes = fileChooserParams?.acceptTypes.orEmpty()
+        val mimeTypes = resolveMimeTypes(acceptTypes)
+        val wantsImageOrAny = acceptsImageOrAny(acceptTypes, mimeTypes)
+
+        val cameraIntent = if ((fileChooserParams?.isCaptureEnabled == true || wantsImageOrAny) &&
+            hasCameraHardware() &&
+            hasCameraPermission()
+        ) {
+            createCameraCaptureIntent()
+        } else {
+            null
+        }
+
+        if (fileChooserParams?.isCaptureEnabled == true && cameraIntent != null && isImageOnly(acceptTypes)) {
+            return try {
+                fileChooserLauncher.launch(cameraIntent)
+                true
+            } catch (_: Exception) {
+                pendingCameraPhotoUri = null
+                filePathCallback?.onReceiveValue(null)
+                filePathCallback = null
+                false
+            }
+        }
+
+        val contentIntent = Intent(Intent.ACTION_GET_CONTENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = if (mimeTypes.size == 1) mimeTypes[0] else "*/*"
+            if (mimeTypes.size > 1) {
+                putExtra(Intent.EXTRA_MIME_TYPES, mimeTypes)
+            }
+            if (fileChooserParams?.mode == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE) {
+                putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+            }
+        }
+
+        val chooserIntent = Intent.createChooser(
+            contentIntent,
+            getString(R.string.choose_file_or_camera)
+        )
+        if (cameraIntent != null) {
+            chooserIntent.putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(cameraIntent))
+        }
+
+        return try {
+            fileChooserLauncher.launch(chooserIntent)
+            true
+        } catch (_: Exception) {
+            pendingCameraPhotoUri = null
+            filePathCallback?.onReceiveValue(null)
+            filePathCallback = null
+            false
+        }
+    }
+
+    private fun createCameraCaptureIntent(): Intent? {
+        val captureIntent = Intent(MediaStore.ACTION_IMAGE_CAPTURE)
+        if (captureIntent.resolveActivity(packageManager) == null) {
+            return null
+        }
+        return try {
+            val photoDir = File(cacheDir, "camera_captures").apply { mkdirs() }
+            val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+            val photoFile = File(photoDir, "OCR_${timestamp}.jpg")
+            val photoUri = FileProvider.getUriForFile(
+                this,
+                "${packageName}.fileprovider",
+                photoFile
+            )
+            pendingCameraPhotoUri = photoUri
+            captureIntent.putExtra(MediaStore.EXTRA_OUTPUT, photoUri)
+            captureIntent.addFlags(
+                Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+            captureIntent
+        } catch (_: Exception) {
+            pendingCameraPhotoUri = null
+            null
+        }
+    }
+
+    private fun extractSelectedFileUris(resultCode: Int, data: Intent?): Array<Uri>? {
+        if (resultCode != Activity.RESULT_OK) return null
+
+        val clipData = data?.clipData
+        if (clipData != null && clipData.itemCount > 0) {
+            val uris = ArrayList<Uri>(clipData.itemCount)
+            for (i in 0 until clipData.itemCount) {
+                clipData.getItemAt(i)?.uri?.let { uris.add(it) }
+            }
+            if (uris.isNotEmpty()) return uris.toTypedArray()
+        }
+
+        data?.data?.let { uri ->
+            return arrayOf(uri)
+        }
+
+        pendingCameraPhotoUri?.let { photoUri ->
+            val hasContent = try {
+                contentResolver.openAssetFileDescriptor(photoUri, "r")?.use { afd ->
+                    afd.length > 0L
+                } ?: false
+            } catch (_: Exception) {
+                false
+            }
+            if (hasContent) {
+                return arrayOf(photoUri)
+            }
+        }
+
+        return null
+    }
+
+    private fun resolveMimeTypes(acceptTypes: Array<String>): Array<String> {
+        val resolved = linkedSetOf<String>()
+        val mimeMap = MimeTypeMap.getSingleton()
+
+        for (raw in acceptTypes) {
+            val parts = raw.split(",")
+            for (part in parts) {
+                val token = part.trim().lowercase(Locale.ROOT)
+                if (token.isEmpty()) continue
+                if (token.contains("/")) {
+                    resolved.add(token)
+                    continue
+                }
+                val ext = token.removePrefix(".")
+                when (ext) {
+                    "docx" -> resolved.add("application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+                    "doc" -> resolved.add("application/msword")
+                    "xlsx" -> resolved.add("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+                    "xls" -> resolved.add("application/vnd.ms-excel")
+                    "csv" -> {
+                        resolved.add("text/csv")
+                        resolved.add("text/comma-separated-values")
+                        resolved.add("application/csv")
+                        resolved.add("text/plain")
+                    }
+                    "txt" -> resolved.add("text/plain")
+                    "pdf" -> resolved.add("application/pdf")
+                    "jpg", "jpeg" -> resolved.add("image/jpeg")
+                    "png" -> resolved.add("image/png")
+                    "webp" -> resolved.add("image/webp")
+                    else -> mimeMap.getMimeTypeFromExtension(ext)?.let { resolved.add(it) }
+                }
+            }
+        }
+
+        if (resolved.isEmpty()) {
+            resolved.add("*/*")
+        }
+        return resolved.toTypedArray()
+    }
+
+    private fun acceptsImageOrAny(acceptTypes: Array<String>, mimeTypes: Array<String>): Boolean {
+        if (acceptTypes.isEmpty() || acceptTypes.all { it.isBlank() }) return true
+        return mimeTypes.any { it == "*/*" || it.startsWith("image/") }
+    }
+
+    private fun isImageOnly(acceptTypes: Array<String>): Boolean {
+        val nonEmpty = acceptTypes.filter { it.isNotBlank() }
+        if (nonEmpty.isEmpty()) return false
+        return nonEmpty.all { token ->
+            val lower = token.trim().lowercase(Locale.ROOT)
+            lower.startsWith("image/") || lower in setOf(".jpg", ".jpeg", ".png", ".webp", ".heic")
+        }
+    }
+
     private fun setupOfflineControls() {
+        debugServerPanel.visibility = if (BuildConfig.DEBUG) View.VISIBLE else View.GONE
         serverUrlInput.setText(getServerUrl())
 
+        offlineTitle.setOnClickListener {
+            debugTapCount += 1
+            if (debugTapCount >= 5) {
+                debugTapCount = 0
+                debugServerPanel.visibility =
+                    if (debugServerPanel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            }
+        }
+
         findViewById<Button>(R.id.retryButton).setOnClickListener {
-            loadPortal()
+            loadPortal(pendingTargetUrl ?: getServerUrl())
         }
 
         findViewById<Button>(R.id.saveUrlButton).setOnClickListener {
             val raw = serverUrlInput.text.toString().trim().trimEnd('/')
             if (raw.startsWith("http://") || raw.startsWith("https://")) {
-                saveServerUrl(raw)
-                loadPortal()
+                saveDebugServerUrl(raw)
+                loadPortal(raw)
             } else {
                 offlineErrorDetail.text = "URL phải bắt đầu bằng http:// hoặc https://"
             }
         }
 
         findViewById<Button>(R.id.resetUrlButton).setOnClickListener {
-            saveServerUrl(BuildConfig.DEFAULT_SERVER_URL)
-            serverUrlInput.setText(BuildConfig.DEFAULT_SERVER_URL)
-            loadPortal()
+            saveDebugServerUrl(null)
+            serverUrlInput.setText(DEFAULT_SERVER_URL)
+            loadPortal(DEFAULT_SERVER_URL)
         }
     }
 
@@ -312,9 +645,10 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
-    private fun loadPortal() {
-        val targetUrl = getServerUrl()
+    private fun loadPortal(targetUrl: String = getServerUrl()) {
+        pendingTargetUrl = targetUrl
         if (!isNetworkAvailable() && !targetUrl.contains("10.0.2.2") && !targetUrl.contains("127.0.0.1")) {
+            swipeRefreshLayout.isRefreshing = false
             showOfflineOverlay("Thiết bị đang ngoại tuyến. Vui lòng bật Wi-Fi hoặc dữ liệu di động.")
             return
         }
@@ -332,9 +666,33 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun ensureMicrophonePermission() {
+    private fun extractSharedYoutubeUrl(intent: Intent?): String? {
+        if (intent?.action != Intent.ACTION_SEND) return null
+        if (intent.type?.startsWith("text/") != true) return null
+
+        val rawText = intent.getStringExtra(Intent.EXTRA_TEXT)
+            ?: intent.getStringExtra(Intent.EXTRA_SUBJECT)
+            ?: return null
+
+        val match = YOUTUBE_URL_REGEX.find(rawText) ?: return null
+        return match.value.trimEnd('.', ',', ';', '!', '?', ')')
+    }
+
+    private fun buildImportYoutubeUrl(youtubeUrl: String): String {
+        val base = getServerUrl().trimEnd('/')
+        return "$base/?import_yt=${Uri.encode(youtubeUrl)}"
+    }
+
+    private fun requestStartupHardwarePermissions() {
+        val missing = mutableListOf<String>()
         if (!hasMicrophonePermission()) {
-            micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            missing.add(Manifest.permission.RECORD_AUDIO)
+        }
+        if (hasCameraHardware() && !hasCameraPermission()) {
+            missing.add(Manifest.permission.CAMERA)
+        }
+        if (missing.isNotEmpty()) {
+            hardwarePermissionLauncher.launch(missing.toTypedArray())
         }
     }
 
@@ -355,6 +713,17 @@ class MainActivity : AppCompatActivity() {
             this,
             Manifest.permission.RECORD_AUDIO
         ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    fun hasCameraPermission(): Boolean {
+        return ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.CAMERA
+        ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun hasCameraHardware(): Boolean {
+        return packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
     }
 
     fun isBackgroundAudioEnabled(): Boolean = backgroundAudioEnabled
@@ -399,26 +768,41 @@ class MainActivity : AppCompatActivity() {
 
     fun requestMediaAudioFocus(): Boolean {
         if (hasAudioFocus) return true
-        val attributes = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_MEDIA)
-            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-            .build()
+        val result = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val attributes = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                .build()
 
-        val focusReq = audioFocusRequest ?: AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-            .setAudioAttributes(attributes)
-            .setAcceptsDelayedFocusGain(true)
-            .setOnAudioFocusChangeListener(audioFocusChangeListener)
-            .build()
-            .also { audioFocusRequest = it }
+            val focusReq = audioFocusRequest ?: AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                .setAudioAttributes(attributes)
+                .setAcceptsDelayedFocusGain(true)
+                .setOnAudioFocusChangeListener(audioFocusChangeListener)
+                .build()
+                .also { audioFocusRequest = it }
 
-        val result = audioManager.requestAudioFocus(focusReq)
+            audioManager.requestAudioFocus(focusReq)
+        } else {
+            @Suppress("DEPRECATION")
+            audioManager.requestAudioFocus(
+                audioFocusChangeListener,
+                AudioManager.STREAM_MUSIC,
+                AudioManager.AUDIOFOCUS_GAIN
+            )
+        }
+
         hasAudioFocus = result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
         return hasAudioFocus
     }
 
     private fun abandonAudioFocus() {
         if (!hasAudioFocus) return
-        audioFocusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            audioFocusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
+        } else {
+            @Suppress("DEPRECATION")
+            audioManager.abandonAudioFocus(audioFocusChangeListener)
+        }
         hasAudioFocus = false
     }
 
@@ -426,12 +810,10 @@ class MainActivity : AppCompatActivity() {
         val flag = if (transient) "true" else "false"
         val script = """
             (function(){
-                var paused = [];
                 document.querySelectorAll('audio,video').forEach(function(el){
                     if (!el.paused) {
                         el.pause();
                         if ($flag) { el.dataset.omniFocusPaused = '1'; }
-                        paused.push(el);
                     }
                 });
             })();
@@ -461,15 +843,24 @@ class MainActivity : AppCompatActivity() {
 
     fun getServerUrl(): String {
         val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        return prefs.getString(KEY_SERVER_URL, BuildConfig.DEFAULT_SERVER_URL)
-            ?: BuildConfig.DEFAULT_SERVER_URL
+        val overrideUrl = prefs.getString(KEY_DEBUG_SERVER_URL, null)?.trim()?.trimEnd('/')
+        return if (!overrideUrl.isNullOrEmpty() &&
+            (overrideUrl.startsWith("https://") || overrideUrl.startsWith("http://"))
+        ) {
+            overrideUrl
+        } else {
+            DEFAULT_SERVER_URL
+        }
     }
 
-    private fun saveServerUrl(url: String) {
-        getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY_SERVER_URL, url)
-            .apply()
+    private fun saveDebugServerUrl(url: String?) {
+        val editor = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+        if (url.isNullOrBlank()) {
+            editor.remove(KEY_DEBUG_SERVER_URL)
+        } else {
+            editor.putString(KEY_DEBUG_SERVER_URL, url.trim().trimEnd('/'))
+        }
+        editor.apply()
     }
 
     private fun isNetworkAvailable(): Boolean {
@@ -512,6 +903,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        filePathCallback?.onReceiveValue(null)
+        filePathCallback = null
+        pendingWebPermissionRequest?.deny()
+        pendingWebPermissionRequest = null
         if (receiverRegistered) {
             unregisterReceiver(bgAudioStoppedReceiver)
             receiverRegistered = false
@@ -524,11 +919,20 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
+        const val DEFAULT_SERVER_URL = "https://web-hoc-tap-vip.onrender.com"
+        private const val PRODUCTION_HOST = "web-hoc-tap-vip.onrender.com"
+
         internal const val PREFS_NAME = "omni_english_prefs"
-        internal const val KEY_SERVER_URL = "server_url"
         internal const val KEY_BACKGROUND_AUDIO = "background_audio_enabled"
+        private const val KEY_DEBUG_SERVER_URL = "debug_custom_server_url"
+
         private const val CHROME_MOBILE_UA =
             "Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+
+        private val YOUTUBE_URL_REGEX = Regex(
+            """https?://(?:(?:www|m|music)\.)?(?:youtube\.com/(?:watch\?[^\s]*v=[A-Za-z0-9_-]{6,}[^\s]*|shorts/[A-Za-z0-9_-]{6,}[^\s]*|live/[A-Za-z0-9_-]{6,}[^\s]*|embed/[A-Za-z0-9_-]{6,}[^\s]*)|youtu\.be/[A-Za-z0-9_-]{6,}[^\s]*)""",
+            RegexOption.IGNORE_CASE
+        )
     }
 }
 
@@ -542,8 +946,11 @@ class OmniAndroidBridge(private val activity: MainActivity) {
             put("sdkInt", Build.VERSION.SDK_INT)
             put("deviceModel", "${Build.MANUFACTURER} ${Build.MODEL}")
             put("hasMicPermission", activity.hasMicrophonePermission())
+            put("hasCameraPermission", activity.hasCameraPermission())
             put("thirdPartyCookiesEnabled", true)
             put("backgroundAudioEnabled", activity.isBackgroundAudioEnabled())
+            put("supportsYoutubeShareIntent", true)
+            put("supportsFileChooser", true)
             put("serverUrl", activity.getServerUrl())
         }.toString()
     }

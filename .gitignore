@@ -9,6 +9,8 @@ __pycache__/
 *.py[cod]
 node_modules/
 .venv/
+venv/
+.cache/
 audio_cache/
 data/audio_cache/
 raw_data/
@@ -18,14 +20,7 @@ android_app/app/build/
 android_app/local.properties
 .idea/
 *.iml
-
-tools/
-
 .gradle/
-android_app/.gradle/
-android_app/build/
-__pycache__/
-.venv/
-venv/
-audio_cache/
-*.log
+tools/
+database.db*
+!data/omni_english.db

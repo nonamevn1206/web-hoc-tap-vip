@@ -9,11 +9,11 @@
 __pycache__/
 node_modules/
 .venv/
+.cache/
 audio_cache/
 data/audio_cache/
 raw_data/
 android_app/.gradle/
 android_app/build/
 android_app/app/build/
-
 tools/
