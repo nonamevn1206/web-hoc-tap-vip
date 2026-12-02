@@ -329,7 +329,25 @@
 
     const sentences = currentLesson.sentences || [];
     const vid = currentLesson.video_id || currentLesson.id;
-    if (!sentences.length) {
+    if (!sentences.length && !currentLesson._autoSubTried) {
+currentLesson._autoSubTried = true;
+container.innerHTML = `
+
+
+⚡ AI đang tự động nghe & tạo phụ đề bài tập cho video này...
+Đang trích xuất âm thanh bằng Groq Whisper & đồng bộ từng câu Karaoke / Dictation / Shadowing (khoảng 3–5 giây).
+; window.OmniAPI.post(/api/youtube/auto-sub/${encodeURIComponent(vid)}`, {}).then((autoRes) => {
+const gen = autoRes?.sentences || autoRes?.segments || [];
+if (gen.length) {
+currentLesson.sentences = gen;
+currentLesson.segments = gen;
+currentSentenceIdx = 0;
+}
+launchPlayerMode(currentMode);
+}).catch(() => launchPlayerMode(currentMode));
+return;
+}
+if (!sentences.length) {
       container.innerHTML = `
         <div class="glass-card p-5 sm:p-7 space-y-4">
           <div class="flex items-center justify-between gap-3">
