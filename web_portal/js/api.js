@@ -37,7 +37,17 @@
     if (body !== null) {
       opts.body = isFormData ? body : JSON.stringify(body);
     }
-    const res = await fetch(`${API_BASE}${path}`, opts);
+    let res;
+    try {
+      res = await fetch(`${API_BASE}${path}`, opts);
+    } catch (firstErr) {
+      await new Promise((r) => setTimeout(r, 700));
+      try {
+        res = await fetch(`${API_BASE}${path}`, opts);
+      } catch (_) {
+        throw new Error('Không thể kết nối máy chủ (server đang khởi động lại hoặc mất mạng). Vui lòng thử lại sau vài giây.');
+      }
+    }
     if (!res.ok) {
       let detail = `HTTP ${res.status}`;
       try {

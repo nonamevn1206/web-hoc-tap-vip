@@ -1501,7 +1501,10 @@
 
     host.innerHTML = `<div class="luxury-card p-6"><div class="omni-skeleton h-48"></div></div>`;
     try {
-      const data = await window.OmniAPI.get('/api/admin/overview');
+      const [data, oauthRes] = await Promise.all([
+        window.OmniAPI.get('/api/admin/overview'),
+        window.OmniAPI.get('/api/admin/oauth-config').catch(() => ({})),
+      ]);
       const cfg = data.commercial_config || {};
       const trialOn = Boolean(cfg.free_trial_promax_enabled);
       const users = data.users || [];
@@ -1570,6 +1573,29 @@
                 ${cfg.payment_qr_image ? `<img id="adm-qr-preview" src="${escapeHtml(cfg.payment_qr_image)}" alt="QR Preview" class="w-32 h-32 object-contain" />` : `<span id="adm-qr-empty" class="text-xs text-slate-400">Chưa tải lên ảnh QR nào</span>`}
               </div>
             </div>
+          </div>
+
+          <!-- Admin Google & Facebook OAuth Configuration -->
+          <div class="p-5 rounded-2xl border border-blue-500/30 bg-blue-500/[0.04] space-y-3">
+            <div>
+              <div class="text-sm font-bold text-theme-primary">🔐 Cấu hình Đăng nhập Google &amp; Facebook OAuth 2.0</div>
+              <div class="text-xs text-theme-muted mt-0.5">Dán thông số từ Google Cloud Console &amp; Meta Developers để nút Tiếp tục với Google / Facebook chuyển hướng thẳng sang trang đăng nhập chính chủ.</div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+              <div class="p-3 rounded-xl surface-subtle space-y-2">
+                <div class="font-bold text-theme-primary">Google OAuth 2.0</div>
+                <div class="text-[10.5px] text-theme-muted">Callback URI: <code class="font-mono select-all">${escapeHtml(oauthRes.google_callback_url || `${window.location.origin}/api/auth/google/callback`)}</code></div>
+                <input id="adm-oauth-gid" type="text" value="${escapeHtml(oauthRes.google_client_id || '')}" placeholder="GOOGLE_CLIENT_ID" class="studio-input w-full px-3 py-1.5 text-xs font-mono" />
+                <input id="adm-oauth-gsec" type="password" placeholder="${oauthRes.google_secret_set ? 'Đã lưu Secret (nhập mới nếu muốn đổi)' : 'GOOGLE_CLIENT_SECRET'}" class="studio-input w-full px-3 py-1.5 text-xs font-mono" />
+              </div>
+              <div class="p-3 rounded-xl surface-subtle space-y-2">
+                <div class="font-bold text-theme-primary">Facebook Login OAuth</div>
+                <div class="text-[10.5px] text-theme-muted">Callback URI: <code class="font-mono select-all">${escapeHtml(oauthRes.facebook_callback_url || `${window.location.origin}/api/auth/facebook/callback`)}</code></div>
+                <input id="adm-oauth-fid" type="text" value="${escapeHtml(oauthRes.facebook_app_id || '')}" placeholder="FACEBOOK_APP_ID" class="studio-input w-full px-3 py-1.5 text-xs font-mono" />
+                <input id="adm-oauth-fsec" type="password" placeholder="${oauthRes.facebook_secret_set ? 'Đã lưu Secret (nhập mới nếu muốn đổi)' : 'FACEBOOK_APP_SECRET'}" class="studio-input w-full px-3 py-1.5 text-xs font-mono" />
+              </div>
+            </div>
+            <button id="adm-oauth-save-btn" type="button" class="px-4 py-2 rounded-full bg-blue-600 text-white text-xs font-bold hover:bg-blue-700">Lưu cấu hình Google &amp; Facebook OAuth</button>
           </div>
         </div>
 
@@ -1663,6 +1689,20 @@
         try {
           await window.OmniAPI.post('/api/admin/settings', { free_trial_promax_enabled: val });
           toast(val ? 'Đã bật Dùng thử ProMax toàn hệ thống!' : 'Đã chuyển sang chế độ tính phí theo gói.', 'success');
+          renderAdminView();
+        } catch (err) { toast(err.message, 'error'); }
+      });
+
+      document.getElementById('adm-oauth-save-btn')?.addEventListener('click', async () => {
+        const payload = {
+          google_client_id: document.getElementById('adm-oauth-gid')?.value?.trim() || '',
+          google_client_secret: document.getElementById('adm-oauth-gsec')?.value?.trim() || '',
+          facebook_app_id: document.getElementById('adm-oauth-fid')?.value?.trim() || '',
+          facebook_app_secret: document.getElementById('adm-oauth-fsec')?.value?.trim() || '',
+        };
+        try {
+          await window.OmniAPI.post('/api/admin/oauth-config', payload);
+          toast('Đã lưu cấu hình Google & Facebook OAuth lên Cloud!', 'success');
           renderAdminView();
         } catch (err) { toast(err.message, 'error'); }
       });

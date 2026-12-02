@@ -298,62 +298,72 @@
 
     const user = getAuthUser();
     const esc = window.OmniUI?.escapeHtml || ((s) => String(s || ''));
-    let commercialCfg = { google_client_id: '' };
+    let commercialCfg = {
+      google_client_id: '',
+      google_oauth_enabled: false,
+      facebook_oauth_enabled: false,
+      google_callback_url: `${window.location.origin}/api/auth/google/callback`,
+      facebook_callback_url: `${window.location.origin}/api/auth/facebook/callback`,
+    };
     try {
-      commercialCfg = await window.OmniAPI.get('/api/public/commercial-config');
+      const fetched = await window.OmniAPI.get('/api/public/commercial-config');
+      if (fetched && typeof fetched === 'object') commercialCfg = { ...commercialCfg, ...fetched };
     } catch (_) {}
 
     box.innerHTML = `
-      <div class="space-y-5">
-        <div class="flex items-center justify-between gap-3">
-          <div class="flex items-center gap-2.5">
-            <img src="/favicon.svg" alt="Zopalish" class="w-8 h-8 rounded-xl shrink-0" />
+      <div class="space-y-4">
+        <div class="flex items-start justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <img src="/favicon.svg" alt="Zopalish" class="w-9 h-9 rounded-xl shrink-0 shadow-sm" />
             <div>
-              <h3 class="text-lg font-bold tracking-tight text-theme-primary">Tài khoản Zopalish</h3>
-              <p class="text-xs text-theme-muted">Đồng bộ tiến độ học, thẻ nhớ &amp; kết quả thi trên mọi thiết bị.</p>
+              <h3 class="text-[17px] font-bold tracking-tight text-theme-primary leading-snug">Tài khoản Zopalish</h3>
+              <p class="text-[11.5px] text-theme-muted mt-0.5">Đồng bộ tiến độ học, thẻ nhớ &amp; kết quả thi trên mọi thiết bị.</p>
             </div>
           </div>
-          <button id="auth-close-btn" class="p-1.5 rounded-lg hover:bg-[var(--bg-hover)] text-theme-muted">
+          <button id="auth-close-btn" type="button" class="p-1.5 rounded-full hover:bg-[var(--bg-hover)] text-theme-muted transition" aria-label="Đóng">
             <i data-lucide="x" class="w-5 h-5"></i>
           </button>
         </div>
 
+        <div id="auth-inline-error" class="hidden p-3 rounded-2xl border border-rose-500/35 bg-rose-500/10 text-xs font-medium text-rose-700 leading-relaxed"></div>
+
         ${user ? `
-          <div class="p-4 rounded-2xl border border-emerald-500/35 bg-emerald-500/[0.07] space-y-3">
+          <div class="p-4 rounded-2xl border border-emerald-500/35 bg-emerald-500/[0.08] space-y-3">
             <div class="flex items-center justify-between gap-3">
-              <div>
-                <div class="text-sm font-bold text-theme-primary">${esc(user.display_name || user.username)}</div>
-                <div class="text-xs text-theme-muted">${esc(user.email || user.username)} • Vai trò: <strong>${user.role === 'admin' ? 'Quản trị viên' : user.role === 'teacher' ? 'Giáo viên' : 'Học viên'}</strong></div>
+              <div class="min-w-0">
+                <div class="text-sm font-bold text-theme-primary truncate">${esc(user.display_name || user.username)}</div>
+                <div class="text-xs text-theme-muted truncate">${esc(user.email || user.username)} • Vai trò: <strong>${user.role === 'admin' ? 'Quản trị viên' : user.role === 'teacher' ? 'Giáo viên' : 'Học viên'}</strong></div>
               </div>
-              <button id="auth-logout-btn" class="px-3.5 py-1.5 rounded-full bg-rose-500/15 text-rose-600 border border-rose-500/30 text-xs font-bold whitespace-nowrap">Đăng xuất</button>
+              <button id="auth-logout-btn" type="button" class="px-3.5 py-1.5 rounded-full bg-rose-500/15 text-rose-600 border border-rose-500/30 text-xs font-bold whitespace-nowrap shrink-0">Đăng xuất</button>
             </div>
             <div class="flex flex-wrap gap-2">
-              <button id="auth-sync-now-btn" class="px-3.5 py-1.5 rounded-full bg-carbon text-white text-xs font-semibold">Đồng bộ dữ liệu ngay</button>
-              <button id="auth-pricing-jump" class="px-3.5 py-1.5 rounded-full surface-subtle text-xs font-semibold text-theme-primary">Xem gói thành viên</button>
-              ${user.role === 'admin' ? `<button id="auth-admin-jump" class="px-3.5 py-1.5 rounded-full bg-rose-600 text-white text-xs font-semibold">Mở Bảng Quản Trị Admin</button>` : ''}
+              <button id="auth-sync-now-btn" type="button" class="px-3.5 py-1.5 rounded-full bg-carbon text-white text-xs font-semibold">Đồng bộ dữ liệu ngay</button>
+              <button id="auth-pricing-jump" type="button" class="px-3.5 py-1.5 rounded-full surface-subtle text-xs font-semibold text-theme-primary">Xem gói thành viên</button>
+              ${user.role === 'admin' ? `<button id="auth-admin-jump" type="button" class="px-3.5 py-1.5 rounded-full bg-rose-600 text-white text-xs font-semibold">Mở Bảng Quản Trị Admin</button>` : ''}
             </div>
           </div>
         ` : `
-          <div class="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-[var(--bg-subtle)] hairline-border">
-            <button id="auth-tab-login" class="auth-sw-tab py-1.5 rounded-xl text-xs font-semibold bg-[var(--bg-elevated-solid)] text-theme-primary shadow-sm">Đăng nhập</button>
-            <button id="auth-tab-register" class="auth-sw-tab py-1.5 rounded-xl text-xs font-semibold text-theme-muted">Đăng ký</button>
-            <button id="auth-tab-forgot" class="auth-sw-tab py-1.5 rounded-xl text-xs font-semibold text-theme-muted">Quên mật khẩu</button>
+          <div id="auth-mode-pills" class="liquid-pill-group grid grid-cols-3 w-full">
+            <button id="auth-tab-login" type="button" class="liquid-pill-btn is-active text-center" data-auth-tab="login">Đăng nhập</button>
+            <button id="auth-tab-register" type="button" class="liquid-pill-btn text-center" data-auth-tab="register">Đăng ký</button>
+            <button id="auth-tab-forgot" type="button" class="liquid-pill-btn text-center" data-auth-tab="forgot">Quên mật khẩu</button>
           </div>
 
-          <!-- Google Sign-In Block -->
-          <div class="space-y-2">
-            <div id="auth-gsi-container" class="${commercialCfg.google_client_id ? '' : 'hidden'} flex justify-center"></div>
-            <button id="auth-google-btn" type="button" class="w-full py-2.5 px-4 rounded-xl bg-[var(--bg-elevated-solid)] hairline-border hover:border-carbon flex items-center justify-center gap-2.5 text-xs font-semibold text-theme-primary transition ${commercialCfg.google_client_id ? 'hidden' : ''}">
-              <svg class="w-4 h-4" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.7-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.2 0-5.9-2.1-6.9-5H1.1v3.1C3.1 21.3 7.2 24 12 24z"/><path fill="#FBBC05" d="M5.1 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3V6.6H1.1C.4 8.2 0 10 0 12s.4 3.8 1.1 5.4l4-3.1z"/><path fill="#EA4335" d="M12 4.7c1.8 0 3.4.6 4.6 1.8l3.5-3.5C18 1.1 15.2 0 12 0 7.2 0 3.1 2.7 1.1 6.6l4 3.1c1-2.9 3.7-5 6.9-5z"/></svg>
-              <span>Tiếp tục với Google</span>
-            </button>
-            <form id="auth-google-quick-form" class="hidden p-3 rounded-2xl surface-subtle space-y-2.5">
-              <div class="text-[11px] font-semibold text-theme-primary">Xác nhận tài khoản Google của bạn</div>
-              <input id="auth-g-email" type="email" required placeholder="Email Google (vd: tenban@gmail.com)" class="studio-input w-full px-3 py-2 text-xs" />
-              <input id="auth-g-name" type="text" placeholder="Họ tên hiển thị (tuỳ chọn)" class="studio-input w-full px-3 py-2 text-xs" />
-              <button type="submit" class="w-full py-2 rounded-xl bg-carbon text-white text-xs font-semibold">Đăng nhập bằng Google ngay</button>
-            </form>
-            <div class="flex items-center gap-2 text-[11px] text-theme-muted">
+          <!-- Social OAuth 2.0 Sign-In (Google & Facebook Redirect) -->
+          <div class="space-y-2.5">
+            <div id="auth-gsi-container" class="hidden flex justify-center"></div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button id="auth-google-btn" type="button" class="w-full py-2.5 px-3.5 rounded-xl bg-white text-slate-900 border border-slate-200 hover:border-slate-400 hover:shadow-sm flex items-center justify-center gap-2 text-xs font-semibold transition">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.7-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.2 0-5.9-2.1-6.9-5H1.1v3.1C3.1 21.3 7.2 24 12 24z"/><path fill="#FBBC05" d="M5.1 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3V6.6H1.1C.4 8.2 0 10 0 12s.4 3.8 1.1 5.4l4-3.1z"/><path fill="#EA4335" d="M12 4.7c1.8 0 3.4.6 4.6 1.8l3.5-3.5C18 1.1 15.2 0 12 0 7.2 0 3.1 2.7 1.1 6.6l4 3.1c1-2.9 3.7-5 6.9-5z"/></svg>
+                <span>Tiếp tục với Google</span>
+              </button>
+              <button id="auth-facebook-btn" type="button" class="w-full py-2.5 px-3.5 rounded-xl bg-[#1877F2] hover:bg-[#166FE5] text-white border border-[#1877F2] flex items-center justify-center gap-2 text-xs font-semibold shadow-sm transition">
+                <svg class="w-4 h-4 shrink-0 fill-current" viewBox="0 0 24 24"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
+                <span>Tiếp tục với Facebook</span>
+              </button>
+            </div>
+            <div id="auth-oauth-setup-hint" class="hidden p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-[11px] text-theme-secondary space-y-1"></div>
+            <div class="flex items-center gap-2.5 text-[11px] text-theme-muted pt-0.5">
               <div class="flex-1 h-px bg-[var(--border-glass)]"></div>
               <span>hoặc dùng Email / Tên tài khoản</span>
               <div class="flex-1 h-px bg-[var(--border-glass)]"></div>
@@ -361,38 +371,45 @@
           </div>
 
           <form id="auth-login-form" class="space-y-3">
-            <input id="auth-login-user" type="text" required placeholder="Email hoặc tên đăng nhập" class="studio-input w-full px-3.5 py-2.5 text-sm" />
-            <div class="relative">
-              <input id="auth-login-pass" type="password" required placeholder="Mật khẩu" class="studio-input w-full px-3.5 py-2.5 pr-10 text-sm" />
-              <button type="button" class="auth-eye-btn absolute right-3 top-1/2 -translate-y-1/2 text-theme-muted hover:text-theme-primary" data-target="auth-login-pass" aria-label="Hiện mật khẩu">
-                <i data-lucide="eye" class="w-4 h-4"></i>
-              </button>
+            <div class="space-y-1">
+              <label class="text-[11px] font-semibold text-theme-muted ml-1">Email hoặc tên đăng nhập</label>
+              <input id="auth-login-user" type="text" required autocomplete="username" placeholder="vd: dot12062007@gmail.com" class="studio-input w-full px-3.5 py-2.5 text-sm" />
             </div>
-            <button type="submit" class="btn-primary-gradient w-full py-2.5 text-sm">Đăng nhập</button>
+            <div class="space-y-1">
+              <label class="text-[11px] font-semibold text-theme-muted ml-1">Mật khẩu</label>
+              <div class="relative">
+                <input id="auth-login-pass" type="password" required autocomplete="current-password" placeholder="Nhập mật khẩu" class="studio-input w-full px-3.5 py-2.5 pr-10 text-sm" />
+                <button type="button" class="auth-eye-btn absolute right-3 top-1/2 -translate-y-1/2 text-theme-muted hover:text-theme-primary" data-target="auth-login-pass" aria-label="Hiện mật khẩu">
+                  <i data-lucide="eye" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+            <button id="auth-login-submit" type="submit" class="btn-primary-gradient w-full py-2.5 text-sm font-semibold">Đăng nhập</button>
           </form>
 
           <form id="auth-reg-form" class="hidden space-y-3">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <input id="auth-reg-user" type="text" required placeholder="Tên tài khoản (vd: minh_ielts)" class="studio-input px-3.5 py-2 text-sm" />
-              <input id="auth-reg-name" type="text" placeholder="Họ và tên hiển thị" class="studio-input px-3.5 py-2 text-sm" />
+              <input id="auth-reg-user" type="text" required autocomplete="username" placeholder="Tên tài khoản (vd: minh_ielts)" class="studio-input px-3.5 py-2 text-sm" />
+              <input id="auth-reg-name" type="text" autocomplete="name" placeholder="Họ và tên hiển thị" class="studio-input px-3.5 py-2 text-sm" />
             </div>
-            <input id="auth-reg-email" type="email" required placeholder="Email (vd: tenban@gmail.com)" class="studio-input w-full px-3.5 py-2 text-sm" />
+            <input id="auth-reg-email" type="email" required autocomplete="email" placeholder="Email (vd: tenban@gmail.com)" class="studio-input w-full px-3.5 py-2 text-sm" />
             <div class="relative">
-              <input id="auth-reg-pass" type="password" required minlength="6" placeholder="Mật khẩu (tối thiểu 6 ký tự)" class="studio-input w-full px-3.5 py-2 pr-10 text-sm" />
+              <input id="auth-reg-pass" type="password" required minlength="6" autocomplete="new-password" placeholder="Mật khẩu (tối thiểu 6 ký tự)" class="studio-input w-full px-3.5 py-2 pr-10 text-sm" />
               <button type="button" class="auth-eye-btn absolute right-3 top-1/2 -translate-y-1/2 text-theme-muted hover:text-theme-primary" data-target="auth-reg-pass" aria-label="Hiện mật khẩu">
                 <i data-lucide="eye" class="w-4 h-4"></i>
               </button>
             </div>
             <div class="grid grid-cols-3 gap-2">
               <select id="auth-reg-role" class="studio-input px-2.5 py-2 text-xs">
-                <option value="student" selected>Vai trò: Học viên</option>
-                <option value="teacher">Vai trò: Giáo viên</option>
+                <option value="student" selected>Học viên</option>
+                <option value="teacher">Giáo viên</option>
               </select>
               <select id="auth-reg-cefr" class="studio-input px-2.5 py-2 text-xs">
-                <option value="A2">Trình độ: A2</option>
-                <option value="B1" selected>Trình độ: B1</option>
-                <option value="B2">Trình độ: B2</option>
-                <option value="C1">Trình độ: C1+</option>
+                <option value="A1">Mức A1</option>
+                <option value="A2">Mức A2</option>
+                <option value="B1" selected>Mức B1</option>
+                <option value="B2">Mức B2</option>
+                <option value="C1">Mức C1+</option>
               </select>
               <select id="auth-reg-exam" class="studio-input px-2.5 py-2 text-xs">
                 <option value="IELTS">IELTS</option>
@@ -401,7 +418,7 @@
                 <option value="SCHOOL">THPTQG</option>
               </select>
             </div>
-            <button type="submit" class="btn-primary-gradient w-full py-2.5 text-sm">Tạo tài khoản</button>
+            <button id="auth-reg-submit" type="submit" class="btn-primary-gradient w-full py-2.5 text-sm font-semibold">Tạo tài khoản</button>
           </form>
 
           <div id="auth-forgot-pane" class="hidden space-y-3">
@@ -417,8 +434,8 @@
             </form>
           </div>
 
-          <button id="auth-guest-btn" class="w-full py-2 rounded-xl surface-subtle text-xs font-semibold text-theme-secondary hover:text-theme-primary">
-            Tiếp tục trải nghiệm ngay
+          <button id="auth-guest-btn" type="button" class="w-full py-2 rounded-xl surface-subtle text-xs font-semibold text-theme-secondary hover:text-theme-primary transition">
+            Tiếp tục trải nghiệm ngay (Khách)
           </button>
         `}
       </div>
@@ -427,6 +444,18 @@
     const close = () => {
       modal.classList.add('hidden');
       modal.classList.remove('flex');
+    };
+    const showAuthError = (msg) => {
+      const boxErr = document.getElementById('auth-inline-error');
+      if (boxErr) {
+        if (msg) {
+          boxErr.textContent = msg;
+          boxErr.classList.remove('hidden');
+        } else {
+          boxErr.classList.add('hidden');
+        }
+      }
+      if (msg) window.OmniUI?.toast?.(msg, 'error');
     };
     const finishLoginSuccess = async (data, msg) => {
       if (data.token) localStorage.setItem(TOKEN_KEY, data.token);
@@ -438,6 +467,17 @@
       window.OmniUI?.toast?.(msg, 'success');
       close();
     };
+
+    modal.onclick = (ev) => {
+      if (ev.target === modal) close();
+    };
+    const onEsc = (ev) => {
+      if (ev.key === 'Escape' && !modal.classList.contains('hidden')) {
+        close();
+        document.removeEventListener('keydown', onEsc);
+      }
+    };
+    document.addEventListener('keydown', onEsc);
 
     document.getElementById('auth-close-btn')?.addEventListener('click', close);
     document.getElementById('auth-guest-btn')?.addEventListener('click', close);
@@ -454,14 +494,11 @@
     });
 
     const switchTab = (tabName) => {
-      const map = { login: 'auth-tab-login', register: 'auth-tab-register', forgot: 'auth-tab-forgot' };
-      Object.entries(map).forEach(([k, id]) => {
-        const b = document.getElementById(id);
-        if (!b) return;
-        b.className = k === tabName
-          ? 'auth-sw-tab py-1.5 rounded-xl text-xs font-semibold bg-[var(--bg-elevated-solid)] text-theme-primary shadow-sm'
-          : 'auth-sw-tab py-1.5 rounded-xl text-xs font-semibold text-theme-muted';
+      showAuthError('');
+      box.querySelectorAll('#auth-mode-pills .liquid-pill-btn').forEach((b) => {
+        b.classList.toggle('is-active', b.dataset.authTab === tabName);
       });
+      window.OmniUI?.mountLiquidPills?.(document.getElementById('auth-mode-pills'));
       document.getElementById('auth-login-form')?.classList.toggle('hidden', tabName !== 'login');
       document.getElementById('auth-reg-form')?.classList.toggle('hidden', tabName !== 'register');
       document.getElementById('auth-forgot-pane')?.classList.toggle('hidden', tabName !== 'forgot');
@@ -469,55 +506,62 @@
     document.getElementById('auth-tab-login')?.addEventListener('click', () => switchTab('login'));
     document.getElementById('auth-tab-register')?.addEventListener('click', () => switchTab('register'));
     document.getElementById('auth-tab-forgot')?.addEventListener('click', () => switchTab('forgot'));
-
-    if (commercialCfg.google_client_id && window.google?.accounts?.id) {
-      try {
-        window.google.accounts.id.initialize({
-          client_id: commercialCfg.google_client_id,
-          callback: async (resp) => {
-            try {
-              const data = await window.OmniAPI.post('/api/auth/google', { credential: resp.credential });
-              await finishLoginSuccess(data, 'Đăng nhập Google thành công!');
-            } catch (err) {
-              window.OmniUI?.toast?.(err.message, 'error');
-            }
-          },
-        });
-        const gsiBox = document.getElementById('auth-gsi-container');
-        if (gsiBox) window.google.accounts.id.renderButton(gsiBox, { theme: 'outline', size: 'large', width: 320 });
-      } catch (_) {}
-    }
+    window.OmniUI?.mountLiquidPills?.(document.getElementById('auth-mode-pills'));
 
     document.getElementById('auth-google-btn')?.addEventListener('click', () => {
-      document.getElementById('auth-google-quick-form')?.classList.toggle('hidden');
+      if (commercialCfg.google_oauth_enabled) {
+        window.location.href = '/api/auth/google/start';
+        return;
+      }
+      const hint = document.getElementById('auth-oauth-setup-hint');
+      if (hint) {
+        hint.innerHTML = `
+          <div class="font-bold text-amber-800">Google OAuth chưa gắn Client ID/Secret trên server</div>
+          <div>Admin đăng nhập (<strong>dot12062007@gmail.com</strong>) → <strong>Quản trị</strong> → dán Google Client ID &amp; Secret, hoặc đặt biến môi trường Render với Redirect URI:</div>
+          <code class="block px-2 py-1 rounded bg-white/80 font-mono text-[10px] break-all">${esc(commercialCfg.google_callback_url)}</code>
+        `;
+        hint.classList.remove('hidden');
+      }
     });
 
-    document.getElementById('auth-google-quick-form')?.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      try {
-        const email = document.getElementById('auth-g-email').value.trim();
-        const name = document.getElementById('auth-g-name').value.trim();
-        const data = await window.OmniAPI.post('/api/auth/google', { email, name });
-        await finishLoginSuccess(data, 'Đăng nhập với Google thành công!');
-      } catch (err) {
-        window.OmniUI?.toast?.(err.message, 'error');
+    document.getElementById('auth-facebook-btn')?.addEventListener('click', () => {
+      if (commercialCfg.facebook_oauth_enabled) {
+        window.location.href = '/api/auth/facebook/start';
+        return;
+      }
+      const hint = document.getElementById('auth-oauth-setup-hint');
+      if (hint) {
+        hint.innerHTML = `
+          <div class="font-bold text-amber-800">Facebook Login chưa gắn App ID/Secret trên server</div>
+          <div>Admin đăng nhập → <strong>Quản trị</strong> → dán Facebook App ID &amp; App Secret, thêm Valid OAuth Redirect URI trong Meta Developers:</div>
+          <code class="block px-2 py-1 rounded bg-white/80 font-mono text-[10px] break-all">${esc(commercialCfg.facebook_callback_url)}</code>
+        `;
+        hint.classList.remove('hidden');
       }
     });
 
     document.getElementById('auth-login-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
+      showAuthError('');
+      const btn = document.getElementById('auth-login-submit');
+      if (btn) { btn.disabled = true; btn.textContent = 'Đang đăng nhập...'; }
       try {
         const username = document.getElementById('auth-login-user').value.trim();
         const password = document.getElementById('auth-login-pass').value;
         const data = await window.OmniAPI.post('/api/auth/login', { username, password });
         await finishLoginSuccess(data, 'Đăng nhập thành công!');
       } catch (err) {
-        window.OmniUI?.toast?.(`Lỗi đăng nhập: ${err.message}`, 'error');
+        showAuthError(`Lỗi đăng nhập: ${err.message}`);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Đăng nhập'; }
       }
     });
 
     document.getElementById('auth-reg-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
+      showAuthError('');
+      const btn = document.getElementById('auth-reg-submit');
+      if (btn) { btn.disabled = true; btn.textContent = 'Đang tạo tài khoản...'; }
       try {
         const payload = {
           username: document.getElementById('auth-reg-user').value.trim(),
@@ -531,7 +575,9 @@
         const data = await window.OmniAPI.post('/api/auth/register', payload);
         await finishLoginSuccess(data, 'Đăng ký tài khoản thành công!');
       } catch (err) {
-        window.OmniUI?.toast?.(`Lỗi đăng ký: ${err.message}`, 'error');
+        showAuthError(`Lỗi đăng ký: ${err.message}`);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Tạo tài khoản'; }
       }
     });
 
@@ -577,10 +623,44 @@
     window.OmniUI?.renderLucide?.();
   }
 
+  async function handleOAuthReturn() {
+    try {
+      const sp = new URLSearchParams(window.location.search);
+      const tok = sp.get('oauth_token');
+      const prov = sp.get('oauth_provider') || 'OAuth';
+      const errCode = sp.get('oauth_error');
+      if (tok) {
+        localStorage.setItem(TOKEN_KEY, tok);
+        window.history.replaceState({}, '', window.location.pathname + window.location.hash);
+        const meRes = await fetch('/api/auth/me', { headers: { Authorization: `Bearer ${tok}` } });
+        if (meRes.ok) {
+          const meJson = await meRes.json();
+          if (meJson.user) localStorage.setItem(USER_KEY, JSON.stringify(meJson.user));
+        }
+        updateUserBadge();
+        window.OmniRouter?.syncAdminNavVisibility?.();
+        await syncWithCloud(true);
+        const label = prov === 'google' ? 'Google' : prov === 'facebook' ? 'Facebook' : prov;
+        setTimeout(() => window.OmniUI?.toast?.(`Đăng nhập bằng ${label} thành công!`, 'success'), 350);
+      } else if (errCode) {
+        window.history.replaceState({}, '', window.location.pathname + window.location.hash);
+        const errMap = {
+          google_not_configured: 'Google OAuth chưa được cấu hình Client ID / Secret trên máy chủ.',
+          facebook_not_configured: 'Facebook Login chưa được cấu hình App ID / Secret trên máy chủ.',
+          google_invalid_state: 'Phiên đăng nhập Google đã hết hạn, vui lòng thử lại.',
+          facebook_invalid_state: 'Phiên đăng nhập Facebook đã hết hạn, vui lòng thử lại.',
+        };
+        const msg = errMap[errCode] || `Đăng nhập mạng xã hội thất bại (${errCode}).`;
+        setTimeout(() => window.OmniUI?.toast?.(msg, 'error'), 350);
+      }
+    } catch (_) {}
+  }
+
   function initVault() {
     getOrCreateGuestId();
     openVaultDb();
     updateUserBadge();
+    handleOAuthReturn();
     pollCloudStatus();
     if (cloudStatusTimer) clearInterval(cloudStatusTimer);
     cloudStatusTimer = setInterval(pollCloudStatus, 30000);

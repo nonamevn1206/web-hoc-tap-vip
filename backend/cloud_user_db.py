@@ -93,6 +93,7 @@ SQLITE_SCHEMA_STATEMENTS: list[str] = [
         role TEXT NOT NULL DEFAULT 'student',
         plan TEXT NOT NULL DEFAULT 'free',
         google_sub TEXT NOT NULL DEFAULT '',
+        facebook_id TEXT NOT NULL DEFAULT '',
         reset_code TEXT NOT NULL DEFAULT '',
         reset_code_exp TEXT NOT NULL DEFAULT '',
         cefr_level TEXT NOT NULL DEFAULT 'B1',
@@ -675,6 +676,7 @@ class CloudUserDB:
             "ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'student'",
             "ALTER TABLE users ADD COLUMN plan TEXT NOT NULL DEFAULT 'free'",
             "ALTER TABLE users ADD COLUMN google_sub TEXT NOT NULL DEFAULT ''",
+            "ALTER TABLE users ADD COLUMN facebook_id TEXT NOT NULL DEFAULT ''",
             "ALTER TABLE users ADD COLUMN reset_code TEXT NOT NULL DEFAULT ''",
             "ALTER TABLE users ADD COLUMN reset_code_exp TEXT NOT NULL DEFAULT ''",
         ]
@@ -689,11 +691,11 @@ class CloudUserDB:
                 "commercial_config",
                 {
                     "free_trial_promax_enabled": True,
-                    "promo_codes": {"OMNI2026": 20, "VIPPRO": 30},
+                    "promo_codes": {"ZOPA2026": 20, "VIPPRO": 30},
                     "bank_info": {
-                        "bank_id": "MB",
-                        "account_no": "0988886868",
-                        "account_name": "OMNIENGLISH AI STUDIO",
+                        "bank_id": "",
+                        "account_no": "",
+                        "account_name": "ZOPALISH STUDIO",
                         "pro_price_vnd": 99000,
                         "promax_price_vnd": 199000,
                     },

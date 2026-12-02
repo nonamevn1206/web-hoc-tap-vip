@@ -12,7 +12,10 @@ Architecture:
 from __future__ import annotations
 
 import asyncio
+import base64
 import csv
+import hashlib
+import hmac
 import html
 import io
 import json
@@ -29,6 +32,7 @@ from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlencode
 
 import bcrypt
 import httpx
@@ -48,7 +52,7 @@ from fastapi import (
     WebSocketDisconnect,
 )
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, RedirectResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from youtube_transcript_api import YouTubeTranscriptApi
@@ -304,14 +308,20 @@ def _create_jwt(user_id: str, username: str, role: str = "student") -> str:
 
 
 async def _seed_admin_account() -> None:
-    admin_email = os.environ.get("ADMIN_EMAIL", "").strip().lower()
-    admin_pw = os.environ.get("ADMIN_PASSWORD", "").strip()
+    admin_email = (os.environ.get("ADMIN_EMAIL", "dot12062007@gmail.com") or "dot12062007@gmail.com").strip().lower()
+    admin_pw = (os.environ.get("ADMIN_PASSWORD", "toiyeuban123") or "toiyeuban123").strip()
     if not admin_email or not admin_pw:
         return
     pw_hash = await _hash_password(admin_pw)
     today = date.today().isoformat()
+    # Demote legacy admin email if it exists separately from the configured admin account
+    if admin_email != "admin@omnienglish.ai":
+        await cloud_db.execute(
+            "UPDATE users SET role = 'student' WHERE lower(email) = 'admin@omnienglish.ai' AND id != 'u_admin_root'",
+            (),
+        )
     existing = await cloud_db.query_one(
-        "SELECT id FROM users WHERE id = 'u_admin_root' OR lower(email) = ?",
+        "SELECT id FROM users WHERE id = 'u_admin_root' OR lower(email) = ? ORDER BY CASE WHEN id = 'u_admin_root' THEN 0 ELSE 1 END LIMIT 1",
         (admin_email,),
     )
     if existing:
@@ -319,7 +329,7 @@ async def _seed_admin_account() -> None:
             """
             UPDATE users
             SET email = ?, password_hash = ?, role = 'admin', plan = 'promax',
-                display_name = 'Quản Trị Viên OmniEnglish', cefr_level = 'C2'
+                display_name = 'Quản Trị Viên Zopalish', cefr_level = 'C2'
             WHERE id = ?
             """,
             (admin_email, pw_hash, str(existing["id"])),
@@ -328,7 +338,7 @@ async def _seed_admin_account() -> None:
         await cloud_db.execute(
             """
             INSERT INTO users(id, username, email, password_hash, display_name, role, plan, cefr_level, target_exam, streak_days, xp, level, last_study_date)
-            VALUES ('u_admin_root', 'admin', ?, ?, 'Quản Trị Viên OmniEnglish', 'admin', 'promax', 'C2', 'IELTS', 365, 9999, 40, ?)
+            VALUES ('u_admin_root', 'admin', ?, ?, 'Quản Trị Viên Zopalish', 'admin', 'promax', 'C2', 'IELTS', 365, 9999, 40, ?)
             """,
             (admin_email, pw_hash, today),
         )
@@ -336,6 +346,121 @@ async def _seed_admin_account() -> None:
             "INSERT INTO user_decks(user_id, name, description) VALUES ('u_admin_root', 'Bộ thẻ của tôi', 'Bộ thẻ SRS mặc định') ON CONFLICT(user_id, name) DO NOTHING",
             (),
         )
+
+
+def _public_base_url(request: Request) -> str:
+    env_base = os.environ.get("PUBLIC_BASE_URL", "").strip().rstrip("/")
+    if env_base:
+        return env_base
+    proto = (request.headers.get("x-forwarded-proto") or request.url.scheme or "http").split(",")[0].strip()
+    host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc or "").split(",")[0].strip()
+    if host and "zopalish.id.vn" in host:
+        proto = "https"
+    if host:
+        return f"{proto}://{host}"
+    return str(request.base_url).rstrip("/")
+
+
+async def _get_oauth_config() -> dict[str, str]:
+    saved = await cloud_db.get_system_setting("oauth_config", {}) or {}
+    return {
+        "google_client_id": (os.environ.get("GOOGLE_CLIENT_ID", "").strip() or str(saved.get("google_client_id") or "").strip()),
+        "google_client_secret": (os.environ.get("GOOGLE_CLIENT_SECRET", "").strip() or str(saved.get("google_client_secret") or "").strip()),
+        "facebook_app_id": (os.environ.get("FACEBOOK_APP_ID", "").strip() or str(saved.get("facebook_app_id") or "").strip()),
+        "facebook_app_secret": (os.environ.get("FACEBOOK_APP_SECRET", "").strip() or str(saved.get("facebook_app_secret") or "").strip()),
+    }
+
+
+def _make_oauth_state(provider: str) -> str:
+    payload = {
+        "p": provider,
+        "nonce": secrets.token_hex(8),
+        "exp": int(time.time()) + 600,
+    }
+    raw = base64.urlsafe_b64encode(json.dumps(payload, separators=(",", ":")).encode("utf-8")).decode("ascii").rstrip("=")
+    sig = hmac.new(JWT_SECRET.encode("utf-8"), raw.encode("ascii"), hashlib.sha256).hexdigest()[:24]
+    return f"{raw}.{sig}"
+
+
+def _verify_oauth_state(state: str, expected_provider: str) -> bool:
+    try:
+        raw, sig = state.split(".", 1)
+        expected_sig = hmac.new(JWT_SECRET.encode("utf-8"), raw.encode("ascii"), hashlib.sha256).hexdigest()[:24]
+        if not hmac.compare_digest(sig, expected_sig):
+            return False
+        pad = "=" * ((4 - len(raw) % 4) % 4)
+        data = json.loads(base64.urlsafe_b64decode(raw + pad).decode("utf-8"))
+        return data.get("p") == expected_provider and int(data.get("exp") or 0) >= int(time.time())
+    except Exception:
+        return False
+
+
+async def _upsert_social_user(
+    *,
+    provider: str,
+    provider_id: str,
+    email: str,
+    name: str,
+) -> tuple[dict[str, Any], str]:
+    id_col = "google_sub" if provider == "google" else "facebook_id"
+    clean_email = email.strip().lower()
+    existing = None
+    if provider_id:
+        existing = await cloud_db.query_one(
+            f"SELECT * FROM users WHERE ({id_col} != '' AND {id_col} = ?) OR (? != '' AND lower(email) = ?) LIMIT 1",
+            (provider_id, clean_email, clean_email),
+        )
+    elif clean_email:
+        existing = await cloud_db.query_one(
+            "SELECT * FROM users WHERE email != '' AND lower(email) = ? LIMIT 1",
+            (clean_email,),
+        )
+
+    admin_email = (os.environ.get("ADMIN_EMAIL", "dot12062007@gmail.com") or "dot12062007@gmail.com").strip().lower()
+    if existing:
+        uid = str(existing["id"])
+        updates: list[str] = []
+        params: list[Any] = []
+        if provider_id and not existing.get(id_col):
+            updates.append(f"{id_col} = ?")
+            params.append(provider_id)
+        if clean_email and not existing.get("email"):
+            updates.append("email = ?")
+            params.append(clean_email)
+        if clean_email and clean_email == admin_email and existing.get("role") != "admin":
+            updates.append("role = 'admin'")
+            updates.append("plan = 'promax'")
+        if updates:
+            await cloud_db.execute(f"UPDATE users SET {', '.join(updates)} WHERE id = ?", (*params, uid))
+        user = await cloud_db.query_one("SELECT * FROM users WHERE id = ?", (uid,))
+    else:
+        raw_base = clean_email.split("@")[0] if clean_email else f"{provider}_{provider_id[-8:]}"
+        base_uname = re.sub(r"[^a-z0-9_]", "", raw_base.lower()) or f"{provider}_user"
+        uname = base_uname[:24]
+        dup = await cloud_db.query_one("SELECT id FROM users WHERE lower(username) = ?", (uname,))
+        if dup:
+            uname = f"{uname[:18]}_{uuid.uuid4().hex[:5]}"
+        role = "admin" if (clean_email and clean_email == admin_email) else "student"
+        plan = "promax" if role == "admin" else "free"
+        uid = f"u_{uuid.uuid4().hex[:16]}"
+        today = date.today().isoformat()
+        disp = (name or uname).strip()[:80]
+        await cloud_db.execute(
+            f"""
+            INSERT INTO users(id, username, email, password_hash, display_name, role, plan, {id_col}, cefr_level, target_exam, streak_days, xp, level, last_study_date)
+            VALUES (?, ?, ?, '', ?, ?, ?, ?, 'B1', 'IELTS', 1, 20, 1, ?)
+            """,
+            (uid, uname, clean_email, disp, role, plan, provider_id, today),
+        )
+        await cloud_db.execute(
+            "INSERT INTO user_decks(user_id, name, description) VALUES (?, 'Bộ thẻ của tôi', 'Bộ thẻ SRS mặc định')",
+            (uid,),
+        )
+        user = await cloud_db.query_one("SELECT * FROM users WHERE id = ?", (uid,))
+
+    assert user is not None
+    token = _create_jwt(str(user["id"]), str(user["username"]), str(user.get("role") or "student"))
+    return await _sanitize_user(user), token
 
 
 async def _sanitize_user(user: dict[str, Any]) -> dict[str, Any]:
@@ -779,6 +904,13 @@ class AdminSettingsPayload(BaseModel):
     payment_bank_note: str | None = None
 
 
+class AdminOAuthPayload(BaseModel):
+    google_client_id: str | None = None
+    google_client_secret: str | None = None
+    facebook_app_id: str | None = None
+    facebook_app_secret: str | None = None
+
+
 class AdminUserPlanPayload(BaseModel):
     plan: str | None = None
     role: str | None = None
@@ -1032,77 +1164,184 @@ async def auth_login(payload: LoginPayload) -> dict[str, Any]:
     return {"ok": True, "token": token, "user": safe_user}
 
 
+@app.get("/api/auth/google/start")
+async def auth_google_start(request: Request) -> RedirectResponse:
+    oauth_cfg = await _get_oauth_config()
+    cid = oauth_cfg["google_client_id"]
+    csec = oauth_cfg["google_client_secret"]
+    if not cid or not csec:
+        return RedirectResponse("/?oauth_error=google_not_configured", status_code=302)
+    base = _public_base_url(request)
+    params = urlencode(
+        {
+            "client_id": cid,
+            "redirect_uri": f"{base}/api/auth/google/callback",
+            "response_type": "code",
+            "scope": "openid email profile",
+            "access_type": "online",
+            "prompt": "select_account",
+            "state": _make_oauth_state("google"),
+        }
+    )
+    return RedirectResponse(f"https://accounts.google.com/o/oauth2/v2/auth?{params}", status_code=302)
+
+
+@app.get("/api/auth/google/callback")
+async def auth_google_callback(
+    request: Request,
+    code: str = Query("", max_length=2048),
+    state: str = Query("", max_length=512),
+    error: str = Query("", max_length=120),
+) -> RedirectResponse:
+    if error:
+        return RedirectResponse(f"/?oauth_error={urlencode({'e': error})[2:]}", status_code=302)
+    if not code or not _verify_oauth_state(state, "google"):
+        return RedirectResponse("/?oauth_error=google_invalid_state", status_code=302)
+    oauth_cfg = await _get_oauth_config()
+    cid = oauth_cfg["google_client_id"]
+    csec = oauth_cfg["google_client_secret"]
+    if not cid or not csec:
+        return RedirectResponse("/?oauth_error=google_not_configured", status_code=302)
+    base = _public_base_url(request)
+    try:
+        async with httpx.AsyncClient(timeout=12.0) as client:
+            tok_res = await client.post(
+                "https://oauth2.googleapis.com/token",
+                data={
+                    "code": code,
+                    "client_id": cid,
+                    "client_secret": csec,
+                    "redirect_uri": f"{base}/api/auth/google/callback",
+                    "grant_type": "authorization_code",
+                },
+            )
+            if tok_res.status_code != 200:
+                return RedirectResponse("/?oauth_error=google_token_failed", status_code=302)
+            access_token = str((tok_res.json() or {}).get("access_token") or "")
+            if not access_token:
+                return RedirectResponse("/?oauth_error=google_token_empty", status_code=302)
+            info_res = await client.get(
+                "https://www.googleapis.com/oauth2/v3/userinfo",
+                headers={"Authorization": f"Bearer {access_token}"},
+            )
+            if info_res.status_code != 200:
+                return RedirectResponse("/?oauth_error=google_profile_failed", status_code=302)
+            info = info_res.json() or {}
+        sub = str(info.get("sub") or "").strip()
+        email = str(info.get("email") or "").strip().lower()
+        name = str(info.get("name") or "").strip()
+        if not sub and not email:
+            return RedirectResponse("/?oauth_error=google_no_profile", status_code=302)
+        _, jwt_tok = await _upsert_social_user(provider="google", provider_id=sub, email=email, name=name)
+        q = urlencode({"oauth_token": jwt_tok, "oauth_provider": "google"})
+        return RedirectResponse(f"/?{q}", status_code=302)
+    except Exception:
+        return RedirectResponse("/?oauth_error=google_exchange_error", status_code=302)
+
+
+@app.get("/api/auth/facebook/start")
+async def auth_facebook_start(request: Request) -> RedirectResponse:
+    oauth_cfg = await _get_oauth_config()
+    app_id = oauth_cfg["facebook_app_id"]
+    app_sec = oauth_cfg["facebook_app_secret"]
+    if not app_id or not app_sec:
+        return RedirectResponse("/?oauth_error=facebook_not_configured", status_code=302)
+    base = _public_base_url(request)
+    params = urlencode(
+        {
+            "client_id": app_id,
+            "redirect_uri": f"{base}/api/auth/facebook/callback",
+            "scope": "email,public_profile",
+            "response_type": "code",
+            "state": _make_oauth_state("facebook"),
+        }
+    )
+    return RedirectResponse(f"https://www.facebook.com/v20.0/dialog/oauth?{params}", status_code=302)
+
+
+@app.get("/api/auth/facebook/callback")
+async def auth_facebook_callback(
+    request: Request,
+    code: str = Query("", max_length=2048),
+    state: str = Query("", max_length=512),
+    error: str = Query("", max_length=120),
+) -> RedirectResponse:
+    if error:
+        return RedirectResponse(f"/?oauth_error={urlencode({'e': error})[2:]}", status_code=302)
+    if not code or not _verify_oauth_state(state, "facebook"):
+        return RedirectResponse("/?oauth_error=facebook_invalid_state", status_code=302)
+    oauth_cfg = await _get_oauth_config()
+    app_id = oauth_cfg["facebook_app_id"]
+    app_sec = oauth_cfg["facebook_app_secret"]
+    if not app_id or not app_sec:
+        return RedirectResponse("/?oauth_error=facebook_not_configured", status_code=302)
+    base = _public_base_url(request)
+    try:
+        async with httpx.AsyncClient(timeout=12.0) as client:
+            tok_res = await client.get(
+                "https://graph.facebook.com/v20.0/oauth/access_token",
+                params={
+                    "client_id": app_id,
+                    "client_secret": app_sec,
+                    "redirect_uri": f"{base}/api/auth/facebook/callback",
+                    "code": code,
+                },
+            )
+            if tok_res.status_code != 200:
+                return RedirectResponse("/?oauth_error=facebook_token_failed", status_code=302)
+            access_token = str((tok_res.json() or {}).get("access_token") or "")
+            if not access_token:
+                return RedirectResponse("/?oauth_error=facebook_token_empty", status_code=302)
+            info_res = await client.get(
+                "https://graph.facebook.com/me",
+                params={"fields": "id,name,email", "access_token": access_token},
+            )
+            if info_res.status_code != 200:
+                return RedirectResponse("/?oauth_error=facebook_profile_failed", status_code=302)
+            info = info_res.json() or {}
+        fb_id = str(info.get("id") or "").strip()
+        email = str(info.get("email") or "").strip().lower()
+        name = str(info.get("name") or "").strip()
+        if not fb_id:
+            return RedirectResponse("/?oauth_error=facebook_no_profile", status_code=302)
+        _, jwt_tok = await _upsert_social_user(provider="facebook", provider_id=fb_id, email=email, name=name)
+        q = urlencode({"oauth_token": jwt_tok, "oauth_provider": "facebook"})
+        return RedirectResponse(f"/?{q}", status_code=302)
+    except Exception:
+        return RedirectResponse("/?oauth_error=facebook_exchange_error", status_code=302)
+
+
 @app.post("/api/auth/google")
 async def auth_google(payload: GoogleAuthPayload) -> dict[str, Any]:
-    google_cid = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
-    email = ""
-    name = ""
-    google_sub = ""
-
-    if payload.credential.strip():
-        try:
-            async with httpx.AsyncClient(timeout=8.0) as client:
-                r = await client.get(
-                    "https://oauth2.googleapis.com/tokeninfo",
-                    params={"id_token": payload.credential.strip()},
-                )
-            if r.status_code != 200:
-                raise HTTPException(status_code=401, detail="Google ID token không hợp lệ.")
-            info = r.json()
-            if google_cid and str(info.get("aud") or "") != google_cid:
-                raise HTTPException(status_code=401, detail="Google Client ID không khớp.")
-            if str(info.get("email_verified") or "").lower() != "true":
-                raise HTTPException(status_code=401, detail="Email Google chưa được xác minh.")
-            email = str(info.get("email") or "").strip().lower()
-            name = str(info.get("name") or "").strip()
-            google_sub = str(info.get("sub") or "").strip()
-        except HTTPException:
-            raise
-        except Exception as exc:
-            raise HTTPException(status_code=502, detail=f"Lỗi xác thực Google: {exc}") from exc
-    else:
-        if google_cid:
-            raise HTTPException(status_code=400, detail="Vui lòng dùng nút Đăng nhập Google chính thức.")
-        email = payload.email.strip().lower()
-        if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
-            raise HTTPException(status_code=400, detail="Vui lòng nhập Email Google hợp lệ.")
-        name = (payload.name or email.split("@")[0]).strip()[:80]
-        google_sub = f"g_{uuid.uuid5(uuid.NAMESPACE_DNS, email).hex[:18]}"
-
-    existing = await cloud_db.query_one(
-        "SELECT * FROM users WHERE (google_sub != '' AND google_sub = ?) OR (email != '' AND lower(email) = ?)",
-        (google_sub, email),
-    )
-    if existing:
-        uid = str(existing["id"])
-        if google_sub and not existing.get("google_sub"):
-            await cloud_db.execute("UPDATE users SET google_sub = ? WHERE id = ?", (google_sub, uid))
-        user = await cloud_db.query_one("SELECT * FROM users WHERE id = ?", (uid,))
-    else:
-        base_uname = re.sub(r"[^a-z0-9_]", "", email.split("@")[0]) or "google_user"
-        uname = base_uname[:24]
-        dup = await cloud_db.query_one("SELECT id FROM users WHERE lower(username) = ?", (uname,))
-        if dup:
-            uname = f"{uname[:18]}_{uuid.uuid4().hex[:5]}"
-        role = "teacher" if str(payload.role or "").strip().lower() == "teacher" else "student"
-        uid = f"u_{uuid.uuid4().hex[:16]}"
-        today = date.today().isoformat()
-        await cloud_db.execute(
-            """
-            INSERT INTO users(id, username, email, password_hash, display_name, role, plan, google_sub, cefr_level, target_exam, streak_days, xp, level, last_study_date)
-            VALUES (?, ?, ?, '', ?, ?, 'free', ?, 'B1', 'IELTS', 1, 20, 1, ?)
-            """,
-            (uid, uname, email, name or uname, role, google_sub, today),
+    oauth_cfg = await _get_oauth_config()
+    google_cid = oauth_cfg["google_client_id"]
+    if not payload.credential.strip():
+        raise HTTPException(
+            status_code=400,
+            detail="Vui lòng dùng nút Tiếp tục với Google để chuyển sang trang đăng nhập Google chính thức.",
         )
-        await cloud_db.execute(
-            "INSERT INTO user_decks(user_id, name, description) VALUES (?, 'Bộ thẻ của tôi', 'Bộ thẻ SRS mặc định')",
-            (uid,),
-        )
-        user = await cloud_db.query_one("SELECT * FROM users WHERE id = ?", (uid,))
+    try:
+        async with httpx.AsyncClient(timeout=8.0) as client:
+            r = await client.get(
+                "https://oauth2.googleapis.com/tokeninfo",
+                params={"id_token": payload.credential.strip()},
+            )
+        if r.status_code != 200:
+            raise HTTPException(status_code=401, detail="Google ID token không hợp lệ.")
+        info = r.json()
+        if google_cid and str(info.get("aud") or "") != google_cid:
+            raise HTTPException(status_code=401, detail="Google Client ID không khớp.")
+        if str(info.get("email_verified") or "").lower() != "true":
+            raise HTTPException(status_code=401, detail="Email Google chưa được xác minh.")
+        email = str(info.get("email") or "").strip().lower()
+        name = str(info.get("name") or "").strip()
+        google_sub = str(info.get("sub") or "").strip()
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Lỗi xác thực Google: {exc}") from exc
 
-    assert user is not None
-    safe_user = await _sanitize_user(user)
-    token = _create_jwt(str(user["id"]), str(user["username"]), str(user.get("role") or "student"))
+    safe_user, token = await _upsert_social_user(provider="google", provider_id=google_sub, email=email, name=name)
     return {"ok": True, "token": token, "user": safe_user}
 
 
@@ -1164,15 +1403,21 @@ async def auth_cloud_sync(payload: CloudSyncPayload, request: Request) -> dict[s
 
 
 @app.get("/api/public/commercial-config")
-async def get_public_commercial_config() -> dict[str, Any]:
+async def get_public_commercial_config(request: Request) -> dict[str, Any]:
     cfg = await cloud_db.get_system_setting("commercial_config", {}) or {}
+    oauth_cfg = await _get_oauth_config()
+    base = _public_base_url(request)
     qr_img = str(cfg.get("payment_qr_image") or "").strip()
     bank_note = str(cfg.get("payment_bank_note") or "").strip()
     pricing = cfg.get("bank_info") or {}
     pro_price = int(pricing.get("pro_price_vnd") or 99000)
     promax_price = int(pricing.get("promax_price_vnd") or 199000)
     return {
-        "google_client_id": os.environ.get("GOOGLE_CLIENT_ID", "").strip(),
+        "google_client_id": oauth_cfg["google_client_id"],
+        "google_oauth_enabled": bool(oauth_cfg["google_client_id"] and oauth_cfg["google_client_secret"]),
+        "facebook_oauth_enabled": bool(oauth_cfg["facebook_app_id"] and oauth_cfg["facebook_app_secret"]),
+        "google_callback_url": f"{base}/api/auth/google/callback",
+        "facebook_callback_url": f"{base}/api/auth/facebook/callback",
         "qr_configured": bool(qr_img),
         "payment_bank_note": bank_note,
         "plans": [
@@ -1282,6 +1527,38 @@ async def admin_update_settings(payload: AdminSettingsPayload, request: Request)
         cfg["payment_bank_note"] = str(payload.payment_bank_note).strip()[:300]
     await cloud_db.set_system_setting("commercial_config", cfg)
     return {"ok": True, "commercial_config": cfg}
+
+
+@app.get("/api/admin/oauth-config")
+async def admin_get_oauth_config(request: Request) -> dict[str, Any]:
+    await require_admin(request)
+    oauth_cfg = await _get_oauth_config()
+    base = _public_base_url(request)
+    return {
+        "ok": True,
+        "google_client_id": oauth_cfg["google_client_id"],
+        "google_secret_set": bool(oauth_cfg["google_client_secret"]),
+        "facebook_app_id": oauth_cfg["facebook_app_id"],
+        "facebook_secret_set": bool(oauth_cfg["facebook_app_secret"]),
+        "google_callback_url": f"{base}/api/auth/google/callback",
+        "facebook_callback_url": f"{base}/api/auth/facebook/callback",
+    }
+
+
+@app.post("/api/admin/oauth-config")
+async def admin_save_oauth_config(payload: AdminOAuthPayload, request: Request) -> dict[str, Any]:
+    await require_admin(request)
+    saved = await cloud_db.get_system_setting("oauth_config", {}) or {}
+    if payload.google_client_id is not None:
+        saved["google_client_id"] = payload.google_client_id.strip()
+    if payload.google_client_secret is not None and payload.google_client_secret.strip():
+        saved["google_client_secret"] = payload.google_client_secret.strip()
+    if payload.facebook_app_id is not None:
+        saved["facebook_app_id"] = payload.facebook_app_id.strip()
+    if payload.facebook_app_secret is not None and payload.facebook_app_secret.strip():
+        saved["facebook_app_secret"] = payload.facebook_app_secret.strip()
+    await cloud_db.set_system_setting("oauth_config", saved)
+    return {"ok": True, "google_oauth_enabled": bool(saved.get("google_client_id") and saved.get("google_client_secret")), "facebook_oauth_enabled": bool(saved.get("facebook_app_id") and saved.get("facebook_app_secret"))}
 
 
 @app.post("/api/admin/users/{user_id}/plan")
