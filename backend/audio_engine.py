@@ -441,21 +441,44 @@ async def get_word_audio_bytes(
     return data, ("ram-cache" if from_cache else produced_source), latency_ms
 
 
+MICRO_REACTIONS: list[tuple[str, str]] = [
+    ("Ừm...", "VI"),
+    ("Nghe nè!", "VI"),
+    ("Để xem nào...", "VI"),
+    ("Chờ xíu nha!", "VI"),
+    ("Got it!", "US"),
+    ("Right away!", "US"),
+    ("Hay lắm!", "VI"),
+    ("Chuẩn luôn!", "VI"),
+    ("Oke nè!", "VI"),
+    ("Tuyệt vời!", "VI"),
+]
+
+
 async def prewarm_top_clips() -> dict[str, Any]:
-    """Pre-warm top 50 common UI/greeting/phonics clips into RAM LRU on startup."""
+    """Pre-warm top common UI/greeting/phonics + 10 instant micro-reaction clips into RAM LRU."""
     sem = asyncio.Semaphore(4)
     warmed = 0
 
-    async def _warm_one(text: str, accent: str) -> None:
+    async def _warm_one(text: str, accent: str, rate: str = "+0%") -> None:
         nonlocal warmed
         async with sem:
             try:
-                await synthesize_tts_bytes(text=text, accent=accent, rate="+0%")
+                await synthesize_tts_bytes(text=text, accent=accent, rate=rate)
                 warmed += 1
             except Exception:
                 pass
 
-    await asyncio.gather(*(_warm_one(t, a) for t, a in TOP_PREWARM_CLIPS))
+    await asyncio.gather(
+        *(_warm_one(t, a, "+0%") for t, a in TOP_PREWARM_CLIPS),
+        *(_warm_one(t, a, "+10%") for t, a in MICRO_REACTIONS),
+        synthesize_tts_bytes("Chào bạn! Mình là Lumix. Bạn muốn luyện gì hôm nay?", accent="VI", rate="+10%"),
+        synthesize_tts_bytes(
+            "Ê đang trong phòng thi nghiêm túc nha, tui làm giám thị chứ hỏng nhắc bài đâu! Cứ chọn theo phán đoán rồi nộp bài xong tui mổ xẻ từng câu cho!",
+            accent="VI",
+            rate="+10%",
+        ),
+    )
     return {"warmed": warmed, "cache": _ram_cache.stats()}
 
 

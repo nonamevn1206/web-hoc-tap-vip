@@ -71,6 +71,7 @@
   }
 
   function cleanupSocialSockets() {
+    window.isExamLocked = false;
     if (voiceWs) { try { voiceWs.close(); } catch (_) {} voiceWs = null; }
     if (battleWs) { try { battleWs.close(); } catch (_) {} battleWs = null; }
     if (voiceSr) { try { voiceSr.stop(); } catch (_) {} voiceSr = null; }
@@ -80,38 +81,67 @@
     voiceTalking = false;
   }
 
-  async function renderSocialView(subTab = null) {
-    if (subTab && ['live', 'battle', 'community', 'lms'].includes(subTab)) {
-      activeTab = subTab;
+  let socialHostId = 'social-subview';
+
+  async function switchClassTab(tab = 'classroom') {
+    const isCls = tab !== 'analytics';
+    document.getElementById('view-social')?.classList.toggle('hidden', !isCls);
+    document.getElementById('view-analytics')?.classList.toggle('hidden', isCls);
+    const bCls = document.getElementById('tab-soc-rooms');
+    const bRad = document.getElementById('tab-soc-radar');
+    if (bCls) bCls.className = isCls ? 'px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-carbon text-white' : 'px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-[var(--bg-subtle)] hairline-border text-theme-muted';
+    if (bRad) bRad.className = !isCls ? 'px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-carbon text-white' : 'px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-[var(--bg-subtle)] hairline-border text-theme-muted';
+    if (!isCls) await window.OmniAnalytics?.renderAnalyticsView?.();
+  }
+
+  async function renderBattleOnly() {
+    const container = document.getElementById('view-battle');
+    if (!container) return;
+    cleanupSocialSockets();
+    socialHostId = 'battle-only-subview';
+    container.innerHTML = `
+      <div class="luxury-card p-6 space-y-2">
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-rose-500/12 text-rose-600 border border-rose-500/25">⚔️ Đấu Trường Tốc Độ 1v1 Esports</span>
+        <h1 class="text-2xl font-bold text-theme-primary">Đấu Trường Từ Vựng Trực Tuyến 1v1</h1>
+        <p class="text-xs sm:text-sm text-theme-muted">Thách đấu trực tiếp cùng bạn bè hoặc AI Challenger với thanh giằng co điểm số theo thời gian thực.</p>
+      </div>
+      <div id="battle-only-subview"></div>
+    `;
+    await renderBattleTab();
+    renderLucide();
+  }
+
+  async function renderClassroomOnly(subArg = null) {
+    if (subArg === 'analytics') {
+      await switchClassTab('analytics');
+      return;
     }
+    await switchClassTab('classroom');
     const container = document.getElementById('view-social');
     if (!container) return;
-
     cleanupSocialSockets();
-
+    socialHostId = 'social-subview';
+    activeTab = (subArg && ['live', 'community', 'lms'].includes(subArg)) ? subArg : 'lms';
     container.innerHTML = `
-      <div class="glass-card p-6 space-y-4">
+      <div class="luxury-card p-6 space-y-4">
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 mb-2 whitespace-nowrap">
-              <span class="ws-dot online"></span>
-              <span>Live WebSocket • Cộng đồng & Lớp học LMS</span>
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/12 text-amber-700 border border-amber-500/25 mb-2">
+              <i data-lucide="school" class="w-3.5 h-3.5"></i>
+              <span>Không Gian Lớp Học • Điểm Danh Online • Mã QR</span>
             </span>
-            <h1 class="text-xl sm:text-2xl font-extrabold text-theme-primary">Phòng Học Live, Đấu Trường 1v1, Cộng Đồng & LMS</h1>
-            <p class="text-xs sm:text-sm text-theme-muted mt-1">Luyện nói Push-to-Talk cùng bạn học, đấu từ vựng thời gian thực, chia sẻ sổ tay và thi chống gian lận LMS.</p>
+            <h1 class="text-xl sm:text-2xl font-bold text-theme-primary">Lớp Học Trực Tuyến, Phòng Live &amp; Sổ Tay</h1>
+            <p class="text-xs sm:text-sm text-theme-muted mt-1">Tạo lớp bằng mã QR, giao bài tập .docx/.pdf chấm AI tự động và theo dõi tiến độ 360°.</p>
           </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <button class="soc-tab-btn pill-tab ${activeTab === 'live' ? 'active' : ''}" data-tab="live">🎙️ Phòng Voice Live</button>
-            <button class="soc-tab-btn pill-tab ${activeTab === 'battle' ? 'active' : ''}" data-tab="battle">⚔️ Đấu trường 1v1</button>
-            <button class="soc-tab-btn pill-tab ${activeTab === 'community' ? 'active' : ''}" data-tab="community">💬 Cộng đồng & Sổ tay</button>
-            <button class="soc-tab-btn pill-tab ${activeTab === 'lms' ? 'active' : ''}" data-tab="lms">🏫 Lớp học LMS</button>
+          <div class="flex flex-wrap gap-2">
+            <button class="soc-tab-btn pill-tab ${activeTab === 'lms' ? 'active' : ''}" data-tab="lms">Lớp học</button>
+            <button class="soc-tab-btn pill-tab ${activeTab === 'live' ? 'active' : ''}" data-tab="live">Phòng Live Voice</button>
+            <button class="soc-tab-btn pill-tab ${activeTab === 'community' ? 'active' : ''}" data-tab="community">Cộng đồng &amp; Sổ tay</button>
           </div>
         </div>
       </div>
-
       <div id="social-subview"></div>
     `;
-
     container.querySelectorAll('.soc-tab-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         window.OmniSFX?.play('click');
@@ -121,9 +151,14 @@
         renderSubTab();
       });
     });
-
     await renderSubTab();
     renderLucide();
+  }
+
+  async function renderSocialView(subTab = null) {
+    socialHostId = 'social-subview';
+    if (subTab === 'battle') return renderBattleOnly();
+    return renderClassroomOnly(subTab);
   }
 
   async function renderSubTab() {
@@ -344,11 +379,11 @@
      2. 1v1 / GROUP VOCAB BATTLE (WS /ws/battle/{room_id})
      ======================================================================== */
   async function renderBattleTab() {
-    const host = document.getElementById('social-subview');
+    const host = document.getElementById(socialHostId) || document.getElementById('social-subview');
     if (!host) return;
 
     host.innerHTML = `
-      <div class="glass-card p-6 max-w-4xl mx-auto space-y-5">
+      <div class="luxury-card p-6 max-w-4xl mx-auto space-y-5">
         <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--border-glass)]">
           <div>
             <h2 class="text-lg sm:text-xl font-extrabold text-theme-primary">⚔️ Đấu Trường Từ Vựng Trực Tuyến 1v1 / Nhóm</h2>
@@ -375,6 +410,7 @@
   }
 
   function connectBattleRoom(roomId) {
+    window.isExamLocked = true;
     if (battleWs) { try { battleWs.close(); } catch (_) {} }
     if (battleTimerInt) { clearInterval(battleTimerInt); battleTimerInt = null; }
 
@@ -490,30 +526,51 @@
     const stage = document.getElementById('bt-arena-stage');
     if (!stage) return;
 
-    const playersHtml = (battleState.players || [])
-      .slice()
-      .sort((a, b) => Number(b.score || 0) - Number(a.score || 0))
+    const playersList = (battleState.players || []).slice().sort((a, b) => Number(b.score || 0) - Number(a.score || 0));
+    const p1 = playersList[0] || { name: 'Bạn', score: 0 };
+    const p2 = playersList[1] || { name: 'Đối thủ / Bot', score: 0 };
+    const p1s = Number(p1.score || 0);
+    const p2s = Number(p2.score || 0);
+    const totScore = Math.max(1, p1s + p2s);
+    const p1Pct = p1s + p2s === 0 ? 50 : Math.min(90, Math.max(10, Math.round((p1s / totScore) * 100)));
+
+    const tugOfWarHtml = `
+      <div class="p-4 rounded-2xl bg-gradient-to-r from-indigo-500/[0.08] via-transparent to-rose-500/[0.08] border border-[var(--border-glass)] space-y-2">
+        <div class="flex items-center justify-between text-xs font-bold">
+          <span class="text-indigo-600">${escapeHtml(p1.name || 'Player 1')} • <span class="font-mono">${p1s} pts</span></span>
+          <span class="px-2 py-0.5 rounded-full bg-carbon text-white font-mono text-[10px]">VS</span>
+          <span class="text-rose-600"><span class="font-mono">${p2s} pts</span> • ${escapeHtml(p2.name || 'Challenger')}</span>
+        </div>
+        <div class="h-3 w-full rounded-full bg-rose-500/35 overflow-hidden flex">
+          <div class="h-full bg-gradient-to-r from-indigo-600 to-sky-500 transition-all duration-300" style="width:${p1Pct}%"></div>
+        </div>
+      </div>
+    `;
+
+    const playersHtml = playersList
       .map((p, i) => `
         <div class="px-3 py-2 rounded-xl surface-subtle flex items-center justify-between gap-2 text-xs">
           <span class="font-bold text-theme-primary">${i === 0 ? '🥇' : i === 1 ? '🥈' : '🎯'} ${escapeHtml(p.name || p.username || 'Player')}</span>
-          <span class="font-mono font-extrabold text-indigo-400">${p.score || 0} pts</span>
+          <span class="font-mono font-extrabold text-indigo-500">${p.score || 0} pts</span>
         </div>
       `).join('');
 
     if (battleState.finished) {
       stage.innerHTML = `
         <div class="p-6 rounded-2xl surface-subtle text-center space-y-4">
+          ${tugOfWarHtml}
           <div class="text-4xl">🏆</div>
           <h3 class="text-xl font-extrabold text-theme-primary">Kết Thúc Trận Đấu!</h3>
           <div class="max-w-sm mx-auto space-y-2">${playersHtml}</div>
           <button id="bt-restart-btn" class="btn-primary-gradient px-5 py-2 text-xs">Đấu trận mới</button>
         </div>
       `;
+      window.OmniMascot?.highFive?.('Hoàn thành trận Đấu 1v1!');
       document.getElementById('bt-restart-btn')?.addEventListener('click', () => {
         if (battleWs && battleWs.readyState === WebSocket.OPEN) {
           battleWs.send(JSON.stringify({ type: 'start' }));
         } else {
-          startOfflineBattleFallback();
+          launchBattleWithCountdown();
         }
       });
       return;
@@ -532,7 +589,7 @@
             <div class="text-sm font-bold text-theme-primary">Phòng đấu sẵn sàng!</div>
             <div class="flex flex-wrap justify-center gap-2">
               <button id="bt-start-ws-btn" class="btn-primary-gradient px-5 py-2.5 text-xs">Bắt đầu Trận Đấu Live</button>
-              <button id="bt-start-bot-btn" class="px-4 py-2.5 rounded-xl surface-subtle text-xs font-bold text-theme-primary">Đấu nhanh với AI Bot</button>
+              <button id="bt-start-bot-btn" class="px-4 py-2.5 rounded-xl surface-subtle text-xs font-bold text-theme-primary">Đấu nhanh với AI Bot (3-2-1)</button>
             </div>
           </div>
         </div>
@@ -541,15 +598,16 @@
         if (battleWs && battleWs.readyState === WebSocket.OPEN) {
           battleWs.send(JSON.stringify({ type: 'start' }));
         } else {
-          startOfflineBattleFallback();
+          launchBattleWithCountdown();
         }
       });
-      document.getElementById('bt-start-bot-btn')?.addEventListener('click', startOfflineBattleFallback);
+      document.getElementById('bt-start-bot-btn')?.addEventListener('click', launchBattleWithCountdown);
       return;
     }
 
     const opts = q.options || q.choices || [];
     stage.innerHTML = `
+      ${tugOfWarHtml}
       <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
         <div class="md:col-span-4 space-y-2">
           <div class="text-xs font-bold uppercase text-theme-muted">Bảng xếp hạng Live</div>
@@ -849,29 +907,46 @@
       activeClassroom = cls;
       const members = res.members || cls.members || [];
       const assessments = res.assessments || cls.assessments || [];
+      const onlineCnt = Number(res.online_count ?? members.filter((m) => m.is_online).length);
+      const onlineSummary = members
+        .filter((m) => m.is_online)
+        .slice(0, 3)
+        .map((m) => `${m.display_name || m.username || 'Học viên'}: ${m.current_activity}`)
+        .join(' • ');
 
       pane.innerHTML = `
         <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border-glass)]">
           <div>
-            <div class="text-xs font-mono text-indigo-400">Mã mời lớp: <strong>${escapeHtml(cls.code || '')}</strong> • ${members.length} thành viên</div>
-            <h3 class="text-lg font-extrabold text-theme-primary">${escapeHtml(cls.name)}</h3>
+            <div class="flex flex-wrap items-center gap-2 text-xs font-mono">
+              <span class="text-indigo-500">Mã lớp: <strong>${escapeHtml(cls.code || '')}</strong> • ${members.length} thành viên</span>
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 font-semibold">
+                🟢 ${onlineCnt} học sinh đang online${onlineSummary ? ` (${escapeHtml(onlineSummary)})` : ''}
+              </span>
+            </div>
+            <h3 class="text-lg font-extrabold text-theme-primary mt-1">${escapeHtml(cls.name)}</h3>
           </div>
-          <button id="lms-csv-btn" class="px-3.5 py-2 rounded-xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/35 text-xs font-bold hover:bg-emerald-500/25 whitespace-nowrap">
-            ⬇ Tải Bảng Điểm (.CSV)
-          </button>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="lms-qr-btn" class="px-3.5 py-2 rounded-xl surface-subtle hairline-border hover:border-carbon text-xs font-bold text-theme-primary whitespace-nowrap">
+              📱 Mã QR vào lớp
+            </button>
+            <button id="lms-csv-btn" class="px-3.5 py-2 rounded-xl bg-emerald-500/15 text-emerald-600 border border-emerald-500/35 text-xs font-bold hover:bg-emerald-500/25 whitespace-nowrap">
+              ⬇ Tải Bảng Điểm (.CSV)
+            </button>
+          </div>
         </div>
 
-        <!-- Upload Assessment (.docx/.csv/.txt) -->
+        <!-- Smart Upload + Preview Assessment (.docx/.pdf/.csv/.txt) -->
         <form id="lms-upload-form" class="p-4 rounded-2xl surface-subtle space-y-2.5">
-          <div class="text-xs font-extrabold text-theme-primary">📤 Giáo viên tải đề thi lên lớp (.docx, .csv, .txt)</div>
+          <div class="text-xs font-extrabold text-theme-primary">📤 Giáo viên nạp đề thi thông minh (.docx, .pdf, .csv, .txt)</div>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <input id="lms-ass-title" type="text" required placeholder="Tên bài kiểm tra (vd: Đề 15 phút Unit 4)" class="studio-input px-3 py-2 text-xs sm:col-span-2" />
             <input id="lms-ass-mins" type="number" min="5" max="120" value="15" class="studio-input px-3 py-2 text-xs font-mono" title="Thời gian làm bài (phút)" />
           </div>
           <div class="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
-            <input id="lms-ass-file" type="file" accept=".docx,.csv,.txt" required class="studio-input flex-1 p-1.5 text-xs" />
-            <button type="submit" class="btn-primary-gradient px-4 py-2 text-xs whitespace-nowrap">Tải đề & Xuất bản</button>
+            <input id="lms-ass-file" type="file" accept=".docx,.pdf,.csv,.txt" required class="studio-input flex-1 p-1.5 text-xs" />
+            <button type="submit" id="lms-parse-btn" class="btn-primary-gradient px-4 py-2 text-xs whitespace-nowrap">🔍 Phân tích &amp; Xem trước đề</button>
           </div>
+          <div id="lms-preview-editor" class="hidden pt-3 border-t border-[var(--border-glass)] space-y-2.5"></div>
         </form>
 
         <!-- Assessments List -->
@@ -881,13 +956,89 @@
             <div class="p-3.5 rounded-xl surface-subtle flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div class="text-sm font-bold text-theme-primary">${escapeHtml(a.title)}</div>
-                <div class="text-[11px] font-mono text-theme-muted">${a.time_limit_mins || 15} phút • Chống gian lận Tab-Switch</div>
+                <div class="text-[11px] font-mono text-theme-muted">${a.time_limit_mins || 15} phút • Chống gian lận rời tab + Giám thị LUMIX</div>
               </div>
               <button class="lms-take-btn btn-primary-gradient px-4 py-1.5 text-xs whitespace-nowrap" data-aid="${a.id}">Làm bài thi →</button>
             </div>
           `).join('') || `<div class="p-6 text-center text-xs text-theme-muted">Chưa có bài kiểm tra nào trong lớp này.</div>`}
         </div>
+
+        <!-- 360-Degree Student Progress Table -->
+        <div class="space-y-2.5 pt-2 border-t border-[var(--border-glass)]">
+          <div class="text-xs font-bold uppercase tracking-wider text-theme-muted">Bảng Theo Dõi Tiến Độ Học Tập 360° (${members.length} thành viên)</div>
+          <div class="overflow-x-auto rounded-2xl border border-[var(--border-glass)]">
+            <table class="w-full text-left text-xs border-collapse">
+              <thead class="bg-[var(--bg-subtle)] text-[11px] uppercase font-mono text-theme-muted">
+                <tr>
+                  <th class="px-3 py-2.5">Học viên</th>
+                  <th class="px-3 py-2.5">Trạng thái</th>
+                  <th class="px-3 py-2.5">Phút / Chuỗi</th>
+                  <th class="px-3 py-2.5">Từ SRS</th>
+                  <th class="px-3 py-2.5">Video TB</th>
+                  <th class="px-3 py-2.5">Thi IELTS/TOEIC</th>
+                  <th class="px-3 py-2.5">Rời tab</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[var(--border-glass)]">
+                ${members.map((m) => `
+                  <tr class="hover:bg-[var(--bg-hover)]">
+                    <td class="px-3 py-2.5 font-semibold text-theme-primary whitespace-nowrap">
+                      ${escapeHtml(m.display_name || m.username || `HV #${m.user_id}`)}
+                      <span class="text-[10px] font-mono text-theme-muted ml-1">${escapeHtml(m.cefr_level || 'B1')}</span>
+                    </td>
+                    <td class="px-3 py-2.5 whitespace-nowrap">
+                      ${m.is_online
+                        ? `<span class="text-emerald-600 font-semibold">🟢 ${escapeHtml(m.current_activity || 'Đang học')}</span>`
+                        : `<span class="text-theme-muted">⚪ Ngoại tuyến</span>`}
+                    </td>
+                    <td class="px-3 py-2.5 font-mono">${m.study_minutes || 0}p · 🔥${m.streak_days || 1}</td>
+                    <td class="px-3 py-2.5 font-mono">${m.srs_count || 0} từ</td>
+                    <td class="px-3 py-2.5 font-mono">${m.video_avg_score || 0}%</td>
+                    <td class="px-3 py-2.5 font-mono">${m.exam_count || 0} bài (${m.best_exam_score || 0})</td>
+                    <td class="px-3 py-2.5 font-mono ${m.tab_switches_total > 0 ? 'text-rose-500 font-bold' : 'text-theme-muted'}">${m.tab_switches_total || 0}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
       `;
+
+      document.getElementById('lms-qr-btn')?.addEventListener('click', () => {
+        const modal = document.getElementById('qr-modal');
+        const box = document.getElementById('qr-modal-box');
+        if (!modal || !box) return;
+        const joinUrl = `${window.location.origin}/?join_class=${encodeURIComponent(cls.code || '')}`;
+        const qrImg = `https://api.qrserver.com/v1/create-qr-code/?format=svg&size=240x240&data=${encodeURIComponent(joinUrl)}`;
+        box.innerHTML = `
+          <div class="space-y-4 text-center">
+            <div class="flex items-center justify-between">
+              <h3 class="text-base font-extrabold text-theme-primary">Mã QR Vào Lớp Học</h3>
+              <button id="qr-close-btn" class="p-1.5 rounded-lg surface-subtle text-theme-muted"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <div class="text-xs text-theme-muted">${escapeHtml(cls.name)} • Quét QR bằng camera điện thoại để vào thẳng lớp</div>
+            <div class="mx-auto w-56 h-56 p-3 rounded-2xl bg-white border border-black/10 flex items-center justify-center shadow-sm">
+              <img src="${qrImg}" alt="QR ${escapeHtml(cls.code)}" class="w-full h-full object-contain" />
+            </div>
+            <div class="font-mono text-lg font-extrabold tracking-widest text-indigo-600">${escapeHtml(cls.code || '')}</div>
+            <div class="flex gap-2">
+              <input type="text" readonly value="${escapeHtml(joinUrl)}" class="studio-input flex-1 px-3 py-2 text-xs font-mono" />
+              <button id="qr-copy-btn" class="px-4 py-2 rounded-xl bg-carbon text-white text-xs font-semibold whitespace-nowrap">Sao chép</button>
+            </div>
+          </div>
+        `;
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        document.getElementById('qr-close-btn')?.addEventListener('click', () => {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+        });
+        document.getElementById('qr-copy-btn')?.addEventListener('click', () => {
+          navigator.clipboard?.writeText(joinUrl).catch(() => {});
+          toast('Đã sao chép đường dẫn tham gia lớp!', 'success');
+        });
+        renderLucide();
+      });
 
       document.getElementById('lms-csv-btn')?.addEventListener('click', async () => {
         try {
@@ -905,22 +1056,83 @@
         }
       });
 
+      let parsedQuestionsDraft = [];
+      const renderPreviewEditor = () => {
+        const prev = document.getElementById('lms-preview-editor');
+        if (!prev) return;
+        prev.classList.remove('hidden');
+        prev.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-emerald-600">✓ Đã trích xuất ${parsedQuestionsDraft.length} câu hỏi (Chỉnh sửa trước khi xuất bản)</span>
+            <button type="button" id="lms-publish-btn" class="px-4 py-1.5 rounded-full bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700">🚀 Xuất bản lên lớp</button>
+          </div>
+          <div class="space-y-2 max-h-64 overflow-y-auto pr-1">
+            ${parsedQuestionsDraft.map((q, qi) => `
+              <div class="p-3 rounded-xl bg-[var(--bg-elevated-solid)] border border-[var(--border-glass)] space-y-1.5 text-xs">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-mono font-bold text-indigo-500">Câu ${qi + 1}</span>
+                  <button type="button" class="lms-del-q text-rose-500 font-bold" data-qi="${qi}">Xóa</button>
+                </div>
+                <input type="text" class="lms-edit-prompt studio-input w-full px-2.5 py-1.5 text-xs" data-qi="${qi}" value="${escapeHtml(q.prompt || q.question || '')}" />
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                  <input type="text" class="lms-edit-opts studio-input px-2.5 py-1 text-[11px]" data-qi="${qi}" value="${escapeHtml((q.options || []).join(' | '))}" placeholder="Đáp án phân tách bằng |" />
+                  <input type="text" class="lms-edit-ans studio-input px-2.5 py-1 text-[11px] font-semibold" data-qi="${qi}" value="${escapeHtml(q.answer || '')}" placeholder="Đáp án đúng" />
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+        prev.querySelectorAll('.lms-del-q').forEach((b) => b.addEventListener('click', () => {
+          parsedQuestionsDraft.splice(Number(b.dataset.qi), 1);
+          renderPreviewEditor();
+        }));
+        prev.querySelectorAll('.lms-edit-prompt').forEach((inp) => inp.addEventListener('input', () => {
+          parsedQuestionsDraft[Number(inp.dataset.qi)].prompt = inp.value;
+        }));
+        prev.querySelectorAll('.lms-edit-opts').forEach((inp) => inp.addEventListener('input', () => {
+          parsedQuestionsDraft[Number(inp.dataset.qi)].options = inp.value.split('|').map((x) => x.trim()).filter(Boolean);
+        }));
+        prev.querySelectorAll('.lms-edit-ans').forEach((inp) => inp.addEventListener('input', () => {
+          parsedQuestionsDraft[Number(inp.dataset.qi)].answer = inp.value.trim();
+        }));
+        document.getElementById('lms-publish-btn')?.addEventListener('click', async () => {
+          const titleVal = document.getElementById('lms-ass-title')?.value?.trim() || 'Bài kiểm tra lớp học';
+          const minsVal = Number(document.getElementById('lms-ass-mins')?.value || 15);
+          if (!parsedQuestionsDraft.length) return toast('Cần ít nhất 1 câu hỏi để xuất bản.', 'warning');
+          try {
+            await window.OmniAPI.post('/api/lms/assessments/publish', {
+              classroom_id: classId,
+              title: titleVal,
+              time_limit_mins: minsVal,
+              questions: parsedQuestionsDraft,
+            });
+            window.OmniSFX?.play('success');
+            toast('Đã xuất bản bài kiểm tra lên lớp!', 'success');
+            loadClassroomDetail(classId);
+          } catch (err) {
+            toast(`Lỗi xuất bản: ${err.message}`, 'error');
+          }
+        });
+      };
+
       document.getElementById('lms-upload-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         const file = document.getElementById('lms-ass-file')?.files?.[0];
         if (!file) return;
+        const btn = document.getElementById('lms-parse-btn');
+        if (btn) { btn.disabled = true; btn.textContent = 'Đang phân tích đề...'; }
         const fd = new FormData();
-        fd.append('classroom_id', String(classId));
-        fd.append('title', document.getElementById('lms-ass-title').value.trim());
-        fd.append('time_limit_mins', document.getElementById('lms-ass-mins').value || '15');
         fd.append('file', file);
         try {
-          await window.OmniAPI.upload('/api/lms/assessments/upload', fd);
-          window.OmniSFX?.play('success');
-          toast('Đã tải đề kiểm tra lên lớp!', 'success');
-          loadClassroomDetail(classId);
+          const parsed = await window.OmniAPI.upload('/api/lms/assessments/parse-preview', fd);
+          parsedQuestionsDraft = parsed.questions || [];
+          window.OmniSFX?.play('click');
+          renderPreviewEditor();
+          toast(`Đã phân tích ${parsedQuestionsDraft.length} câu — bạn có thể chỉnh sửa trước khi xuất bản!`, 'success');
         } catch (err) {
-          toast(`Lỗi upload đề: ${err.message}`, 'error');
+          toast(`Lỗi đọc tệp đề: ${err.message}`, 'error');
+        } finally {
+          if (btn) { btn.disabled = false; btn.textContent = '🔍 Phân tích & Xem trước đề'; }
         }
       });
 
@@ -952,6 +1164,7 @@
   }
 
   function removeAntiCheatListeners() {
+    window.isExamLocked = false;
     if (antiCheatBound) {
       document.removeEventListener('visibilitychange', handleVisibilityCheat);
       antiCheatBound = false;
@@ -962,6 +1175,7 @@
     if (!host || !activeAssessment) return;
     antiCheatTabSwitches = 0;
     removeAntiCheatListeners();
+    window.isExamLocked = true;
     document.addEventListener('visibilitychange', handleVisibilityCheat);
     antiCheatBound = true;
 
@@ -1069,9 +1283,32 @@
     return fallback;
   }
 
+  async function launchBattleWithCountdown() {
+    const stage = document.getElementById('bt-arena-stage');
+    if (!stage) return startOfflineBattleFallback();
+    for (const num of ['3', '2', '1', 'CHIẾN!']) {
+      stage.innerHTML = `
+        <div class="p-10 rounded-2xl bg-console text-white text-center space-y-2">
+          <div class="text-xs font-mono uppercase tracking-widest text-indigo-400">ARENA VS COUNTDOWN</div>
+          <div class="text-5xl font-extrabold tracking-tight animate-bounce">${num}</div>
+        </div>
+      `;
+      await new Promise((r) => setTimeout(r, 450));
+    }
+    return startOfflineBattleFallback();
+  }
+
+  function pingPresence(viewKey) {
+    window.OmniAPI?.post?.('/api/lms/presence/ping', { view: viewKey || 'dashboard' }).catch(() => {});
+  }
+
   window.OmniSocialLMS = {
     initPresenceSocket,
     renderSocialView,
+    renderBattleOnly,
+    renderClassroomOnly,
+    switchClassTab,
     cleanupSocialSockets,
+    pingPresence,
   };
 })();

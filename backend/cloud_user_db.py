@@ -90,6 +90,11 @@ SQLITE_SCHEMA_STATEMENTS: list[str] = [
         email TEXT NOT NULL DEFAULT '',
         password_hash TEXT NOT NULL DEFAULT '',
         display_name TEXT NOT NULL DEFAULT 'Học viên Omni',
+        role TEXT NOT NULL DEFAULT 'student',
+        plan TEXT NOT NULL DEFAULT 'free',
+        google_sub TEXT NOT NULL DEFAULT '',
+        reset_code TEXT NOT NULL DEFAULT '',
+        reset_code_exp TEXT NOT NULL DEFAULT '',
         cefr_level TEXT NOT NULL DEFAULT 'B1',
         target_exam TEXT NOT NULL DEFAULT 'IELTS',
         streak_days INTEGER NOT NULL DEFAULT 1,
@@ -249,6 +254,13 @@ SQLITE_SCHEMA_STATEMENTS: list[str] = [
         PRIMARY KEY (user_id, key)
     )
     """,
+    """
+    CREATE TABLE IF NOT EXISTS system_settings (
+        key TEXT PRIMARY KEY,
+        value_json TEXT NOT NULL DEFAULT '{}',
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )
+    """,
     "CREATE INDEX IF NOT EXISTS idx_srs_user_due ON srs_cards(user_id, next_review_date)",
     "CREATE INDEX IF NOT EXISTS idx_prog_user_kind ON user_progress(user_id, kind)",
     "CREATE INDEX IF NOT EXISTS idx_act_user_date ON study_activity(user_id, study_date)",
@@ -318,9 +330,11 @@ class CloudUserDB:
                     self.connected = True
                     self.error = None
                     self._initialized = True
+                    await self._ensure_schema_migrations()
                     return
                 except Exception as exc:
                     self.error = f"Turso init failed, falling back: {exc}"
+                    self._initialized = False
                     await client.aclose()
                     self._http_client = None
 
@@ -338,9 +352,11 @@ class CloudUserDB:
                     self.connected = True
                     self.error = None
                     self._initialized = True
+                    await self._ensure_schema_migrations()
                     return
                 except Exception as exc:
                     self.error = f"Postgres init failed, falling back: {exc}"
+                    self._initialized = False
                     if self._pg_pool is not None:
                         await self._pg_pool.close()
                         self._pg_pool = None
@@ -366,6 +382,7 @@ class CloudUserDB:
             self.backend = "tmp_sqlite_fallback"
             self.connected = True
             self._initialized = True
+            await self._ensure_schema_migrations()
 
     async def close(self) -> None:
         if self._http_client is not None:
@@ -591,6 +608,59 @@ class CloudUserDB:
     # -----------------------------------------------------------------------
     # Domain Helpers (Users, XP/Streak, SRS, Progress, Cloud Sync)
     # -----------------------------------------------------------------------
+    async def _ensure_schema_migrations(self) -> None:
+        alter_cols = [
+            "ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'student'",
+            "ALTER TABLE users ADD COLUMN plan TEXT NOT NULL DEFAULT 'free'",
+            "ALTER TABLE users ADD COLUMN google_sub TEXT NOT NULL DEFAULT ''",
+            "ALTER TABLE users ADD COLUMN reset_code TEXT NOT NULL DEFAULT ''",
+            "ALTER TABLE users ADD COLUMN reset_code_exp TEXT NOT NULL DEFAULT ''",
+        ]
+        for stmt in alter_cols:
+            try:
+                await self.execute(stmt, ())
+            except Exception:
+                pass
+        existing_cfg = await self.get_system_setting("commercial_config", None)
+        if existing_cfg is None:
+            await self.set_system_setting(
+                "commercial_config",
+                {
+                    "free_trial_promax_enabled": True,
+                    "promo_codes": {"OMNI2026": 20, "VIPPRO": 30},
+                    "bank_info": {
+                        "bank_id": "MB",
+                        "account_no": "0988886868",
+                        "account_name": "OMNIENGLISH AI STUDIO",
+                        "pro_price_vnd": 99000,
+                        "promax_price_vnd": 199000,
+                    },
+                },
+            )
+
+    async def get_system_setting(self, key: str, default: Any = None) -> Any:
+        import json as _json
+        row = await self.query_one("SELECT value_json FROM system_settings WHERE key = ?", (key,))
+        if not row:
+            return default
+        try:
+            return _json.loads(str(row.get("value_json") or "{}"))
+        except Exception:
+            return default
+
+    async def set_system_setting(self, key: str, value: Any) -> None:
+        import json as _json
+        raw = _json.dumps(value, ensure_ascii=False)
+        now_s = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        await self.execute(
+            """
+            INSERT INTO system_settings(key, value_json, updated_at)
+            VALUES (?, ?, ?)
+            ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at
+            """,
+            (key, raw, now_s),
+        )
+
     async def ensure_user(self, user_id: str) -> dict[str, Any]:
         uid = (user_id or "guest").strip()[:64] or "guest"
         row = await self.query_one("SELECT * FROM users WHERE id = ?", (uid,))

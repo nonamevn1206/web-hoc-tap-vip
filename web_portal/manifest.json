@@ -10,16 +10,16 @@
   "description": "Nền tảng học tiếng Anh & luyện thi IELTS, TOEIC, Aptis, THPTQG với 261K+ từ vựng, 44 âm IPA, YouTube AI, Truyện song ngữ, Podcast & LMS.",
   "icons": [
     {
-      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect width='192' height='192' rx='44' fill='%230F1115'/><rect x='10' y='10' width='172' height='172' rx='36' fill='none' stroke='%234F46E5' stroke-width='6'/><text x='96' y='124' font-size='86' text-anchor='middle' fill='%23FFFFFF' font-family='Georgia,serif' font-weight='700'>Æ</text></svg>",
-      "sizes": "192x192",
+      "src": "/favicon.svg",
+      "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
     },
     {
-      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='112' fill='%230F1115'/><rect x='24' y='24' width='464' height='464' rx='92' fill='none' stroke='%234F46E5' stroke-width='14'/><text x='256' y='326' font-size='230' text-anchor='middle' fill='%23FFFFFF' font-family='Georgia,serif' font-weight='700'>Æ</text></svg>",
+      "src": "/favicon.svg",
       "sizes": "512x512",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ],
   "shortcuts": [

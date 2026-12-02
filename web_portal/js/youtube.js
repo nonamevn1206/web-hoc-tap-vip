@@ -281,7 +281,7 @@
               </div>
               <div>
                 <div class="text-xs font-bold uppercase tracking-wider text-indigo-400">Mode A • Nghe sâu từng âm</div>
-                <h4 class="text-lg font-extrabold text-theme-primary mt-0.5">Nghe - Viết Chính Tả (LCS Word-Diff)</h4>
+                <h4 class="text-lg font-extrabold text-theme-primary mt-0.5">Nghe - Viết Chính Tả (Đối Chiếu Từng Từ)</h4>
               </div>
               <p class="text-xs text-theme-secondary leading-relaxed">
                 Video phát đúng từng câu <code class="font-mono">[start, end]</code> và tự dừng. Nhấn <kbd class="font-mono px-1.5 py-0.5 rounded surface-subtle">Tab</kbd> nghe lại, đối chiếu diff thông minh từng từ.
@@ -433,9 +433,28 @@
     renderLucide();
   }
 
-  function initYouTubeIframe(videoId) {
+  let ytEmbedTried = new Set();
+
+  function initYouTubeIframe(videoId, resetTried = true) {
     const host = document.getElementById('yt-iframe-host');
     if (!host) return;
+    if (resetTried) ytEmbedTried = new Set([videoId]);
+
+    const onYtErr = async (e) => {
+      const code = Number(e?.data);
+      if (![2, 5, 100, 101, 150].includes(code) || ytEmbedTried.size > 3) return;
+      try {
+        const q = `${currentLesson?.title || videoId} english`;
+        const res = await window.OmniAPI.get(
+          `/api/youtube/embed-fallback?q=${encodeURIComponent(q)}&exclude=${encodeURIComponent(Array.from(ytEmbedTried).join(','))}`
+        );
+        if (res.primary_id && !ytEmbedTried.has(res.primary_id)) {
+          ytEmbedTried.add(res.primary_id);
+          toast('Video gốc chặn nhúng — tự động chuyển sang bản phát tương thích!', 'info');
+          initYouTubeIframe(res.primary_id, false);
+        }
+      } catch (_) {}
+    };
 
     const createWithStandardEmbed = () => {
       const originParam = window.location.origin && window.location.origin.startsWith('http')
@@ -445,7 +464,7 @@
       if (window.YT && typeof window.YT.Player === 'function') {
         try {
           ytPlayer = new window.YT.Player('yt-player-frame', {
-            events: { onReady: () => playCurrentSegment() },
+            events: { onReady: () => playCurrentSegment(), onError: onYtErr },
           });
         } catch (_) {}
       }
@@ -461,7 +480,7 @@
         if (currentLesson && document.getElementById('yt-player-frame')) {
           try {
             ytPlayer = new window.YT.Player('yt-player-frame', {
-              events: { onReady: () => playCurrentSegment() },
+              events: { onReady: () => playCurrentSegment(), onError: onYtErr },
             });
           } catch (_) {}
         }
@@ -734,10 +753,11 @@
             <span>🐢 Đọc chậm Neural TTS</span>
           </button>
           <button id="yt-check-dictation-btn" class="btn-primary-gradient px-5 py-2 text-xs sm:text-sm">
-            Kiểm tra LCS Diff (Enter)
+            Kiểm tra Chính tả (Enter)
           </button>
         </div>
 
+        <div id="yt-ipa-word-strip" class="flex flex-wrap gap-1.5 text-xs"></div>
         <div id="yt-dictation-result" class="hidden space-y-3 pt-2 border-t border-[var(--border-glass)]"></div>
       </div>
     `;
@@ -775,13 +795,47 @@
           </div>
         `;
       }
+      renderSentenceWordIpaStrip(s.text);
     });
     document.getElementById('yt-tts-fallback-btn')?.addEventListener('click', () => {
       window.OmniTTS.playNeuralTts(s.text, 'US', '-35%');
     });
-    document.getElementById('yt-check-dictation-btn')?.addEventListener('click', () => gradeDictationLcs(s.text));
+    document.getElementById('yt-check-dictation-btn')?.addEventListener('click', () => {
+      gradeDictationLcs(s.text);
+      renderSentenceWordIpaStrip(s.text);
+    });
 
     renderLucide();
+  }
+
+  const ipaWordCache = new Map();
+  async function renderSentenceWordIpaStrip(sentenceText) {
+    const strip = document.getElementById('yt-ipa-word-strip');
+    if (!strip) return;
+    const words = String(sentenceText || '').match(/[A-Za-z']+/g) || [];
+    const uniq = Array.from(new Set(words.map((w) => w.toLowerCase()))).slice(0, 12);
+    if (!uniq.length) return;
+    strip.innerHTML = `<span class="text-[11px] font-mono text-theme-muted">Đang nạp phiên âm IPA từng từ...</span>`;
+    const resolved = await Promise.all(uniq.map(async (w) => {
+      if (ipaWordCache.has(w)) return ipaWordCache.get(w);
+      try {
+        const res = await window.OmniAPI.get(`/api/ipa/breakdown/${encodeURIComponent(w)}`);
+        const item = { word: w, ipa: res.ipa_us || res.ipa_uk || '' };
+        ipaWordCache.set(w, item);
+        return item;
+      } catch (_) {
+        return { word: w, ipa: '' };
+      }
+    }));
+    strip.innerHTML = resolved.filter((x) => x.ipa).map((x) => `
+      <button type="button" class="yt-ipa-chip px-2 py-1 rounded-lg surface-subtle hover:border-indigo-500/40 text-[11px] transition" data-word="${escapeHtml(x.word)}">
+        <span class="font-semibold text-theme-primary">${escapeHtml(x.word)}</span>
+        <span class="font-mono text-indigo-600 ml-1">${escapeHtml(x.ipa)}</span>
+      </button>
+    `).join('');
+    strip.querySelectorAll('.yt-ipa-chip').forEach((b) => {
+      b.addEventListener('click', () => window.OmniTTS?.playWordAccent?.(b.dataset.word, 'US', false));
+    });
   }
 
   function normalizeWord(w) {

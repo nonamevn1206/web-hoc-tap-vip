@@ -204,19 +204,19 @@
     draw();
   }
 
-  /* ---------------- 3. 12 Antigravity Quick Orbs ---------------- */
+  /* ---------------- 3. 12 Magnetic Antigravity Dock Orbs ---------------- */
   const skillOrbs = [
-    { label: 'AI Sửa lỗi', view: 'ai-clinic', svg: '<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>' },
-    { label: '44 IPA Video', view: 'youtube', sub: 'ipa', svg: '<path d="M4 12h2l2-5 4 10 2-5h6"/>' },
-    { label: 'YouTube Sync', view: 'youtube', svg: '<path d="M3 14v-3a9 9 0 0 1 18 0v3"/><path d="M21 16a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3v5Z"/><path d="M3 16a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3v5Z"/>' },
+    { label: 'Sửa câu AI', view: 'ai-clinic', svg: '<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>' },
+    { label: '44 Âm IPA', view: 'youtube', sub: 'ipa', svg: '<path d="M4 12h2l2-5 4 10 2-5h6"/>' },
+    { label: 'Video Sync', view: 'youtube', svg: '<path d="M3 14v-3a9 9 0 0 1 18 0v3"/><path d="M21 16a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3v5Z"/><path d="M3 16a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3v5Z"/>' },
+    { label: 'Nhạc US-UK', view: 'music', svg: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>' },
     { label: 'IELTS 3 Cấp', view: 'IELTS', svg: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>' },
-    { label: 'TOEIC 7 Parts', view: 'TOEIC', svg: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>' },
-    { label: 'Truyện Gutenberg', view: 'immersion', svg: '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>' },
+    { label: 'TOEIC 7 Phần', view: 'TOEIC', svg: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>' },
+    { label: 'Truyện hay', view: 'immersion', svg: '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>' },
     { label: 'Ngữ pháp A1–C2', view: 'grammar', svg: '<path d="M4 6h16M4 12h10M4 18h14"/>' },
     { label: 'Lộ trình 120 Bài', view: 'tracks', svg: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h6"/>' },
-    { label: 'Từ vựng 261k', view: 'vocab', svg: '<rect x="4" y="6" width="16" height="12" rx="2"/><path d="M8 3h8"/>' },
-    { label: 'Live & Đấu 1v1', view: 'social', svg: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/>' },
-    { label: 'Radar Điểm Yếu', view: 'analytics', svg: '<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>' },
+    { label: 'Kho 261k Từ', view: 'vocab', svg: '<rect x="4" y="6" width="16" height="12" rx="2"/><path d="M8 3h8"/>' },
+    { label: 'Lớp học & Đấu', view: 'social', svg: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/>' },
     { label: 'Tra nhanh ⌘K', action: 'spotlight', svg: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>' },
   ];
 
@@ -224,18 +224,67 @@
     const strip = document.getElementById('antigravity-strip');
     if (!strip) return;
     strip.innerHTML = skillOrbs.map((item, idx) => `
-      <div class="ag-orb-wrap relative flex flex-col items-center" data-idx="${idx}">
-        <button data-orb-idx="${idx}" aria-label="${escapeHtml(item.label)}" class="w-[54px] h-[54px] rounded-full bg-[var(--bg-elevated-solid)] border border-[var(--border-glass)] hover:border-carbon orb-shadow flex items-center justify-center text-theme-primary transition-colors cursor-pointer">
+      <div class="ag-orb-wrap relative flex flex-col items-center" style="--orb-idx: ${idx}" data-idx="${idx}">
+        <span class="ag-tooltip absolute -top-9 px-2.5 py-1 rounded-full bg-carbon text-white text-[11px] font-medium whitespace-nowrap shadow-md">${escapeHtml(item.label)}</span>
+        <button data-orb-idx="${idx}" aria-label="${escapeHtml(item.label)}" class="ag-orb-btn w-[54px] h-[54px] rounded-full bg-[var(--bg-elevated-solid)] border border-[var(--border-glass)] orb-shadow flex items-center justify-center text-theme-primary cursor-pointer">
           <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${item.svg}</svg>
         </button>
-        <span class="ag-tooltip absolute -bottom-7 px-2.5 py-0.5 rounded-full bg-carbon text-white text-[11px] font-medium whitespace-nowrap">${escapeHtml(item.label)}</span>
       </div>
     `).join('');
 
-    strip.querySelectorAll('[data-orb-idx]').forEach((btn) => {
+    const orbBtns = Array.from(strip.querySelectorAll('.ag-orb-btn'));
+    const resetDock = () => {
+      orbBtns.forEach((b) => {
+        b.style.transform = '';
+        b.classList.remove('orb-hovered');
+      });
+    };
+
+    strip.addEventListener('mousemove', (e) => {
+      if (window.innerWidth < 768) return;
+      let closestIdx = -1;
+      let minDist = Infinity;
+      orbBtns.forEach((b, idx) => {
+        const rect = b.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const dist = Math.abs(e.clientX - cx);
+        if (dist < minDist) {
+          minDist = dist;
+          closestIdx = idx;
+        }
+      });
+      if (minDist > 110) {
+        resetDock();
+        return;
+      }
+      orbBtns.forEach((b, idx) => {
+        const delta = Math.abs(idx - closestIdx);
+        if (delta === 0) {
+          b.style.transform = 'translateY(-8px) scale(1.28)';
+          b.classList.add('orb-hovered');
+        } else if (delta === 1) {
+          b.style.transform = 'translateY(-3px) scale(1.12)';
+          b.classList.remove('orb-hovered');
+        } else if (delta === 2) {
+          b.style.transform = 'translateY(-1px) scale(1.04)';
+          b.classList.remove('orb-hovered');
+        } else {
+          b.style.transform = '';
+          b.classList.remove('orb-hovered');
+        }
+      });
+    });
+
+    strip.addEventListener('mouseleave', resetDock);
+
+    orbBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
         const item = skillOrbs[Number(btn.dataset.orbIdx)];
         if (!item) return;
+        const rip = document.createElement('span');
+        rip.className = 'ag-orb-ripple';
+        btn.appendChild(rip);
+        setTimeout(() => rip.remove(), 560);
         window.OmniSFX?.play('click');
         if (item.action === 'spotlight') document.getElementById('btn-open-spotlight')?.click();
         else if (item.view) window.OmniApp?.navigateTo?.(item.view, item.sub || null);
@@ -498,57 +547,19 @@
     window.OmniTTS?.playWordAccent?.(String(examples[0]?.word || examples[0] || 'hello'), 'UK', slow);
   }
 
-  /* ---------------- 6. Isolated 7-Workspace & Sub-Tab Switchers ---------------- */
+  /* ---------------- 6. Isolated 14-Route Sub-Switchers ---------------- */
   async function switchMediaWorkspace(kind) {
-    const isYt = kind === 'youtube';
-    document.getElementById('view-youtube')?.classList.toggle('hidden', !isYt);
-    document.getElementById('ipa-studio-section')?.classList.toggle('hidden', isYt);
-    const bYt = document.getElementById('tab-media-yt');
-    const bIpa = document.getElementById('tab-media-ipa');
-    if (bYt) bYt.className = isYt ? 'px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-carbon text-white' : 'px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-[var(--bg-subtle)] hairline-border text-theme-muted';
-    if (bIpa) bIpa.className = !isYt ? 'px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-carbon text-white' : 'px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-[var(--bg-subtle)] hairline-border text-theme-muted';
-
-    if (isYt) await window.OmniYouTube?.renderYouTubeStudio?.();
-    else {
-      if (!allPhonemes.length) await loadIpaConsole();
-      await window.OmniIpaLab?.renderIpaLab?.();
-    }
+    return window.OmniRouter?.go?.(kind === 'ipa' ? 'ipa' : 'youtube');
   }
 
   async function switchImmersionSubtab(kind, subArg = null) {
-    const secs = {
-      immersion: document.getElementById('view-immersion'),
-      grammar: document.getElementById('view-grammar'),
-      tracks: document.getElementById('view-tracks'),
-    };
-    const btns = {
-      immersion: document.getElementById('tab-imm-stories'),
-      grammar: document.getElementById('tab-imm-grammar'),
-      tracks: document.getElementById('tab-imm-tracks'),
-    };
-    Object.entries(secs).forEach(([k, el]) => el && el.classList.toggle('hidden', k !== kind));
-    Object.entries(btns).forEach(([k, el]) => {
-      if (!el) return;
-      el.className = k === kind
-        ? 'px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-carbon text-white'
-        : 'px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-[var(--bg-subtle)] hairline-border text-theme-muted';
-    });
-    if (kind !== 'immersion') window.OmniImmersion?.stopPodcastPlayback?.();
-    if (kind === 'immersion') await window.OmniImmersion?.renderImmersionView?.(subArg);
-    else if (kind === 'grammar') await window.OmniGrammar?.renderGrammarView?.();
-    else if (kind === 'tracks') await window.OmniTracks?.renderTracksView?.();
+    if (kind === 'grammar' || kind === 'tracks') return window.OmniRouter?.go?.('study-guides', kind);
+    return window.OmniRouter?.go?.(subArg === 'podcasts' ? 'podcasts' : 'stories');
   }
 
   async function switchSocialSubtab(kind, subArg = null) {
-    const isSoc = kind === 'social';
-    document.getElementById('view-social')?.classList.toggle('hidden', !isSoc);
-    document.getElementById('view-analytics')?.classList.toggle('hidden', isSoc);
-    const bSoc = document.getElementById('tab-soc-rooms');
-    const bRad = document.getElementById('tab-soc-radar');
-    if (bSoc) bSoc.className = isSoc ? 'px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-carbon text-white' : 'px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-[var(--bg-subtle)] hairline-border text-theme-muted';
-    if (bRad) bRad.className = !isSoc ? 'px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-carbon text-white' : 'px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-[var(--bg-subtle)] hairline-border text-theme-muted';
-    if (isSoc) await window.OmniSocialLMS?.renderSocialView?.(subArg);
-    else await window.OmniAnalytics?.renderAnalyticsView?.();
+    if (kind === 'analytics') return window.OmniRouter?.go?.('classroom', 'analytics');
+    return window.OmniRouter?.go?.(subArg === 'battle' ? 'battle' : 'classroom', subArg);
   }
 
   /* ---------------- 7. Overview Hydration, Cert & QR ---------------- */
@@ -728,6 +739,7 @@
     loadUpgradePreset,
     setUpgradeStyle,
     runUpgradeAnalysis,
+    loadIpaConsole,
     setIpaGroup,
     toggleIpaYoutubeVideo,
     playActiveIpa,

@@ -8,13 +8,19 @@
   const { escapeHtml, cefrClass, toast, renderLucide, updateTopbarProfile } = window.OmniUI;
 
   const QUICK_JUMP_MODULES = [
+    { title: 'Mầm non & K12 (Global Success 1–12)', desc: 'Phonics trẻ em, Tiếng Anh Lớp 1–12 & Đề THPTQG', view: 'k12', kw: 'mam non k12 lop 1 12 global success thpt' },
     { title: 'AI Sửa Câu & Bắt Lỗi Red-Pen (Groq)', desc: 'Bắt lỗi & nâng cấp Band 8.0+', view: 'ai-clinic', kw: 'ai polish upgrade red pen groq' },
-    { title: 'YouTube Studio (2,950+) & 44 IPA Video', desc: 'Dictation, Điền từ, Shadowing đồng bộ từng giây', view: 'youtube', kw: 'youtube ipa video dictation shadowing' },
-    { title: 'Nghe Nhạc US-UK & Karaoke Song Ngữ', desc: '60+ bài hát nổi tiếng + Lyrics đồng bộ + Điền từ', view: 'music', kw: 'music song nhac us uk karaoke lyrics' },
+    { title: 'Luyện Video YouTube (2,950+)', desc: 'Dictation, Điền từ, Shadowing đồng bộ từng giây + IPA', view: 'youtube', kw: 'youtube video dictation shadowing' },
+    { title: 'Phát âm 44 Âm IPA & Khẩu Hình', desc: '44 âm chuẩn bản xứ + Minimal Pairs + Video', view: 'ipa', kw: 'ipa phonics pronunciation' },
+    { title: 'Nghe Nhạc US-UK & Karaoke Song Ngữ', desc: '82 bài hát nổi tiếng + Lyrics đồng bộ + Điền từ', view: 'music', kw: 'music song nhac us uk karaoke lyrics' },
     { title: 'Phòng Thi Chuyên Sâu 3 Cấp', desc: 'Cambridge IELTS • ETS TOEIC • Aptis • THPTQG', view: 'exams', kw: 'exam thi ielts toeic aptis school' },
-    { title: 'Truyện Gutenberg (56+), Podcast & Ngữ Pháp', desc: 'Truyện nguyên bản, Tom & Anna, 60 chuyên đề', view: 'immersion', kw: 'truyen gutenberg story podcast grammar tracks' },
-    { title: 'Từ Vựng 261k+, Tinder SRS & Tesseract OCR', desc: 'Quét ảnh sách + Ôn thẻ thông minh', view: 'vocab', kw: 'vocab srs tinder ocr flashcard' },
-    { title: 'Đấu 1v1, Lớp Học LMS & Radar', desc: 'WebSocket Live, LMS & Biểu đồ năng lực', view: 'social', kw: 'social battle lms classroom analytics' },
+    { title: 'Tài liệu, Đề cương & 60 Chuyên đề Ngữ pháp', desc: 'Bí kíp phòng thi + Ngữ pháp A1–C2 + Lộ trình 120 bài', view: 'study-guides', kw: 'tai lieu de cuong grammar tracks' },
+    { title: 'Truyện Gutenberg Song Ngữ (56+)', desc: 'Truyện kinh điển bản gốc + tra từ 1 chạm', view: 'stories', kw: 'truyen gutenberg story' },
+    { title: 'Podcast Bản Ngữ RSS Thật (70+)', desc: 'BBC 6 Minute English, VOA, TED, Luke English', view: 'podcasts', kw: 'podcast bbc voa ted' },
+    { title: 'Kho Từ Vựng 261k+, Ôn Thẻ & Quét Ảnh', desc: 'Quét ảnh sách + Ôn thẻ thông minh', view: 'vocab', kw: 'vocab srs tinder ocr flashcard' },
+    { title: 'Đấu Trường 1v1 Esports', desc: 'Thách đấu tốc độ cùng bạn bè & bảng Tug-of-War', view: 'battle', kw: 'battle 1v1 arena' },
+    { title: 'Lớp Học Trực Tuyến & Điểm Danh', desc: 'Mã QR tham gia lớp, chấm bài .docx/.pdf & Sổ tay', view: 'classroom', kw: 'classroom social lms analytics' },
+    { title: 'Gói Thành Viên OmniEnglish', desc: 'Free Starter • Omni Pro • Omni ProMax VietQR', view: 'pricing', kw: 'pricing plan pro promax vietqr' },
   ];
 
   let spotlightTimer = null;
@@ -47,69 +53,14 @@
     });
   }
 
+  function syncSidebarActivePill() {
+    window.OmniRouter?.syncSidebarActivePill?.();
+  }
+
   async function navigateTo(view, subArg = null) {
-    const raw = String(view || 'dashboard').trim().toLowerCase();
-    let wsId = 'overview';
-    let navKey = 'dashboard';
-
-    if (raw === 'dashboard' || raw === 'home' || raw === 'overview') {
-      wsId = 'overview'; navKey = 'dashboard';
-    } else if (raw === 'ai-clinic' || raw === 'ai-upgrade') {
-      wsId = 'ai-clinic'; navKey = 'ai-clinic';
-    } else if (raw === 'youtube' || raw === 'ipa' || raw === 'media-ipa') {
-      wsId = 'media-ipa'; navKey = 'youtube';
-    } else if (raw === 'music' || raw === 'songs' || raw === 'karaoke') {
-      wsId = 'music'; navKey = 'music';
-    } else if (['exams', 'ielts', 'toeic', 'aptis', 'school'].includes(raw)) {
-      wsId = 'exams'; navKey = 'exams';
-      if (['ielts', 'toeic', 'aptis', 'school'].includes(raw)) subArg = raw.toUpperCase();
-    } else if (['immersion', 'grammar', 'tracks'].includes(raw)) {
-      wsId = 'immersion'; navKey = 'immersion';
-    } else if (raw === 'vocab') {
-      wsId = 'vocab'; navKey = 'vocab';
-    } else if (raw === 'social' || raw === 'analytics') {
-      wsId = 'social'; navKey = 'social';
+    if (window.OmniRouter?.go) {
+      return window.OmniRouter.go(view, subArg);
     }
-
-    if (wsId !== 'immersion') window.OmniImmersion?.stopPodcastPlayback?.();
-    if (wsId !== 'music') window.OmniMusic?.stopPlayback?.();
-    if (wsId !== 'social') window.OmniSocialLMS?.cleanupSocialSockets?.();
-
-    window.OmniState.activeView = navKey;
-    localStorage.setItem('omni_active_view', navKey);
-
-    document.querySelectorAll('.ws-panel').forEach((sec) => {
-      sec.classList.toggle('hidden', sec.id !== `ws-${wsId}`);
-    });
-    document.querySelectorAll('.nav-item').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.view === navKey);
-    });
-    updateMobileBottomNav(wsId);
-
-    document.getElementById('sidebar')?.classList.remove('mobile-open');
-    document.getElementById('sidebar-backdrop')?.classList.add('hidden');
-    closeMobileSheet();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-
-    if (wsId === 'overview') {
-      await window.OmniEditorial?.hydrateHubDashboard?.();
-    } else if (wsId === 'media-ipa') {
-      const mTab = (raw === 'ipa' || subArg === 'ipa') ? 'ipa' : 'youtube';
-      await window.OmniEditorial?.switchMediaWorkspace?.(mTab);
-    } else if (wsId === 'music') {
-      await window.OmniMusic?.renderMusicStudio?.();
-    } else if (wsId === 'exams') {
-      await window.OmniExams?.renderExamsLobby?.(subArg || null);
-    } else if (wsId === 'immersion') {
-      const immTab = (raw === 'grammar' || raw === 'tracks') ? raw : 'immersion';
-      await window.OmniEditorial?.switchImmersionSubtab?.(immTab, subArg);
-    } else if (wsId === 'vocab') {
-      await window.OmniVocab?.renderVocabView?.();
-    } else if (wsId === 'social') {
-      const socTab = raw === 'analytics' ? 'analytics' : 'social';
-      await window.OmniEditorial?.switchSocialSubtab?.(socTab, subArg);
-    }
-    renderLucide();
   }
 
   function closeMobileSheet() {
@@ -123,23 +74,25 @@
     if (!m || !box) return;
 
     const learnItems = [
-      { view: 'music', icon: 'music', color: 'text-fuchsia-500', title: 'Nghe Nhạc US-UK (60+ bài)', sub: 'Karaoke song ngữ + Điền từ + Hát theo' },
+      { view: 'k12', icon: 'graduation-cap', color: 'text-amber-500', title: 'Mầm non & K12 (Global Success)', sub: 'Phonics + Lớp 1–12 + THPTQG' },
+      { view: 'music', icon: 'music', color: 'text-fuchsia-500', title: 'Nghe Nhạc US-UK (82 bài)', sub: 'Karaoke song ngữ + Điền từ' },
       { view: 'ai-clinic', icon: 'wand-2', color: 'text-indigo-500', title: 'AI Sửa Câu & Bắt Lỗi', sub: 'Groq Red-Pen + Nâng Band' },
-      { view: 'ipa', icon: 'audio-waveform', color: 'text-cyan-500', title: '44 Âm IPA & Video Khẩu Hình', sub: 'Tương tác + Spelling Bee' },
-      { view: 'vocab', icon: 'layers', color: 'text-emerald-500', title: 'Từ vựng 261k, SRS & OCR', sub: 'Vuốt Tinder + Quét Camera' },
-      { view: 'immersion', icon: 'book-open', color: 'text-violet-500', title: 'Truyện Gutenberg & Podcast', sub: '56 Truyện + 105 Podcast Tom & Anna' },
-      { view: 'grammar', icon: 'book-open-check', color: 'text-amber-500', title: 'Ngữ pháp A1–C2 & 120 Bài', sub: '60 chuyên đề + Lộ trình 4 KN' },
+      { view: 'ipa', icon: 'audio-waveform', color: 'text-cyan-500', title: '44 Âm IPA & Video Khẩu Hình', sub: 'Tương tác + Minimal Pairs' },
+      { view: 'study-guides', icon: 'file-text', color: 'text-indigo-600', title: 'Tài liệu, Ngữ pháp & 120 Bài', sub: 'Đề cương IELTS/TOEIC/THPTQG' },
+      { view: 'stories', icon: 'book-open', color: 'text-violet-500', title: 'Truyện song ngữ Gutenberg', sub: '56 Truyện + Tra từ 1 chạm' },
+      { view: 'podcasts', icon: 'mic', color: 'text-sky-500', title: 'Podcast Bản Ngữ RSS', sub: 'BBC 6 Min, VOA, TED, Luke' },
+      { view: 'vocab', icon: 'layers', color: 'text-emerald-500', title: 'Kho từ vựng 261k & Quét ảnh', sub: 'Ôn thẻ thông minh + Quét Camera' },
     ];
 
     const meItems = [
-      { action: 'auth', icon: 'user-circle', color: 'text-emerald-500', title: 'Tài khoản & Đồng bộ Cloud', sub: 'Đăng nhập / Đồng bộ 3 lớp' },
-      { view: 'social', subArg: 'live', icon: 'users', color: 'text-cyan-500', title: 'Phòng Live & Đấu 1v1', sub: 'Voice Room & Vocab Battle' },
-      { view: 'social', subArg: 'lms', icon: 'school', color: 'text-indigo-500', title: 'Lớp học LMS Giáo viên', sub: 'Nộp bài & Thi chống gian lận' },
-      { view: 'analytics', icon: 'line-chart', color: 'text-rose-500', title: 'Radar 6 Kỹ năng & Điểm yếu', sub: 'Heatmap 90 ngày + Drill' },
+      { action: 'auth', icon: 'user-circle', color: 'text-emerald-500', title: 'Tài khoản & Đồng bộ Cloud', sub: 'Đăng nhập Email / Google' },
+      { view: 'battle', icon: 'swords', color: 'text-rose-500', title: 'Đấu 1v1 Esports', sub: 'Thách đấu tốc độ & Tug-of-War' },
+      { view: 'classroom', icon: 'school', color: 'text-indigo-500', title: 'Lớp học & Biểu đồ kỹ năng', sub: 'Mã QR + Nộp bài chống gian lận' },
+      { view: 'pricing', icon: 'crown', color: 'text-amber-500', title: 'Gói thành viên', sub: 'Free • Pro • ProMax VietQR' },
     ];
 
     const items = kind === 'learn' ? learnItems : meItems;
-    const title = kind === 'learn' ? 'Chọn Phân Hệ Học Tập' : 'Hồ Sơ, Cộng Đồng & LMS';
+    const title = kind === 'learn' ? 'Chọn Phân Hệ Học Tập' : 'Hồ Sơ, Cộng Đồng & Lớp Học';
 
     box.innerHTML = `
       <div class="flex items-center justify-between">
@@ -220,7 +173,7 @@
     if (!query) {
       spotlightItems = [];
       renderSpotlightItems(matchedModules);
-      if (meta) meta.textContent = 'Nhập từ tiếng Anh để tra 261k+ mục từ FTS5 hoặc mở nhanh phân hệ';
+      if (meta) meta.textContent = 'Nhập từ tiếng Anh để tra cứu nhanh trên 261,470+ mục từ';
       return;
     }
 
@@ -350,6 +303,7 @@
     if (window.OmniVault) {
       await window.OmniVault.initVault();
       window.OmniVault.pollCloudStatus();
+      window.OmniRouter?.syncAdminNavVisibility?.();
     }
 
     window.OmniSocialLMS?.initPresenceSocket?.();
@@ -366,6 +320,7 @@
 
     document.getElementById('btn-collapse-sidebar')?.addEventListener('click', () => {
       document.getElementById('sidebar')?.classList.toggle('collapsed');
+      setTimeout(syncSidebarActivePill, 40);
     });
     document.getElementById('btn-mobile-menu')?.addEventListener('click', () => {
       document.getElementById('sidebar')?.classList.add('mobile-open');
@@ -376,7 +331,10 @@
       document.getElementById('sidebar-backdrop')?.classList.add('hidden');
     };
     document.getElementById('sidebar-backdrop')?.addEventListener('click', closeMobileDrawer);
-    window.addEventListener('resize', () => { if (window.innerWidth >= 1024) closeMobileDrawer(); });
+    window.addEventListener('resize', () => {
+      if (window.innerWidth >= 1024) closeMobileDrawer();
+      syncSidebarActivePill();
+    });
 
     document.querySelectorAll('.mobile-tab-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -456,8 +414,16 @@
 
     const params = new URLSearchParams(window.location.search);
     const importYt = params.get('import_yt');
+    const joinClass = params.get('join_class');
     const urlView = params.get('view');
-    if (importYt) {
+    if (joinClass) {
+      window.history.replaceState({}, '', window.location.pathname);
+      try {
+        await window.OmniAPI.post('/api/lms/classrooms/join', { code: joinClass });
+        toast(`Đã tham gia lớp học ${joinClass}!`, 'success');
+      } catch (_) {}
+      await navigateTo('social', 'lms');
+    } else if (importYt) {
       await navigateTo('youtube');
       window.history.replaceState({}, '', window.location.pathname);
       window.OmniYouTube?.importAndOpenUrl?.(importYt);
@@ -466,6 +432,7 @@
     } else {
       await navigateTo(localStorage.getItem('omni_active_view') || 'dashboard');
     }
+    setTimeout(syncSidebarActivePill, 60);
     renderLucide();
   }
 

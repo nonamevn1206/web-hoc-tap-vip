@@ -23,10 +23,15 @@
   let gapChecked = false;
   let shadowRec = null;
   let shadowActiveIdx = -1;
+  let fallbackTriedIds = new Set();
+  let neuralKaraokeActive = false;
 
   const GENRES = ['ALL', 'Pop', 'Ballad', 'Rock', 'R&B', 'Indie', 'EDM', 'Acoustic', 'Soul', 'Classic Rock', 'Movie OST'];
 
   function stopPlayback() {
+    neuralKaraokeActive = false;
+    window.OmniMascot?.setMusicBeat?.(false);
+    window.OmniTTS?.stop?.();
     if (syncTimer) {
       clearInterval(syncTimer);
       syncTimer = null;
@@ -64,10 +69,55 @@
     }, 900);
   }
 
-  function mountPlayer(youtubeId) {
+  function activateNeuralKaraokeFallback(slot) {
+    if (!activeTrack || !slot) return;
+    neuralKaraokeActive = true;
+    const lyrics = activeTrack.lyrics || [];
+    slot.innerHTML = `
+      <div class="w-full h-full flex flex-col items-center justify-center p-5 text-center bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white space-y-3">
+        <div class="text-xs font-mono uppercase tracking-wider text-sky-300">Chế độ Audio Karaoke Thông Minh</div>
+        <div class="text-base font-bold">${escapeHtml(activeTrack.title)} — ${escapeHtml(activeTrack.artist)}</div>
+        <button id="music-neural-play-btn" class="px-4 py-2 rounded-full bg-white text-carbon text-xs font-semibold hover:bg-white/90">▶ Phát Karaoke Đọc Chuẩn</button>
+      </div>
+    `;
+    const playSeq = (idx) => {
+      if (!neuralKaraokeActive || idx >= lyrics.length) return;
+      activeLineIdx = idx;
+      highlightLyricLine(idx);
+      window.OmniTTS.playNeuralTts(lyrics[idx].en, 'US', '+0%', () => {
+        if (neuralKaraokeActive) playSeq(idx + 1);
+      }, lyrics[idx].en);
+    };
+    document.getElementById('music-neural-play-btn')?.addEventListener('click', () => playSeq(Math.max(0, activeLineIdx)));
+  }
+
+  async function handleMusicEmbedError(slot, failedId) {
+    if (!activeTrack) return;
+    fallbackTriedIds.add(failedId);
+    if (fallbackTriedIds.size <= 3) {
+      try {
+        const q = `${activeTrack.title} ${activeTrack.artist} lyrics`;
+        const res = await window.OmniAPI.get(
+          `/api/youtube/embed-fallback?q=${encodeURIComponent(q)}&exclude=${encodeURIComponent(Array.from(fallbackTriedIds).join(','))}`
+        );
+        const nextId = res.primary_id;
+        if (nextId && !fallbackTriedIds.has(nextId)) {
+          activeTrack.youtube_id = nextId;
+          fallbackTriedIds.add(nextId);
+          toast('Đã tự chuyển sang bản Lyric Video phát trực tiếp!', 'info');
+          mountPlayer(nextId, false);
+          return;
+        }
+      } catch (_) {}
+    }
+    activateNeuralKaraokeFallback(slot);
+  }
+
+  function mountPlayer(youtubeId, resetFallback = true) {
     const slot = document.getElementById('music-yt-slot');
     if (!slot || !youtubeId) return;
     stopPlayback();
+    if (resetFallback) fallbackTriedIds = new Set([youtubeId]);
 
     const mountId = `music-yt-frame-${Date.now()}`;
     slot.innerHTML = `<div id="${mountId}" class="w-full h-full"></div>`;
@@ -82,6 +132,16 @@
           playerVars: { rel: 0, modestbranding: 1, playsinline: 1, enablejsapi: 1 },
           events: {
             onReady: () => startLyricSync(),
+            onStateChange: (e) => {
+              const st = Number(e?.data);
+              window.OmniMascot?.setMusicBeat?.(st === 1);
+            },
+            onError: (e) => {
+              const code = Number(e?.data);
+              if ([2, 5, 100, 101, 150].includes(code)) {
+                handleMusicEmbedError(slot, youtubeId);
+              }
+            },
           },
         });
       } catch (_) {

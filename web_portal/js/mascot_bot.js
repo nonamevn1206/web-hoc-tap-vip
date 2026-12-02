@@ -1,61 +1,80 @@
 /* ==========================================================================
-   OmniEnglish AI V12 — LUMIX Autonomous Roaming Liquid-Light Prism Orb
-   - Zero chat window / zero popup drawer / zero text box
-   - 60fps Canvas silk plasma ribbons + WebAudio AnalyserNode frequency rings
-   - Autonomous Bézier margin patrol (cursor & input dodge + full drag support)
-   - 1-Tap Direct Hands-Free Bilingual Voice (RAM Greeting -> Mic -> Groq Stream -> VI/EN TTS)
+   OmniEnglish AI V14 — LUMIX Stationary Zero-Latency Bilingual Voice Entity
+   - Strictly stationary bottom-right (zero roaming over text, zero chat popup)
+   - Zero window.speechSynthesis (100% Neural MP3 RAM WebAudio)
+   - 10 pre-decoded RAM AudioBuffer micro-reactions (0ms ack on speech end)
+   - 900ms silence endpointing + parallel clause TTS prefetch + gapless queue
+   - Full Barge-in, <200ms 14-route voice nav, beat-sync, 3x combo stardust,
+     >20s hesitation nudge (disabled in exam), high-five & Anti-Cheat Proctor
    ========================================================================== */
 (function () {
   'use strict';
 
-  const HOST_SIZE = 136;
-  const CORE_RADIUS = 34; // 68px hit core
+  const HOST_SIZE = 128;
   const GREETING_TEXT = 'Chào bạn! Mình là Lumix. Bạn muốn luyện gì hôm nay?';
-  const GREETING_URL = `/api/audio/tts?text=${encodeURIComponent(GREETING_TEXT)}&accent=VI&rate=%2B0%25`;
+  const GREETING_URL = `/api/audio/stream?text=${encodeURIComponent(GREETING_TEXT)}&accent=VI&rate=%2B10%25`;
+  const PROCTOR_REFUSAL_TEXT = 'Ê đang trong phòng thi nghiêm túc nha, tui làm giám thị chứ hỏng nhắc bài đâu! Cứ chọn theo phán đoán rồi nộp bài xong tui mổ xẻ từng câu cho!';
+  const PROCTOR_URL = `/api/audio/stream?text=${encodeURIComponent(PROCTOR_REFUSAL_TEXT)}&accent=VI&rate=%2B10%25`;
+  const CHEAT_ASK_RE = /(đáp án|chọn\s*(gì|nào|a|b|c|d)|câu\s*\d+|nghĩa\s*(là\s*)?gì|dịch\s*(giúp|hộ|câu|từ)|gợi ý|mẹo làm câu|hint|answer|which option|translate|what does .* mean)/i;
+
+  const MICRO_REACTIONS = [
+    { text: 'Ừm...', accent: 'VI' },
+    { text: 'Nghe nè!', accent: 'VI' },
+    { text: 'Để xem nào...', accent: 'VI' },
+    { text: 'Chờ xíu nha!', accent: 'VI' },
+    { text: 'Got it!', accent: 'US' },
+    { text: 'Right away!', accent: 'US' },
+    { text: 'Hay lắm!', accent: 'VI' },
+    { text: 'Chuẩn luôn!', accent: 'VI' },
+    { text: 'Oke nè!', accent: 'VI' },
+    { text: 'Tuyệt vời!', accent: 'VI' },
+  ];
+
+  const VOICE_ROUTE_RULES = [
+    { re: /(mầm non|trẻ em|tiểu học|thcs|thpt|lớp\s*\d+|k12|global success)/i, route: 'k12', reply: 'Mở ngay Góc Mầm non và K12 nè!' },
+    { re: /(tài liệu|đề cương|bí kíp|study guide)/i, route: 'study-guides', reply: 'Đây là Kho Tài liệu và Đề cương trọng tâm.' },
+    { re: /(phòng thi|thi thử|ielts|toeic|aptis|thptqg)/i, route: 'exams', reply: 'Đưa bạn vào Phòng thi thật ngay!' },
+    { re: /(sửa câu|nâng band|chấm bài|red pen)/i, route: 'ai-clinic', reply: 'Mở Xưởng Sửa câu AI Red-Pen ngay.' },
+    { re: /(video|youtube|chép chính tả)/i, route: 'youtube', reply: 'Mở Luyện Video YouTube nha!' },
+    { re: /(phát âm|khẩu hình|ipa|âm tiết)/i, route: 'ipa', reply: 'Vào Phòng 44 âm IPA chuẩn bản xứ nè.' },
+    { re: /(nhạc|us-uk|bài hát|karaoke|lyrics)/i, route: 'music', reply: 'Bật ngay Studio Nhạc US-UK!' },
+    { re: /(truyện|gutenberg|đọc sách)/i, route: 'stories', reply: 'Mở Thư viện Truyện song ngữ nhé.' },
+    { re: /(podcast|bbc|voa|ted)/i, route: 'podcasts', reply: 'Vào Podcast chuẩn bản ngữ nè.' },
+    { re: /(từ vựng|thẻ srs|ôn tập|flashcard|261)/i, route: 'vocab', reply: 'Vào Kho Từ vựng và Ôn thẻ ngay!' },
+    { re: /(đấu|1v1|thách đấu|arena)/i, route: 'battle', reply: 'Vào Đấu trường 1v1 thôi nào!' },
+    { re: /(lớp học|classroom|điểm danh)/i, route: 'classroom', reply: 'Mở Lớp học trực tuyến nhé!' },
+    { re: /(gói|thành viên|nâng cấp|pro|promax|vietqr)/i, route: 'pricing', reply: 'Xem các Gói thành viên OmniEnglish nha.' },
+    { re: /(tổng quan|trang chủ|home|dashboard)/i, route: 'dashboard', reply: 'Quay về Tổng quan ngay!' },
+  ];
 
   let hostEl = null;
   let coreEl = null;
   let canvasEl = null;
   let ctx2d = null;
   let whisperEl = null;
+  let srsBtnEl = null;
   let whisperTimer = null;
 
-  let mood = 'idle'; // idle | listening | thinking | speaking | combo | gibberish
+  let mood = 'idle'; // idle | listening | thinking | speaking | combo | gibberish | highfive
   let voiceActive = false;
+  let musicBeatActive = false;
   let recognition = null;
   let history = [];
   let streamAbortCtrl = null;
+  let lastActionAt = Date.now();
+  let hesitationNotified = false;
+  let stardust = [];
 
-  // WebAudio real-time frequency analyser + pre-warmed AudioBuffer
+  // WebAudio graph + RAM caches
   let audioCtx = null;
   let analyser = null;
   let freqData = null;
   let currentSource = null;
-  let greetingBufferPromise = null;
+  let greetingDecoded = null;
+  let proctorDecoded = null;
+  let microReactionBuffers = [];
+  let prewarmStarted = false;
   let playbackGeneration = 0;
-
-  // Autonomous Bézier roaming + spring physics
-  let posX = 0;
-  let posY = 0;
-  let startX = 0;
-  let startY = 0;
-  let cp1X = 0;
-  let cp1Y = 0;
-  let cp2X = 0;
-  let cp2Y = 0;
-  let targetX = 0;
-  let targetY = 0;
-  let bezierT = 1;
-  let bezierSpeed = 0.0022;
-  let pauseUntil = 0;
-  let isDragging = false;
-  let dragStartDist = 0;
-  let dragOffsetX = 0;
-  let dragOffsetY = 0;
-  let pointerX = -9999;
-  let pointerY = -9999;
-  let hoverCore = false;
-  let rafId = null;
 
   function ensureAudioGraph() {
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -74,83 +93,67 @@
     return audioCtx;
   }
 
-  function prewarmGreeting() {
-    if (greetingBufferPromise) return;
-    greetingBufferPromise = fetch(GREETING_URL)
-      .then((r) => (r.ok ? r.arrayBuffer() : null))
-      .catch(() => null);
-  }
-
-  function clampCoords(x, y) {
-    const minX = 10;
-    const minY = 66;
-    const maxX = Math.max(minX + 10, window.innerWidth - HOST_SIZE - 10);
-    const maxY = Math.max(minY + 10, window.innerHeight - HOST_SIZE - (window.innerWidth < 768 ? 78 : 14));
-    return [
-      Math.max(minX, Math.min(maxX, x)),
-      Math.max(minY, Math.min(maxY, y)),
-    ];
-  }
-
-  function pickNextWaypoint(reason = 'patrol') {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
-    const rightCol = Math.max(16, w - HOST_SIZE - 18);
-    const leftSafe = w >= 1024 ? 260 : 14;
-    const midBottom = Math.max(80, h - HOST_SIZE - (w < 768 ? 84 : 24));
-    const candidates = [
-      [rightCol, midBottom],
-      [rightCol, Math.round(h * 0.42)],
-      [rightCol, 86],
-      [Math.round(w * 0.82) - HOST_SIZE / 2, midBottom],
-      [leftSafe, midBottom],
-      [leftSafe, Math.round(h * 0.62)],
-    ];
-
-    // If user is on an active question or prompt card, curiously peek near right margin beside it
-    const activeCard = document.querySelector('.exam-q-card:hover, #upgrade-input:focus, #ws-music:not(.hidden) #music-active-line');
-    if (activeCard && reason === 'patrol' && Math.random() < 0.45) {
-      const rect = activeCard.getBoundingClientRect();
-      candidates.unshift([
-        Math.min(rightCol, Math.max(leftSafe, rect.right - 26)),
-        Math.max(76, Math.min(midBottom, rect.top + 10)),
-      ]);
+  async function decodeToRamBuffer(url) {
+    const ac = ensureAudioGraph();
+    if (!ac) return null;
+    try {
+      const r = await fetch(url);
+      if (!r.ok) return null;
+      const ab = await r.arrayBuffer();
+      return await ac.decodeAudioData(ab);
+    } catch (_) {
+      return null;
     }
+  }
 
-    let chosen = candidates[Math.floor(Math.random() * candidates.length)];
-    for (let i = 0; i < candidates.length; i += 1) {
-      const c = candidates[Math.floor(Math.random() * candidates.length)];
-      const dx = c[0] - posX;
-      const dy = c[1] - posY;
-      if (Math.hypot(dx, dy) > 110) {
-        chosen = c;
-        break;
+  function prewarmAudioBuffers() {
+    if (prewarmStarted) return;
+    prewarmStarted = true;
+    decodeToRamBuffer(GREETING_URL).then((b) => { if (b) greetingDecoded = b; });
+    decodeToRamBuffer(PROCTOR_URL).then((b) => { if (b) proctorDecoded = b; });
+    Promise.all(
+      MICRO_REACTIONS.map((m) =>
+        decodeToRamBuffer(`/api/audio/stream?text=${encodeURIComponent(m.text)}&accent=${m.accent}&rate=%2B10%25`)
+      )
+    ).then((arr) => {
+      microReactionBuffers = arr.filter(Boolean);
+    });
+  }
+
+  function playDecodedImmediate(decoded, gen) {
+    const ac = ensureAudioGraph();
+    if (!ac || !decoded || gen !== playbackGeneration) return Promise.resolve();
+    return new Promise((resolve) => {
+      try {
+        const src = ac.createBufferSource();
+        src.buffer = decoded;
+        src.connect(analyser);
+        currentSource = src;
+        src.onended = () => {
+          if (currentSource === src) currentSource = null;
+          resolve();
+        };
+        src.start(0);
+      } catch (_) {
+        resolve();
       }
-    }
-
-    const [tx, ty] = clampCoords(chosen[0], chosen[1]);
-    startX = posX;
-    startY = posY;
-    targetX = tx;
-    targetY = ty;
-    const jitterA = (Math.random() - 0.5) * 140;
-    const jitterB = (Math.random() - 0.5) * 140;
-    cp1X = startX + (targetX - startX) * 0.33 + jitterA;
-    cp1Y = startY + (targetY - startY) * 0.33 - jitterB;
-    cp2X = startX + (targetX - startX) * 0.66 - jitterA;
-    cp2Y = startY + (targetY - startY) * 0.66 + jitterB;
-    bezierT = 0;
-    bezierSpeed = reason === 'dodge' ? 0.016 : 0.0021;
+    });
   }
 
-  function evalCubicBezier(p0, p1, p2, p3, t) {
-    const u = 1 - t;
-    return (
-      u * u * u * p0 +
-      3 * u * u * t * p1 +
-      3 * u * t * t * p2 +
-      t * t * t * p3
-    );
+  function playInstantMicroAck(gen) {
+    if (!microReactionBuffers.length) return;
+    const buf = microReactionBuffers[Math.floor(Math.random() * microReactionBuffers.length)];
+    if (!buf) return;
+    const ac = ensureAudioGraph();
+    if (!ac || gen !== playbackGeneration) return;
+    try {
+      const src = ac.createBufferSource();
+      src.buffer = buf;
+      src.connect(analyser);
+      currentSource = src;
+      src.onended = () => { if (currentSource === src) currentSource = null; };
+      src.start(0);
+    } catch (_) {}
   }
 
   function showWhisper(text, ms = 2600) {
@@ -168,10 +171,77 @@
     if (whisperText) showWhisper(whisperText, durationMs);
   }
 
+  function spawnStardust(count = 16, gold = true) {
+    for (let i = 0; i < count; i += 1) {
+      const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+      const spd = 1.1 + Math.random() * 2.2;
+      stardust.push({
+        x: HOST_SIZE / 2,
+        y: HOST_SIZE / 2,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 0.6,
+        life: 1,
+        color: gold ? (i % 2 ? '#FBBF24' : '#34D399') : '#38BDF8',
+      });
+    }
+  }
+
+  function celebrateCombo(streak = 3) {
+    if (window.isExamLocked) return;
+    mood = 'combo';
+    spawnStardust(22, true);
+    showWhisper(`Combo ${streak}x xuất sắc!`, 2600);
+    window.OmniSFX?.play?.('success');
+    setTimeout(() => { if (!voiceActive && mood === 'combo') mood = 'idle'; }, 2400);
+  }
+
+  function highFive(msg = 'Hoàn thành bài xuất sắc!') {
+    mood = 'highfive';
+    spawnStardust(26, false);
+    showWhisper(msg, 3200);
+    window.OmniSFX?.play?.('success');
+    setTimeout(() => { if (!voiceActive && mood === 'highfive') mood = 'idle'; }, 2800);
+  }
+
+  function setMusicBeat(active) {
+    musicBeatActive = Boolean(active);
+    if (musicBeatActive && !voiceActive) {
+      showWhisper('Đang bắt nhịp US-UK ✨', 1800);
+    }
+  }
+
+  async function checkEntryGreetingAndSRS() {
+    if (sessionStorage.getItem('omni_lumix_greeted')) return;
+    sessionStorage.setItem('omni_lumix_greeted', '1');
+    try {
+      const data = await window.OmniAPI?.get?.('/api/srs/due?limit=5');
+      const due = Number(data?.due_count || data?.cards?.length || 0);
+      if (due > 0 && hostEl) {
+        if (!srsBtnEl) {
+          srsBtnEl = document.createElement('button');
+          srsBtnEl.type = 'button';
+          srsBtnEl.className = 'lumix-srs-pill';
+          srsBtnEl.textContent = `Đến giờ ôn tập (${due} thẻ)!`;
+          srsBtnEl.addEventListener('click', () => {
+            srsBtnEl.remove();
+            srsBtnEl = null;
+            window.OmniRouter?.go?.('vocab');
+          });
+          hostEl.appendChild(srsBtnEl);
+          setTimeout(() => { srsBtnEl?.remove(); srsBtnEl = null; }, 12000);
+        }
+      } else {
+        showWhisper('Chào bạn! Chạm Lumix để luyện nói', 3000);
+      }
+    } catch (_) {
+      showWhisper('Chào bạn! Chạm Lumix để luyện nói', 2600);
+    }
+  }
+
   function getActiveContext() {
     const view = window.OmniState?.activeView || 'dashboard';
     let title = '';
-    const activeSec = document.querySelector('.ws-panel:not(.hidden)');
+    const activeSec = document.querySelector('.ws-panel.ws-active');
     if (activeSec) {
       const h = activeSec.querySelector('h1, h2, h3');
       if (h) title = h.textContent.trim().slice(0, 140);
@@ -180,7 +250,7 @@
     if (view === 'ai-clinic' && upg && upg.value.trim()) {
       title = upg.value.trim().slice(0, 180);
     }
-    return { view, title };
+    return { view, title, exam_locked: Boolean(window.isExamLocked) };
   }
 
   function stopVoiceAudioOnly() {
@@ -191,76 +261,110 @@
     }
   }
 
-  function stopVoiceSession(silent = false) {
-    voiceActive = false;
+  function bargeInStopAudio() {
     stopVoiceAudioOnly();
     if (streamAbortCtrl) {
       try { streamAbortCtrl.abort(); } catch (_) {}
       streamAbortCtrl = null;
     }
+  }
+
+  function stopVoiceSession(silent = false) {
+    voiceActive = false;
+    bargeInStopAudio();
     if (recognition) {
       try { recognition.onend = null; recognition.stop(); } catch (_) {}
       recognition = null;
     }
     mood = 'idle';
-    if (!silent) showWhisper('Chế độ bay tự do', 1500);
+    if (!silent) showWhisper('Đã tắt Micro Lumix', 1400);
   }
 
-  async function playAudioBytes(arrayBuf, gen) {
-    const ac = ensureAudioGraph();
-    if (!ac || gen !== playbackGeneration || !voiceActive) return;
+  async function fetchSegmentBuffer(text, lang) {
+    const accent = lang === 'vi' ? 'VI' : 'US';
+    const url = `/api/audio/stream?text=${encodeURIComponent(text)}&accent=${accent}&rate=%2B10%25`;
     try {
-      const decoded = await ac.decodeAudioData(arrayBuf.slice(0));
-      if (gen !== playbackGeneration || !voiceActive) return;
-      await new Promise((resolve) => {
-        const src = ac.createBufferSource();
-        src.buffer = decoded;
-        src.connect(analyser);
-        currentSource = src;
-        src.onended = () => {
-          if (currentSource === src) currentSource = null;
-          resolve();
-        };
-        src.start(0);
-      });
+      const resp = await fetch(url);
+      if (!resp.ok) return null;
+      return await resp.arrayBuffer();
     } catch (_) {
-      // Fallback HTMLAudio if decodeAudioData cannot parse buffer
+      return null;
     }
   }
 
-  async function fetchAndPlaySegment(text, lang, gen) {
-    if (!text || gen !== playbackGeneration || !voiceActive) return;
-    const accent = lang === 'vi' ? 'VI' : 'US';
-    const url = `/api/audio/tts?text=${encodeURIComponent(text)}&accent=${accent}&rate=%2B0%25`;
-    try {
-      const resp = await fetch(url);
-      if (!resp.ok) return;
-      const buf = await resp.arrayBuffer();
-      await playAudioBytes(buf, gen);
-    } catch (_) {}
+  function matchLocalVoiceRoute(transcript) {
+    for (const rule of VOICE_ROUTE_RULES) {
+      if (rule.re.test(transcript)) return rule;
+    }
+    return null;
   }
 
   async function askLumixVoice(transcript) {
     if (!transcript || !voiceActive) return;
     const gen = playbackGeneration;
+    const locked = Boolean(window.isExamLocked);
+
+    if (locked && CHEAT_ASK_RE.test(transcript)) {
+      mood = 'gibberish';
+      showWhisper(PROCTOR_REFUSAL_TEXT, 3200);
+      if (proctorDecoded) {
+        await playDecodedImmediate(proctorDecoded, gen);
+      } else {
+        const ab = await fetchSegmentBuffer(PROCTOR_REFUSAL_TEXT, 'vi');
+        const ac = ensureAudioGraph();
+        if (ab && ac && gen === playbackGeneration) {
+          try { await playDecodedImmediate(await ac.decodeAudioData(ab), gen); } catch (_) {}
+        }
+      }
+      if (gen === playbackGeneration && voiceActive) startListeningCycle();
+      return;
+    }
+
+    // <200ms local voice routing across all 14 routes (when not locked in exam)
+    if (!locked && /(mở|vào|chuyển|đi tới|xem|bật|quay về)/i.test(transcript)) {
+      const hit = matchLocalVoiceRoute(transcript);
+      if (hit) {
+        mood = 'speaking';
+        showWhisper(hit.reply, 2000);
+        window.OmniRouter?.go?.(hit.route);
+        const ab = await fetchSegmentBuffer(hit.reply, 'vi');
+        const ac = ensureAudioGraph();
+        if (ab && ac && gen === playbackGeneration) {
+          try { await playDecodedImmediate(await ac.decodeAudioData(ab), gen); } catch (_) {}
+        }
+        if (gen === playbackGeneration && voiceActive) startListeningCycle();
+        return;
+      }
+    }
+
+    // 0ms instant micro-reaction ack in RAM while Groq streams first tokens
+    playInstantMicroAck(gen);
     mood = 'thinking';
-    showWhisper('Đang suy nghĩ...', 0);
+    showWhisper(locked ? 'Giám thị đang phản hồi...' : 'Lumix đang trả lời...', 0);
 
     streamAbortCtrl = new AbortController();
-    const segQueue = [];
+    const audioPromiseQueue = [];
     let streamDone = false;
     let fullReply = '';
 
     const pumpAudio = (async () => {
-      while ((segQueue.length > 0 || !streamDone) && gen === playbackGeneration && voiceActive) {
-        if (segQueue.length === 0) {
-          await new Promise((r) => setTimeout(r, 35));
+      const ac = ensureAudioGraph();
+      while ((audioPromiseQueue.length > 0 || !streamDone) && gen === playbackGeneration && voiceActive) {
+        if (audioPromiseQueue.length === 0) {
+          await new Promise((r) => setTimeout(r, 18));
           continue;
         }
-        const item = segQueue.shift();
+        const entry = audioPromiseQueue.shift();
+        const rawBuf = await entry.bufPromise;
+        if (!rawBuf || gen !== playbackGeneration || !voiceActive) continue;
         mood = 'speaking';
-        showWhisper(item.segment, 0);
-        await fetchAndPlaySegment(item.segment, item.lang, gen);
+        showWhisper(entry.segment, 0);
+        if (ac) {
+          try {
+            const decoded = await ac.decodeAudioData(rawBuf.slice(0));
+            await playDecodedImmediate(decoded, gen);
+          } catch (_) {}
+        }
       }
     })();
 
@@ -270,6 +374,7 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           message: transcript,
+          exam_locked: locked,
           context: getActiveContext(),
           history: history.slice(-6),
         }),
@@ -292,7 +397,12 @@
             try {
               const ev = JSON.parse(trimmed);
               if (ev.segment) {
-                segQueue.push({ segment: ev.segment, lang: ev.lang || 'vi' });
+                // Parallel prefetch TTS the millisecond clause arrives
+                audioPromiseQueue.push({
+                  segment: ev.segment,
+                  lang: ev.lang || 'vi',
+                  bufPromise: fetchSegmentBuffer(ev.segment, ev.lang || 'vi'),
+                });
               }
               if (ev.done && ev.full_text) fullReply = ev.full_text;
             } catch (_) {}
@@ -300,7 +410,7 @@
         }
       }
     } catch (_) {
-      // Aborted or transient network issue
+      // Barge-in abort or transient failure
     } finally {
       streamDone = true;
     }
@@ -321,10 +431,9 @@
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) {
       mood = 'idle';
-      showWhisper('Cần Chrome/Edge để bật Mic trực tiếp', 3200);
+      showWhisper('Cần Chrome/Edge để dùng Micro trực tiếp', 3200);
       return;
     }
-
     try {
       if (recognition) {
         recognition.onend = null;
@@ -336,38 +445,57 @@
     rec.lang = 'vi-VN';
     rec.interimResults = true;
     rec.maxAlternatives = 1;
-    rec.continuous = false;
+    rec.continuous = true;
 
     let finalTranscript = '';
+    let latestInterim = '';
+    let silenceTimer = null;
+    let submitted = false;
     mood = 'listening';
-    showWhisper('LUMIX đang nghe bạn...', 0);
+    showWhisper('LUMIX đang nghe (bạn cứ nói tự nhiên)...', 0);
+
+    const finalizeSpeech = () => {
+      if (submitted) return;
+      const said = (finalTranscript || latestInterim).trim();
+      if (said.length < 2) return;
+      submitted = true;
+      if (silenceTimer) clearTimeout(silenceTimer);
+      try { rec.onend = null; rec.stop(); } catch (_) {}
+      askLumixVoice(said);
+    };
 
     rec.onresult = (e) => {
+      // Full Barge-in if user starts speaking while audio plays
+      if (currentSource) bargeInStopAudio();
       let interim = '';
       for (let i = e.resultIndex; i < e.results.length; i += 1) {
         const t = e.results[i][0].transcript;
         if (e.results[i].isFinal) finalTranscript += ` ${t}`;
         else interim += t;
       }
+      latestInterim = interim;
       const preview = (finalTranscript || interim).trim();
-      if (preview) showWhisper(preview, 0);
+      if (preview) {
+        showWhisper(preview, 0);
+        if (silenceTimer) clearTimeout(silenceTimer);
+        silenceTimer = setTimeout(finalizeSpeech, 900);
+      }
     };
 
     rec.onerror = (ev) => {
       if (!voiceActive) return;
       if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
         stopVoiceSession(true);
-        showWhisper('Vui lòng cấp quyền Micro', 2800);
+        showWhisper('Vui lòng cấp quyền Micro cho trình duyệt', 2800);
       }
     };
 
     rec.onend = () => {
-      if (!voiceActive) return;
-      const said = finalTranscript.trim();
+      if (!voiceActive || submitted) return;
+      const said = (finalTranscript || latestInterim).trim();
       if (said.length >= 2) {
-        askLumixVoice(said);
+        finalizeSpeech();
       } else {
-        // Silent pause -> gently stay ready in Voice Listening mode
         setTimeout(() => {
           if (voiceActive && mood === 'listening') startListeningCycle();
         }, 250);
@@ -381,6 +509,13 @@
   }
 
   async function toggleVoiceMode() {
+    prewarmAudioBuffers();
+    // Barge-in: if currently speaking, interrupt and jump straight to listening
+    if (voiceActive && (mood === 'speaking' || mood === 'thinking' || currentSource)) {
+      bargeInStopAudio();
+      startListeningCycle();
+      return;
+    }
     if (voiceActive) {
       stopVoiceSession(false);
       return;
@@ -394,48 +529,21 @@
     showWhisper(GREETING_TEXT, 0);
 
     try {
-      let rawBuf = greetingBufferPromise ? await greetingBufferPromise : null;
-      if (!rawBuf) {
-        const r = await fetch(GREETING_URL);
-        if (r.ok) rawBuf = await r.arrayBuffer();
-      }
-      if (rawBuf && gen === playbackGeneration && voiceActive) {
-        await playAudioBytes(rawBuf, gen);
+      if (greetingDecoded) {
+        await playDecodedImmediate(greetingDecoded, gen);
+      } else {
+        const ab = await fetchSegmentBuffer(GREETING_TEXT, 'vi');
+        const ac = ensureAudioGraph();
+        if (ab && ac && gen === playbackGeneration && voiceActive) {
+          const decoded = await ac.decodeAudioData(ab);
+          greetingDecoded = decoded;
+          await playDecodedImmediate(decoded, gen);
+        }
       }
     } catch (_) {}
 
     if (gen === playbackGeneration && voiceActive) {
       startListeningCycle();
-    }
-  }
-
-  function updatePhysics(now) {
-    if (!isDragging) {
-      // Cursor & focused input avoidance while silent roaming
-      if (!voiceActive && now > pauseUntil) {
-        const centerX = posX + HOST_SIZE / 2;
-        const centerY = posY + HOST_SIZE / 2;
-        if (!hoverCore && Math.hypot(pointerX - centerX, pointerY - centerY) < 92) {
-          pickNextWaypoint('dodge');
-        } else if (bezierT >= 1) {
-          pauseUntil = now + 2200 + Math.random() * 2400;
-          pickNextWaypoint('patrol');
-        }
-      }
-
-      if (bezierT < 1 && now >= pauseUntil) {
-        bezierT = Math.min(1, bezierT + bezierSpeed);
-        const eased = bezierT < 0.5
-          ? 2 * bezierT * bezierT
-          : 1 - Math.pow(-2 * bezierT + 2, 2) / 2;
-        posX = evalCubicBezier(startX, cp1X, cp2X, targetX, eased);
-        posY = evalCubicBezier(startY, cp1Y, cp2Y, targetY, eased);
-      }
-    }
-
-    if (hostEl) {
-      const bob = isDragging ? 0 : Math.sin(now * 0.0026) * 4.5;
-      hostEl.style.transform = `translate3d(${posX.toFixed(1)}px, ${(posY + bob).toFixed(1)}px, 0)`;
     }
   }
 
@@ -446,7 +554,16 @@
     const cy = size / 2;
     ctx2d.clearRect(0, 0, size, size);
 
-    // Measure live WebAudio energy [0..1]
+    // Subtle GPU float inside stationary frame + hesitation lean
+    const practiceViews = ['exams', 'k12', 'vocab', 'ai-clinic', 'youtube', 'battle'];
+    const idleSec = (Date.now() - lastActionAt) / 1000;
+    const curView = window.OmniState?.activeView || 'dashboard';
+    const isHesitating = !window.isExamLocked && !voiceActive && idleSec > 20 && practiceViews.includes(curView);
+    if (isHesitating && !hesitationNotified) {
+      hesitationNotified = true;
+      showWhisper('Cần gợi ý nhẹ câu này không nè?', 3800);
+    }
+
     let amp = 0;
     if (analyser && freqData && (mood === 'speaking' || mood === 'listening')) {
       analyser.getByteFrequencyData(freqData);
@@ -454,43 +571,45 @@
       for (let i = 0; i < 16; i += 1) sum += freqData[i];
       amp = Math.min(1, sum / (16 * 155));
     }
-    if (mood === 'listening') {
-      amp = Math.max(amp, 0.22 + 0.14 * Math.sin(now * 0.008));
+    if (musicBeatActive && !voiceActive) {
+      amp = Math.max(amp, 0.25 + 0.22 * Math.abs(Math.sin(now * 0.009)));
+    } else if (mood === 'listening') {
+      amp = Math.max(amp, 0.2 + 0.14 * Math.sin(now * 0.008));
     } else if (mood === 'thinking') {
-      amp = Math.max(amp, 0.32 + 0.12 * Math.cos(now * 0.012));
+      amp = Math.max(amp, 0.3 + 0.12 * Math.cos(now * 0.012));
     }
 
-    const baseR = 25 + amp * 5.5 + (hoverCore ? 2 : 0);
+    const baseR = 25 + amp * 5.5 + (isHesitating ? 2 : 0);
     const t = now * 0.0014;
 
-    // Color palette by state (Apple-Siri / Jarvis luminous prism)
-    let pal = ['#38BDF8', '#818CF8', '#2DD4BF', '#C084FC'];
+    let pal = window.isExamLocked
+      ? ['#F59E0B', '#FB7185', '#FBBF24', '#F43F5E']
+      : musicBeatActive
+        ? ['#EC4899', '#38BDF8', '#10B981', '#A855F7']
+        : ['#38BDF8', '#818CF8', '#2DD4BF', '#C084FC'];
     if (mood === 'listening') pal = ['#2DD4BF', '#06B6D4', '#38BDF8', '#67E8F9'];
     else if (mood === 'speaking') pal = ['#60A5FA', '#C084FC', '#F472B6', '#38BDF8'];
     else if (mood === 'thinking') pal = ['#818CF8', '#A855F7', '#38BDF8', '#6366F1'];
-    else if (mood === 'combo') pal = ['#34D399', '#FBBF24', '#38BDF8', '#10B981'];
+    else if (mood === 'combo' || mood === 'highfive') pal = ['#34D399', '#FBBF24', '#38BDF8', '#10B981'];
     else if (mood === 'gibberish') pal = ['#FB7185', '#F43F5E', '#A855F7', '#FDA4AF'];
 
-    // Outer ambient aura halo
-    const haloGrad = ctx2d.createRadialGradient(cx, cy, baseR * 0.4, cx, cy, baseR * 2.25);
+    const haloGrad = ctx2d.createRadialGradient(cx, cy, baseR * 0.4, cx, cy, baseR * 2.2);
     haloGrad.addColorStop(0, `${pal[0]}55`);
     haloGrad.addColorStop(0.55, `${pal[3]}22`);
     haloGrad.addColorStop(1, 'rgba(0,0,0,0)');
     ctx2d.fillStyle = haloGrad;
     ctx2d.beginPath();
-    ctx2d.arc(cx, cy, baseR * 2.25, 0, Math.PI * 2);
+    ctx2d.arc(cx, cy, baseR * 2.2, 0, Math.PI * 2);
     ctx2d.fill();
 
-    // Audio-reactive outer frequency ring(s)
-    if (voiceActive || amp > 0.08) {
-      const rings = mood === 'speaking' ? 2 : 1;
+    if (voiceActive || musicBeatActive || amp > 0.08) {
+      const rings = (mood === 'speaking' || musicBeatActive) ? 2 : 1;
       for (let rIdx = 0; rIdx < rings; rIdx += 1) {
-        const ringR = baseR + 9 + rIdx * 8 + amp * 10;
-        ctx2d.save();
+        const ringR = baseR + 8 + rIdx * 7 + amp * 9;
         ctx2d.beginPath();
-        for (let a = 0; a <= Math.PI * 2 + 0.05; a += 0.14) {
+        for (let a = 0; a <= Math.PI * 2 + 0.05; a += 0.16) {
           const bin = freqData ? (freqData[Math.floor((a / (Math.PI * 2)) * 16) % 16] / 255) : 0;
-          const wave = Math.sin(a * 4 + t * (rIdx ? -4 : 3.5)) * (2.5 + amp * 5 + bin * 6);
+          const wave = Math.sin(a * 4 + t * (rIdx ? -4 : 3.5)) * (2.2 + amp * 5 + bin * 5);
           const rr = ringR + wave;
           const px = cx + Math.cos(a) * rr;
           const py = cy + Math.sin(a) * rr;
@@ -501,11 +620,9 @@
         ctx2d.strokeStyle = rIdx === 0 ? `${pal[0]}CC` : `${pal[1]}88`;
         ctx2d.lineWidth = rIdx === 0 ? 1.8 : 1.2;
         ctx2d.stroke();
-        ctx2d.restore();
       }
     }
 
-    // Core dark glass sphere
     ctx2d.save();
     ctx2d.beginPath();
     ctx2d.arc(cx, cy, baseR, 0, Math.PI * 2);
@@ -517,7 +634,6 @@
     ctx2d.fill();
     ctx2d.clip();
 
-    // Silk plasma ribbons inside sphere (additive blending)
     ctx2d.globalCompositeOperation = 'lighter';
     for (let i = 0; i < 4; i += 1) {
       const speedMul = mood === 'thinking' ? 2.4 : (mood === 'speaking' ? 1.7 : 0.9);
@@ -535,7 +651,6 @@
       ctx2d.fill();
     }
 
-    // Specular prism highlight arc
     ctx2d.globalCompositeOperation = 'source-over';
     const spec = ctx2d.createLinearGradient(cx - baseR, cy - baseR, cx + baseR, cy + baseR);
     spec.addColorStop(0, 'rgba(255,255,255,0.46)');
@@ -547,18 +662,42 @@
     ctx2d.fill();
     ctx2d.restore();
 
-    // Rim refraction border
     ctx2d.beginPath();
     ctx2d.arc(cx, cy, baseR, 0, Math.PI * 2);
     ctx2d.strokeStyle = voiceActive ? 'rgba(255,255,255,0.65)' : 'rgba(255,255,255,0.34)';
     ctx2d.lineWidth = 1.25;
     ctx2d.stroke();
+
+    // Celebratory stardust particles
+    if (stardust.length) {
+      for (let i = stardust.length - 1; i >= 0; i -= 1) {
+        const p = stardust[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life -= 0.025;
+        if (p.life <= 0) {
+          stardust.splice(i, 1);
+          continue;
+        }
+        ctx2d.globalAlpha = p.life;
+        ctx2d.fillStyle = p.color;
+        ctx2d.beginPath();
+        ctx2d.arc(p.x, p.y, 2.3, 0, Math.PI * 2);
+        ctx2d.fill();
+      }
+      ctx2d.globalAlpha = 1;
+    }
+
+    if (hostEl) {
+      const bob = Math.sin(now * 0.0024) * 3.5;
+      const leanX = isHesitating ? -5 : 0;
+      hostEl.style.transform = `translate3d(${leanX}px, ${bob.toFixed(1)}px, 0)`;
+    }
   }
 
   function loop(now) {
-    updatePhysics(now);
     renderOrbCanvas(now);
-    rafId = window.requestAnimationFrame(loop);
+    window.requestAnimationFrame(loop);
   }
 
   function createOrbDOM() {
@@ -599,75 +738,31 @@
     ctx2d = canvas.getContext('2d');
     if (ctx2d) ctx2d.scale(dpr, dpr);
 
-    // Initial safe bottom-right coordinates
-    const [ix, iy] = clampCoords(window.innerWidth - HOST_SIZE - 16, window.innerHeight - HOST_SIZE - (window.innerWidth < 768 ? 84 : 24));
-    posX = ix;
-    posY = iy;
-    targetX = ix;
-    targetY = iy;
-    bezierT = 1;
-    pauseUntil = performance.now() + 2000;
-
-    // Drag & 1-Tap Voice toggle
-    let startPtrX = 0;
-    let startPtrY = 0;
-    core.addEventListener('pointerenter', () => { hoverCore = true; if (!voiceActive) showWhisper('Chạm để nói chuyện ✨', 1400); });
-    core.addEventListener('pointerleave', () => { hoverCore = false; });
-
-    core.addEventListener('pointerdown', (e) => {
-      isDragging = true;
-      dragStartDist = 0;
-      startPtrX = e.clientX;
-      startPtrY = e.clientY;
-      dragOffsetX = e.clientX - posX;
-      dragOffsetY = e.clientY - posY;
-      core.setPointerCapture?.(e.pointerId);
+    core.addEventListener('pointerenter', () => {
+      prewarmAudioBuffers();
+      if (!voiceActive) showWhisper('Chạm để nói chuyện với Lumix ✨', 1600);
+    });
+    core.addEventListener('click', () => {
+      lastActionAt = Date.now();
+      hesitationNotified = false;
+      toggleVoiceMode();
     });
 
-    window.addEventListener('pointermove', (e) => {
-      pointerX = e.clientX;
-      pointerY = e.clientY;
-      if (!isDragging) return;
-      const dist = Math.hypot(e.clientX - startPtrX, e.clientY - startPtrY);
-      dragStartDist = Math.max(dragStartDist, dist);
-      const [nx, ny] = clampCoords(e.clientX - dragOffsetX, e.clientY - dragOffsetY);
-      posX = nx;
-      posY = ny;
-      targetX = nx;
-      targetY = ny;
-      bezierT = 1;
-    }, { passive: true });
-
-    window.addEventListener('pointerup', (e) => {
-      if (!isDragging) return;
-      isDragging = false;
-      core.releasePointerCapture?.(e.pointerId);
-      if (dragStartDist <= 6) {
-        toggleVoiceMode();
-      } else {
-        pauseUntil = performance.now() + 3000;
-      }
-    });
-
-    window.addEventListener('resize', () => {
-      const [cx2, cy2] = clampCoords(posX, posY);
-      posX = cx2;
-      posY = cy2;
-      targetX = cx2;
-      targetY = cy2;
-    });
-
+    const resetIdle = () => {
+      lastActionAt = Date.now();
+      hesitationNotified = false;
+    };
+    window.addEventListener('pointerdown', resetIdle, { passive: true });
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && voiceActive) {
-        stopVoiceSession(false);
-      }
+      resetIdle();
+      if (e.key === 'Escape' && voiceActive) stopVoiceSession(false);
     });
   }
 
   function init() {
     createOrbDOM();
-    prewarmGreeting();
-    if (!rafId) rafId = window.requestAnimationFrame(loop);
+    window.requestAnimationFrame(loop);
+    setTimeout(checkEntryGreetingAndSRS, 900);
   }
 
   window.OmniMascot = {
@@ -675,5 +770,8 @@
     setMood,
     toggleVoiceMode,
     stopVoiceSession,
+    setMusicBeat,
+    celebrateCombo,
+    highFive,
   };
 })();

@@ -371,13 +371,13 @@
 
     cleanupExamTimers();
     lastAiEval = null;
-    container.innerHTML = `<div class="glass-card p-6 text-sm text-theme-muted">Đang khởi tạo phòng thi CBT...</div>`;
+    container.innerHTML = `<div class="luxury-card p-6 text-sm text-theme-muted">Đang nạp quy chế phòng thi &amp; cấu trúc đề chuẩn...</div>`;
 
     try {
       const res = await window.OmniAPI.get(`/api/exams/${examId}`);
-      renderExamSimulatorShell(res.exam || res);
+      renderPreExamBriefing(res.exam || res);
     } catch (err) {
-      container.innerHTML = `<div class="glass-card p-6 text-rose-400 text-sm">Lỗi mở đề thi: ${escapeHtml(err.message)}</div>`;
+      container.innerHTML = `<div class="luxury-card p-6 text-rose-500 text-sm">Lỗi mở đề thi: ${escapeHtml(err.message)}</div>`;
     }
   }
 
@@ -387,14 +387,174 @@
 
     cleanupExamTimers();
     lastAiEval = null;
-    container.innerHTML = `<div class="glass-card p-6 text-sm text-theme-muted">Đang ghép các phần thi chuẩn cấu trúc...</div>`;
+    container.innerHTML = `<div class="luxury-card p-6 text-sm text-theme-muted">Đang ghép các phần thi &amp; nạp quy chế hội đồng...</div>`;
 
     try {
       const res = await window.OmniAPI.post('/api/exams/merged', { exam_ids: examIds, is_full_mock: isFullMock });
-      renderExamSimulatorShell(res.exam || res);
+      renderPreExamBriefing(res.exam || res);
     } catch (err) {
-      container.innerHTML = `<div class="glass-card p-6 text-rose-400 text-sm">Lỗi ghép đề thi: ${escapeHtml(err.message)}</div>`;
+      container.innerHTML = `<div class="luxury-card p-6 text-rose-500 text-sm">Lỗi ghép đề thi: ${escapeHtml(err.message)}</div>`;
     }
+  }
+
+  function renderPreExamBriefing(exam) {
+    const container = document.getElementById('view-exams');
+    if (!container || !exam) return;
+    const questions = parseJsonSafe(exam.questions || exam.questions_json, []);
+    const et = String(exam.exam_type || 'IELTS').toUpperCase();
+    const u = window.OmniVault?.getAuthUser?.();
+    const candidateName = u?.display_name || u?.username || 'Thí sinh Tự do';
+
+    const COUNCIL_INFO = {
+      IELTS: {
+        council: 'Hội đồng Thi IDP / British Council (Inspera Computer-Delivered IELTS)',
+        rules: [
+          'Không rời khỏi màn hình thi hay mở tab tra cứu từ điển ngoài hệ thống trong giờ làm bài.',
+          'Với Reading: hỗ trợ bôi đen hoặc chuột phải để Tô vàng (Highlight) & Ghi chú nhanh.',
+          'Với Listening: Audio chuẩn phát theo đúng trình tự; kiểm tra kỹ chính tả trước khi nộp.',
+          'Trợ lý AI LUMIX tự động chuyển sang Chế độ Giám thị Nghiêm ngặt — tuyệt đối không nhắc bài.',
+        ],
+      },
+      TOEIC: {
+        council: 'Hội đồng Thi IIG Việt Nam (Computer-Delivered TOEIC Listening & Reading)',
+        rules: [
+          'Quy chế IIG bắt buộc: Part 1 (Mô tả tranh) & Part 2 (Hỏi-Đáp) ẩn toàn bộ câu chữ trên màn hình.',
+          'Mỗi đoạn audio Part 3 & Part 4 phản ánh chuẩn tốc độ thi thật (100 câu Nghe / 100 câu Đọc).',
+          'Không chụp ảnh màn hình hoặc sử dụng tài liệu ngoài; hệ thống sẽ tự khóa đáp án khi hết giờ.',
+        ],
+      },
+      APTIS: {
+        council: 'Hội đồng Khảo thí British Council (Aptis ESOL Computer Test)',
+        rules: [
+          'Cấu trúc 5 hợp phần: Grammar & Vocabulary, Reading, Listening, Writing, Speaking.',
+          'Sử dụng bảng điều hướng câu hỏi (Question Palette) bên dưới để gắn cờ xem lại câu chưa chắc chắn.',
+          'Hệ thống tự động ghi nhận kết quả và đối chiếu khung CEFR A1–C.',
+        ],
+      },
+      SCHOOL: {
+        council: 'Hội đồng Coi thi Kỳ thi Tốt nghiệp THPT Quốc gia (Chuẩn Bộ GD&ĐT)',
+        rules: [
+          'Thời gian làm bài chuẩn 50 phút — 50 câu trắc nghiệm tổng hợp Phát âm, Trọng âm, Ngữ pháp & Đọc hiểu.',
+          'Thí sinh làm bài độc lập; sau khi nộp sẽ có giải thích chi tiết từng câu bằng tiếng Việt.',
+        ],
+      },
+    };
+    const info = COUNCIL_INFO[et] || COUNCIL_INFO.IELTS;
+
+    container.innerHTML = `
+      <div class="max-w-3xl mx-auto space-y-5">
+        <div class="luxury-card p-6 sm:p-8 space-y-6">
+          <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--border-glass)]">
+            <div class="flex items-center gap-2.5">
+              <span class="px-3 py-1 rounded-full bg-carbon text-white text-xs font-bold tracking-wide">${escapeHtml(et)}</span>
+              <span class="text-xs font-mono text-indigo-600 font-semibold">${escapeHtml(exam.skill || '')} • ${exam.duration_mins || 20} phút</span>
+            </div>
+            <button id="brief-back-btn" class="px-3 py-1.5 rounded-full surface-subtle text-xs font-semibold text-theme-muted hover:text-theme-primary">← Quay lại chọn đề</button>
+          </div>
+
+          <div class="space-y-1">
+            <div class="text-xs font-bold uppercase tracking-wider text-indigo-600">${escapeHtml(info.council)}</div>
+            <h1 class="text-xl sm:text-2xl font-bold text-theme-primary">${escapeHtml(exam.title)}</h1>
+            <p class="text-xs text-theme-muted">Thí sinh: <strong class="text-theme-primary">${escapeHtml(candidateName)}</strong> • Số lượng: <strong>${questions.length || 'Bài tự luận/nói'}</strong></p>
+          </div>
+
+          <!-- Step 1: Council Rules -->
+          <div class="p-4 sm:p-5 rounded-2xl bg-[var(--bg-subtle)] hairline-border space-y-2.5">
+            <div class="text-xs font-bold uppercase tracking-wider text-theme-primary flex items-center gap-1.5">
+              <span class="w-5 h-5 rounded-full bg-carbon text-white inline-flex items-center justify-center text-[10px]">1</span>
+              <span>Xác Nhận Thông Tin &amp; Quy Chế Phòng Thi</span>
+            </div>
+            <ul class="space-y-1.5 text-xs sm:text-sm text-theme-secondary list-disc pl-5 leading-relaxed">
+              ${info.rules.map((r) => `<li>${escapeHtml(r)}</li>`).join('')}
+            </ul>
+          </div>
+
+          <!-- Step 2: Headset & Mic Check -->
+          <div class="p-4 sm:p-5 rounded-2xl border border-cyan-500/30 bg-cyan-500/[0.05] space-y-3">
+            <div class="text-xs font-bold uppercase tracking-wider text-cyan-700 flex items-center gap-1.5">
+              <span class="w-5 h-5 rounded-full bg-cyan-600 text-white inline-flex items-center justify-center text-[10px]">2</span>
+              <span>Kiểm Tra Tai Nghe &amp; Micro (Bắt Buộc Trước Khi Tính Giờ)</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2.5">
+              <button type="button" id="brief-sound-test-btn" class="px-4 py-2 rounded-full bg-carbon text-white text-xs font-semibold flex items-center gap-2 hover:opacity-90">
+                <span>🔊 Phát âm thanh thử</span>
+              </button>
+              <button type="button" id="brief-mic-test-btn" class="px-4 py-2 rounded-full surface-subtle text-xs font-semibold text-theme-primary">
+                🎤 Kiểm tra Micro
+              </button>
+              <span id="brief-media-status" class="text-xs text-theme-muted font-mono">Nhấn phát âm thanh để kiểm tra tai nghe.</span>
+            </div>
+
+            <div class="space-y-2 pt-2 border-t border-cyan-500/20">
+              <label class="flex items-center gap-2.5 text-xs sm:text-sm font-medium text-theme-primary cursor-pointer">
+                <input id="brief-chk-audio" type="checkbox" class="w-4 h-4 accent-indigo-600 cursor-pointer" />
+                <span>Tôi nghe rõ âm thanh tai nghe</span>
+              </label>
+              <label class="flex items-center gap-2.5 text-xs sm:text-sm font-medium text-theme-primary cursor-pointer">
+                <input id="brief-chk-rules" type="checkbox" class="w-4 h-4 accent-indigo-600 cursor-pointer" />
+                <span>Tôi đã đọc kỹ quy chế &amp; Bắt đầu làm bài</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-end gap-3 pt-2">
+            <button id="brief-start-exam-btn" type="button" disabled class="btn-primary-gradient px-6 py-3 text-sm opacity-45 cursor-not-allowed transition">
+              Bắt đầu làm bài thi (Chế độ Toàn màn hình) →
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const chkA = document.getElementById('brief-chk-audio');
+    const chkR = document.getElementById('brief-chk-rules');
+    const startBtn = document.getElementById('brief-start-exam-btn');
+    const syncStartReady = () => {
+      const ok = Boolean(chkA?.checked && chkR?.checked);
+      if (startBtn) {
+        startBtn.disabled = !ok;
+        startBtn.classList.toggle('opacity-45', !ok);
+        startBtn.classList.toggle('cursor-not-allowed', !ok);
+      }
+    };
+    chkA?.addEventListener('change', syncStartReady);
+    chkR?.addEventListener('change', syncStartReady);
+
+    document.getElementById('brief-back-btn')?.addEventListener('click', () => renderExamsLobby(currentExamType));
+
+    document.getElementById('brief-sound-test-btn')?.addEventListener('click', () => {
+      const st = document.getElementById('brief-media-status');
+      if (st) st.textContent = 'Đang phát mẫu giọng Anh chuẩn...';
+      window.OmniTTS?.playNeuralTts?.(
+        'Welcome to the official computer delivered test. Can you hear this sound check clearly?',
+        'UK',
+        '+0%',
+        () => { if (st) st.textContent = '✓ Âm thanh ổn định! Hãy tích xác nhận bên dưới.'; },
+        'Sound Check'
+      );
+    });
+
+    document.getElementById('brief-mic-test-btn')?.addEventListener('click', async () => {
+      const st = document.getElementById('brief-media-status');
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach((t) => t.stop());
+        if (st) st.textContent = '✓ Micro hoạt động tốt!';
+      } catch (_) {
+        if (st) st.textContent = 'Không thể mở Micro (chỉ bắt buộc với phần thi Speaking).';
+      }
+    });
+
+    startBtn?.addEventListener('click', () => {
+      if (!chkA?.checked || !chkR?.checked) return;
+      try {
+        document.documentElement.requestFullscreen?.().catch(() => {});
+      } catch (_) {}
+      exam.is_full_mock = true;
+      renderExamSimulatorShell(exam);
+    });
+
+    renderLucide();
   }
 
   function renderExamSimulatorShell(exam) {
@@ -402,6 +562,7 @@
     if (!container || !exam) return;
 
     activeExam = exam;
+    window.isExamLocked = Boolean(exam.is_full_mock);
     remainingSec = (Number(exam.duration_mins) || 20) * 60;
     elapsedSec = 0;
 
@@ -539,6 +700,41 @@
       btn.addEventListener('click', () => applyPassageHighlight(btn.dataset.cls));
     });
 
+    // Right-click Yellow Highlight & Quick Note context menu
+    const passageBody = document.getElementById('reading-passage-body');
+    passageBody?.addEventListener('contextmenu', (e) => {
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed) return;
+      e.preventDefault();
+      document.getElementById('cbt-ctx-menu')?.remove();
+      const menu = document.createElement('div');
+      menu.id = 'cbt-ctx-menu';
+      menu.className = 'fixed z-[85] p-1.5 rounded-2xl bg-[var(--bg-elevated-solid)] hairline-border shadow-xl flex flex-col gap-1 text-xs';
+      menu.style.left = `${Math.min(window.innerWidth - 170, e.clientX)}px`;
+      menu.style.top = `${Math.min(window.innerHeight - 120, e.clientY)}px`;
+      menu.innerHTML = `
+        <button type="button" data-act="hl-yellow" class="px-3 py-1.5 rounded-xl hover:bg-amber-500/20 text-left font-semibold text-theme-primary">🟡 Tô vàng Highlight</button>
+        <button type="button" data-act="hl-note" class="px-3 py-1.5 rounded-xl hover:bg-indigo-500/15 text-left font-semibold text-theme-primary">📝 Lưu vào Sổ tay</button>
+      `;
+      document.body.appendChild(menu);
+      menu.querySelector('[data-act="hl-yellow"]')?.addEventListener('click', () => {
+        applyPassageHighlight('hl-yellow');
+        menu.remove();
+      });
+      menu.querySelector('[data-act="hl-note"]')?.addEventListener('click', () => {
+        const picked = sel.toString().trim().slice(0, 180);
+        if (picked) {
+          window.OmniAPI?.post?.('/api/notes', { word_or_title: picked.slice(0, 48), content: picked, tags: 'reading-note' }).catch(() => {});
+          toast('Đã lưu đoạn ghi chú vào Sổ tay!', 'success');
+        }
+        menu.remove();
+      });
+      setTimeout(() => {
+        const dismiss = () => { menu.remove(); document.removeEventListener('click', dismiss); };
+        document.addEventListener('click', dismiss);
+      }, 10);
+    });
+
     renderObjectiveQuestions(rightPane, questions);
   }
 
@@ -620,6 +816,7 @@
             </div>
           `).join('')}
         </div>
+        ${content.chart_spec || content.chart ? renderSvgChartFromSpec(content.chart_spec || content.chart) : ''}
       </div>
     `;
 
@@ -676,45 +873,87 @@
 
   function renderObjectiveQuestions(rightPane, questions) {
     const fastHtml = (txt) => (questions.length > 50 ? escapeHtml(txt) : wrapClickableWords(txt));
+    const isToeic = String(activeExam?.exam_type || '').toUpperCase() === 'TOEIC';
+    const flaggedSet = new Set();
+
     rightPane.innerHTML = `
-      <div class="text-xs font-bold uppercase tracking-wider text-indigo-400 pb-2 border-b border-[var(--border-glass)]">
-        Bảng Câu Hỏi (${questions.length} câu)
+      <div class="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-indigo-400 pb-2 border-b border-[var(--border-glass)]">
+        <span>Bảng Câu Hỏi (${questions.length} câu)</span>
+        <span class="text-[11px] font-mono text-theme-muted">Bấm số câu bên dưới để nhảy nhanh</span>
       </div>
-      <div class="space-y-4" id="cbt-questions-list">
+      <div class="space-y-4 pb-16" id="cbt-questions-list">
         ${questions.map((q, idx) => {
           const qid = q.id || `q${idx + 1}`;
           const opts = q.options || q.choices || [];
-          const hideOpt = Boolean(q.hide_text_until_answered);
+          const pLow = String(q.prompt || q.question || '').toLowerCase();
+          const isToeicP12 = isToeic && (q.part === 1 || q.part === 2 || pLow.includes('part 1') || pLow.includes('part 2'));
+          const hideOpt = Boolean(q.hide_text_until_answered || isToeicP12);
           return `
-            <div class="p-4 rounded-xl surface-subtle space-y-2.5 cbt-q-card" data-qid="${escapeHtml(qid)}">
+            <div class="p-4 rounded-xl surface-subtle space-y-2.5 cbt-q-card" id="cbt-card-${escapeHtml(qid)}" data-qid="${escapeHtml(qid)}">
               <div class="flex items-start justify-between gap-2">
                 <div class="text-sm font-bold text-theme-primary">${idx + 1}. ${fastHtml(q.question || q.prompt || '')}</div>
                 <div class="flex items-center gap-1.5 shrink-0">
+                  <button type="button" class="cbt-flag-btn px-2 py-0.5 rounded-md surface-subtle text-[10px] font-bold text-theme-muted hover:text-amber-600" data-qid="${escapeHtml(qid)}" title="Đánh dấu xem lại">⚑</button>
                   ${q.audio_prompt ? `<button type="button" class="cbt-play-q-btn px-2 py-0.5 rounded-md bg-cyan-500/15 text-cyan-600 font-mono text-[10px] font-bold" data-audio="${escapeHtml(q.audio_prompt)}">🔊 Nghe</button>` : ''}
                   ${q.topic_tag ? `<span class="px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-400 font-mono text-[10px]">${escapeHtml(q.topic_tag)}</span>` : ''}
                 </div>
               </div>
+              ${q.image_url ? `
+                <div class="rounded-xl overflow-hidden border border-[var(--border-glass)] bg-slate-900/5 p-2">
+                  <img src="${escapeHtml(q.image_url)}" alt="${escapeHtml(q.scene_label || 'TOEIC Part 1 Photo')}" class="w-full max-h-52 object-cover rounded-lg" onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');" />
+                  <div class="hidden p-4 rounded-lg bg-gradient-to-br from-slate-800 to-indigo-950 text-white text-xs font-mono text-center">🖼️ TOEIC Part 1 Scene: ${escapeHtml(q.scene_label || 'Workplace / Public Scene')}</div>
+                </div>
+              ` : ''}
               ${opts.length ? `
                 <div class="space-y-1.5">
                   ${opts.map((opt, oi) => {
                     const letter = String.fromCharCode(65 + oi);
                     return `
                       <label class="flex items-center gap-2.5 p-2.5 rounded-lg border border-[var(--border-glass)] hover:border-[var(--border-accent)] cursor-pointer text-xs sm:text-sm text-theme-secondary">
-                        <input type="radio" name="cbt-q-${escapeHtml(qid)}" value="${escapeHtml(opt)}" class="accent-indigo-500 ${hideOpt ? 'cbt-reveal-radio' : ''}" />
-                        <span class="cbt-opt-label" data-full="${escapeHtml(opt)}">${hideOpt ? `(${letter}) [Nghe audio — chọn để hiện lời thoại]` : fastHtml(opt)}</span>
+                        <input type="radio" name="cbt-q-${escapeHtml(qid)}" value="${escapeHtml(opt)}" class="accent-indigo-500 cbt-ans-radio ${hideOpt ? 'cbt-hidden-opt' : ''}" data-qid="${escapeHtml(qid)}" />
+                        <span class="cbt-opt-label" data-full="${escapeHtml(opt)}">${hideOpt ? `(${letter}) [Ẩn chữ theo quy chế IIG — Nghe Audio để chọn]` : fastHtml(opt)}</span>
                       </label>
                     `;
                   }).join('')}
                 </div>
               ` : `
-                <input type="text" name="cbt-q-${escapeHtml(qid)}" placeholder="Nhập đáp án của bạn..." class="studio-input w-full px-3 py-2 text-sm" />
+                <input type="text" name="cbt-q-${escapeHtml(qid)}" data-qid="${escapeHtml(qid)}" placeholder="Nhập đáp án của bạn..." class="studio-input cbt-ans-text w-full px-3 py-2 text-sm" />
               `}
               <div class="cbt-q-feedback hidden text-xs p-2.5 rounded-lg"></div>
             </div>
           `;
         }).join('')}
       </div>
+
+      ${questions.length ? `
+        <div id="cbt-palette-bar" class="sticky bottom-0 z-10 p-3 rounded-2xl bg-[var(--bg-elevated-solid)]/95 backdrop-blur-md border border-[var(--border-strong)] shadow-lg space-y-1.5">
+          <div class="flex items-center justify-between text-[11px] font-mono text-theme-muted">
+            <span>Bảng câu hỏi (${questions.length} câu)</span>
+            <span><span class="text-emerald-600 font-bold">● Đã làm</span> • <span class="text-amber-600 font-bold">⚑ Xem lại</span></span>
+          </div>
+          <div class="flex flex-wrap gap-1 max-h-24 overflow-y-auto">
+            ${questions.map((q, idx) => {
+              const qid = q.id || `q${idx + 1}`;
+              return `<button type="button" class="cbt-pal-pill w-7 h-7 rounded-lg text-[11px] font-mono font-bold surface-subtle hover:border-indigo-500 transition" data-qid="${escapeHtml(qid)}">${idx + 1}</button>`;
+            }).join('')}
+          </div>
+        </div>
+      ` : ''}
     `;
+
+    const refreshPalette = () => {
+      rightPane.querySelectorAll('.cbt-pal-pill').forEach((pill) => {
+        const qid = pill.dataset.qid;
+        const radioChecked = Boolean(rightPane.querySelector(`input[type="radio"][name="cbt-q-${qid}"]:checked`));
+        const textEl = rightPane.querySelector(`input[type="text"][name="cbt-q-${qid}"]`);
+        const textFilled = Boolean(textEl && textEl.value.trim());
+        const answered = radioChecked || textFilled;
+        const flagged = flaggedSet.has(qid);
+        pill.classList.toggle('!bg-emerald-600', answered && !flagged);
+        pill.classList.toggle('!text-white', answered || flagged);
+        pill.classList.toggle('!bg-amber-500', flagged);
+      });
+    };
 
     rightPane.querySelectorAll('.cbt-play-q-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -722,12 +961,25 @@
       });
     });
 
-    rightPane.querySelectorAll('.cbt-reveal-radio').forEach((radio) => {
-      radio.addEventListener('change', () => {
-        const card = radio.closest('.cbt-q-card');
-        card?.querySelectorAll('.cbt-opt-label').forEach((sp) => {
-          sp.innerHTML = wrapClickableWords(sp.dataset.full || '');
-        });
+    rightPane.querySelectorAll('.cbt-ans-radio').forEach((radio) => {
+      radio.addEventListener('change', refreshPalette);
+    });
+    rightPane.querySelectorAll('.cbt-ans-text').forEach((inp) => {
+      inp.addEventListener('input', refreshPalette);
+    });
+    rightPane.querySelectorAll('.cbt-flag-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const qid = btn.dataset.qid;
+        if (flaggedSet.has(qid)) flaggedSet.delete(qid);
+        else flaggedSet.add(qid);
+        btn.classList.toggle('!bg-amber-500/20', flaggedSet.has(qid));
+        btn.classList.toggle('!text-amber-600', flaggedSet.has(qid));
+        refreshPalette();
+      });
+    });
+    rightPane.querySelectorAll('.cbt-pal-pill').forEach((pill) => {
+      pill.addEventListener('click', () => {
+        document.getElementById(`cbt-card-${pill.dataset.qid}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       });
     });
   }
@@ -893,7 +1145,31 @@
     if (typeof spec !== 'object') return '';
 
     const labels = spec.labels || spec.categories || ['2015', '2018', '2021', '2024'];
-    const series = spec.series || spec.datasets || [{ name: 'Value', data: spec.values || [25, 42, 58, 74] }];
+    const chartType = String(spec.kind || spec.type || 'bar').toLowerCase();
+    if (chartType === 'map' && Array.isArray(spec.nodes)) {
+      const nodesHtml = spec.nodes.map((n) => `
+        <g>
+          <line x1="50" y1="82" x2="${Number(n.x || 50)}" y2="${Number(n.y || 50)}" stroke="rgba(148,163,184,0.35)" stroke-dasharray="2 2" stroke-width="0.7" />
+          <circle cx="${Number(n.x || 50)}" cy="${Number(n.y || 50)}" r="4.2" fill="${escapeHtml(n.color || '#4F46E5')}" />
+          <text x="${Number(n.x || 50)}" y="${Math.max(8, Number(n.y || 50) - 6)}" text-anchor="middle" font-size="4.4" fill="#F8FAFC" font-weight="600">${escapeHtml(n.label || '')}</text>
+        </g>
+      `).join('');
+      return `
+        <div class="p-4 rounded-2xl bg-slate-900/95 border border-[var(--border-glass)] space-y-2">
+          <div class="text-xs font-bold text-slate-200 flex items-center justify-between">
+            <span>🗺️ ${escapeHtml(spec.title || 'IELTS Facility Map')}</span>
+            <span class="font-mono text-[10px] text-sky-400">N ↑ · E → · S ↓ · W ←</span>
+          </div>
+          <svg viewBox="0 0 100 100" class="w-full max-h-60 rounded-xl bg-slate-950/60">
+            <rect x="6" y="6" width="88" height="88" rx="6" fill="none" stroke="rgba(148,163,184,0.28)" stroke-width="0.8" />
+            ${nodesHtml}
+          </svg>
+        </div>
+      `;
+    }
+
+    const rawSeries = spec.series || spec.datasets || [{ name: 'Value', data: spec.values || [25, 42, 58, 74] }];
+    const series = rawSeries.map((s) => ({ ...s, data: s.data || s.values || [] }));
     const palette = ['#6366F1', '#10B981', '#06B6D4', '#F59E0B'];
     const w = 480;
     const h = 220;
@@ -907,7 +1183,6 @@
     const allVals = series.flatMap((s) => s.data || []);
     const maxVal = Math.max(10, ...allVals) * 1.15;
 
-    const chartType = String(spec.type || 'bar').toLowerCase();
     let shapes = '';
     if (chartType === 'line') {
       series.forEach((s, si) => {
@@ -1198,6 +1473,7 @@
   }
 
   function cleanupExamTimers() {
+    window.isExamLocked = false;
     if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
     if (spkPrepInterval) { clearInterval(spkPrepInterval); spkPrepInterval = null; }
     isPlayingAudio = false;
@@ -1216,5 +1492,5 @@
     return fallback;
   }
 
-  window.OmniExams = { renderExamsLobby };
+  window.OmniExams = { renderExamsLobby, cleanupExamTimers };
 })();

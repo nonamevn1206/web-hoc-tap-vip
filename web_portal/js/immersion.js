@@ -27,7 +27,44 @@
   let activeReel = null;
   let reelKindFilter = '';
 
+  let immersionHostId = 'immersion-subview';
+
+  async function renderStoriesOnly() {
+    const container = document.getElementById('view-stories');
+    if (!container) return;
+    stopPodcastPlayback();
+    immersionHostId = 'stories-subview';
+    container.innerHTML = `
+      <div class="luxury-card p-6 space-y-2">
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-violet-500/12 text-violet-700 border border-violet-500/25">📖 Thư Viện Truyện Kinh Điển Gutenberg</span>
+        <h1 class="text-2xl font-bold text-theme-primary">Truyện Song Ngữ Nguyên Bản (56+ Tác Phẩm)</h1>
+        <p class="text-xs sm:text-sm text-theme-muted">Bấm vào bất kỳ từ nào để tra từ điển 261k+, nghe phát âm Anh/Mỹ và lưu vào thẻ nhớ SRS.</p>
+      </div>
+      <div id="stories-subview"></div>
+    `;
+    await renderStoriesTab();
+    renderLucide();
+  }
+
+  async function renderPodcastsOnly() {
+    const container = document.getElementById('view-podcasts');
+    if (!container) return;
+    stopPodcastPlayback();
+    immersionHostId = 'podcasts-subview';
+    container.innerHTML = `
+      <div class="luxury-card p-6 space-y-2">
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-sky-500/12 text-sky-700 border border-sky-500/25">🎙️ Podcast Bản Ngữ Thật (BBC 6 Min • VOA • TED • Luke's)</span>
+        <h1 class="text-2xl font-bold text-theme-primary">Podcast Luyện Nghe Tiếng Anh Bản Ngữ (70+ Tập)</h1>
+        <p class="text-xs sm:text-sm text-theme-muted">Phát audio RSS gốc trực tiếp hoặc nghe từng câu song ngữ với từ vựng IPA đắt giá.</p>
+      </div>
+      <div id="podcasts-subview"></div>
+    `;
+    await renderPodcastsTab();
+    renderLucide();
+  }
+
   async function renderImmersionView(subTab = null) {
+    immersionHostId = 'immersion-subview';
     if (subTab && ['stories', 'podcasts', 'reels'].includes(subTab)) {
       activeTab = subTab;
     }
@@ -83,7 +120,7 @@
      1. BILINGUAL STORYBOOKS (80+)
      ======================================================================== */
   async function renderStoriesTab() {
-    const host = document.getElementById('immersion-subview');
+    const host = document.getElementById(immersionHostId) || document.getElementById('immersion-subview');
     if (!host) return;
     host.innerHTML = `<div class="glass-card p-6 text-sm text-theme-muted">Đang tải thư viện Truyện Song Ngữ...</div>`;
 
@@ -278,9 +315,9 @@
      2. PODCAST TOM (US) & ANNA (UK) DUAL-VOICE PLAYER (100+)
      ======================================================================== */
   async function renderPodcastsTab() {
-    const host = document.getElementById('immersion-subview');
+    const host = document.getElementById(immersionHostId) || document.getElementById('immersion-subview');
     if (!host) return;
-    host.innerHTML = `<div class="glass-card p-6 text-sm text-theme-muted">Đang tải 100+ Tập Podcast Tom (US) & Anna (UK)...</div>`;
+    host.innerHTML = `<div class="luxury-card p-6 text-sm text-theme-muted">Đang tải 70+ Tập Podcast Bản Ngữ RSS...</div>`;
 
     try {
       const res = await window.OmniAPI.get('/api/immersion/podcasts?limit=120');
@@ -414,13 +451,14 @@
 
     const turns = parseJsonSafe(activePodcast.transcript || activePodcast.transcript_json, []);
     const vocabs = parseJsonSafe(activePodcast.vocab_highlights || activePodcast.vocab_highlights_json, []);
+    const rssAudioUrl = turns.find((t) => t && t.audio_url)?.audio_url || '';
 
     pane.innerHTML = `
       <div class="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[var(--border-glass)]">
         <div>
           <div class="flex items-center gap-2 flex-wrap">
             <span class="badge-cefr ${cefrClass(activePodcast.cefr)}">${escapeHtml(activePodcast.cefr || 'B1')}</span>
-            <span class="text-xs font-mono text-cyan-400">🇺🇸 ${escapeHtml(activePodcast.host_a || 'Tom')} & 🇬🇧 ${escapeHtml(activePodcast.host_b || 'Anna')}</span>
+            <span class="text-xs font-mono text-sky-600">${escapeHtml(activePodcast.host_a || 'Podcast')} • ${escapeHtml(activePodcast.host_b || 'EN')}</span>
           </div>
           <h2 class="text-lg sm:text-xl font-extrabold text-theme-primary mt-1">${escapeHtml(activePodcast.title)}</h2>
           <div class="text-xs text-theme-muted">${escapeHtml(activePodcast.topic_vi || '')}</div>
@@ -428,7 +466,7 @@
         <div class="flex flex-wrap items-center gap-2">
           <button id="pod-play-btn" class="btn-primary-gradient px-4 py-2 text-xs flex items-center gap-1.5 whitespace-nowrap">
             <i data-lucide="play" class="w-4 h-4"></i>
-            <span>Phát Hội thoại 2 Giọng</span>
+            <span>Đọc từng đoạn Neural</span>
           </button>
           <select id="pod-rate-sel" class="studio-input px-2.5 py-1.5 text-xs font-mono">
             <option value="-15%" ${podRate === '-15%' ? 'selected' : ''}>0.85x Chậm</option>
@@ -438,6 +476,16 @@
           <button id="pod-vi-toggle" class="px-3 py-1.5 rounded-xl surface-subtle text-xs font-bold">${podShowVi ? '🇻🇳 Dịch: BẬT' : 'Ẩn dịch'}</button>
         </div>
       </div>
+
+      ${rssAudioUrl ? `
+        <div class="p-3.5 rounded-2xl surface-subtle space-y-1.5">
+          <div class="text-[11px] font-semibold text-sky-700 flex items-center justify-between">
+            <span>Audio Gốc Từ Nguồn RSS Chính Thức (${escapeHtml(activePodcast.host_a || '')})</span>
+            <span class="font-mono text-theme-muted">${formatDuration(activePodcast.duration_sec || 360)}</span>
+          </div>
+          <audio id="pod-native-audio" controls preload="none" class="w-full h-9" src="${escapeHtml(rssAudioUrl)}"></audio>
+        </div>
+      ` : ''}
 
       ${vocabs.length ? `
         <div class="flex flex-wrap items-center gap-1.5">
@@ -451,14 +499,15 @@
 
       <div class="space-y-2.5 max-h-[520px] overflow-y-auto pr-1">
         ${turns.map((t, idx) => {
-          const isAnna = String(t.speaker || '').toLowerCase().includes('anna');
+          const spk = String(t.speaker || activePodcast.host_a || 'Host');
+          const acc = String(t.accent || activePodcast.host_b || 'US');
           return `
             <div class="pod-turn-card p-3.5 rounded-2xl surface-subtle border border-[var(--border-glass)] hover:border-[var(--border-accent)] transition cursor-pointer" data-ti="${idx}">
               <div class="flex items-center justify-between gap-2 mb-1">
-                <span class="text-xs font-extrabold ${isAnna ? 'text-rose-400' : 'text-cyan-400'}">
-                  ${isAnna ? '🇬🇧 Anna' : '🇺🇸 Tom'}
+                <span class="text-xs font-extrabold text-indigo-600">
+                  ${acc === 'UK' ? '🇬🇧' : '🇺🇸'} ${escapeHtml(spk)}
                 </span>
-                <span class="text-[10px] font-mono text-theme-muted">Lượt #${idx + 1} • Bấm để nghe từ đây</span>
+                <span class="text-[10px] font-mono text-theme-muted">Đoạn #${idx + 1} • Bấm để nghe từ đây</span>
               </div>
               <div class="text-sm font-medium text-theme-primary leading-relaxed">${wrapClickableWords(t.text || '')}</div>
               ${podShowVi && t.vi ? `<div class="text-xs text-theme-muted mt-1 italic">${escapeHtml(t.vi)}</div>` : ''}
@@ -659,5 +708,5 @@
     return fallback;
   }
 
-  window.OmniImmersion = { renderImmersionView, stopPodcastPlayback };
+  window.OmniImmersion = { renderImmersionView, renderStoriesOnly, renderPodcastsOnly, stopPodcastPlayback };
 })();

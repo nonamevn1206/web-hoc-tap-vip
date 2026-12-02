@@ -297,74 +297,128 @@
     modal.classList.add('flex');
 
     const user = getAuthUser();
-    const cloud = await pollCloudStatus();
     const esc = window.OmniUI?.escapeHtml || ((s) => String(s || ''));
+    let commercialCfg = { google_client_id: '' };
+    try {
+      commercialCfg = await window.OmniAPI.get('/api/public/commercial-config');
+    } catch (_) {}
 
     box.innerHTML = `
       <div class="space-y-5">
         <div class="flex items-center justify-between gap-3">
-          <div>
-            <h3 class="text-lg font-bold text-theme-primary">Tài khoản OmniEnglish</h3>
-            <p class="text-xs text-theme-muted mt-0.5">Đồng bộ tự động tiến độ, từ vựng SRS &amp; điểm thi giữa Web và Android.</p>
+          <div class="flex items-center gap-2.5">
+            <img src="/favicon.svg" alt="OmniEnglish" class="w-8 h-8 rounded-xl shrink-0" />
+            <div>
+              <h3 class="text-lg font-bold tracking-tight text-theme-primary">Tài khoản OmniEnglish</h3>
+              <p class="text-xs text-theme-muted">Đồng bộ tiến độ học, thẻ nhớ &amp; kết quả thi trên mọi thiết bị.</p>
+            </div>
           </div>
           <button id="auth-close-btn" class="p-1.5 rounded-lg hover:bg-[var(--bg-hover)] text-theme-muted">
             <i data-lucide="x" class="w-5 h-5"></i>
           </button>
         </div>
 
-        <div class="px-3.5 py-2.5 rounded-2xl surface-subtle flex items-center justify-between text-xs">
-          <span class="font-medium text-theme-primary flex items-center gap-1.5">
-            <span class="w-2 h-2 rounded-full ${cloud.connected ? 'bg-emerald-500' : 'bg-amber-500'}"></span>
-            <span>${cloud.connected ? 'Cloud Đã Đồng Bộ (Bảo vệ dữ liệu 3 lớp)' : 'Đang tự động kết nối lại Cloud...'}</span>
-          </span>
-        </div>
-
         ${user ? `
-          <div class="p-4 rounded-2xl border border-emerald-500/35 bg-emerald-500/10 flex items-center justify-between gap-3">
-            <div>
-              <div class="text-sm font-bold text-theme-primary">${esc(user.display_name || user.username)}</div>
-              <div class="text-xs text-theme-muted">${esc(user.email || 'Thành viên Cloud')} • Trình độ: <strong>${esc(user.cefr_level || 'B1')}</strong></div>
+          <div class="p-4 rounded-2xl border border-emerald-500/35 bg-emerald-500/[0.07] space-y-3">
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <div class="text-sm font-bold text-theme-primary">${esc(user.display_name || user.username)}</div>
+                <div class="text-xs text-theme-muted">${esc(user.email || user.username)} • Vai trò: <strong>${user.role === 'admin' ? 'Quản trị viên' : user.role === 'teacher' ? 'Giáo viên' : 'Học viên'}</strong></div>
+              </div>
+              <button id="auth-logout-btn" class="px-3.5 py-1.5 rounded-full bg-rose-500/15 text-rose-600 border border-rose-500/30 text-xs font-bold whitespace-nowrap">Đăng xuất</button>
             </div>
-            <button id="auth-logout-btn" class="px-3 py-1.5 rounded-xl bg-rose-500/15 text-rose-500 border border-rose-500/30 text-xs font-bold whitespace-nowrap">Đăng xuất</button>
+            <div class="flex flex-wrap gap-2">
+              <button id="auth-sync-now-btn" class="px-3.5 py-1.5 rounded-full bg-carbon text-white text-xs font-semibold">Đồng bộ dữ liệu ngay</button>
+              <button id="auth-pricing-jump" class="px-3.5 py-1.5 rounded-full surface-subtle text-xs font-semibold text-theme-primary">Xem gói thành viên</button>
+              ${user.role === 'admin' ? `<button id="auth-admin-jump" class="px-3.5 py-1.5 rounded-full bg-rose-600 text-white text-xs font-semibold">Mở Bảng Quản Trị Admin</button>` : ''}
+            </div>
           </div>
         ` : `
-          <div class="flex items-center gap-2">
-            <button id="auth-tab-login" class="pill-tab active flex-1">Đăng nhập</button>
-            <button id="auth-tab-register" class="pill-tab flex-1">Đăng ký mới</button>
+          <div class="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-[var(--bg-subtle)] hairline-border">
+            <button id="auth-tab-login" class="auth-sw-tab py-1.5 rounded-xl text-xs font-semibold bg-[var(--bg-elevated-solid)] text-theme-primary shadow-sm">Đăng nhập</button>
+            <button id="auth-tab-register" class="auth-sw-tab py-1.5 rounded-xl text-xs font-semibold text-theme-muted">Đăng ký</button>
+            <button id="auth-tab-forgot" class="auth-sw-tab py-1.5 rounded-xl text-xs font-semibold text-theme-muted">Quên mật khẩu</button>
+          </div>
+
+          <!-- Google Sign-In Block -->
+          <div class="space-y-2">
+            <div id="auth-gsi-container" class="${commercialCfg.google_client_id ? '' : 'hidden'} flex justify-center"></div>
+            <button id="auth-google-btn" type="button" class="w-full py-2.5 px-4 rounded-xl bg-[var(--bg-elevated-solid)] hairline-border hover:border-carbon flex items-center justify-center gap-2.5 text-xs font-semibold text-theme-primary transition ${commercialCfg.google_client_id ? 'hidden' : ''}">
+              <svg class="w-4 h-4" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.7-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.2 0-5.9-2.1-6.9-5H1.1v3.1C3.1 21.3 7.2 24 12 24z"/><path fill="#FBBC05" d="M5.1 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3V6.6H1.1C.4 8.2 0 10 0 12s.4 3.8 1.1 5.4l4-3.1z"/><path fill="#EA4335" d="M12 4.7c1.8 0 3.4.6 4.6 1.8l3.5-3.5C18 1.1 15.2 0 12 0 7.2 0 3.1 2.7 1.1 6.6l4 3.1c1-2.9 3.7-5 6.9-5z"/></svg>
+              <span>Tiếp tục với Google</span>
+            </button>
+            <form id="auth-google-quick-form" class="hidden p-3 rounded-2xl surface-subtle space-y-2.5">
+              <div class="text-[11px] font-semibold text-theme-primary">Xác nhận tài khoản Google của bạn</div>
+              <input id="auth-g-email" type="email" required placeholder="Email Google (vd: tenban@gmail.com)" class="studio-input w-full px-3 py-2 text-xs" />
+              <input id="auth-g-name" type="text" placeholder="Họ tên hiển thị (tuỳ chọn)" class="studio-input w-full px-3 py-2 text-xs" />
+              <button type="submit" class="w-full py-2 rounded-xl bg-carbon text-white text-xs font-semibold">Đăng nhập bằng Google ngay</button>
+            </form>
+            <div class="flex items-center gap-2 text-[11px] text-theme-muted">
+              <div class="flex-1 h-px bg-[var(--border-glass)]"></div>
+              <span>hoặc dùng Email / Tên tài khoản</span>
+              <div class="flex-1 h-px bg-[var(--border-glass)]"></div>
+            </div>
           </div>
 
           <form id="auth-login-form" class="space-y-3">
-            <input id="auth-login-user" type="text" required placeholder="Tên đăng nhập hoặc Email" class="studio-input w-full px-3.5 py-2.5 text-sm" />
-            <input id="auth-login-pass" type="password" required placeholder="Mật khẩu" class="studio-input w-full px-3.5 py-2.5 text-sm" />
+            <input id="auth-login-user" type="text" required placeholder="Email hoặc tên đăng nhập" class="studio-input w-full px-3.5 py-2.5 text-sm" />
+            <div class="relative">
+              <input id="auth-login-pass" type="password" required placeholder="Mật khẩu" class="studio-input w-full px-3.5 py-2.5 pr-10 text-sm" />
+              <button type="button" class="auth-eye-btn absolute right-3 top-1/2 -translate-y-1/2 text-theme-muted hover:text-theme-primary" data-target="auth-login-pass" aria-label="Hiện mật khẩu">
+                <i data-lucide="eye" class="w-4 h-4"></i>
+              </button>
+            </div>
             <button type="submit" class="btn-primary-gradient w-full py-2.5 text-sm">Đăng nhập</button>
           </form>
 
           <form id="auth-reg-form" class="hidden space-y-3">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <input id="auth-reg-user" type="text" required placeholder="Tên đăng nhập (vd: minh_ielts)" class="studio-input px-3.5 py-2 text-sm" />
-              <input id="auth-reg-name" type="text" placeholder="Tên hiển thị (vd: Minh Nguyễn)" class="studio-input px-3.5 py-2 text-sm" />
+              <input id="auth-reg-user" type="text" required placeholder="Tên tài khoản (vd: minh_ielts)" class="studio-input px-3.5 py-2 text-sm" />
+              <input id="auth-reg-name" type="text" placeholder="Họ và tên hiển thị" class="studio-input px-3.5 py-2 text-sm" />
             </div>
-            <input id="auth-reg-email" type="email" placeholder="Email (tuỳ chọn)" class="studio-input w-full px-3.5 py-2 text-sm" />
-            <input id="auth-reg-pass" type="password" required minlength="4" placeholder="Mật khẩu (tối thiểu 4 ký tự)" class="studio-input w-full px-3.5 py-2 text-sm" />
-            <div class="grid grid-cols-2 gap-2.5">
-              <select id="auth-reg-cefr" class="studio-input px-3 py-2 text-xs">
-                <option value="A2">Trình độ: A2</option>
-                <option value="B1" selected>Trình độ: B1 (IELTS 5.0)</option>
-                <option value="B2">Trình độ: B2 (IELTS 6.5)</option>
-                <option value="C1">Trình độ: C1 (IELTS 7.5+)</option>
+            <input id="auth-reg-email" type="email" required placeholder="Email (vd: tenban@gmail.com)" class="studio-input w-full px-3.5 py-2 text-sm" />
+            <div class="relative">
+              <input id="auth-reg-pass" type="password" required minlength="6" placeholder="Mật khẩu (tối thiểu 6 ký tự)" class="studio-input w-full px-3.5 py-2 pr-10 text-sm" />
+              <button type="button" class="auth-eye-btn absolute right-3 top-1/2 -translate-y-1/2 text-theme-muted hover:text-theme-primary" data-target="auth-reg-pass" aria-label="Hiện mật khẩu">
+                <i data-lucide="eye" class="w-4 h-4"></i>
+              </button>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <select id="auth-reg-role" class="studio-input px-2.5 py-2 text-xs">
+                <option value="student" selected>Vai trò: Học viên</option>
+                <option value="teacher">Vai trò: Giáo viên</option>
               </select>
-              <select id="auth-reg-exam" class="studio-input px-3 py-2 text-xs">
-                <option value="IELTS">Mục tiêu: IELTS</option>
-                <option value="TOEIC">Mục tiêu: TOEIC</option>
-                <option value="APTIS">Mục tiêu: Aptis</option>
-                <option value="SCHOOL">Mục tiêu: THPTQG / HSG</option>
+              <select id="auth-reg-cefr" class="studio-input px-2.5 py-2 text-xs">
+                <option value="A2">Trình độ: A2</option>
+                <option value="B1" selected>Trình độ: B1</option>
+                <option value="B2">Trình độ: B2</option>
+                <option value="C1">Trình độ: C1+</option>
+              </select>
+              <select id="auth-reg-exam" class="studio-input px-2.5 py-2 text-xs">
+                <option value="IELTS">IELTS</option>
+                <option value="TOEIC">TOEIC</option>
+                <option value="APTIS">Aptis</option>
+                <option value="SCHOOL">THPTQG</option>
               </select>
             </div>
             <button type="submit" class="btn-primary-gradient w-full py-2.5 text-sm">Tạo tài khoản</button>
           </form>
 
+          <div id="auth-forgot-pane" class="hidden space-y-3">
+            <form id="auth-forgot-req-form" class="space-y-2.5">
+              <input id="auth-fg-email" type="email" required placeholder="Nhập Email đã đăng ký" class="studio-input w-full px-3.5 py-2 text-sm" />
+              <button type="submit" class="w-full py-2 rounded-xl bg-carbon text-white text-xs font-semibold">Gửi mã khôi phục 6 số</button>
+            </form>
+            <div id="auth-fg-hint" class="hidden p-2.5 rounded-xl bg-amber-500/12 border border-amber-500/25 text-xs text-amber-800"></div>
+            <form id="auth-reset-form" class="hidden space-y-2.5 pt-2 border-t border-[var(--border-glass)]">
+              <input id="auth-fg-code" type="text" required placeholder="Nhập mã 6 số" class="studio-input w-full px-3.5 py-2 text-sm font-mono" />
+              <input id="auth-fg-newpass" type="password" required minlength="6" placeholder="Mật khẩu mới (>= 6 ký tự)" class="studio-input w-full px-3.5 py-2 text-sm" />
+              <button type="submit" class="btn-primary-gradient w-full py-2 text-xs">Xác nhận đổi mật khẩu</button>
+            </form>
+          </div>
+
           <button id="auth-guest-btn" class="w-full py-2 rounded-xl surface-subtle text-xs font-semibold text-theme-secondary hover:text-theme-primary">
-            Tiếp tục học ngay (Không cần đăng ký)
+            Tiếp tục trải nghiệm ngay
           </button>
         `}
       </div>
@@ -374,22 +428,80 @@
       modal.classList.add('hidden');
       modal.classList.remove('flex');
     };
+    const finishLoginSuccess = async (data, msg) => {
+      if (data.token) localStorage.setItem(TOKEN_KEY, data.token);
+      if (data.user) localStorage.setItem(USER_KEY, JSON.stringify(data.user));
+      updateUserBadge();
+      window.OmniRouter?.syncAdminNavVisibility?.();
+      await syncWithCloud(true);
+      window.OmniSFX?.play('success');
+      window.OmniUI?.toast?.(msg, 'success');
+      close();
+    };
+
     document.getElementById('auth-close-btn')?.addEventListener('click', close);
     document.getElementById('auth-guest-btn')?.addEventListener('click', close);
     document.getElementById('auth-sync-now-btn')?.addEventListener('click', () => syncWithCloud(false));
+    document.getElementById('auth-pricing-jump')?.addEventListener('click', () => { close(); window.OmniRouter?.go?.('pricing'); });
+    document.getElementById('auth-admin-jump')?.addEventListener('click', () => { close(); window.OmniRouter?.go?.('admin'); });
 
-    document.getElementById('auth-tab-login')?.addEventListener('click', (e) => {
-      e.target.classList.add('active');
-      document.getElementById('auth-tab-register')?.classList.remove('active');
-      document.getElementById('auth-login-form')?.classList.remove('hidden');
-      document.getElementById('auth-reg-form')?.classList.add('hidden');
+    box.querySelectorAll('.auth-eye-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const inp = document.getElementById(btn.dataset.target);
+        if (!inp) return;
+        inp.type = inp.type === 'password' ? 'text' : 'password';
+      });
     });
 
-    document.getElementById('auth-tab-register')?.addEventListener('click', (e) => {
-      e.target.classList.add('active');
-      document.getElementById('auth-tab-login')?.classList.remove('active');
-      document.getElementById('auth-reg-form')?.classList.remove('hidden');
-      document.getElementById('auth-login-form')?.classList.add('hidden');
+    const switchTab = (tabName) => {
+      const map = { login: 'auth-tab-login', register: 'auth-tab-register', forgot: 'auth-tab-forgot' };
+      Object.entries(map).forEach(([k, id]) => {
+        const b = document.getElementById(id);
+        if (!b) return;
+        b.className = k === tabName
+          ? 'auth-sw-tab py-1.5 rounded-xl text-xs font-semibold bg-[var(--bg-elevated-solid)] text-theme-primary shadow-sm'
+          : 'auth-sw-tab py-1.5 rounded-xl text-xs font-semibold text-theme-muted';
+      });
+      document.getElementById('auth-login-form')?.classList.toggle('hidden', tabName !== 'login');
+      document.getElementById('auth-reg-form')?.classList.toggle('hidden', tabName !== 'register');
+      document.getElementById('auth-forgot-pane')?.classList.toggle('hidden', tabName !== 'forgot');
+    };
+    document.getElementById('auth-tab-login')?.addEventListener('click', () => switchTab('login'));
+    document.getElementById('auth-tab-register')?.addEventListener('click', () => switchTab('register'));
+    document.getElementById('auth-tab-forgot')?.addEventListener('click', () => switchTab('forgot'));
+
+    if (commercialCfg.google_client_id && window.google?.accounts?.id) {
+      try {
+        window.google.accounts.id.initialize({
+          client_id: commercialCfg.google_client_id,
+          callback: async (resp) => {
+            try {
+              const data = await window.OmniAPI.post('/api/auth/google', { credential: resp.credential });
+              await finishLoginSuccess(data, 'Đăng nhập Google thành công!');
+            } catch (err) {
+              window.OmniUI?.toast?.(err.message, 'error');
+            }
+          },
+        });
+        const gsiBox = document.getElementById('auth-gsi-container');
+        if (gsiBox) window.google.accounts.id.renderButton(gsiBox, { theme: 'outline', size: 'large', width: 320 });
+      } catch (_) {}
+    }
+
+    document.getElementById('auth-google-btn')?.addEventListener('click', () => {
+      document.getElementById('auth-google-quick-form')?.classList.toggle('hidden');
+    });
+
+    document.getElementById('auth-google-quick-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const email = document.getElementById('auth-g-email').value.trim();
+        const name = document.getElementById('auth-g-name').value.trim();
+        const data = await window.OmniAPI.post('/api/auth/google', { email, name });
+        await finishLoginSuccess(data, 'Đăng nhập với Google thành công!');
+      } catch (err) {
+        window.OmniUI?.toast?.(err.message, 'error');
+      }
     });
 
     document.getElementById('auth-login-form')?.addEventListener('submit', async (e) => {
@@ -398,13 +510,7 @@
         const username = document.getElementById('auth-login-user').value.trim();
         const password = document.getElementById('auth-login-pass').value;
         const data = await window.OmniAPI.post('/api/auth/login', { username, password });
-        if (data.token) localStorage.setItem(TOKEN_KEY, data.token);
-        if (data.user) localStorage.setItem(USER_KEY, JSON.stringify(data.user));
-        updateUserBadge();
-        await syncWithCloud(true);
-        window.OmniSFX?.play('success');
-        window.OmniUI?.toast?.('Đăng nhập thành công!', 'success');
-        close();
+        await finishLoginSuccess(data, 'Đăng nhập thành công!');
       } catch (err) {
         window.OmniUI?.toast?.(`Lỗi đăng nhập: ${err.message}`, 'error');
       }
@@ -418,19 +524,44 @@
           display_name: document.getElementById('auth-reg-name').value.trim(),
           email: document.getElementById('auth-reg-email').value.trim(),
           password: document.getElementById('auth-reg-pass').value,
+          role: document.getElementById('auth-reg-role').value,
           cefr_level: document.getElementById('auth-reg-cefr').value,
           target_exam: document.getElementById('auth-reg-exam').value,
         };
         const data = await window.OmniAPI.post('/api/auth/register', payload);
-        if (data.token) localStorage.setItem(TOKEN_KEY, data.token);
-        if (data.user) localStorage.setItem(USER_KEY, JSON.stringify(data.user));
-        updateUserBadge();
-        await syncWithCloud(true);
-        window.OmniSFX?.play('success');
-        window.OmniUI?.toast?.('Đăng ký & đồng bộ Cloud thành công!', 'success');
-        close();
+        await finishLoginSuccess(data, 'Đăng ký tài khoản thành công!');
       } catch (err) {
         window.OmniUI?.toast?.(`Lỗi đăng ký: ${err.message}`, 'error');
+      }
+    });
+
+    document.getElementById('auth-forgot-req-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const email = document.getElementById('auth-fg-email').value.trim();
+        const res = await window.OmniAPI.post('/api/auth/forgot-password', { email });
+        const hint = document.getElementById('auth-fg-hint');
+        if (hint) {
+          hint.textContent = res.message_vi;
+          hint.classList.remove('hidden');
+        }
+        document.getElementById('auth-reset-form')?.classList.remove('hidden');
+      } catch (err) {
+        window.OmniUI?.toast?.(err.message, 'error');
+      }
+    });
+
+    document.getElementById('auth-reset-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const email = document.getElementById('auth-fg-email').value.trim();
+        const code = document.getElementById('auth-fg-code').value.trim();
+        const new_password = document.getElementById('auth-fg-newpass').value;
+        const res = await window.OmniAPI.post('/api/auth/reset-password', { email, code, new_password });
+        window.OmniUI?.toast?.(res.message_vi || 'Đổi mật khẩu thành công!', 'success');
+        switchTab('login');
+      } catch (err) {
+        window.OmniUI?.toast?.(err.message, 'error');
       }
     });
 
@@ -438,7 +569,8 @@
       localStorage.removeItem(TOKEN_KEY);
       localStorage.removeItem(USER_KEY);
       updateUserBadge();
-      window.OmniUI?.toast?.('Đã chuyển về chế độ Khách.', 'info');
+      window.OmniRouter?.syncAdminNavVisibility?.();
+      window.OmniUI?.toast?.('Đã đăng xuất tài khoản.', 'info');
       close();
     });
 

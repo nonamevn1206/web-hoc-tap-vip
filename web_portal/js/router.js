@@ -1,0 +1,203 @@
+/* ==========================================================================
+   OmniEnglish AI V14 — Strictly Separated 14-Route Module Router (+ Admin)
+   - Zero DOM overlap: only ONE .ws-panel carries .ws-active at any instant.
+   - Auto-cleanup: stops podcast, music, YouTube video, exam timers & WS on switch.
+   - Strict Role Guard: #nav-admin-btn & ws-admin exist ONLY for role === 'admin'.
+   ========================================================================== */
+(function () {
+  'use strict';
+
+  const ROUTE_TO_PANEL = {
+    dashboard: 'ws-overview',
+    k12: 'ws-k12',
+    'ai-clinic': 'ws-ai-clinic',
+    youtube: 'ws-youtube',
+    ipa: 'ws-ipa',
+    music: 'ws-music',
+    exams: 'ws-exams',
+    'study-guides': 'ws-study-guides',
+    stories: 'ws-stories',
+    podcasts: 'ws-podcasts',
+    vocab: 'ws-vocab',
+    battle: 'ws-battle',
+    classroom: 'ws-classroom',
+    pricing: 'ws-pricing',
+    admin: 'ws-admin',
+  };
+
+  function normalizeRoute(view, subArg = null) {
+    const raw = String(view || 'dashboard').trim().toLowerCase();
+    if (['dashboard', 'home', 'overview'].includes(raw)) return { route: 'dashboard', subArg };
+    if (raw === 'k12' || raw === 'preschool' || raw === 'kids') return { route: 'k12', subArg };
+    if (raw === 'ai-clinic' || raw === 'ai-upgrade') return { route: 'ai-clinic', subArg };
+    if (raw === 'youtube' || raw === 'video') return { route: 'youtube', subArg };
+    if (raw === 'ipa' || raw === 'phonics') return { route: 'ipa', subArg };
+    if (raw === 'music' || raw === 'songs' || raw === 'karaoke') return { route: 'music', subArg };
+    if (['exams', 'ielts', 'toeic', 'aptis', 'school'].includes(raw)) {
+      return { route: 'exams', subArg: ['ielts', 'toeic', 'aptis', 'school'].includes(raw) ? raw.toUpperCase() : subArg };
+    }
+    if (['study-guides', 'guides', 'grammar', 'tracks'].includes(raw)) {
+      return { route: 'study-guides', subArg: ['grammar', 'tracks'].includes(raw) ? raw : subArg };
+    }
+    if (raw === 'stories' || raw === 'immersion') return { route: 'stories', subArg };
+    if (raw === 'podcasts' || raw === 'podcast') return { route: 'podcasts', subArg };
+    if (raw === 'vocab' || raw === 'vocabulary' || raw === 'srs') return { route: 'vocab', subArg };
+    if (raw === 'battle' || raw === 'arena' || raw === '1v1') return { route: 'battle', subArg };
+    if (['classroom', 'social', 'lms', 'analytics'].includes(raw)) {
+      return { route: 'classroom', subArg: raw === 'analytics' ? 'analytics' : subArg };
+    }
+    if (raw === 'pricing' || raw === 'membership' || raw === 'plans') return { route: 'pricing', subArg };
+    if (raw === 'admin') return { route: 'admin', subArg };
+    return { route: 'dashboard', subArg };
+  }
+
+  function isAdminUser() {
+    const u = window.OmniVault?.getAuthUser?.();
+    return Boolean(u && String(u.role || '').toLowerCase() === 'admin');
+  }
+
+  function syncAdminNavVisibility() {
+    const navBtn = document.getElementById('nav-admin-btn');
+    const secAdmin = document.getElementById('ws-admin');
+    const admin = isAdminUser();
+    if (navBtn) navBtn.classList.toggle('hidden', !admin);
+    if (!admin && secAdmin) {
+      secAdmin.classList.remove('ws-active');
+      secAdmin.innerHTML = '';
+      if (window.OmniState?.activeView === 'admin') {
+        go('dashboard');
+      }
+    }
+    syncSidebarActivePill();
+  }
+
+  function syncSidebarActivePill() {
+    const nav = document.getElementById('sidebar-nav');
+    const pill = document.getElementById('sidebar-active-pill');
+    if (!nav || !pill) return;
+    const act = nav.querySelector('.nav-item.active');
+    if (!act || act.classList.contains('hidden')) {
+      pill.style.opacity = '0';
+      return;
+    }
+    pill.style.opacity = '1';
+    pill.style.height = `${act.offsetHeight}px`;
+    pill.style.transform = `translateY(${act.offsetTop}px)`;
+  }
+
+  function stopAllInactiveMedia(nextRoute) {
+    if (nextRoute !== 'podcasts' && nextRoute !== 'stories') {
+      window.OmniImmersion?.stopPodcastPlayback?.();
+    }
+    if (nextRoute !== 'music') {
+      window.OmniMusic?.stopPlayback?.();
+      window.OmniMascot?.setMusicBeat?.(false);
+    }
+    if (nextRoute !== 'youtube') {
+      window.OmniYouTube?.closeModal?.();
+    }
+    if (nextRoute !== 'exams') {
+      window.OmniExams?.cleanupExamTimers?.();
+      if (window.isExamLocked) window.isExamLocked = false;
+    }
+    if (nextRoute !== 'battle' && nextRoute !== 'classroom') {
+      window.OmniSocialLMS?.cleanupSocialSockets?.();
+    }
+  }
+
+  async function go(view, subArg = null) {
+    let { route, subArg: resolvedArg } = normalizeRoute(view, subArg);
+
+    if (route === 'admin' && !isAdminUser()) {
+      window.OmniUI?.toast?.('Chỉ Quản trị viên (Admin) mới có quyền truy cập khu vực này.', 'warning');
+      route = 'dashboard';
+    }
+
+    stopAllInactiveMedia(route);
+
+    const panelId = ROUTE_TO_PANEL[route] || 'ws-overview';
+    window.OmniState = window.OmniState || {};
+    window.OmniState.activeView = route;
+    localStorage.setItem('omni_active_view', route);
+
+    document.querySelectorAll('.ws-panel').forEach((sec) => {
+      const isMatch = sec.id === panelId;
+      sec.classList.toggle('ws-active', isMatch);
+      sec.classList.toggle('hidden', !isMatch);
+    });
+
+    document.querySelectorAll('.nav-item').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.view === route);
+    });
+    syncAdminNavVisibility();
+    syncSidebarActivePill();
+
+    // Update mobile bottom tabs state
+    document.querySelectorAll('.mobile-tab-btn').forEach((btn) => {
+      const t = btn.dataset.mobtab;
+      let act = false;
+      if (t === 'home' && route === 'dashboard') act = true;
+      else if (t === 'video' && (route === 'youtube' || route === 'ipa')) act = true;
+      else if (t === 'exam' && route === 'exams') act = true;
+      else if (t === 'learn' && ['k12', 'ai-clinic', 'music', 'study-guides', 'stories', 'podcasts', 'vocab'].includes(route)) act = true;
+      else if (t === 'me' && ['battle', 'classroom', 'pricing', 'admin'].includes(route)) act = true;
+      btn.classList.toggle('active', act);
+    });
+
+    document.getElementById('sidebar')?.classList.remove('mobile-open');
+    document.getElementById('sidebar-backdrop')?.classList.add('hidden');
+    const mobSheet = document.getElementById('mobile-sheet-modal');
+    if (mobSheet) { mobSheet.classList.add('hidden'); mobSheet.classList.remove('flex'); }
+
+    window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
+    window.OmniSocialLMS?.pingPresence?.(route);
+
+    try {
+      if (route === 'dashboard') {
+        await window.OmniEditorial?.hydrateHubDashboard?.();
+      } else if (route === 'k12') {
+        await window.OmniModulesV12?.renderK12View?.(resolvedArg);
+      } else if (route === 'ai-clinic') {
+        // AI clinic form lives directly inside #ws-ai-clinic
+      } else if (route === 'youtube') {
+        await window.OmniYouTube?.renderYouTubeStudio?.();
+      } else if (route === 'ipa') {
+        await window.OmniEditorial?.loadIpaConsole?.();
+        await window.OmniIpaLab?.renderIpaLab?.();
+      } else if (route === 'music') {
+        await window.OmniMusic?.renderMusicStudio?.();
+      } else if (route === 'exams') {
+        await window.OmniExams?.renderExamsLobby?.(resolvedArg || null);
+      } else if (route === 'study-guides') {
+        await window.OmniModulesV12?.renderStudyGuidesView?.(resolvedArg || null);
+      } else if (route === 'stories') {
+        await window.OmniImmersion?.renderStoriesOnly?.();
+      } else if (route === 'podcasts') {
+        await window.OmniImmersion?.renderPodcastsOnly?.();
+      } else if (route === 'vocab') {
+        await window.OmniVocab?.renderVocabView?.();
+      } else if (route === 'battle') {
+        await window.OmniSocialLMS?.renderBattleOnly?.();
+      } else if (route === 'classroom') {
+        await window.OmniSocialLMS?.renderClassroomOnly?.(resolvedArg || null);
+      } else if (route === 'pricing') {
+        await window.OmniModulesV12?.renderPricingView?.();
+      } else if (route === 'admin') {
+        await window.OmniModulesV12?.renderAdminView?.();
+      }
+    } catch (err) {
+      console.error('Router view load error:', err);
+    }
+
+    if (window.lucide?.createIcons) {
+      window.lucide.createIcons();
+    }
+  }
+
+  window.OmniRouter = {
+    go,
+    syncAdminNavVisibility,
+    syncSidebarActivePill,
+    isAdminUser,
+  };
+})();

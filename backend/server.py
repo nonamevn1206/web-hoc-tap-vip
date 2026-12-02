@@ -247,6 +247,7 @@ async def lifespan(app_instance: FastAPI):
     global _prewarm_task, _watchdog_task
     await cloud_db.init()
     await cloud_db.ensure_user("guest")
+    await _seed_admin_account()
     if os.environ.get("OMNI_SKIP_PREWARM", "").strip() != "1":
         _prewarm_task = asyncio.create_task(audio_engine.prewarm_top_clips())
     _watchdog_task = asyncio.create_task(
@@ -281,15 +282,79 @@ app.add_middleware(
 # ---------------------------------------------------------------------------
 # Auth & User Identity Helpers
 # ---------------------------------------------------------------------------
-def _create_jwt(user_id: str, username: str) -> str:
+def _create_jwt(user_id: str, username: str, role: str = "student") -> str:
     now = datetime.now(timezone.utc)
     payload = {
         "sub": user_id,
         "username": username,
+        "role": role,
         "iat": int(now.timestamp()),
         "exp": int((now + timedelta(days=30)).timestamp()),
     }
     return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGO)
+
+
+async def _seed_admin_account() -> None:
+    admin_email = os.environ.get("ADMIN_EMAIL", "").strip().lower()
+    admin_pw = os.environ.get("ADMIN_PASSWORD", "").strip()
+    if not admin_email or not admin_pw:
+        return
+    pw_hash = await _hash_password(admin_pw)
+    today = date.today().isoformat()
+    existing = await cloud_db.query_one(
+        "SELECT id FROM users WHERE id = 'u_admin_root' OR lower(email) = ?",
+        (admin_email,),
+    )
+    if existing:
+        await cloud_db.execute(
+            """
+            UPDATE users
+            SET email = ?, password_hash = ?, role = 'admin', plan = 'promax',
+                display_name = 'Quản Trị Viên OmniEnglish', cefr_level = 'C2'
+            WHERE id = ?
+            """,
+            (admin_email, pw_hash, str(existing["id"])),
+        )
+    else:
+        await cloud_db.execute(
+            """
+            INSERT INTO users(id, username, email, password_hash, display_name, role, plan, cefr_level, target_exam, streak_days, xp, level, last_study_date)
+            VALUES ('u_admin_root', 'admin', ?, ?, 'Quản Trị Viên OmniEnglish', 'admin', 'promax', 'C2', 'IELTS', 365, 9999, 40, ?)
+            """,
+            (admin_email, pw_hash, today),
+        )
+        await cloud_db.execute(
+            "INSERT INTO user_decks(user_id, name, description) VALUES ('u_admin_root', 'Bộ thẻ của tôi', 'Bộ thẻ SRS mặc định') ON CONFLICT(user_id, name) DO NOTHING",
+            (),
+        )
+
+
+async def _sanitize_user(user: dict[str, Any]) -> dict[str, Any]:
+    safe = {
+        k: v
+        for k, v in user.items()
+        if k not in ("password_hash", "reset_code", "reset_code_exp")
+    }
+    safe["role"] = str(safe.get("role") or "student")
+    safe["plan"] = str(safe.get("plan") or "free")
+    safe["next_level_xp"] = int(safe.get("level") or 1) * 250
+    cfg = await cloud_db.get_system_setting("commercial_config", {}) or {}
+    trial_on = bool(cfg.get("free_trial_promax_enabled", True))
+    safe["effective_plan"] = "promax" if (trial_on or safe["role"] == "admin") else safe["plan"]
+    return safe
+
+
+async def require_admin(request: Request) -> dict[str, Any]:
+    auth = request.headers.get("Authorization", "").strip()
+    if not auth.lower().startswith("bearer "):
+        raise HTTPException(status_code=403, detail="Yêu cầu đăng nhập Quản trị viên (Admin).")
+    uid = resolve_user_id(request)
+    if not uid or uid == "guest":
+        raise HTTPException(status_code=403, detail="Yêu cầu quyền Quản trị viên (Admin).")
+    user = await cloud_db.query_one("SELECT * FROM users WHERE id = ?", (uid,))
+    if not user or str(user.get("role") or "") != "admin":
+        raise HTTPException(status_code=403, detail="Bạn không có quyền truy cập Bảng Điều Khiển Admin.")
+    return user
 
 
 def _sanitize_uid(raw: str) -> str:
@@ -552,6 +617,68 @@ def _fetch_transcript_via_ytdlp(video_id: str) -> list[dict[str, Any]]:
     return []
 
 
+def _fetch_transcript_via_groq_whisper(video_id: str) -> list[dict[str, Any]]:
+    """Tier 4 fallback: Download compact audio <=12MB into PROJECT_ROOT/.cache & transcribe via Groq whisper-large-v3-turbo."""
+    groq_key = ai_engine._get_groq_key()
+    if not groq_key:
+        return []
+    cache_dir = Path(os.environ.get("TMPDIR") or str(PROJECT_ROOT / ".cache"))
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    out_tpl = str(cache_dir / f"yt_{video_id}_{secrets.token_hex(3)}.%(ext)s")
+    downloaded_file: Path | None = None
+    try:
+        ydl_opts = {
+            "format": "bestaudio[filesize<12M]/worstaudio",
+            "outtmpl": out_tpl,
+            "quiet": True,
+            "no_warnings": True,
+            "noplaylist": True,
+            "socket_timeout": 10,
+        }
+        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+            info = ydl.extract_info(f"https://www.youtube.com/watch?v={video_id}", download=True)
+            if not info:
+                return []
+            fname = ydl.prepare_filename(info)
+            p = Path(fname)
+            if p.exists() and p.stat().st_size <= 20 * 1024 * 1024:
+                downloaded_file = p
+
+        if not downloaded_file:
+            return []
+
+        with downloaded_file.open("rb") as f:
+            files = {"file": (downloaded_file.name, f, "audio/webm")}
+            data = {"model": "whisper-large-v3-turbo", "response_format": "verbose_json", "language": "en"}
+            resp = httpx.post(
+                "https://api.groq.com/openai/v1/audio/transcriptions",
+                headers={"Authorization": f"Bearer {groq_key}"},
+                data=data,
+                files=files,
+                timeout=16.0,
+            )
+        if resp.status_code != 200:
+            return []
+        payload = resp.json()
+        raw_items: list[dict[str, Any]] = []
+        for seg in payload.get("segments") or []:
+            txt = str(seg.get("text") or "").strip()
+            if not txt:
+                continue
+            st = float(seg.get("start") or 0.0)
+            en = float(seg.get("end") or (st + 4.0))
+            raw_items.append({"text": txt, "start": st, "duration": max(2.0, min(6.0, en - st))})
+        return _clean_transcript_items(raw_items)
+    except Exception:
+        return []
+    finally:
+        if downloaded_file and downloaded_file.exists():
+            try:
+                downloaded_file.unlink()
+            except Exception:
+                pass
+
+
 def fetch_youtube_transcript_segments_sync(video_id: str) -> list[dict[str, Any]]:
     inv_segs = _fetch_via_invidious(video_id)
     if inv_segs:
@@ -583,6 +710,10 @@ def fetch_youtube_transcript_segments_sync(video_id: str) -> list[dict[str, Any]
     if ytdlp_segs:
         return ytdlp_segs
 
+    whisper_segs = _fetch_transcript_via_groq_whisper(video_id)
+    if whisper_segs:
+        return whisper_segs
+
     raise HTTPException(
         status_code=404,
         detail=f"Video {video_id} không có phụ đề tiếng Anh hoặc đang bị giới hạn truy cập.",
@@ -601,11 +732,45 @@ def _put_yt_ram_cache(vid: str, lesson_obj: dict[str, Any]) -> None:
 # ---------------------------------------------------------------------------
 class RegisterPayload(BaseModel):
     username: str = Field(..., min_length=2, max_length=40)
-    password: str = Field(..., min_length=4, max_length=128)
+    password: str = Field(..., min_length=6, max_length=128)
     email: str = ""
     display_name: str = ""
+    role: str = "student"
     cefr_level: str = "B1"
     target_exam: str = "IELTS"
+
+
+class GoogleAuthPayload(BaseModel):
+    credential: str = ""
+    email: str = ""
+    name: str = ""
+    role: str = "student"
+
+
+class ForgotPasswordPayload(BaseModel):
+    email: str = Field(..., min_length=4, max_length=120)
+
+
+class ResetPasswordPayload(BaseModel):
+    email: str = Field(..., min_length=4, max_length=120)
+    code: str = Field(..., min_length=4, max_length=12)
+    new_password: str = Field(..., min_length=6, max_length=128)
+
+
+class CheckoutRequestPayload(BaseModel):
+    plan: str = "pro"
+    promo_code: str = ""
+
+
+class AdminSettingsPayload(BaseModel):
+    free_trial_promax_enabled: bool | None = None
+    promo_codes: dict[str, int] | None = None
+    bank_info: dict[str, Any] | None = None
+
+
+class AdminUserPlanPayload(BaseModel):
+    plan: str | None = None
+    role: str | None = None
 
 
 class LoginPayload(BaseModel):
@@ -806,20 +971,28 @@ async def auth_register(payload: RegisterPayload) -> dict[str, Any]:
     uname = re.sub(r"[^A-Za-z0-9_\-\.]", "", payload.username.strip().lower())
     if len(uname) < 2 or uname == "guest":
         raise HTTPException(status_code=400, detail="Tên đăng nhập không hợp lệ.")
+    email = payload.email.strip().lower()
+    if email and not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
+        raise HTTPException(status_code=400, detail="Địa chỉ email không hợp lệ.")
     existing = await cloud_db.query_one("SELECT id FROM users WHERE lower(username) = ?", (uname,))
     if existing:
         raise HTTPException(status_code=409, detail="Tên đăng nhập đã tồn tại.")
+    if email:
+        existing_email = await cloud_db.query_one("SELECT id FROM users WHERE lower(email) = ?", (email,))
+        if existing_email:
+            raise HTTPException(status_code=409, detail="Email này đã được đăng ký.")
 
+    role = "teacher" if str(payload.role or "").strip().lower() == "teacher" else "student"
     uid = f"u_{uuid.uuid4().hex[:16]}"
     pw_hash = await _hash_password(payload.password)
     disp = (payload.display_name or payload.username).strip()[:80]
     today = date.today().isoformat()
     await cloud_db.execute(
         """
-        INSERT INTO users(id, username, email, password_hash, display_name, cefr_level, target_exam, streak_days, xp, level, last_study_date)
-        VALUES (?, ?, ?, ?, ?, ?, ?, 1, 20, 1, ?)
+        INSERT INTO users(id, username, email, password_hash, display_name, role, plan, cefr_level, target_exam, streak_days, xp, level, last_study_date)
+        VALUES (?, ?, ?, ?, ?, ?, 'free', ?, ?, 1, 20, 1, ?)
         """,
-        (uid, uname, payload.email.strip(), pw_hash, disp, payload.cefr_level.upper(), payload.target_exam.upper(), today),
+        (uid, uname, email, pw_hash, disp, role, payload.cefr_level.upper(), payload.target_exam.upper(), today),
     )
     await cloud_db.execute(
         "INSERT INTO user_decks(user_id, name, description) VALUES (?, 'Bộ thẻ của tôi', 'Bộ thẻ SRS mặc định')",
@@ -827,9 +1000,8 @@ async def auth_register(payload: RegisterPayload) -> dict[str, Any]:
     )
     user = await cloud_db.query_one("SELECT * FROM users WHERE id = ?", (uid,))
     assert user is not None
-    safe_user = {k: v for k, v in user.items() if k != "password_hash"}
-    safe_user["next_level_xp"] = int(safe_user.get("level") or 1) * 250
-    token = _create_jwt(uid, uname)
+    safe_user = await _sanitize_user(user)
+    token = _create_jwt(uid, uname, role)
     return {"ok": True, "token": token, "user": safe_user}
 
 
@@ -841,18 +1013,134 @@ async def auth_login(payload: LoginPayload) -> dict[str, Any]:
         (uname, uname),
     )
     if not user or not await _verify_password(payload.password, str(user.get("password_hash") or "")):
-        raise HTTPException(status_code=401, detail="Sai tên đăng nhập hoặc mật khẩu.")
-    safe_user = {k: v for k, v in user.items() if k != "password_hash"}
-    safe_user["next_level_xp"] = int(safe_user.get("level") or 1) * 250
-    token = _create_jwt(str(user["id"]), str(user["username"]))
+        raise HTTPException(status_code=401, detail="Sai tên đăng nhập, email hoặc mật khẩu.")
+    safe_user = await _sanitize_user(user)
+    token = _create_jwt(str(user["id"]), str(user["username"]), str(user.get("role") or "student"))
     return {"ok": True, "token": token, "user": safe_user}
+
+
+@app.post("/api/auth/google")
+async def auth_google(payload: GoogleAuthPayload) -> dict[str, Any]:
+    google_cid = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
+    email = ""
+    name = ""
+    google_sub = ""
+
+    if payload.credential.strip():
+        try:
+            async with httpx.AsyncClient(timeout=8.0) as client:
+                r = await client.get(
+                    "https://oauth2.googleapis.com/tokeninfo",
+                    params={"id_token": payload.credential.strip()},
+                )
+            if r.status_code != 200:
+                raise HTTPException(status_code=401, detail="Google ID token không hợp lệ.")
+            info = r.json()
+            if google_cid and str(info.get("aud") or "") != google_cid:
+                raise HTTPException(status_code=401, detail="Google Client ID không khớp.")
+            if str(info.get("email_verified") or "").lower() != "true":
+                raise HTTPException(status_code=401, detail="Email Google chưa được xác minh.")
+            email = str(info.get("email") or "").strip().lower()
+            name = str(info.get("name") or "").strip()
+            google_sub = str(info.get("sub") or "").strip()
+        except HTTPException:
+            raise
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"Lỗi xác thực Google: {exc}") from exc
+    else:
+        if google_cid:
+            raise HTTPException(status_code=400, detail="Vui lòng dùng nút Đăng nhập Google chính thức.")
+        email = payload.email.strip().lower()
+        if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
+            raise HTTPException(status_code=400, detail="Vui lòng nhập Email Google hợp lệ.")
+        name = (payload.name or email.split("@")[0]).strip()[:80]
+        google_sub = f"g_{uuid.uuid5(uuid.NAMESPACE_DNS, email).hex[:18]}"
+
+    existing = await cloud_db.query_one(
+        "SELECT * FROM users WHERE (google_sub != '' AND google_sub = ?) OR (email != '' AND lower(email) = ?)",
+        (google_sub, email),
+    )
+    if existing:
+        uid = str(existing["id"])
+        if google_sub and not existing.get("google_sub"):
+            await cloud_db.execute("UPDATE users SET google_sub = ? WHERE id = ?", (google_sub, uid))
+        user = await cloud_db.query_one("SELECT * FROM users WHERE id = ?", (uid,))
+    else:
+        base_uname = re.sub(r"[^a-z0-9_]", "", email.split("@")[0]) or "google_user"
+        uname = base_uname[:24]
+        dup = await cloud_db.query_one("SELECT id FROM users WHERE lower(username) = ?", (uname,))
+        if dup:
+            uname = f"{uname[:18]}_{uuid.uuid4().hex[:5]}"
+        role = "teacher" if str(payload.role or "").strip().lower() == "teacher" else "student"
+        uid = f"u_{uuid.uuid4().hex[:16]}"
+        today = date.today().isoformat()
+        await cloud_db.execute(
+            """
+            INSERT INTO users(id, username, email, password_hash, display_name, role, plan, google_sub, cefr_level, target_exam, streak_days, xp, level, last_study_date)
+            VALUES (?, ?, ?, '', ?, ?, 'free', ?, 'B1', 'IELTS', 1, 20, 1, ?)
+            """,
+            (uid, uname, email, name or uname, role, google_sub, today),
+        )
+        await cloud_db.execute(
+            "INSERT INTO user_decks(user_id, name, description) VALUES (?, 'Bộ thẻ của tôi', 'Bộ thẻ SRS mặc định')",
+            (uid,),
+        )
+        user = await cloud_db.query_one("SELECT * FROM users WHERE id = ?", (uid,))
+
+    assert user is not None
+    safe_user = await _sanitize_user(user)
+    token = _create_jwt(str(user["id"]), str(user["username"]), str(user.get("role") or "student"))
+    return {"ok": True, "token": token, "user": safe_user}
+
+
+@app.post("/api/auth/forgot-password")
+async def auth_forgot_password(payload: ForgotPasswordPayload) -> dict[str, Any]:
+    email = payload.email.strip().lower()
+    user = await cloud_db.query_one("SELECT id, email FROM users WHERE lower(email) = ?", (email,))
+    if not user:
+        raise HTTPException(status_code=404, detail="Không tìm thấy tài khoản gắn với email này.")
+    code = f"{secrets.randbelow(900000) + 100000}"
+    exp = (datetime.now(timezone.utc) + timedelta(minutes=15)).isoformat()
+    await cloud_db.execute(
+        "UPDATE users SET reset_code = ?, reset_code_exp = ? WHERE id = ?",
+        (code, exp, str(user["id"])),
+    )
+    return {
+        "ok": True,
+        "message_vi": f"Mã khôi phục 6 số đã được tạo (hiệu lực 15 phút): {code}",
+        "dev_hint_code": code,
+    }
+
+
+@app.post("/api/auth/reset-password")
+async def auth_reset_password(payload: ResetPasswordPayload) -> dict[str, Any]:
+    email = payload.email.strip().lower()
+    user = await cloud_db.query_one("SELECT * FROM users WHERE lower(email) = ?", (email,))
+    if not user:
+        raise HTTPException(status_code=404, detail="Không tìm thấy email.")
+    if str(user.get("reset_code") or "") != payload.code.strip():
+        raise HTTPException(status_code=400, detail="Mã xác nhận không đúng.")
+    exp_raw = str(user.get("reset_code_exp") or "")
+    try:
+        if datetime.fromisoformat(exp_raw) < datetime.now(timezone.utc):
+            raise HTTPException(status_code=400, detail="Mã xác nhận đã hết hạn.")
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(status_code=400, detail="Mã xác nhận không hợp lệ.")
+    pw_hash = await _hash_password(payload.new_password)
+    await cloud_db.execute(
+        "UPDATE users SET password_hash = ?, reset_code = '', reset_code_exp = '' WHERE id = ?",
+        (pw_hash, str(user["id"])),
+    )
+    return {"ok": True, "message_vi": "Đặt lại mật khẩu thành công! Bạn có thể đăng nhập ngay."}
 
 
 @app.get("/api/auth/me")
 async def auth_me(request: Request) -> dict[str, Any]:
     uid = resolve_user_id(request)
     user = await cloud_db.ensure_user(uid)
-    safe_user = {k: v for k, v in user.items() if k != "password_hash"}
+    safe_user = await _sanitize_user(user)
     return {"user": safe_user, "is_guest": uid == "guest", "cloud": cloud_db.get_status()}
 
 
@@ -860,6 +1148,145 @@ async def auth_me(request: Request) -> dict[str, Any]:
 async def auth_cloud_sync(payload: CloudSyncPayload, request: Request) -> dict[str, Any]:
     uid = resolve_user_id(request)
     return await cloud_db.merge_cloud_sync(uid, payload.model_dump())
+
+
+@app.get("/api/public/commercial-config")
+async def get_public_commercial_config() -> dict[str, Any]:
+    cfg = await cloud_db.get_system_setting("commercial_config", {}) or {}
+    bank = cfg.get("bank_info") or {
+        "bank_id": "MB",
+        "account_no": "0988886868",
+        "account_name": "OMNIENGLISH AI STUDIO",
+        "pro_price_vnd": 99000,
+        "promax_price_vnd": 199000,
+    }
+    return {
+        "google_client_id": os.environ.get("GOOGLE_CLIENT_ID", "").strip(),
+        "bank_info": bank,
+        "plans": [
+            {
+                "id": "free",
+                "name": "Free Starter",
+                "price_vnd": 0,
+                "period_vi": "Miễn phí trọn đời",
+                "features": [
+                    "Tra 261.000+ từ vựng FTS5 & 44 âm IPA",
+                    "Học Video YouTube, Truyện Gutenberg & Podcast",
+                    "5 lượt chấm bài AI & 2 đề thi thử/ngày",
+                ],
+            },
+            {
+                "id": "pro",
+                "name": "Omni Pro",
+                "price_vnd": int(bank.get("pro_price_vnd") or 99000),
+                "period_vi": "99.000đ / tháng",
+                "features": [
+                    "Không giới hạn Phòng thi IELTS, TOEIC, Aptis, THPTQG",
+                    "Chấm Red-Pen Writing & Speaking Band 0.0-9.0 không giới hạn",
+                    "LUMIX Voice Mentor thời gian thực & Ôn thẻ SRS Cloud",
+                ],
+            },
+            {
+                "id": "promax",
+                "name": "Omni ProMax",
+                "price_vnd": int(bank.get("promax_price_vnd") or 199000),
+                "period_vi": "199.000đ / tháng",
+                "features": [
+                    "Toàn bộ quyền lợi Omni Pro + Tạo lớp học & Chấm bài .docx/.pdf AI",
+                    "Ưu tiên luồng giọng nói <120ms & Kho đề dự đoán chuyên sâu",
+                    "Hỗ trợ lộ trình 1-1 cùng Giáo viên & Đấu trường 1v1 không giới hạn",
+                ],
+            },
+        ],
+    }
+
+
+@app.post("/api/checkout/request")
+async def request_checkout(payload: CheckoutRequestPayload, request: Request) -> dict[str, Any]:
+    uid = resolve_user_id(request)
+    plan_id = "promax" if payload.plan.strip().lower() == "promax" else "pro"
+    cfg = await cloud_db.get_system_setting("commercial_config", {}) or {}
+    bank = cfg.get("bank_info") or {}
+    base_price = int(bank.get("promax_price_vnd" if plan_id == "promax" else "pro_price_vnd") or (199000 if plan_id == "promax" else 99000))
+    promo_map = cfg.get("promo_codes") or {}
+    code_up = payload.promo_code.strip().upper()
+    discount_pct = int(promo_map.get(code_up) or 0)
+    final_price = max(0, round(base_price * (100 - discount_pct) / 100))
+    ref_code = f"OMNI{plan_id.upper()}{secrets.token_hex(3).upper()}"
+    bank_id = str(bank.get("bank_id") or "MB")
+    acct_no = str(bank.get("account_no") or "0988886868")
+    acct_name = str(bank.get("account_name") or "OMNIENGLISH AI STUDIO")
+    from urllib.parse import quote
+    vietqr_url = (
+        f"https://img.vietqr.io/image/{quote(bank_id)}-{quote(acct_no)}-compact2.png"
+        f"?amount={final_price}&addInfo={quote(ref_code)}&accountName={quote(acct_name)}"
+    )
+    return {
+        "ok": True,
+        "user_id": uid,
+        "plan": plan_id,
+        "base_price_vnd": base_price,
+        "discount_pct": discount_pct,
+        "final_price_vnd": final_price,
+        "ref_code": ref_code,
+        "bank_info": bank,
+        "vietqr_url": vietqr_url,
+    }
+
+
+@app.get("/api/admin/overview")
+async def admin_overview(request: Request) -> dict[str, Any]:
+    await require_admin(request)
+    users = await cloud_db.query_all(
+        """
+        SELECT id, username, email, display_name, role, plan, cefr_level, target_exam, xp, streak_days, created_at
+        FROM users ORDER BY created_at DESC LIMIT 200
+        """
+    )
+    total_cnt_row = await cloud_db.query_one("SELECT COUNT(*) AS cnt FROM users")
+    cfg = await cloud_db.get_system_setting("commercial_config", {}) or {}
+    return {
+        "ok": True,
+        "total_users": int((total_cnt_row or {}).get("cnt") or len(users)),
+        "users": users,
+        "commercial_config": cfg,
+        "cloud_status": cloud_db.get_status(),
+        "ram_rss_mb": round(self_healing._get_process_rss_mb(), 2),
+        "audio_cache": audio_engine.get_audio_cache_stats(),
+    }
+
+
+@app.post("/api/admin/settings")
+async def admin_update_settings(payload: AdminSettingsPayload, request: Request) -> dict[str, Any]:
+    await require_admin(request)
+    cfg = await cloud_db.get_system_setting("commercial_config", {}) or {}
+    if payload.free_trial_promax_enabled is not None:
+        cfg["free_trial_promax_enabled"] = bool(payload.free_trial_promax_enabled)
+    if payload.promo_codes is not None:
+        cfg["promo_codes"] = {str(k).upper(): int(v) for k, v in payload.promo_codes.items() if str(k).strip()}
+    if payload.bank_info is not None:
+        cur_bank = cfg.get("bank_info") or {}
+        cur_bank.update(payload.bank_info)
+        cfg["bank_info"] = cur_bank
+    await cloud_db.set_system_setting("commercial_config", cfg)
+    return {"ok": True, "commercial_config": cfg}
+
+
+@app.post("/api/admin/users/{user_id}/plan")
+async def admin_update_user_plan(user_id: str, payload: AdminUserPlanPayload, request: Request) -> dict[str, Any]:
+    await require_admin(request)
+    target = await cloud_db.query_one("SELECT id, role, plan FROM users WHERE id = ?", (user_id,))
+    if not target:
+        raise HTTPException(status_code=404, detail="Không tìm thấy người dùng.")
+    new_plan = str(payload.plan or target.get("plan") or "free").lower()
+    if new_plan not in ("free", "pro", "promax"):
+        raise HTTPException(status_code=400, detail="Gói phải là free, pro hoặc promax.")
+    new_role = str(payload.role or target.get("role") or "student").lower()
+    if new_role not in ("student", "teacher", "admin"):
+        raise HTTPException(status_code=400, detail="Vai trò không hợp lệ.")
+    await cloud_db.execute("UPDATE users SET plan = ?, role = ? WHERE id = ?", (new_plan, new_role, user_id))
+    updated = await cloud_db.query_one("SELECT * FROM users WHERE id = ?", (user_id,))
+    return {"ok": True, "user": await _sanitize_user(updated or {})}
 
 
 @app.get("/api/placement/questions")
@@ -955,6 +1382,37 @@ async def audio_tts(
         raise HTTPException(status_code=400, detail=str(exc))
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Audio synthesis failed: {exc}")
+
+
+@app.get("/api/audio/stream")
+async def audio_stream(
+    text: str = Query(..., min_length=1, max_length=800),
+    accent: str = Query("US", max_length=16),
+    rate: str = Query("+10%", max_length=12),
+    voice: str = Query("", max_length=40),
+) -> StreamingResponse:
+    try:
+        audio_bytes, source, latency_ms = await audio_engine.synthesize_tts_bytes(
+            text=text, accent=accent, rate=rate, voice=voice
+        )
+        async def _chunk_iter():
+            mv = memoryview(audio_bytes)
+            for i in range(0, len(mv), 16384):
+                yield bytes(mv[i : i + 16384])
+
+        return StreamingResponse(
+            _chunk_iter(),
+            media_type="audio/mpeg",
+            headers={
+                "Cache-Control": "public, max-age=604800",
+                "X-Audio-Source": source,
+                "X-Latency-Ms": str(latency_ms),
+            },
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Audio streaming failed: {exc}")
 
 
 @app.get("/api/audio/word/{word}")
@@ -1648,6 +2106,39 @@ async def review_srs_card(payload: SrsReviewPayload, request: Request) -> dict[s
 # ---------------------------------------------------------------------------
 # YouTube Studio (Read-Only Curriculum + Cloud Progress + RAM Lazy Hydration)
 # ---------------------------------------------------------------------------
+@app.get("/api/youtube/embed-fallback")
+async def youtube_embed_fallback(q: str = Query(..., min_length=2, max_length=120), exclude: str = Query("", max_length=200)) -> dict[str, Any]:
+    """Find embeddable YouTube Lyric/Audio alternatives when an official VEVO/WMG MV throws Error 101/150."""
+    excluded = {x.strip() for x in exclude.split(",") if x.strip()}
+    try:
+        async with httpx.AsyncClient(follow_redirects=True, timeout=7.0) as client:
+            r = await client.get(
+                "https://www.youtube.com/results",
+                params={"search_query": q.strip()},
+                headers={"User-Agent": "Mozilla/5.0"},
+            )
+            candidates = [
+                vid for vid in dict.fromkeys(re.findall(r'"videoId":"([A-Za-z0-9_-]{11})"', r.text))
+                if vid not in excluded
+            ][:7]
+
+            async def _probe(vid: str) -> tuple[str, int] | None:
+                try:
+                    rw = await client.get(f"https://www.youtube.com/watch?v={vid}", headers={"User-Agent": "Mozilla/5.0"}, timeout=4.5)
+                    if '"playableInEmbed":true' in rw.text:
+                        priority = 1 if "VEVO" in rw.text[:45000] else 0
+                        return (vid, priority)
+                except Exception:
+                    return None
+                return None
+
+            checked = await asyncio.gather(*(_probe(v) for v in candidates))
+            embeddable = [v for v, _ in sorted((x for x in checked if x is not None), key=lambda it: it[1])]
+            return {"ok": True, "video_ids": embeddable, "primary_id": embeddable[0] if embeddable else ""}
+    except Exception:
+        return {"ok": False, "video_ids": [], "primary_id": ""}
+
+
 @app.get("/api/youtube/videos")
 async def list_youtube_videos(
     request: Request,
@@ -1865,7 +2356,10 @@ async def import_youtube(payload: YoutubeImportPayload, request: Request) -> dic
 
         import_notice = ""
         try:
-            segs = await asyncio.to_thread(fetch_youtube_transcript_segments_sync, single_vid)
+            segs = await asyncio.wait_for(asyncio.to_thread(fetch_youtube_transcript_segments_sync, single_vid), timeout=20.0)
+        except asyncio.TimeoutError:
+            segs = []
+            import_notice = "Video mất quá lâu để trích phụ đề — đã mở trực tiếp ở chế độ phát ngay."
         except HTTPException as exc:
             segs = []
             import_notice = str(exc.detail or "Video chưa có phụ đề tự động; vẫn có thể phát trực tiếp.")
@@ -2840,6 +3334,67 @@ async def get_podcast_detail(podcast_id: int) -> dict[str, Any]:
     return {"podcast": pod}
 
 
+@app.get("/api/study-guides")
+async def list_study_guides(
+    category: str = Query("", max_length=40),
+    q: str = Query("", max_length=80),
+) -> dict[str, Any]:
+    def _q(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+        if not _ro_table_exists(conn, "study_guides"):
+            return []
+        where = ["1=1"]
+        params: list[Any] = []
+        if category.strip():
+            where.append("lower(category) = ?")
+            params.append(category.strip().lower())
+        if q.strip():
+            like = f"%{q.strip()}%"
+            where.append("(title LIKE ? OR summary_vi LIKE ? OR content_json LIKE ?)")
+            params.extend([like, like, like])
+        rows = conn.execute(
+            f"SELECT * FROM study_guides WHERE {' AND '.join(where)} ORDER BY id ASC",
+            params,
+        ).fetchall()
+        out = []
+        for r in rows:
+            d = dict(r)
+            d["sections"] = json.loads(d.pop("content_json", "[]") or "[]")
+            out.append(d)
+        return out
+
+    guides = await run_ro_db(_q)
+    return {"guides": guides, "total": len(guides)}
+
+
+@app.get("/api/k12/curriculum")
+async def list_k12_curriculum(
+    stage: str = Query("", max_length=32),
+) -> dict[str, Any]:
+    def _q(conn: sqlite3.Connection) -> dict[str, Any]:
+        lessons: list[dict[str, Any]] = []
+        if _ro_table_exists(conn, "k12_lessons"):
+            where = "WHERE lower(stage) = ?" if stage.strip() else ""
+            params = [stage.strip().lower()] if stage.strip() else []
+            rows = conn.execute(
+                f"SELECT * FROM k12_lessons {where} ORDER BY id ASC",
+                params,
+            ).fetchall()
+            for r in rows:
+                d = dict(r)
+                d["vocab"] = json.loads(d.pop("vocab_json", "[]") or "[]")
+                d["quiz"] = json.loads(d.pop("quiz_json", "[]") or "[]")
+                lessons.append(d)
+        school_exams = []
+        if _ro_table_exists(conn, "exam_sets"):
+            erows = conn.execute(
+                "SELECT id, title, subtitle_vi, duration_mins, difficulty_label FROM exam_sets WHERE exam_type='SCHOOL' ORDER BY id ASC LIMIT 20"
+            ).fetchall()
+            school_exams = [dict(e) for e in erows]
+        return {"lessons": lessons, "school_exams": school_exams, "total": len(lessons)}
+
+    return await run_ro_db(_q)
+
+
 @app.get("/api/immersion/reels")
 async def list_media_reels(
     kind: str = Query("", max_length=20),
@@ -3070,7 +3625,8 @@ async def ai_mascot_chat(payload: dict[str, Any]) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail="Cần nhập tin nhắn cho LUMIX.")
     ctx = payload.get("context") if isinstance(payload.get("context"), dict) else {}
     hist = payload.get("history") if isinstance(payload.get("history"), list) else []
-    return await ai_engine.mascot_chat(message=message, screen_context=ctx, history=hist)
+    exam_locked = bool(payload.get("exam_locked") or ctx.get("exam_locked"))
+    return await ai_engine.mascot_chat(message=message, screen_context=ctx, history=hist, exam_locked=exam_locked)
 
 
 @app.post("/api/ai/mascot-voice-stream")
@@ -3080,8 +3636,9 @@ async def ai_mascot_voice_stream(payload: dict[str, Any]) -> StreamingResponse:
         raise HTTPException(status_code=400, detail="Cần nội dung giọng nói cho LUMIX.")
     ctx = payload.get("context") if isinstance(payload.get("context"), dict) else {}
     hist = payload.get("history") if isinstance(payload.get("history"), list) else []
+    exam_locked = bool(payload.get("exam_locked") or ctx.get("exam_locked"))
     return StreamingResponse(
-        ai_engine.stream_mascot_voice_chunks(message=message, screen_context=ctx, history=hist),
+        ai_engine.stream_mascot_voice_chunks(message=message, screen_context=ctx, history=hist, exam_locked=exam_locked),
         media_type="application/x-ndjson",
     )
 
@@ -3519,8 +4076,48 @@ async def delete_note(note_id: int, request: Request) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 # Teacher LMS Classrooms, In-RAM .docx/.csv/.txt Assessment Upload & Gradebook
 # ---------------------------------------------------------------------------
+def _extract_pdf_text_bytes(raw: bytes) -> str:
+    """Zero-dependency pure-Python PDF text extraction from FlateDecode & plain text streams."""
+    import zlib
+
+    chunks: list[str] = []
+    # Collect decompressed streams
+    for m in re.finditer(rb"stream[\r\n]+(.*?)[\r\n]*endstream", raw, flags=re.S):
+        stream_bytes = m.group(1)
+        data = stream_bytes
+        try:
+            data = zlib.decompress(stream_bytes)
+        except Exception:
+            pass
+        for lit in re.findall(rb"\(([^()\\]*(?:\\.[^()\\]*)*)\)\s*Tj", data):
+            try:
+                chunks.append(lit.decode("utf-8", errors="ignore"))
+            except Exception:
+                pass
+        for arr in re.findall(rb"\[(.*?)\]\s*TJ", data, flags=re.S):
+            parts = re.findall(rb"\(([^()\\]*(?:\\.[^()\\]*)*)\)", arr)
+            if parts:
+                chunks.append("".join(p.decode("utf-8", errors="ignore") for p in parts))
+
+    txt = "\n".join(c.replace("\\(", "(").replace("\\)", ")").replace("\\n", "\n") for c in chunks)
+    if len(txt.strip()) < 40:
+        # Fallback printable runs
+        txt = "\n".join(m.decode("utf-8", errors="ignore") for m in re.findall(rb"[A-Za-z0-9\s\.\,\?\!\:\(\)\/\-']{16,}", raw))
+    return txt
+
+
+def _extract_raw_text_from_upload(raw: bytes, filename: str) -> str:
+    ext = os.path.splitext(filename or "")[1].lower()
+    if ext == ".docx":
+        doc = DocxDocument(io.BytesIO(raw))
+        return "\n".join(p.text.strip() for p in doc.paragraphs if p.text and p.text.strip())
+    if ext == ".pdf":
+        return _extract_pdf_text_bytes(raw)
+    return raw.decode("utf-8-sig", errors="replace")
+
+
 def _parse_assessment_bytes(raw: bytes, filename: str) -> list[dict[str, Any]]:
-    """Parse .docx, .csv, or .txt test files 100% in io.BytesIO RAM."""
+    """Parse .docx, .pdf, .csv, or .txt test files 100% in io.BytesIO RAM."""
     ext = os.path.splitext(filename or "")[1].lower()
     questions: list[dict[str, Any]] = []
 
@@ -3540,13 +4137,8 @@ def _parse_assessment_bytes(raw: bytes, filename: str) -> list[dict[str, Any]]:
             questions.append({"id": f"lms_{idx+1}", "prompt": q_text, "options": opts, "answer": ans})
         return questions
 
-    lines: list[str] = []
-    if ext == ".docx":
-        doc = DocxDocument(io.BytesIO(raw))
-        lines = [p.text.strip() for p in doc.paragraphs if p.text and p.text.strip()]
-    else:
-        text = raw.decode("utf-8-sig", errors="replace")
-        lines = [l.strip() for l in text.splitlines() if l.strip()]
+    text = _extract_raw_text_from_upload(raw, filename)
+    lines = [l.strip() for l in text.splitlines() if l.strip()]
 
     cur_q: dict[str, Any] | None = None
     for line in lines:
@@ -3580,6 +4172,61 @@ def _parse_assessment_bytes(raw: bytes, filename: str) -> list[dict[str, Any]]:
         if not q.get("answer") and q["options"]:
             q["answer"] = q["options"][0]
     return questions
+
+
+async def _parse_assessment_smart(raw: bytes, filename: str) -> list[dict[str, Any]]:
+    """Use regex parser first; enrich messy .pdf/.docx/.txt via Groq AI when needed."""
+    parsed = await asyncio.to_thread(_parse_assessment_bytes, raw, filename)
+    if len(parsed) >= 2 and all(len(q.get("options") or []) >= 2 for q in parsed[:2]):
+        return parsed
+    raw_text = (await asyncio.to_thread(_extract_raw_text_from_upload, raw, filename))[:6500]
+    if not raw_text.strip():
+        return parsed
+    try:
+        sys_p = (
+            "Extract all quiz/exam questions from the teacher's document into clean JSON: "
+            "{questions: [{prompt, options: [str,...], answer: str}]}. Keep original wording accurately."
+        )
+        raw_ai = await ai_engine._call_groq_json(sys_p, raw_text, json_mode=True, max_tokens=1400)
+        obj = ai_engine._extract_json_block(raw_ai) or {}
+        ai_qs = obj.get("questions") or []
+        out: list[dict[str, Any]] = []
+        for idx, q in enumerate(ai_qs):
+            pr = str(q.get("prompt") or q.get("question") or "").strip()
+            if not pr:
+                continue
+            opts = [str(o).strip() for o in (q.get("options") or []) if str(o).strip()][:4]
+            ans = str(q.get("answer") or (opts[0] if opts else "")).strip()
+            out.append({"id": f"lms_{idx+1}", "prompt": pr, "options": opts, "answer": ans})
+        if out:
+            return out
+    except Exception:
+        pass
+    return parsed
+
+
+_CLASSROOM_PRESENCE: dict[int, dict[str, Any]] = {}
+_ACTIVITY_LABELS: dict[str, str] = {
+    "dashboard": "Tổng quan",
+    "ai-clinic": "Sửa câu AI",
+    "youtube": "Video & IPA",
+    "music": "Nhạc US-UK",
+    "exams": "Phòng thi",
+    "immersion": "Truyện & Podcast",
+    "vocab": "Kho từ vựng",
+    "social": "Lớp học & Đấu",
+}
+
+
+@app.post("/api/lms/presence/ping")
+async def ping_classroom_presence(payload: dict[str, Any], request: Request) -> dict[str, Any]:
+    uid = resolve_user_id(request)
+    view_key = str(payload.get("view") or "dashboard").strip().lower()
+    label = _ACTIVITY_LABELS.get(view_key, "Đang học")
+    _CLASSROOM_PRESENCE[uid] = {"view": view_key, "label": label, "ts": time.time()}
+    now = time.time()
+    active_cnt = sum(1 for v in _CLASSROOM_PRESENCE.values() if now - float(v.get("ts") or 0) <= 120.0)
+    return {"ok": True, "online_count": active_cnt, "activity": label}
 
 
 @app.get("/api/lms/classrooms")
@@ -3633,24 +4280,97 @@ async def join_classroom(payload: ClassroomJoinPayload, request: Request) -> dic
 
 
 @app.get("/api/lms/classrooms/{classroom_id}")
-async def get_classroom_detail(classroom_id: int) -> dict[str, Any]:
+async def get_classroom_detail(classroom_id: int, request: Request) -> dict[str, Any]:
+    caller_uid = resolve_user_id(request)
+    if caller_uid not in _CLASSROOM_PRESENCE:
+        _CLASSROOM_PRESENCE[caller_uid] = {"view": "social", "label": "Lớp học & Đấu", "ts": time.time()}
+
     cls_row = await cloud_db.query_one("SELECT * FROM classrooms WHERE id = ?", (classroom_id,))
     if not cls_row:
         raise HTTPException(status_code=404, detail="Classroom not found")
     members = await cloud_db.query_all(
         """
-        SELECT m.*, u.username, u.display_name, u.cefr_level
+        SELECT m.*, u.username, u.display_name, u.cefr_level, u.streak_days, u.xp
         FROM classroom_members m
         LEFT JOIN users u ON u.id = m.user_id
         WHERE m.classroom_id = ?
         """,
         (classroom_id,),
     )
+    now = time.time()
+    enriched_members: list[dict[str, Any]] = []
+    online_count = 0
+    for mem in members:
+        uid_m = str(mem["user_id"])
+        pres = _CLASSROOM_PRESENCE.get(uid_m)
+        is_on = bool(pres and (now - float(pres.get("ts") or 0) <= 120.0))
+        if is_on:
+            online_count += 1
+        act_row = await cloud_db.query_one(
+            "SELECT COALESCE(SUM(minutes_spent), 0) AS mins FROM study_activity WHERE user_id = ?", (uid_m,)
+        )
+        srs_row = await cloud_db.query_one("SELECT COUNT(*) AS cnt FROM srs_cards WHERE user_id = ?", (uid_m,))
+        vid_row = await cloud_db.query_one(
+            "SELECT COALESCE(AVG(best_score), 0) AS avg_sc FROM user_progress WHERE user_id = ? AND kind IN ('video_dictation','video_shadow')",
+            (uid_m,),
+        )
+        ex_row = await cloud_db.query_one(
+            "SELECT COUNT(*) AS cnt, COALESCE(MAX(score_converted), 0) AS best_sc FROM exam_attempts WHERE user_id = ?",
+            (uid_m,),
+        )
+        tab_row = await cloud_db.query_one(
+            "SELECT COALESCE(SUM(tab_switches), 0) AS tabs FROM assessment_submissions WHERE user_id = ?", (uid_m,)
+        )
+        m_dict = dict(mem)
+        m_dict["is_online"] = is_on
+        m_dict["current_activity"] = (pres.get("label") if is_on and pres else "Ngoại tuyến")
+        m_dict["study_minutes"] = int((act_row or {}).get("mins") or 0)
+        m_dict["srs_count"] = int((srs_row or {}).get("cnt") or 0)
+        m_dict["video_avg_score"] = round(float((vid_row or {}).get("avg_sc") or 0), 1)
+        m_dict["exam_count"] = int((ex_row or {}).get("cnt") or 0)
+        m_dict["best_exam_score"] = round(float((ex_row or {}).get("best_sc") or 0), 1)
+        m_dict["tab_switches_total"] = int((tab_row or {}).get("tabs") or 0)
+        enriched_members.append(m_dict)
+
     assessments = await cloud_db.query_all(
         "SELECT id, classroom_id, title, time_limit_mins, created_at FROM custom_assessments WHERE classroom_id = ? ORDER BY id DESC",
         (classroom_id,),
     )
-    return {"classroom": cls_row, "members": members, "assessments": assessments}
+    return {
+        "classroom": cls_row,
+        "members": enriched_members,
+        "assessments": assessments,
+        "online_count": online_count,
+    }
+
+
+@app.post("/api/lms/assessments/parse-preview")
+async def parse_assessment_preview(file: UploadFile = File(...)) -> dict[str, Any]:
+    raw = await file.read()
+    if not raw or len(raw) > 8 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="File đề thi không hợp lệ hoặc vượt quá 8 MB.")
+    questions = await _parse_assessment_smart(raw, file.filename or "test.txt")
+    if not questions:
+        raise HTTPException(status_code=400, detail="Không trích xuất được câu hỏi nào từ tệp .docx/.pdf/.csv/.txt.")
+    return {"ok": True, "filename": file.filename, "questions": questions, "question_count": len(questions)}
+
+
+@app.post("/api/lms/assessments/publish")
+async def publish_parsed_assessment(payload: dict[str, Any]) -> dict[str, Any]:
+    classroom_id = int(payload.get("classroom_id") or 0)
+    title = str(payload.get("title") or "").strip()
+    time_limit_mins = max(5, int(payload.get("time_limit_mins") or 20))
+    questions = payload.get("questions") or []
+    if not classroom_id or not title or not isinstance(questions, list) or not questions:
+        raise HTTPException(status_code=400, detail="Cần classroom_id, tên bài thi và danh sách câu hỏi.")
+    res = await cloud_db.execute(
+        "INSERT INTO custom_assessments(classroom_id, title, questions_json, time_limit_mins) VALUES (?, ?, ?, ?)",
+        (classroom_id, title, json.dumps(questions, ensure_ascii=False), time_limit_mins),
+    )
+    row = await cloud_db.query_one("SELECT * FROM custom_assessments WHERE id = ?", (res.get("last_insert_rowid"),))
+    if not row:
+        row = await cloud_db.query_one("SELECT * FROM custom_assessments WHERE classroom_id = ? ORDER BY id DESC LIMIT 1", (classroom_id,))
+    return {"ok": True, "assessment": row, "question_count": len(questions)}
 
 
 @app.post("/api/lms/assessments/upload")
@@ -3663,9 +4383,9 @@ async def upload_assessment(
     raw = await file.read()  # Pure RAM bytes
     if not raw or len(raw) > 8 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="File đề thi không hợp lệ hoặc vượt quá 8 MB.")
-    questions = await asyncio.to_thread(_parse_assessment_bytes, raw, file.filename or "test.txt")
+    questions = await _parse_assessment_smart(raw, file.filename or "test.txt")
     if not questions:
-        raise HTTPException(status_code=400, detail="Không trích xuất được câu hỏi nào từ tệp .docx/.csv/.txt.")
+        raise HTTPException(status_code=400, detail="Không trích xuất được câu hỏi nào từ tệp .docx/.pdf/.csv/.txt.")
     res = await cloud_db.execute(
         "INSERT INTO custom_assessments(classroom_id, title, questions_json, time_limit_mins) VALUES (?, ?, ?, ?)",
         (classroom_id, title.strip(), json.dumps(questions, ensure_ascii=False), max(5, time_limit_mins)),

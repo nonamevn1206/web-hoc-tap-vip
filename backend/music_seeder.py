@@ -21,7 +21,7 @@ def _lines(*tuples: tuple[float, str, str, str]) -> str:
 # 68 real iconic US-UK YouTube tracks spanning Pop, Ballad, R&B, Indie, Rock, Acoustic
 SONGS: list[tuple[str, str, str, str, str, str, int, list[tuple[float, str, str, str]]]] = [
     (
-        "ed-sheeran-perfect", "Perfect", "Ed Sheeran", "Ballad", "B1", "2Vv-BfVoq4g", 263,
+        "ed-sheeran-perfect", "Perfect", "Ed Sheeran", "Ballad", "B1", "kPhpHvnnn0Q", 263,
         [
             (3.0, "I found a love for me, darling just dive right in.", "Anh đã tìm thấy tình yêu cho riêng mình, em yêu hãy cứ đắm chìm vào nhé.", "dive right in"),
             (17.5, "Follow my lead, I found a girl beautiful and sweet.", "Hãy theo bước anh, anh đã gặp một cô gái xinh đẹp và dịu dàng.", "follow my lead"),
@@ -142,7 +142,7 @@ SONGS: list[tuple[str, str, str, str, str, str, int, list[tuple[float, str, str,
         ],
     ),
     (
-        "bruno-mars-count-on-me", "Count On Me", "Bruno Mars", "Acoustic", "A2", "6k8cpUk0F2M", 197,
+        "bruno-mars-count-on-me", "Count On Me", "Bruno Mars", "Acoustic", "A2", "R533DDds3RY", 197,
         [
             (8.0, "If you ever find yourself stuck in the middle of the sea, I'll sail the world to find you.", "Nếu một ngày bạn mắc kẹt giữa đại dương, tôi sẽ giương buồm khắp thế giới tìm bạn.", "stuck in the middle"),
             (24.0, "If you ever find yourself lost in the dark and you can't see, I'll be the light to guide you.", "Nếu bạn lạc trong bóng tối mịt mùng, tôi sẽ là ngọn đèn soi lối cho bạn.", "lost in the dark"),
@@ -598,7 +598,7 @@ SONGS: list[tuple[str, str, str, str, str, str, int, list[tuple[float, str, str,
         ],
     ),
     (
-        "elvis-love-me-tender", "Love Me Tender", "Elvis Presley", "Ballad", "A2", "v7f46o3R8mE", 162,
+        "elvis-love-me-tender", "Love Me Tender", "Elvis Presley", "Ballad", "A2", "-9dtQzg7gDM", 162,
         [
             (8.0, "Love me tender, love me sweet, never let me go.", "Hãy yêu anh dịu dàng, yêu anh ngọt ngào và đừng bao giờ rời xa.", "never let me go"),
             (26.0, "You have made my life complete, and I love you so.", "Em đã khiến cuộc đời anh trở nên trọn vẹn, anh yêu em biết nhường nào.", "made my life complete"),
@@ -670,7 +670,7 @@ SONGS: list[tuple[str, str, str, str, str, str, int, list[tuple[float, str, str,
         ],
     ),
     (
-        "elton-john-your-song", "Your Song", "Elton John", "Ballad", "B1", "GlPlfEz1uvI", 244,
+        "elton-john-your-song", "Your Song", "Elton John", "Ballad", "B1", "Y1gYc1F-BeA", 244,
         [
             (14.0, "It's a little bit funny, this feeling inside; I'm not one of those who can easily hide.", "Cảm giác trong lòng này thật lạ lùng; tôi không giỏi che giấu cảm xúc.", "feeling inside"),
             (34.0, "I don't have much money, but boy if I did, I'd buy a big house where we both could live.", "Tôi chẳng có nhiều tiền, nhưng nếu có, tôi sẽ mua ngôi nhà lớn cho đôi ta.", "if I did"),

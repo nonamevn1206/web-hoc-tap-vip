@@ -41,7 +41,23 @@ GROQ_MODEL_CANDIDATES = (
     "llama-3.3-70b-versatile",
     "openai/gpt-oss-20b",
 )
+GROQ_FAST_VOICE_CANDIDATES = (
+    "llama-3.1-8b-instant",
+    "openai/gpt-oss-20b",
+    "qwen/qwen3.8-27b",
+    "openai/gpt-oss-120b",
+)
 GROQ_MODEL = GROQ_MODEL_CANDIDATES[0]
+_UNAVAILABLE_MODELS: set[str] = set()
+
+_PROCTOR_REFUSAL_VI = (
+    "Ê đang trong phòng thi nghiêm túc nha, tui làm giám thị chứ hỏng nhắc bài đâu! "
+    "Cứ chọn theo phán đoán rồi nộp bài xong tui mổ xẻ từng câu cho!"
+)
+_CHEAT_ASK_RE = re.compile(
+    r"(đáp án|chọn\s*(gì|nào|a|b|c|d)|câu\s*\d+|nghĩa\s*(là\s*)?gì|dịch\s*(giúp|hộ|câu|từ)|gợi ý|mẹo làm câu|hint|answer|which option|translate|what does .* mean)",
+    re.I,
+)
 
 
 def _load_local_env() -> None:
@@ -591,21 +607,39 @@ async def mascot_chat(
     message: str,
     screen_context: dict[str, Any] | None = None,
     history: list[dict[str, str]] | None = None,
+    exam_locked: bool = False,
 ) -> dict[str, Any]:
-    """LUMIX — Tiểu Tinh Linh Lượng Tử contextual AI tutor powered by Groq llama-3.3-70b-versatile."""
+    """LUMIX contextual AI tutor / strict anti-cheat Proctor powered by Groq."""
     ctx = screen_context or {}
+    is_locked = bool(exam_locked or ctx.get("exam_locked"))
+    if is_locked and _CHEAT_ASK_RE.search(message or ""):
+        return {
+            "ok": True,
+            "engine": "Proctor Guard",
+            "reply_vi": _PROCTOR_REFUSAL_VI,
+            "mood": "gibberish",
+            "tip_vocab": "",
+        }
+
     ctx_snippet = json.dumps(ctx, ensure_ascii=False)[:1200]
     hist_txt = "\n".join(
         f"{h.get('role', 'user')}: {str(h.get('content', ''))[:240]}"
         for h in (history or [])[-6:]
     )
 
-    sys_p = (
-        "Bạn là LUMIX — Tiểu Tinh Linh Ngôn Ngữ Không Trọng Lực đến từ chiều không gian lượng tử. "
-        "Tính cách: cực thông minh, dí dỏm, thân thiện kiểu Gen-Z Việt Nam, giải thích ngữ pháp/từ vựng IELTS & TOEIC siêu dễ hiểu bằng mẹo nhớ thú vị, ngắn gọn (<= 160 từ). "
-        "Nếu người học nhập chuỗi vô nghĩa (gibberish), phản ứng hài hước nhắc gõ tiếng Anh thật. "
-        "Luôn trả lời JSON hợp lệ gồm: reply_vi (markdown ngắn gọn rõ ý), mood ('idle' | 'combo' | 'gibberish'), tip_vocab (1 từ/cụm IELTS đắt giá kèm IPA nếu phù hợp)."
-    )
+    if is_locked:
+        sys_p = (
+            "BẠN ĐANG Ở CHẾ ĐỘ GIÁM THỊ PHÒNG THI NGHIÊM NGẶT (ANTI-CHEAT PROCTOR MODE). "
+            "TUYỆT ĐỐI CẤM tiết lộ đáp án, gợi ý chọn (A/B/C/D), giải thích ngữ pháp đang hỏi, hoặc dịch nghĩa từ/câu trong bài thi. "
+            "Chỉ được nhắc giờ làm bài, trấn an tinh thần hoặc hướng dẫn thao tác nút bấm; nếu thí sinh hỏi bài hãy từ chối dí dỏm bảo tự lực làm rồi nộp xong mới giải thích. "
+            "Trả lời JSON hợp lệ: {reply_vi, mood: 'idle'|'combo'|'gibberish', tip_vocab: ''}."
+        )
+    else:
+        sys_p = (
+            "Bạn là LUMIX — Tiểu Tinh Linh Ngôn Ngữ thông minh, dí dỏm, thân thiện kiểu Gen-Z Việt Nam, giải thích ngữ pháp/từ vựng IELTS & TOEIC siêu dễ hiểu (<= 140 từ). "
+            "Nếu người học nhập chuỗi vô nghĩa, phản ứng hài hước nhắc gõ tiếng Anh thật. "
+            "Luôn trả lời JSON hợp lệ gồm: reply_vi, mood ('idle' | 'combo' | 'gibberish'), tip_vocab."
+        )
     usr_p = f"Ngữ cảnh màn hình hiện tại: {ctx_snippet}\nLịch sử gần đây:\n{hist_txt}\nNgười học hỏi: {message}"
 
     try:
@@ -669,28 +703,52 @@ async def stream_mascot_voice_chunks(
     message: str,
     screen_context: dict[str, Any] | None = None,
     history: list[dict[str, str]] | None = None,
+    exam_locked: bool = False,
 ):
-    """Async generator yielding NDJSON bilingual spoken chunks from Groq streaming API."""
+    """Async generator yielding ultra-fast NDJSON bilingual spoken chunks from Groq."""
     global GROQ_MODEL
     ctx = screen_context or {}
+    is_locked = bool(exam_locked or ctx.get("exam_locked"))
+
+    if is_locked and _CHEAT_ASK_RE.search(message or ""):
+        yield json.dumps({"segment": _PROCTOR_REFUSAL_VI, "lang": "vi", "done": False}, ensure_ascii=False) + "\n"
+        yield json.dumps({"done": True, "full_text": _PROCTOR_REFUSAL_VI, "engine": "Proctor Guard"}, ensure_ascii=False) + "\n"
+        return
+
     view = str(ctx.get("view") or "dashboard").strip().lower()
     active_title = str(ctx.get("title") or ctx.get("active_text") or "").strip()[:240]
 
-    tone_guide = {
-        "music": "Bạn đang đồng hành nghe nhạc US-UK, hãy nói hào hứng, trẻ trung và gợi ý cụm từ hay trong bài hát.",
-        "exams": "Bạn đang trong phòng thi thực chiến, hãy giữ giọng sắc sảo chuẩn giám khảo IELTS/TOEIC, khích lệ ngắn gọn.",
-        "ai-clinic": "Bạn đang chấm bài Red-Pen, hãy chỉ lỗi súc tích và đọc câu mẫu tự nhiên.",
-        "youtube": "Bạn đang hướng dẫn luyện nghe IPA & YouTube, hãy chú ý phát âm, nối âm và nhịp điệu.",
-        "vocab": "Bạn đang ôn từ vựng 261k & SRS, hãy cho mẹo nhớ cực nhanh kèm phát âm mẫu.",
-    }.get(view, "Hãy nói chuyện thân thiện, thông minh và truyền cảm hứng luyện nói mỗi ngày.")
+    if is_locked:
+        sys_p = (
+            "BẠN ĐANG LÀ GIÁM THỊ PHÒNG THI NGHIÊM NGẶT (ANTI-CHEAT PROCTOR MODE). "
+            "TUYỆT ĐỐI CẤM giải thích từ vựng, dịch câu, gợi ý ngữ pháp hay chỉ đáp án A/B/C/D! "
+            "Nếu thí sinh hỏi bất kỳ kiến thức tiếng Anh nào khi đang thi, từ chối hài hước: 'Ê đang trong phòng thi nghiêm túc nha, tui làm giám thị chứ hỏng nhắc bài đâu! Nộp bài xong tui mổ xẻ cho!'. "
+            "Chỉ khích lệ tinh thần hoặc nhắc giờ bằng 1-2 câu thật ngắn gọn (tối đa 40 từ), không markdown."
+        )
+    else:
+        tone_guide = {
+            "music": "Bạn đang nghe nhạc US-UK cùng người học, hãy nói hào hứng, trẻ trung và gợi ý cụm từ hay trong bài hát.",
+            "exams": "Bạn đang hỗ trợ luyện tập nhẹ nhàng từng phần, giải thích súc tích và khích lệ.",
+            "ai-clinic": "Bạn đang chấm bài Red-Pen, chỉ lỗi thật nhanh và đọc câu mẫu tự nhiên.",
+            "youtube": "Bạn đang hướng dẫn nghe Video & IPA, chú ý nối âm và trọng âm.",
+            "ipa": "Bạn đang hướng dẫn 44 âm IPA, mô tả ngắn vị trí lưỡi/môi và đọc từ mẫu rõ ràng.",
+            "k12": "Bạn đang dạy các bạn nhỏ Mầm non & Học sinh K12, giọng vui tươi, dễ hiểu, gần gũi.",
+            "study-guides": "Bạn đang tóm tắt bí kíp đề cương thi cử thật sắc bén và dễ nhớ.",
+            "stories": "Bạn đang đồng hành đọc truyện song ngữ kinh điển, giải thích từ hay thật tự nhiên.",
+            "podcasts": "Bạn đang thảo luận cùng tập Podcast tiếng Anh bản ngữ, phản xạ nhanh và thân thiện.",
+            "battle": "Bạn đang bình luận trận Đấu 1v1 cực cháy, cổ vũ tốc độ và độ chính xác!",
+            "classroom": "Bạn đang hỗ trợ lớp học trực tuyến và bài tập cùng thầy cô.",
+            "vocab": "Bạn đang ôn từ vựng 261k, đưa mẹo nhớ cực nhanh kèm phát âm mẫu.",
+        }.get(view, "Hãy nói chuyện thân thiện, lanh lợi và truyền cảm hứng luyện nói.")
 
-    sys_p = (
-        "Bạn là LUMIX — thực thể giọng nói song ngữ Anh-Việt của OmniEnglish. "
-        f"{tone_guide} "
-        "QUY TẮC BẮT BUỘC: Chỉ trả lời 1 đến 3 câu cực ngắn để ĐỌC THÀNH TIẾNG (tối đa 55 từ), "
-        "TUYỆT ĐỐI không dùng markdown (*, #, -, bullet, emoji). "
-        "Khi chèn ví dụ tiếng Anh, tách sau dấu hai chấm hoặc dấu chấm để đọc giọng bản ngữ chuẩn (ví dụ: Hãy thử câu này: I really appreciate your help.)."
-    )
+        sys_p = (
+            "Bạn là LUMIX — thực thể giọng nói song ngữ Anh-Việt nhanh nhẹn của OmniEnglish. "
+            f"{tone_guide} "
+            "QUY TẮC BẮT BUỘC: Chỉ nói 1 đến 2 câu cực ngắn tự nhiên như người thật (tối đa 45 từ), "
+            "TUYỆT ĐỐI không dùng markdown (*, #, -, bullet, emoji). "
+            "Khi chèn ví dụ tiếng Anh, tách sau dấu hai chấm hoặc dấu chấm để đọc chuẩn bản ngữ (ví dụ: Hãy thử câu này: I really appreciate your help.)."
+        )
+
     hist_msgs: list[dict[str, str]] = []
     for h in (history or [])[-4:]:
         role = "assistant" if str(h.get("role")) == "assistant" else "user"
@@ -711,7 +769,9 @@ async def stream_mascot_voice_chunks(
 
     if key:
         client = _get_groq_client()
-        ordered_models = [GROQ_MODEL] + [m for m in GROQ_MODEL_CANDIDATES if m != GROQ_MODEL]
+        ordered_models = [m for m in GROQ_FAST_VOICE_CANDIDATES if m not in _UNAVAILABLE_MODELS]
+        if not ordered_models:
+            ordered_models = list(GROQ_MODEL_CANDIDATES)
         for model_name in ordered_models:
             buf = ""
             try:
@@ -721,18 +781,21 @@ async def stream_mascot_voice_chunks(
                     headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
                     json={
                         "model": model_name,
-                        "temperature": 0.55,
-                        "max_tokens": 110,
+                        "temperature": 0.4,
+                        "max_tokens": 55,
                         "stream": True,
                         "messages": messages,
                     },
-                    timeout=14.0,
+                    timeout=10.0,
                 ) as resp:
                     if resp.status_code != 200:
+                        if resp.status_code == 404:
+                            _UNAVAILABLE_MODELS.add(model_name)
                         if resp.status_code in (400, 404):
                             continue
                         break
                     GROQ_MODEL = model_name
+                    first_flush_done = False
                     async for raw_line in resp.aiter_lines():
                         if not raw_line or not raw_line.startswith("data:"):
                             continue
@@ -748,11 +811,18 @@ async def stream_mascot_voice_chunks(
                             continue
                         buf += delta
                         full_chunks.append(delta)
-                        # Flush on clear sentence/clause boundary
-                        m_split = re.search(r"^(.{12,}?[.!?\n:])(\s+.*)$", buf, flags=re.S)
+                        # Clause-level zero-latency flush: punctuation [,.;?!:\n] OR first 5 words
+                        m_split = re.search(r"^(.{8,}?[,.;!?\n:])(\s+.*)$", buf, flags=re.S)
                         if m_split:
                             ready = m_split.group(1).strip()
                             buf = m_split.group(2)
+                        elif not first_flush_done and len(buf.split()) >= 5 and buf.endswith(" "):
+                            ready = buf.strip()
+                            buf = ""
+                        else:
+                            ready = ""
+                        if ready:
+                            first_flush_done = True
                             for seg in _split_bilingual_segments(ready):
                                 streamed_any = True
                                 yield json.dumps({"segment": seg["segment"], "lang": seg["lang"], "done": False}, ensure_ascii=False) + "\n"
