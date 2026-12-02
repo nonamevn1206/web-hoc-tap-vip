@@ -632,6 +632,150 @@ async def mascot_chat(
         }
 
 
+_VI_DIACRITIC_RE = re.compile(
+    r"[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ"
+    r"ÀÁẠẢÃÂẦẤẬẨẪĂẰẮẶẲẴÈÉẸẺẼÊỀẾỆỂỄÌÍỊỈĨÒÓỌỎÕÔỒỐỘỔỖƠỜỚỢỞỠÙÚỤỦŨƯỪỨỰỬỮỲÝỴỶỸĐ]"
+)
+_VI_WORD_RE = re.compile(
+    r"\b(?:ban|minh|nhe|nha|cua|khong|duoc|nhu|de|tu|cau|luyen|nghe|noi|doc|viet|chao|vui|giup|hay|thu)\b",
+    re.I,
+)
+
+
+def _split_bilingual_segments(chunk_text: str) -> list[dict[str, str]]:
+    """Split a clause into clean spoken Vietnamese vs English TTS segments."""
+    cleaned = re.sub(r"[*`#_~>]+", "", chunk_text or "").strip()
+    if not cleaned:
+        return []
+    # Split around quoted/colon English segments so VI & EN use dedicated neural voices
+    raw_parts = re.split(r'(?<=[:!?\.])\s+|["“”]+', cleaned)
+    out: list[dict[str, str]] = []
+    for part in raw_parts:
+        seg = part.strip(" \t\r\n,;-–—")
+        if not seg or not re.search(r"[A-Za-z0-9\u00C0-\u1EF9]", seg):
+            continue
+        has_vi = bool(_VI_DIACRITIC_RE.search(seg)) or (
+            len(seg.split()) >= 2 and bool(_VI_WORD_RE.search(seg)) and not re.search(r"\b(the|and|for|with|this|that|you|are)\b", seg, re.I)
+        )
+        lang = "vi" if has_vi else "en"
+        if out and out[-1]["lang"] == lang and len(out[-1]["segment"]) + len(seg) < 160:
+            out[-1]["segment"] = f"{out[-1]['segment']} {seg}".strip()
+        else:
+            out.append({"segment": seg, "lang": lang})
+    return out
+
+
+async def stream_mascot_voice_chunks(
+    message: str,
+    screen_context: dict[str, Any] | None = None,
+    history: list[dict[str, str]] | None = None,
+):
+    """Async generator yielding NDJSON bilingual spoken chunks from Groq streaming API."""
+    global GROQ_MODEL
+    ctx = screen_context or {}
+    view = str(ctx.get("view") or "dashboard").strip().lower()
+    active_title = str(ctx.get("title") or ctx.get("active_text") or "").strip()[:240]
+
+    tone_guide = {
+        "music": "Bạn đang đồng hành nghe nhạc US-UK, hãy nói hào hứng, trẻ trung và gợi ý cụm từ hay trong bài hát.",
+        "exams": "Bạn đang trong phòng thi thực chiến, hãy giữ giọng sắc sảo chuẩn giám khảo IELTS/TOEIC, khích lệ ngắn gọn.",
+        "ai-clinic": "Bạn đang chấm bài Red-Pen, hãy chỉ lỗi súc tích và đọc câu mẫu tự nhiên.",
+        "youtube": "Bạn đang hướng dẫn luyện nghe IPA & YouTube, hãy chú ý phát âm, nối âm và nhịp điệu.",
+        "vocab": "Bạn đang ôn từ vựng 261k & SRS, hãy cho mẹo nhớ cực nhanh kèm phát âm mẫu.",
+    }.get(view, "Hãy nói chuyện thân thiện, thông minh và truyền cảm hứng luyện nói mỗi ngày.")
+
+    sys_p = (
+        "Bạn là LUMIX — thực thể giọng nói song ngữ Anh-Việt của OmniEnglish. "
+        f"{tone_guide} "
+        "QUY TẮC BẮT BUỘC: Chỉ trả lời 1 đến 3 câu cực ngắn để ĐỌC THÀNH TIẾNG (tối đa 55 từ), "
+        "TUYỆT ĐỐI không dùng markdown (*, #, -, bullet, emoji). "
+        "Khi chèn ví dụ tiếng Anh, tách sau dấu hai chấm hoặc dấu chấm để đọc giọng bản ngữ chuẩn (ví dụ: Hãy thử câu này: I really appreciate your help.)."
+    )
+    hist_msgs: list[dict[str, str]] = []
+    for h in (history or [])[-4:]:
+        role = "assistant" if str(h.get("role")) == "assistant" else "user"
+        c = str(h.get("content") or "").strip()[:180]
+        if c:
+            hist_msgs.append({"role": role, "content": c})
+
+    ctx_note = f"[Màn hình: {view}" + (f" | Đang xem: {active_title}]" if active_title else "]")
+    messages = (
+        [{"role": "system", "content": sys_p}]
+        + hist_msgs
+        + [{"role": "user", "content": f"{ctx_note}\nNgười học nói: {message}"}]
+    )
+
+    key = _get_groq_key()
+    full_chunks: list[str] = []
+    streamed_any = False
+
+    if key:
+        client = _get_groq_client()
+        ordered_models = [GROQ_MODEL] + [m for m in GROQ_MODEL_CANDIDATES if m != GROQ_MODEL]
+        for model_name in ordered_models:
+            buf = ""
+            try:
+                async with client.stream(
+                    "POST",
+                    GROQ_URL,
+                    headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+                    json={
+                        "model": model_name,
+                        "temperature": 0.55,
+                        "max_tokens": 110,
+                        "stream": True,
+                        "messages": messages,
+                    },
+                    timeout=14.0,
+                ) as resp:
+                    if resp.status_code != 200:
+                        if resp.status_code in (400, 404):
+                            continue
+                        break
+                    GROQ_MODEL = model_name
+                    async for raw_line in resp.aiter_lines():
+                        if not raw_line or not raw_line.startswith("data:"):
+                            continue
+                        data_str = raw_line[5:].strip()
+                        if data_str == "[DONE]":
+                            break
+                        try:
+                            ev = json.loads(data_str)
+                            delta = str(ev["choices"][0]["delta"].get("content") or "")
+                        except Exception:
+                            continue
+                        if not delta:
+                            continue
+                        buf += delta
+                        full_chunks.append(delta)
+                        # Flush on clear sentence/clause boundary
+                        m_split = re.search(r"^(.{12,}?[.!?\n:])(\s+.*)$", buf, flags=re.S)
+                        if m_split:
+                            ready = m_split.group(1).strip()
+                            buf = m_split.group(2)
+                            for seg in _split_bilingual_segments(ready):
+                                streamed_any = True
+                                yield json.dumps({"segment": seg["segment"], "lang": seg["lang"], "done": False}, ensure_ascii=False) + "\n"
+                    if buf.strip():
+                        for seg in _split_bilingual_segments(buf):
+                            streamed_any = True
+                            yield json.dumps({"segment": seg["segment"], "lang": seg["lang"], "done": False}, ensure_ascii=False) + "\n"
+                    if streamed_any:
+                        break
+            except Exception:
+                continue
+
+    if not streamed_any:
+        fallback_vi = "Mình đang lắng nghe bạn đây! Hãy thử nói một câu tiếng Anh để mình sửa ngay nhé."
+        fallback_en = "Go ahead, try saying one sentence in English!"
+        full_chunks = [fallback_vi, " ", fallback_en]
+        yield json.dumps({"segment": fallback_vi, "lang": "vi", "done": False}, ensure_ascii=False) + "\n"
+        yield json.dumps({"segment": fallback_en, "lang": "en", "done": False}, ensure_ascii=False) + "\n"
+
+    full_text = re.sub(r"[*`#_~>]+", "", "".join(full_chunks)).strip()
+    yield json.dumps({"done": True, "full_text": full_text, "engine": f"Groq ({GROQ_MODEL})"}, ensure_ascii=False) + "\n"
+
+
 async def detect_ollama_models(base_url: str = "http://localhost:11434") -> dict[str, Any]:
     return {"online": False, "models": [], "deprecated": True}
 

@@ -95,6 +95,11 @@
           <span class="sidebar-label truncate">YouTube &amp; 44 IPA Video</span>
         </button>
 
+        <button class="nav-item" data-view="music">
+          <i data-lucide="music" class="w-4 h-4 text-fuchsia-500 shrink-0"></i>
+          <span class="sidebar-label truncate">Nghe Nhạc US-UK</span>
+        </button>
+
         <button class="nav-item" data-view="exams">
           <i data-lucide="award" class="w-4 h-4 text-cyan-600 shrink-0"></i>
           <span class="sidebar-label truncate">Phòng Thi 3 Cấp</span>
@@ -117,16 +122,6 @@
           <span class="sidebar-label truncate">Đấu 1v1, LMS &amp; Tài khoản</span>
         </button>
       </nav>
-
-      <div class="sidebar-footer-card p-3 border-t border-[var(--border-glass)]">
-        <button id="sidebar-lumix-btn" onclick="window.OmniMascot?.toggleDrawer()" class="w-full p-2.5 rounded-xl bg-[var(--bg-subtle)] hairline-border hover:border-carbon flex items-center justify-between gap-2 text-left transition-colors">
-          <div>
-            <div class="text-xs font-bold text-theme-primary">Hỏi trợ lý LUMIX ✨</div>
-            <div class="text-[10px] text-theme-muted">Giải thích &amp; đố vui tức thì</div>
-          </div>
-          <span class="text-xs font-mono text-blue-600">→</span>
-        </button>
-      </div>
     </aside>
 
     <!-- ========================================================= -->
@@ -478,6 +473,11 @@
           <section id="view-analytics" class="view-section hidden space-y-6"></section>
         </section>
 
+        <!-- WORKSPACE 8: STUDIO NGHE NHẠC US-UK & KARAOKE SONG NGỮ -->
+        <section id="ws-music" class="ws-panel hidden space-y-6">
+          <section id="view-music" class="view-section space-y-6"></section>
+        </section>
+
         <section id="view-dashboard" class="hidden"></section>
       </main>
     </div>
@@ -600,6 +600,7 @@
   <script src="/js/exams.js"></script>
   <script src="/js/social_lms.js"></script>
   <script src="/js/analytics.js"></script>
+  <script src="/js/music_studio.js"></script>
   <script src="/js/mascot_bot.js"></script>
   <script src="/js/editorial_home.js"></script>
   <script src="/js/app.js"></script>

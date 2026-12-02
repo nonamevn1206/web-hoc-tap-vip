@@ -10,6 +10,7 @@
   const QUICK_JUMP_MODULES = [
     { title: 'AI Sửa Câu & Bắt Lỗi Red-Pen (Groq)', desc: 'Bắt lỗi & nâng cấp Band 8.0+', view: 'ai-clinic', kw: 'ai polish upgrade red pen groq' },
     { title: 'YouTube Studio (2,950+) & 44 IPA Video', desc: 'Dictation, Điền từ, Shadowing đồng bộ từng giây', view: 'youtube', kw: 'youtube ipa video dictation shadowing' },
+    { title: 'Nghe Nhạc US-UK & Karaoke Song Ngữ', desc: '60+ bài hát nổi tiếng + Lyrics đồng bộ + Điền từ', view: 'music', kw: 'music song nhac us uk karaoke lyrics' },
     { title: 'Phòng Thi Chuyên Sâu 3 Cấp', desc: 'Cambridge IELTS • ETS TOEIC • Aptis • THPTQG', view: 'exams', kw: 'exam thi ielts toeic aptis school' },
     { title: 'Truyện Gutenberg (56+), Podcast & Ngữ Pháp', desc: 'Truyện nguyên bản, Tom & Anna, 60 chuyên đề', view: 'immersion', kw: 'truyen gutenberg story podcast grammar tracks' },
     { title: 'Từ Vựng 261k+, Tinder SRS & Tesseract OCR', desc: 'Quét ảnh sách + Ôn thẻ thông minh', view: 'vocab', kw: 'vocab srs tinder ocr flashcard' },
@@ -37,7 +38,7 @@
     let activeMob = 'home';
     if (wsId === 'overview' || wsId === 'ai-clinic') activeMob = 'home';
     else if (wsId === 'immersion' || wsId === 'vocab') activeMob = 'learn';
-    else if (wsId === 'media-ipa') activeMob = 'video';
+    else if (wsId === 'media-ipa' || wsId === 'music') activeMob = 'video';
     else if (wsId === 'exams') activeMob = 'exam';
     else if (wsId === 'social') activeMob = 'me';
 
@@ -57,6 +58,8 @@
       wsId = 'ai-clinic'; navKey = 'ai-clinic';
     } else if (raw === 'youtube' || raw === 'ipa' || raw === 'media-ipa') {
       wsId = 'media-ipa'; navKey = 'youtube';
+    } else if (raw === 'music' || raw === 'songs' || raw === 'karaoke') {
+      wsId = 'music'; navKey = 'music';
     } else if (['exams', 'ielts', 'toeic', 'aptis', 'school'].includes(raw)) {
       wsId = 'exams'; navKey = 'exams';
       if (['ielts', 'toeic', 'aptis', 'school'].includes(raw)) subArg = raw.toUpperCase();
@@ -69,6 +72,7 @@
     }
 
     if (wsId !== 'immersion') window.OmniImmersion?.stopPodcastPlayback?.();
+    if (wsId !== 'music') window.OmniMusic?.stopPlayback?.();
     if (wsId !== 'social') window.OmniSocialLMS?.cleanupSocialSockets?.();
 
     window.OmniState.activeView = navKey;
@@ -92,6 +96,8 @@
     } else if (wsId === 'media-ipa') {
       const mTab = (raw === 'ipa' || subArg === 'ipa') ? 'ipa' : 'youtube';
       await window.OmniEditorial?.switchMediaWorkspace?.(mTab);
+    } else if (wsId === 'music') {
+      await window.OmniMusic?.renderMusicStudio?.();
     } else if (wsId === 'exams') {
       await window.OmniExams?.renderExamsLobby?.(subArg || null);
     } else if (wsId === 'immersion') {
@@ -117,6 +123,7 @@
     if (!m || !box) return;
 
     const learnItems = [
+      { view: 'music', icon: 'music', color: 'text-fuchsia-500', title: 'Nghe Nhạc US-UK (60+ bài)', sub: 'Karaoke song ngữ + Điền từ + Hát theo' },
       { view: 'ai-clinic', icon: 'wand-2', color: 'text-indigo-500', title: 'AI Sửa Câu & Bắt Lỗi', sub: 'Groq Red-Pen + Nâng Band' },
       { view: 'ipa', icon: 'audio-waveform', color: 'text-cyan-500', title: '44 Âm IPA & Video Khẩu Hình', sub: 'Tương tác + Spelling Bee' },
       { view: 'vocab', icon: 'layers', color: 'text-emerald-500', title: 'Từ vựng 261k, SRS & OCR', sub: 'Vuốt Tinder + Quét Camera' },

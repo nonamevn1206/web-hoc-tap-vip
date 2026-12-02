@@ -10,6 +10,7 @@
   let activeVolumeFilter = 'all';
   let activePartFilter = 'all';
   let allLoadedExams = [];
+  let selectedMergeIds = new Set();
   let activeExam = null;
   let timerInterval = null;
   let remainingSec = 0;
@@ -35,6 +36,7 @@
       currentExamType = up === 'ALL' ? '' : up;
       activeVolumeFilter = 'all';
       activePartFilter = 'all';
+      selectedMergeIds.clear();
     }
     const container = document.getElementById('view-exams');
     if (!container) return;
@@ -192,11 +194,30 @@
               `).join('')}
             </div>
           </div>
+
+          <!-- Multi-Part Selector / Full Exam Bar -->
+          <div class="pt-3 border-t border-[var(--border-glass)] flex flex-wrap items-center justify-between gap-2.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="ex-preset-single" class="px-3.5 py-1.5 rounded-full surface-subtle hairline-border text-xs font-semibold text-theme-primary hover:border-carbon">
+                1. Làm lẻ 1 Part
+              </button>
+              <button id="ex-preset-merged" class="px-4 py-1.5 rounded-full bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 disabled:opacity-45" ${selectedMergeIds.size ? '' : 'disabled'}>
+                2. Gộp nhiều Part (<span id="ex-merge-stats">${selectedMergeIds.size} phần</span>) →
+              </button>
+              <button id="ex-preset-full" class="px-4 py-1.5 rounded-full bg-carbon text-white text-xs font-semibold hover:bg-black/85">
+                3. Thi Full Đề Chuẩn Giờ ⚡
+              </button>
+            </div>
+            <div id="ex-merge-summary" class="font-mono text-[11px] text-theme-muted">
+              Tick ô [✓] trên từng Part để tự ghép đề hoặc bấm Thi Full Đề
+            </div>
+          </div>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           ${filtered.map((ex) => {
             const sk = String(ex.skill || '').toLowerCase();
+            const isChecked = selectedMergeIds.has(Number(ex.id));
             const badgeCls = sk === 'reading'
               ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
               : sk === 'listening'
@@ -205,11 +226,17 @@
                   ? 'text-indigo-700 bg-indigo-50 border-indigo-200'
                   : 'text-amber-700 bg-amber-50 border-amber-200';
             return `
-              <div class="glass-card glass-card-interactive p-5 flex flex-col justify-between gap-4">
+              <div class="glass-card glass-card-interactive p-5 flex flex-col justify-between gap-4 ${isChecked ? 'ring-2 ring-indigo-500/45' : ''}">
                 <div class="space-y-2">
                   <div class="flex items-center justify-between gap-2 flex-wrap">
                     <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${badgeCls}">${escapeHtml(ex.part || ex.skill)}</span>
-                    <span class="font-mono text-[11px] text-theme-muted">${ex.duration_mins || 20}p · ${ex.question_count || 0} câu</span>
+                    <div class="flex items-center gap-2">
+                      <span class="font-mono text-[11px] text-theme-muted">${ex.duration_mins || 20}p · ${ex.question_count || 0} câu</span>
+                      <label class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg surface-subtle border border-[var(--border-glass)] cursor-pointer text-[11px] font-semibold text-theme-primary" title="Tick để gộp nhiều Part">
+                        <input type="checkbox" class="ex-merge-chk accent-indigo-600" data-id="${ex.id}" ${isChecked ? 'checked' : ''} />
+                        <span>Gộp</span>
+                      </label>
+                    </div>
                   </div>
                   ${ex.volume ? `<div class="font-mono text-[11px] text-blue-600 font-medium">${escapeHtml(ex.volume)}</div>` : ''}
                   <h3 class="text-base font-bold text-theme-primary leading-snug">${escapeHtml(ex.title)}</h3>
@@ -221,7 +248,7 @@
                     ${ex.best_score != null ? `Kỷ lục: <strong class="text-emerald-600">${ex.best_score}</strong>` : escapeHtml(ex.source_provenance || 'Official Format')}
                   </div>
                   <button class="ex-start-btn btn-primary-gradient px-4 py-2 text-xs whitespace-nowrap" data-id="${ex.id}">
-                    Làm bài (Cấp 3) →
+                    Làm lẻ Part →
                   </button>
                 </div>
               </div>
@@ -229,6 +256,74 @@
           }).join('') || '<div class="col-span-full glass-card p-8 text-center text-sm text-theme-muted">Không có đề phù hợp bộ lọc này.</div>'}
         </div>
       `;
+
+      const updateMergeBar = () => {
+        const picked = sysExams.filter((e) => selectedMergeIds.has(Number(e.id)));
+        const totQ = picked.reduce((a, b) => a + Number(b.question_count || 0), 0);
+        const totM = picked.reduce((a, b) => a + Number(b.duration_mins || 15), 0);
+        const btn = document.getElementById('ex-preset-merged');
+        const stats = document.getElementById('ex-merge-stats');
+        const sum = document.getElementById('ex-merge-summary');
+        if (btn) btn.disabled = picked.length === 0;
+        if (stats) stats.textContent = picked.length ? `${picked.length} phần · ${totQ} câu · ${totM}p` : '0 phần';
+        if (sum) {
+          sum.textContent = picked.length
+            ? `Đã chọn ${picked.length} phần (${totQ} câu hỏi · ${totM} phút) — Bấm nút Gộp để vào phòng thi`
+            : 'Tick ô [✓] trên từng Part để tự ghép đề hoặc bấm Thi Full Đề';
+        }
+      };
+      updateMergeBar();
+
+      container.querySelectorAll('.ex-merge-chk').forEach((chk) => {
+        chk.addEventListener('change', () => {
+          const eid = Number(chk.dataset.id);
+          if (chk.checked) selectedMergeIds.add(eid);
+          else selectedMergeIds.delete(eid);
+          chk.closest('.glass-card')?.classList.toggle('ring-2', chk.checked);
+          chk.closest('.glass-card')?.classList.toggle('ring-indigo-500/45', chk.checked);
+          updateMergeBar();
+        });
+      });
+
+      document.getElementById('ex-preset-single')?.addEventListener('click', () => {
+        selectedMergeIds.clear();
+        container.querySelectorAll('.ex-merge-chk').forEach((c) => {
+          c.checked = false;
+          c.closest('.glass-card')?.classList.remove('ring-2', 'ring-indigo-500/45');
+        });
+        updateMergeBar();
+        toast('Đã chuyển sang Làm lẻ 1 Part — bấm "Làm lẻ Part →" trên bất kỳ thẻ nào!', 'info');
+      });
+
+      document.getElementById('ex-preset-merged')?.addEventListener('click', () => {
+        if (!selectedMergeIds.size) return;
+        window.OmniSFX?.play('click');
+        openMergedExamSimulator(Array.from(selectedMergeIds), false);
+      });
+
+      document.getElementById('ex-preset-full')?.addEventListener('click', () => {
+        window.OmniSFX?.play('click');
+        let fullIds = [];
+        if (currentExamType === 'TOEIC') {
+          fullIds = sysExams
+            .filter((e) => String(e.slug || '').startsWith('ets-2025-part'))
+            .map((e) => Number(e.id));
+        } else if (currentExamType === 'IELTS') {
+          const wantListen = String(activePartFilter || '').toLowerCase().includes('listen');
+          const prefix = wantListen ? 'ielts-cam20-l' : 'ielts-cam20-r';
+          fullIds = sysExams.filter((e) => String(e.slug || '').startsWith(prefix)).map((e) => Number(e.id));
+        } else if (currentExamType === 'APTIS') {
+          const gv = sysExams.find((e) => String(e.skill).toLowerCase().includes('grammar'));
+          const rd = sysExams.find((e) => String(e.skill).toLowerCase() === 'reading');
+          const ls = sysExams.find((e) => String(e.skill).toLowerCase() === 'listening');
+          fullIds = [gv, rd, ls].filter(Boolean).map((e) => Number(e.id));
+        }
+        if (!fullIds.length) {
+          fullIds = filtered.slice(0, 4).map((e) => Number(e.id));
+        }
+        if (!fullIds.length) return toast('Không tìm thấy bộ đề Full chuẩn giờ cho hệ thống này.', 'warning');
+        openMergedExamSimulator(fullIds, true);
+      });
 
       document.getElementById('ex-back-lvl1')?.addEventListener('click', () => {
         window.OmniSFX?.play('click');
@@ -280,87 +375,129 @@
 
     try {
       const res = await window.OmniAPI.get(`/api/exams/${examId}`);
-      const exam = res.exam || res;
-      activeExam = exam;
-      remainingSec = (Number(exam.duration_mins) || 20) * 60;
-      elapsedSec = 0;
-
-      const skill = String(exam.skill || 'reading').toLowerCase();
-      const content = parseJsonSafe(exam.content || exam.content_json, {});
-      const questions = parseJsonSafe(exam.questions || exam.questions_json, []);
-      activeExam.questions = questions;
-
-      container.innerHTML = `
-        <div id="cbt-shell" class="space-y-4 ${highContrastCbt ? 'bg-white text-slate-900 p-4 rounded-2xl' : ''}">
-          <div class="glass-card p-3.5 sm:px-5 flex flex-wrap items-center justify-between gap-3">
-            <div class="flex items-center gap-3 min-w-0">
-              <button id="cbt-back-btn" class="px-3 py-1.5 rounded-xl surface-subtle text-xs font-bold text-theme-secondary hover:text-theme-primary">← Thoát phòng thi</button>
-              <div class="min-w-0">
-                <div class="text-xs font-mono text-indigo-400 uppercase">${escapeHtml(exam.exam_type)} • ${escapeHtml(exam.skill)}</div>
-                <h2 class="text-sm sm:text-base font-extrabold text-theme-primary truncate">${escapeHtml(exam.title)}</h2>
-              </div>
-            </div>
-
-            <div class="flex items-center gap-2.5 shrink-0">
-              <button id="cbt-contrast-btn" class="px-3 py-1.5 rounded-xl surface-subtle text-xs font-semibold text-theme-secondary hover:text-theme-primary" title="Chế độ phòng thi IDP/BC tương phản cao">
-                Chế độ Phòng thi
-              </button>
-              <div class="px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-400 font-mono text-sm font-extrabold flex items-center gap-1.5">
-                <i data-lucide="clock" class="w-4 h-4"></i>
-                <span id="cbt-timer">${formatDuration(remainingSec)}</span>
-              </div>
-              <button id="cbt-submit-btn" class="btn-primary-gradient px-4 py-2 text-xs sm:text-sm">
-                Nộp bài thi
-              </button>
-            </div>
-          </div>
-
-          <div class="cbt-split-pane">
-            <div class="glass-card p-5 space-y-4 max-h-[72vh] overflow-y-auto" id="cbt-left-pane"></div>
-            <div class="glass-card p-5 space-y-4 max-h-[72vh] overflow-y-auto" id="cbt-right-pane"></div>
-          </div>
-
-          <div id="cbt-result-area" class="hidden"></div>
-        </div>
-      `;
-
-      startCountdownTimer();
-
-      document.getElementById('cbt-back-btn')?.addEventListener('click', () => {
-        cleanupExamTimers();
-        renderExamsLobby(currentExamType);
-      });
-      document.getElementById('cbt-contrast-btn')?.addEventListener('click', () => {
-        highContrastCbt = !highContrastCbt;
-        if (window.OmniSkin) {
-          if (highContrastCbt) {
-            prevSkinBeforeCbt = window.OmniSkin.getSkin();
-            window.OmniSkin.applySkin('exam-contrast');
-          } else {
-            window.OmniSkin.applySkin(prevSkinBeforeCbt || 'editorial-light');
-          }
-        }
-        toast(highContrastCbt ? 'Đã bật giao diện Phòng thi IDP/BC tương phản cao' : 'Đã quay lại giao diện trước đó', 'info');
-      });
-
-      const leftPane = document.getElementById('cbt-left-pane');
-      const rightPane = document.getElementById('cbt-right-pane');
-
-      if (skill.includes('writing')) {
-        renderWritingWorkspace(leftPane, rightPane, exam, content);
-      } else if (skill.includes('speaking')) {
-        renderSpeakingWorkspace(leftPane, rightPane, exam, content);
-      } else if (skill.includes('listening')) {
-        renderListeningWorkspace(leftPane, rightPane, exam, content, questions);
-      } else {
-        renderReadingWorkspace(leftPane, rightPane, exam, content, questions);
-      }
-
-      document.getElementById('cbt-submit-btn')?.addEventListener('click', () => submitCurrentExam(exam));
-      renderLucide();
+      renderExamSimulatorShell(res.exam || res);
     } catch (err) {
       container.innerHTML = `<div class="glass-card p-6 text-rose-400 text-sm">Lỗi mở đề thi: ${escapeHtml(err.message)}</div>`;
     }
+  }
+
+  async function openMergedExamSimulator(examIds, isFullMock = false) {
+    const container = document.getElementById('view-exams');
+    if (!container) return;
+
+    cleanupExamTimers();
+    lastAiEval = null;
+    container.innerHTML = `<div class="glass-card p-6 text-sm text-theme-muted">Đang ghép các phần thi chuẩn cấu trúc...</div>`;
+
+    try {
+      const res = await window.OmniAPI.post('/api/exams/merged', { exam_ids: examIds, is_full_mock: isFullMock });
+      renderExamSimulatorShell(res.exam || res);
+    } catch (err) {
+      container.innerHTML = `<div class="glass-card p-6 text-rose-400 text-sm">Lỗi ghép đề thi: ${escapeHtml(err.message)}</div>`;
+    }
+  }
+
+  function renderExamSimulatorShell(exam) {
+    const container = document.getElementById('view-exams');
+    if (!container || !exam) return;
+
+    activeExam = exam;
+    remainingSec = (Number(exam.duration_mins) || 20) * 60;
+    elapsedSec = 0;
+
+    const skill = String(exam.skill || 'reading').toLowerCase();
+    const content = parseJsonSafe(exam.content || exam.content_json, {});
+    const questions = parseJsonSafe(exam.questions || exam.questions_json, []);
+    activeExam.questions = questions;
+
+    container.innerHTML = `
+      <div id="cbt-shell" class="space-y-4 ${highContrastCbt ? 'bg-white text-slate-900 p-4 rounded-2xl' : ''}">
+        <div class="glass-card p-3.5 sm:px-5 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <button id="cbt-back-btn" class="px-3 py-1.5 rounded-xl surface-subtle text-xs font-bold text-theme-secondary hover:text-theme-primary">← Thoát phòng thi</button>
+            <div class="min-w-0">
+              <div class="text-xs font-mono text-indigo-400 uppercase">${escapeHtml(exam.exam_type)} • ${escapeHtml(exam.skill)}</div>
+              <h2 class="text-sm sm:text-base font-extrabold text-theme-primary truncate">${escapeHtml(exam.title)}</h2>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2.5 shrink-0">
+            <button id="cbt-contrast-btn" class="px-3 py-1.5 rounded-xl surface-subtle text-xs font-semibold text-theme-secondary hover:text-theme-primary" title="Chế độ phòng thi IDP/BC tương phản cao">
+              Chế độ Phòng thi
+            </button>
+            <div class="px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-400 font-mono text-sm font-extrabold flex items-center gap-1.5">
+              <i data-lucide="clock" class="w-4 h-4"></i>
+              <span id="cbt-timer">${formatDuration(remainingSec)}</span>
+            </div>
+            <button id="cbt-submit-btn" class="btn-primary-gradient px-4 py-2 text-xs sm:text-sm">
+              Nộp bài thi
+            </button>
+          </div>
+        </div>
+
+        <div class="cbt-split-pane">
+          <div class="glass-card p-5 space-y-4 max-h-[72vh] overflow-y-auto" id="cbt-left-pane"></div>
+          <div class="glass-card p-5 space-y-4 max-h-[72vh] overflow-y-auto" id="cbt-right-pane"></div>
+        </div>
+
+        <div id="cbt-result-area" class="hidden"></div>
+      </div>
+    `;
+
+    startCountdownTimer();
+
+    document.getElementById('cbt-back-btn')?.addEventListener('click', () => {
+      cleanupExamTimers();
+      renderExamsLobby(currentExamType);
+    });
+    document.getElementById('cbt-contrast-btn')?.addEventListener('click', () => {
+      highContrastCbt = !highContrastCbt;
+      if (window.OmniSkin) {
+        if (highContrastCbt) {
+          prevSkinBeforeCbt = window.OmniSkin.getSkin();
+          window.OmniSkin.applySkin('exam-contrast');
+        } else {
+          window.OmniSkin.applySkin(prevSkinBeforeCbt || 'editorial-light');
+        }
+      }
+      toast(highContrastCbt ? 'Đã bật giao diện Phòng thi IDP/BC tương phản cao' : 'Đã quay lại giao diện trước đó', 'info');
+    });
+
+    const leftPane = document.getElementById('cbt-left-pane');
+    const rightPane = document.getElementById('cbt-right-pane');
+
+    if (skill === 'mixed_full') {
+      renderMixedFullWorkspace(leftPane, rightPane, exam, content, questions);
+    } else if (skill.includes('writing')) {
+      renderWritingWorkspace(leftPane, rightPane, exam, content);
+    } else if (skill.includes('speaking')) {
+      renderSpeakingWorkspace(leftPane, rightPane, exam, content);
+    } else if (skill.includes('listening')) {
+      renderListeningWorkspace(leftPane, rightPane, exam, content, questions);
+    } else {
+      renderReadingWorkspace(leftPane, rightPane, exam, content, questions);
+    }
+
+    document.getElementById('cbt-submit-btn')?.addEventListener('click', () => submitCurrentExam(exam));
+    renderLucide();
+  }
+
+  function renderMixedFullWorkspace(leftPane, rightPane, exam, content, questions) {
+    const listenHost = document.createElement('div');
+    const readHost = document.createElement('div');
+    readHost.className = 'pt-4 border-t border-[var(--border-glass)] space-y-3';
+    leftPane.innerHTML = '';
+    leftPane.appendChild(listenHost);
+    leftPane.appendChild(readHost);
+
+    const dummyRight = document.createElement('div');
+    if ((content.transcript || []).length) {
+      renderListeningWorkspace(listenHost, dummyRight, exam, content, []);
+    }
+    if ((content.paragraphs || []).length || content.passage) {
+      renderReadingWorkspace(readHost, dummyRight, exam, content, []);
+    }
+    renderObjectiveQuestions(rightPane, questions);
   }
 
   function startCountdownTimer() {
@@ -538,6 +675,7 @@
   }
 
   function renderObjectiveQuestions(rightPane, questions) {
+    const fastHtml = (txt) => (questions.length > 50 ? escapeHtml(txt) : wrapClickableWords(txt));
     rightPane.innerHTML = `
       <div class="text-xs font-bold uppercase tracking-wider text-indigo-400 pb-2 border-b border-[var(--border-glass)]">
         Bảng Câu Hỏi (${questions.length} câu)
@@ -546,20 +684,27 @@
         ${questions.map((q, idx) => {
           const qid = q.id || `q${idx + 1}`;
           const opts = q.options || q.choices || [];
+          const hideOpt = Boolean(q.hide_text_until_answered);
           return `
             <div class="p-4 rounded-xl surface-subtle space-y-2.5 cbt-q-card" data-qid="${escapeHtml(qid)}">
               <div class="flex items-start justify-between gap-2">
-                <div class="text-sm font-bold text-theme-primary">${idx + 1}. ${wrapClickableWords(q.question || q.prompt || '')}</div>
-                ${q.topic_tag ? `<span class="px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-400 font-mono text-[10px] shrink-0">${escapeHtml(q.topic_tag)}</span>` : ''}
+                <div class="text-sm font-bold text-theme-primary">${idx + 1}. ${fastHtml(q.question || q.prompt || '')}</div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  ${q.audio_prompt ? `<button type="button" class="cbt-play-q-btn px-2 py-0.5 rounded-md bg-cyan-500/15 text-cyan-600 font-mono text-[10px] font-bold" data-audio="${escapeHtml(q.audio_prompt)}">🔊 Nghe</button>` : ''}
+                  ${q.topic_tag ? `<span class="px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-400 font-mono text-[10px]">${escapeHtml(q.topic_tag)}</span>` : ''}
+                </div>
               </div>
               ${opts.length ? `
                 <div class="space-y-1.5">
-                  ${opts.map((opt) => `
-                    <label class="flex items-center gap-2.5 p-2.5 rounded-lg border border-[var(--border-glass)] hover:border-[var(--border-accent)] cursor-pointer text-xs sm:text-sm text-theme-secondary">
-                      <input type="radio" name="cbt-q-${escapeHtml(qid)}" value="${escapeHtml(opt)}" class="accent-indigo-500" />
-                      <span>${wrapClickableWords(opt)}</span>
-                    </label>
-                  `).join('')}
+                  ${opts.map((opt, oi) => {
+                    const letter = String.fromCharCode(65 + oi);
+                    return `
+                      <label class="flex items-center gap-2.5 p-2.5 rounded-lg border border-[var(--border-glass)] hover:border-[var(--border-accent)] cursor-pointer text-xs sm:text-sm text-theme-secondary">
+                        <input type="radio" name="cbt-q-${escapeHtml(qid)}" value="${escapeHtml(opt)}" class="accent-indigo-500 ${hideOpt ? 'cbt-reveal-radio' : ''}" />
+                        <span class="cbt-opt-label" data-full="${escapeHtml(opt)}">${hideOpt ? `(${letter}) [Nghe audio — chọn để hiện lời thoại]` : fastHtml(opt)}</span>
+                      </label>
+                    `;
+                  }).join('')}
                 </div>
               ` : `
                 <input type="text" name="cbt-q-${escapeHtml(qid)}" placeholder="Nhập đáp án của bạn..." class="studio-input w-full px-3 py-2 text-sm" />
@@ -570,6 +715,21 @@
         }).join('')}
       </div>
     `;
+
+    rightPane.querySelectorAll('.cbt-play-q-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        window.OmniTTS.playNeuralTts(btn.dataset.audio || '', 'US', '+0%', null, 'TOEIC Audio');
+      });
+    });
+
+    rightPane.querySelectorAll('.cbt-reveal-radio').forEach((radio) => {
+      radio.addEventListener('change', () => {
+        const card = radio.closest('.cbt-q-card');
+        card?.querySelectorAll('.cbt-opt-label').forEach((sp) => {
+          sp.innerHTML = wrapClickableWords(sp.dataset.full || '');
+        });
+      });
+    });
   }
 
   /* ---------------- Writing Workspace (SVG Charts + Red-Pen AI Clinic) ---------------- */
@@ -964,11 +1124,17 @@
         duration_sec: Math.max(15, elapsedSec),
         ai_score: lastAiEval ? Number(lastAiEval.band_overall) : null,
         notes: essayNotes,
+        merged_exam_ids: exam.merged_exam_ids || [],
       });
 
       cleanupExamTimers();
       window.OmniSFX.play('levelup');
       confetti();
+
+      // Reveal any hidden Part 1/2 option transcripts upon submission
+      document.querySelectorAll('.cbt-opt-label').forEach((sp) => {
+        if (sp.dataset.full) sp.innerHTML = wrapClickableWords(sp.dataset.full);
+      });
 
       (res.item_results || []).forEach((item) => {
         const card = document.querySelector(`.cbt-q-card[data-qid="${CSS.escape(item.id)}"]`);
@@ -997,7 +1163,15 @@
         });
       });
 
-      const unitLabel = exam.exam_type === 'IELTS' ? 'Band' : (exam.exam_type === 'APTIS' ? 'điểm Aptis' : (exam.exam_type === 'SCHOOL' ? 'điểm THPT' : 'điểm TOEIC'));
+      let extraTag = '';
+      if (exam.exam_type === 'APTIS') {
+        const s = Number(res.score_converted || 0);
+        const cefrBand = s >= 42 ? 'C' : (s >= 34 ? 'B2' : (s >= 24 ? 'B1' : (s >= 14 ? 'A2' : 'A1')));
+        extraTag = ` (${cefrBand})`;
+      } else if (exam.exam_type === 'TOEIC' && Number(res.max_score || 0) >= 101) {
+        extraTag = '/990';
+      }
+      const unitLabel = exam.exam_type === 'IELTS' ? 'Band' : (exam.exam_type === 'APTIS' ? `điểm Aptis${extraTag}` : (exam.exam_type === 'SCHOOL' ? 'điểm THPT' : `điểm TOEIC${extraTag}`));
       window.OmniVault?.saveProgressLocal?.('exam', String(exam.id), 1, res.score_converted, { exam_type: exam.exam_type, skill: exam.skill });
       const resultArea = document.getElementById('cbt-result-area');
       if (resultArea) {

@@ -120,36 +120,22 @@
         } catch (_) {}
         currentAudioEl = null;
       }
-      if ('speechSynthesis' in window) {
-        try { window.speechSynthesis.cancel(); } catch (_) {}
-      }
       try {
         if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'none';
       } catch (_) {}
     },
 
-    speak(text, accent = 'en-US', rate = 0.96, onEnd = null) {
-      if (!text || !('speechSynthesis' in window)) {
-        if (onEnd) setTimeout(onEnd, 400);
-        return;
+    speak(text, accent = 'US', rate = 0.96, onEnd = null) {
+      if (!text) {
+        if (onEnd) setTimeout(onEnd, 300);
+        return null;
       }
-      try {
-        window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(String(text));
-        const acc = String(accent || '').toUpperCase();
-        const normAccent = acc === 'UK' || acc === 'EN-GB' ? 'en-GB' : (acc === 'AU' || acc === 'EN-AU' ? 'en-AU' : 'en-US');
-        utter.lang = normAccent;
-        utter.rate = rate;
-        const voices = window.speechSynthesis.getVoices() || [];
-        const preferred = voices.find((v) => v.lang.toLowerCase().startsWith(normAccent.toLowerCase()))
-          || voices.find((v) => v.lang.toLowerCase().startsWith('en'));
-        if (preferred) utter.voice = preferred;
-        if (onEnd) utter.onend = onEnd;
-        utter.onerror = () => { if (onEnd) onEnd(); };
-        window.speechSynthesis.speak(utter);
-      } catch (_) {
-        if (onEnd) setTimeout(onEnd, 400);
-      }
+      const acc = String(accent || 'US').toUpperCase();
+      const normAcc = (acc === 'VI' || acc === 'VI-VN')
+        ? 'VI'
+        : ((acc === 'UK' || acc === 'EN-GB') ? 'UK' : ((acc === 'AU' || acc === 'EN-AU') ? 'AU' : 'US'));
+      const rateParam = rate < 0.8 ? '-35%' : '+0%';
+      return this.playNeuralTts(String(text), normAcc, rateParam, onEnd, String(text));
     },
 
     async preload(url) {
@@ -183,13 +169,12 @@
           })
           .catch(() => {
             if (currentAudioEl !== audio) return;
-            if (fallbackText) this.speak(fallbackText, accent, rate, fireEnd);
-            else fireEnd();
+            fireEnd();
           });
         return audio;
       }
-      if (fallbackText) this.speak(fallbackText, accent, rate, onEnd);
-      else if (onEnd) setTimeout(onEnd, 500);
+      if (fallbackText) return this.speak(fallbackText, accent, rate, onEnd);
+      if (onEnd) setTimeout(onEnd, 400);
       return null;
     },
 
@@ -210,14 +195,15 @@
       return this.playUrl(wordUrl, clean, acc === 'UK' ? 'en-GB' : 'en-US', 0.96, null, clean);
     },
 
-    playNeuralTts(text, accent = 'US', rateParam = '0%', onEnd = null, label = '') {
+    playNeuralTts(text, accent = 'US', rateParam = '+0%', onEnd = null, label = '') {
       if (!text) return null;
       const accRaw = String(accent || 'US').toUpperCase();
-      const acc = accRaw === 'UK' ? 'UK' : (accRaw === 'AU' ? 'AU' : 'US');
-      const url = `/api/audio/tts?text=${encodeURIComponent(String(text))}&accent=${acc}&rate=${encodeURIComponent(rateParam)}`;
-      const fallbackRate = String(rateParam).includes('-') ? 0.65 : 0.96;
-      const speechAcc = acc === 'UK' ? 'en-GB' : (acc === 'AU' ? 'en-AU' : 'en-US');
-      return this.playUrl(url, String(text), speechAcc, fallbackRate, onEnd, label || text);
+      const acc = (accRaw === 'VI' || accRaw === 'VI-VN')
+        ? 'VI'
+        : (accRaw === 'UK' || accRaw === 'EN-GB' ? 'UK' : (accRaw === 'AU' || accRaw === 'EN-AU' ? 'AU' : 'US'));
+      const cleanRate = (rateParam === '0%' || !rateParam) ? '+0%' : String(rateParam);
+      const url = `/api/audio/tts?text=${encodeURIComponent(String(text))}&accent=${acc}&rate=${encodeURIComponent(cleanRate)}`;
+      return this.playUrl(url, '', acc, 1.0, onEnd, label || text);
     },
   };
 

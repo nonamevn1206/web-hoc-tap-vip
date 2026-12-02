@@ -1,0 +1,562 @@
+/* ==========================================================================
+   OmniEnglish AI V12 — Dedicated US-UK Music & Bilingual Karaoke Studio
+   Modes:
+     (A) Chill Stream & Synced Bilingual Karaoke (Clickable words -> Cambridge Audio)
+     (B) Lyrics Gap-Fill Game (Interactive blank completion with instant scoring)
+     (C) Sing / Shadow Along (Live Mic SpeechRecognition accuracy meter)
+   ========================================================================== */
+(function () {
+  'use strict';
+
+  const { escapeHtml, wrapClickableWords, cefrClass, formatDuration, toast, renderLucide } = window.OmniUI;
+
+  let allTracks = [];
+  let activeGenre = 'ALL';
+  let searchQuery = '';
+  let activeTrack = null;
+  let activeMode = 'karaoke'; // karaoke | gapfill | shadow
+  let activeLineIdx = -1;
+  let loopLineIdx = -1;
+
+  let ytPlayer = null;
+  let syncTimer = null;
+  let gapChecked = false;
+  let shadowRec = null;
+  let shadowActiveIdx = -1;
+
+  const GENRES = ['ALL', 'Pop', 'Ballad', 'Rock', 'R&B', 'Indie', 'EDM', 'Acoustic', 'Soul', 'Classic Rock', 'Movie OST'];
+
+  function stopPlayback() {
+    if (syncTimer) {
+      clearInterval(syncTimer);
+      syncTimer = null;
+    }
+    if (ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
+      try { ytPlayer.pauseVideo(); } catch (_) {}
+    }
+    if (shadowRec) {
+      try { shadowRec.stop(); } catch (_) {}
+      shadowRec = null;
+    }
+    loopLineIdx = -1;
+  }
+
+  function ensureYtApiReady(cb) {
+    if (window.YT && window.YT.Player) {
+      cb();
+      return;
+    }
+    if (!document.getElementById('yt-iframe-api-script')) {
+      const s = document.createElement('script');
+      s.id = 'yt-iframe-api-script';
+      s.src = 'https://www.youtube.com/iframe_api';
+      document.head.appendChild(s);
+    }
+    const prev = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => {
+      if (typeof prev === 'function') {
+        try { prev(); } catch (_) {}
+      }
+      cb();
+    };
+    setTimeout(() => {
+      if (window.YT && window.YT.Player) cb();
+    }, 900);
+  }
+
+  function mountPlayer(youtubeId) {
+    const slot = document.getElementById('music-yt-slot');
+    if (!slot || !youtubeId) return;
+    stopPlayback();
+
+    const mountId = `music-yt-frame-${Date.now()}`;
+    slot.innerHTML = `<div id="${mountId}" class="w-full h-full"></div>`;
+
+    const initNow = () => {
+      if (!document.getElementById(mountId)) return;
+      try {
+        ytPlayer = new window.YT.Player(mountId, {
+          videoId: youtubeId,
+          width: '100%',
+          height: '100%',
+          playerVars: { rel: 0, modestbranding: 1, playsinline: 1, enablejsapi: 1 },
+          events: {
+            onReady: () => startLyricSync(),
+          },
+        });
+      } catch (_) {
+        slot.innerHTML = `<iframe class="w-full h-full" src="https://www.youtube-nocookie.com/embed/${escapeHtml(youtubeId)}?rel=0" title="Music Player" allowfullscreen></iframe>`;
+      }
+    };
+
+    ensureYtApiReady(initNow);
+    startLyricSync();
+  }
+
+  function startLyricSync() {
+    if (syncTimer) clearInterval(syncTimer);
+    syncTimer = setInterval(() => {
+      if (!ytPlayer || typeof ytPlayer.getCurrentTime !== 'function' || !activeTrack) return;
+      let t = 0;
+      try { t = Number(ytPlayer.getCurrentTime() || 0); } catch (_) { return; }
+
+      const lyrics = activeTrack.lyrics || [];
+      if (!lyrics.length) return;
+
+      if (loopLineIdx >= 0 && lyrics[loopLineIdx]) {
+        const curStart = Number(lyrics[loopLineIdx].start || 0);
+        const nextStart = lyrics[loopLineIdx + 1] ? Number(lyrics[loopLineIdx + 1].start || curStart + 18) : curStart + 18;
+        if (t >= nextStart - 0.35) {
+          try { ytPlayer.seekTo(Math.max(0, curStart - 0.3), true); } catch (_) {}
+        }
+      }
+
+      let foundIdx = -1;
+      for (let i = 0; i < lyrics.length; i += 1) {
+        if (t >= Number(lyrics[i].start || 0) - 0.4) foundIdx = i;
+      }
+      if (foundIdx !== activeLineIdx) {
+        activeLineIdx = foundIdx;
+        highlightLyricLine(foundIdx);
+      }
+    }, 90);
+  }
+
+  function highlightLyricLine(idx) {
+    document.querySelectorAll('.music-lyric-row').forEach((el) => {
+      const isAct = Number(el.dataset.idx) === idx;
+      el.classList.toggle('bg-blue-500/10', isAct);
+      el.classList.toggle('border-blue-500/40', isAct);
+      el.classList.toggle('shadow-sm', isAct);
+      if (isAct) {
+        el.id = 'music-active-line';
+        el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      } else if (el.id === 'music-active-line') {
+        el.removeAttribute('id');
+      }
+    });
+  }
+
+  function seekToLine(idx) {
+    const lyrics = activeTrack?.lyrics || [];
+    const item = lyrics[idx];
+    if (!item) return;
+    activeLineIdx = idx;
+    highlightLyricLine(idx);
+    if (ytPlayer && typeof ytPlayer.seekTo === 'function') {
+      try {
+        ytPlayer.seekTo(Math.max(0, Number(item.start || 0)), true);
+        ytPlayer.playVideo?.();
+      } catch (_) {}
+    }
+  }
+
+  function buildGapTarget(line) {
+    const phrase = String(line.key_phrase || '').trim();
+    const tokens = phrase ? phrase.split(/\s+/).filter(Boolean) : [];
+    let target = tokens.length ? tokens[tokens.length - 1].replace(/[^A-Za-z']/g, '') : '';
+    if (!target || target.length < 3) {
+      const words = String(line.en || '').match(/[A-Za-z]{4,}/g) || [];
+      target = words[Math.floor(words.length / 2)] || '';
+    }
+    return target;
+  }
+
+  function renderLyricsModeBody() {
+    const body = document.getElementById('music-mode-body');
+    if (!body || !activeTrack) return;
+    const lyrics = activeTrack.lyrics || [];
+
+    if (activeMode === 'karaoke') {
+      body.innerHTML = `
+        <div class="space-y-2.5 max-h-[420px] overflow-y-auto pr-1">
+          ${lyrics.map((ln, idx) => `
+            <div class="music-lyric-row p-3.5 rounded-2xl surface-subtle border border-[var(--border-glass)] transition-all cursor-pointer ${idx === activeLineIdx ? 'bg-blue-500/10 border-blue-500/40' : ''}" data-idx="${idx}">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0 flex-1 space-y-1">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <button class="music-seek-btn font-mono text-[11px] px-2 py-0.5 rounded-full bg-[var(--bg-elevated-solid)] hairline-border text-blue-600" data-idx="${idx}">▶ ${formatDuration(ln.start)}</button>
+                    ${ln.key_phrase ? `<span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-fuchsia-500/10 text-fuchsia-600">✨ ${escapeHtml(ln.key_phrase)}</span>` : ''}
+                  </div>
+                  <div class="text-sm sm:text-base font-semibold text-theme-primary leading-relaxed">${wrapClickableWords(ln.en)}</div>
+                  ${ln.vi ? `<div class="text-xs text-theme-muted leading-relaxed">${escapeHtml(ln.vi)}</div>` : ''}
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button class="music-tts-slow-btn p-1.5 rounded-lg surface-subtle hover:border-carbon text-xs" data-idx="${idx}" title="Nghe đọc chậm từng từ">🐢</button>
+                  <button class="music-loop-btn p-1.5 rounded-lg ${loopLineIdx === idx ? 'bg-carbon text-white' : 'surface-subtle text-theme-muted'} text-xs" data-idx="${idx}" title="Lặp lại câu này">🔁</button>
+                </div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+
+      body.querySelectorAll('.music-seek-btn').forEach((b) => b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        seekToLine(Number(b.dataset.idx));
+      }));
+      body.querySelectorAll('.music-tts-slow-btn').forEach((b) => b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const ln = lyrics[Number(b.dataset.idx)];
+        if (ln) window.OmniTTS.playNeuralTts(ln.en, 'US', '-25%', null, ln.en);
+      }));
+      body.querySelectorAll('.music-loop-btn').forEach((b) => b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const idx = Number(b.dataset.idx);
+        loopLineIdx = loopLineIdx === idx ? -1 : idx;
+        if (loopLineIdx >= 0) seekToLine(idx);
+        renderLyricsModeBody();
+      }));
+    } else if (activeMode === 'gapfill') {
+      gapChecked = false;
+      body.innerHTML = `
+        <div class="space-y-3">
+          <div class="flex items-center justify-between gap-2 text-xs text-theme-muted">
+            <span>Bấm ▶ nghe nhạc và điền các từ còn thiếu trong lời bài hát:</span>
+            <button id="music-gap-check-btn" class="px-4 py-1.5 rounded-full bg-carbon text-white text-xs font-semibold hover:bg-black/85">Chấm điểm điền từ</button>
+          </div>
+          <div id="music-gap-score" class="hidden p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs font-bold text-emerald-600"></div>
+          <div class="space-y-2.5 max-h-[380px] overflow-y-auto pr-1">
+            ${lyrics.map((ln, idx) => {
+              const target = buildGapTarget(ln);
+              const re = target ? new RegExp(`\\b(${target})\\b`, 'i') : null;
+              const safeHtml = re
+                ? escapeHtml(ln.en).replace(re, `<input type="text" data-answer="${escapeHtml(target)}" placeholder="..." class="music-gap-inp inline-block w-28 mx-1 px-2 py-0.5 rounded-lg bg-[var(--bg-elevated-solid)] border border-[var(--border-strong)] font-mono text-xs text-center text-theme-primary focus:outline-none focus:border-blue-500" />`)
+                : escapeHtml(ln.en);
+              return `
+                <div class="music-lyric-row p-3.5 rounded-2xl surface-subtle border border-[var(--border-glass)]" data-idx="${idx}">
+                  <div class="flex items-center gap-2 mb-1.5">
+                    <button class="music-seek-btn font-mono text-[11px] px-2 py-0.5 rounded-full bg-[var(--bg-elevated-solid)] hairline-border text-blue-600" data-idx="${idx}">▶ ${formatDuration(ln.start)}</button>
+                    <span class="text-[11px] text-theme-muted">${escapeHtml(ln.vi || '')}</span>
+                  </div>
+                  <div class="text-sm font-medium text-theme-primary leading-loose">${safeHtml}</div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+
+      body.querySelectorAll('.music-seek-btn').forEach((b) => b.addEventListener('click', () => seekToLine(Number(b.dataset.idx))));
+      document.getElementById('music-gap-check-btn')?.addEventListener('click', () => {
+        const inputs = [...body.querySelectorAll('.music-gap-inp')];
+        if (!inputs.length) return;
+        let okCount = 0;
+        inputs.forEach((inp) => {
+          const ans = (inp.dataset.answer || '').trim().toLowerCase();
+          const got = (inp.value || '').trim().toLowerCase();
+          const isOk = got === ans;
+          if (isOk) okCount += 1;
+          inp.classList.remove('border-emerald-500', 'bg-emerald-500/10', 'border-rose-500', 'bg-rose-500/10');
+          inp.classList.add(isOk ? 'border-emerald-500' : 'border-rose-500', isOk ? 'bg-emerald-500/10' : 'bg-rose-500/10');
+          if (!isOk) inp.title = `Đáp án đúng: ${ans}`;
+        });
+        const pct = Math.round((okCount / inputs.length) * 100);
+        const sc = document.getElementById('music-gap-score');
+        if (sc) {
+          sc.classList.remove('hidden');
+          sc.textContent = `Kết quả: ${okCount}/${inputs.length} từ chính xác (${pct}%)`;
+        }
+        window.OmniSFX?.play?.(pct >= 70 ? 'success' : 'click');
+        gapChecked = true;
+      });
+    } else if (activeMode === 'shadow') {
+      body.innerHTML = `
+        <div class="space-y-3">
+          <div class="text-xs text-theme-muted">Chọn một câu bất kỳ, nghe giọng mẫu rồi nhấn Mic hát/nhại theo (Shadowing):</div>
+          <div class="space-y-2.5 max-h-[380px] overflow-y-auto pr-1">
+            ${lyrics.map((ln, idx) => `
+              <div class="music-lyric-row p-3.5 rounded-2xl surface-subtle border border-[var(--border-glass)] space-y-2" data-idx="${idx}">
+                <div class="flex items-start justify-between gap-3">
+                  <div class="text-sm font-semibold text-theme-primary leading-relaxed">${wrapClickableWords(ln.en)}</div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <button class="music-shadow-ref px-2.5 py-1 rounded-full surface-subtle text-[11px] font-bold" data-idx="${idx}">🔊 Mẫu</button>
+                    <button class="music-shadow-mic px-3 py-1 rounded-full ${shadowActiveIdx === idx ? 'bg-rose-600 text-white' : 'bg-carbon text-white'} text-[11px] font-semibold" data-idx="${idx}">${shadowActiveIdx === idx ? '⏹ Đang nghe...' : '🎤 Hát theo'}</button>
+                  </div>
+                </div>
+                <div id="music-shadow-res-${idx}" class="hidden text-xs font-mono"></div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+
+      body.querySelectorAll('.music-shadow-ref').forEach((b) => b.addEventListener('click', () => {
+        const ln = lyrics[Number(b.dataset.idx)];
+        if (ln) window.OmniTTS.playNeuralTts(ln.en, 'US', '+0%', null, ln.en);
+      }));
+
+      body.querySelectorAll('.music-shadow-mic').forEach((b) => b.addEventListener('click', () => {
+        const idx = Number(b.dataset.idx);
+        const ln = lyrics[idx];
+        if (!ln) return;
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) {
+          toast('Trình duyệt này chưa hỗ trợ SpeechRecognition (nên dùng Chrome/Edge).', 'info');
+          return;
+        }
+        if (shadowRec) {
+          try { shadowRec.stop(); } catch (_) {}
+          shadowRec = null;
+          shadowActiveIdx = -1;
+          renderLyricsModeBody();
+          return;
+        }
+        shadowActiveIdx = idx;
+        renderLyricsModeBody();
+        const rec = new SR();
+        rec.lang = 'en-US';
+        rec.interimResults = false;
+        let transcript = '';
+        rec.onresult = (e) => {
+          transcript = e.results?.[0]?.[0]?.transcript || '';
+        };
+        rec.onend = () => {
+          shadowRec = null;
+          shadowActiveIdx = -1;
+          renderLyricsModeBody();
+          const outEl = document.getElementById(`music-shadow-res-${idx}`);
+          if (outEl) {
+            const targetWords = ln.en.toLowerCase().match(/[a-z']+/g) || [];
+            const gotWords = new Set((transcript.toLowerCase().match(/[a-z']+/g) || []));
+            const hits = targetWords.filter((w) => gotWords.has(w)).length;
+            const pct = targetWords.length ? Math.round((hits / targetWords.length) * 100) : 0;
+            outEl.classList.remove('hidden');
+            outEl.className = `text-xs font-mono ${pct >= 65 ? 'text-emerald-600' : 'text-amber-600'}`;
+            outEl.textContent = transcript
+              ? `Khớp ${pct}% • Bạn hát: "${transcript}"`
+              : 'Chưa nhận được giọng rõ — hãy bấm Mic và hát lại sát micro hơn nhé.';
+          }
+        };
+        shadowRec = rec;
+        try { rec.start(); } catch (_) {}
+      }));
+    }
+    renderLucide();
+  }
+
+  function renderActivePlayerSection() {
+    const box = document.getElementById('music-player-stage');
+    if (!box || !activeTrack) return;
+
+    box.innerHTML = `
+      <div class="glass-card p-4 sm:p-6 border border-[var(--border-glass)] space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="badge-cefr ${cefrClass(activeTrack.cefr)}">${escapeHtml(activeTrack.cefr || 'B1')}</span>
+              <span class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-fuchsia-500/10 text-fuchsia-600 font-semibold">${escapeHtml(activeTrack.genre)}</span>
+              <span class="text-[11px] font-mono text-theme-muted">${escapeHtml(activeTrack.artist)}</span>
+            </div>
+            <h3 class="text-lg sm:text-xl font-bold text-theme-primary mt-1 truncate">${escapeHtml(activeTrack.title)}</h3>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <select id="music-speed-sel" class="studio-input px-2.5 py-1.5 text-xs font-mono">
+              <option value="0.75">0.75x Chậm</option>
+              <option value="0.9">0.90x Vừa</option>
+              <option value="1" selected>1.00x Chuẩn</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <div class="lg:col-span-5 space-y-3">
+            <div class="relative z-0 aspect-video w-full rounded-2xl overflow-hidden bg-black border border-[var(--border-glass)] shadow-md">
+              <div id="music-yt-slot" class="w-full h-full"></div>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button class="music-mode-tab px-3.5 py-1.5 rounded-full text-xs font-semibold ${activeMode === 'karaoke' ? 'bg-carbon text-white' : 'surface-subtle text-theme-muted'}" data-mode="karaoke">🎧 Chill &amp; Karaoke</button>
+              <button class="music-mode-tab px-3.5 py-1.5 rounded-full text-xs font-semibold ${activeMode === 'gapfill' ? 'bg-carbon text-white' : 'surface-subtle text-theme-muted'}" data-mode="gapfill">✍️ Điền Từ Lỗ Trống</button>
+              <button class="music-mode-tab px-3.5 py-1.5 rounded-full text-xs font-semibold ${activeMode === 'shadow' ? 'bg-carbon text-white' : 'surface-subtle text-theme-muted'}" data-mode="shadow">🎤 Hát Theo</button>
+            </div>
+          </div>
+
+          <div class="lg:col-span-7">
+            <div id="music-mode-body"></div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    mountPlayer(activeTrack.youtube_id);
+    renderLyricsModeBody();
+
+    document.getElementById('music-speed-sel')?.addEventListener('change', (e) => {
+      const r = Number(e.target.value || 1);
+      if (ytPlayer && typeof ytPlayer.setPlaybackRate === 'function') {
+        try { ytPlayer.setPlaybackRate(r); } catch (_) {}
+      }
+    });
+
+    box.querySelectorAll('.music-mode-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeMode = btn.dataset.mode || 'karaoke';
+        box.querySelectorAll('.music-mode-tab').forEach((b) => {
+          const act = b.dataset.mode === activeMode;
+          b.className = `music-mode-tab px-3.5 py-1.5 rounded-full text-xs font-semibold ${act ? 'bg-carbon text-white' : 'surface-subtle text-theme-muted'}`;
+        });
+        renderLyricsModeBody();
+      });
+    });
+  }
+
+  async function selectTrack(trackId) {
+    try {
+      const res = await window.OmniAPI.get(`/api/music/tracks/${trackId}`);
+      if (res && res.track) {
+        activeTrack = res.track;
+        activeLineIdx = -1;
+        loopLineIdx = -1;
+        renderActivePlayerSection();
+        document.getElementById('music-player-stage')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    } catch (err) {
+      toast(err.message || 'Không tải được bài hát', 'error');
+    }
+  }
+
+  function renderTrackGrid() {
+    const grid = document.getElementById('music-track-grid');
+    if (!grid) return;
+
+    const filtered = allTracks.filter((t) => {
+      if (activeGenre !== 'ALL' && String(t.genre).toLowerCase() !== activeGenre.toLowerCase()) return false;
+      if (searchQuery) {
+        const q = searchQuery.toLowerCase();
+        return `${t.title} ${t.artist} ${t.genre}`.toLowerCase().includes(q);
+      }
+      return true;
+    });
+
+    const countEl = document.getElementById('music-track-count');
+    if (countEl) countEl.textContent = `${filtered.length} / ${allTracks.length} bài hát`;
+
+    if (!filtered.length) {
+      grid.innerHTML = `<div class="col-span-full p-8 text-center text-sm text-theme-muted">Không tìm thấy bài hát phù hợp. Hãy thử dán link YouTube MV phía trên!</div>`;
+      return;
+    }
+
+    grid.innerHTML = filtered.map((t) => `
+      <button class="music-card text-left p-3.5 rounded-2xl glass-card hairline-border hover:border-carbon transition-all flex items-start gap-3 ${activeTrack && Number(activeTrack.id) === Number(t.id) ? 'ring-2 ring-blue-500/40' : ''}" data-id="${t.id}">
+        <div class="w-20 h-14 rounded-xl shrink-0 overflow-hidden bg-gradient-to-br from-indigo-500/20 to-fuchsia-500/20 flex items-center justify-center relative">
+          <img src="https://i.ytimg.com/vi/${escapeHtml(t.youtube_id)}/hqdefault.jpg" alt="${escapeHtml(t.title)}" loading="lazy" onerror="this.style.display='none'" class="w-full h-full object-cover" />
+        </div>
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center justify-between gap-1.5">
+            <span class="text-[10px] font-mono font-bold text-fuchsia-600 uppercase">${escapeHtml(t.genre)}</span>
+            <span class="badge-cefr ${cefrClass(t.cefr)} text-[10px]">${escapeHtml(t.cefr)}</span>
+          </div>
+          <div class="text-sm font-bold text-theme-primary truncate mt-0.5">${escapeHtml(t.title)}</div>
+          <div class="text-xs text-theme-muted truncate">${escapeHtml(t.artist)} · ${formatDuration(t.duration_sec)}</div>
+        </div>
+      </button>
+    `).join('');
+
+    grid.querySelectorAll('.music-card').forEach((btn) => {
+      btn.addEventListener('click', () => selectTrack(Number(btn.dataset.id)));
+    });
+  }
+
+  async function renderMusicStudio() {
+    const host = document.getElementById('view-music');
+    if (!host) return;
+
+    if (!allTracks.length) {
+      host.innerHTML = `<div class="p-8 text-center text-sm text-theme-muted">Đang tải kho nhạc US-UK...</div>`;
+      try {
+        const res = await window.OmniAPI.get('/api/music/tracks');
+        allTracks = res.tracks || [];
+      } catch (err) {
+        host.innerHTML = `<div class="p-6 glass-card text-sm text-rose-600">Lỗi tải kho nhạc: ${escapeHtml(err.message)}</div>`;
+        return;
+      }
+    }
+
+    host.innerHTML = `
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <div class="font-mono text-[11px] uppercase tracking-wider text-theme-muted">Acoustic Immersion · Song Ngữ Anh-Việt</div>
+          <h2 class="text-2xl sm:text-3xl font-semibold text-theme-primary tracking-[-0.03em]">
+            Nghe Nhạc US-UK &amp; Học Qua Bài Hát
+          </h2>
+          <p class="text-xs sm:text-sm text-theme-muted mt-1">
+            Chạm vào bất kỳ từ nào trong lời bài hát để nghe phát âm chuẩn Cambridge UK/US và lưu SRS.
+          </p>
+        </div>
+        <span id="music-track-count" class="font-mono text-xs px-3 py-1 rounded-full surface-subtle hairline-border text-theme-muted">${allTracks.length} bài hát</span>
+      </div>
+
+      <!-- Import Custom YouTube Song -->
+      <div class="glass-card p-3.5 sm:p-4 border border-[var(--border-glass)] flex flex-col sm:flex-row gap-2.5">
+        <input id="music-import-url" type="text" placeholder="Dán link YouTube MV US-UK bất kỳ (vd: https://youtu.be/2Vv-BfVoq4g) để tạo Karaoke song ngữ..." class="studio-input flex-1 px-3.5 py-2 text-xs sm:text-sm" />
+        <button id="music-import-btn" class="px-5 py-2 rounded-full bg-carbon text-white text-xs font-semibold hover:bg-black/85 whitespace-nowrap shrink-0">+ Nạp MV YouTube</button>
+      </div>
+
+      <!-- Active Player Stage -->
+      <div id="music-player-stage"></div>
+
+      <!-- Search + Genre Filter -->
+      <div class="space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap gap-1.5" id="music-genre-pills">
+            ${GENRES.map((g) => `
+              <button class="music-genre-pill px-3 py-1.5 rounded-full text-xs font-medium ${activeGenre === g ? 'bg-carbon text-white' : 'surface-subtle hairline-border text-theme-muted'}" data-genre="${escapeHtml(g)}">${g === 'ALL' ? 'Tất cả' : escapeHtml(g)}</button>
+            `).join('')}
+          </div>
+          <input id="music-search-inp" type="search" value="${escapeHtml(searchQuery)}" placeholder="Tìm tên bài hát, ca sĩ..." class="studio-input w-full sm:w-64 px-3.5 py-1.5 text-xs" />
+        </div>
+        <div id="music-track-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </div>
+    `;
+
+    document.getElementById('music-search-inp')?.addEventListener('input', (e) => {
+      searchQuery = e.target.value || '';
+      renderTrackGrid();
+    });
+
+    document.querySelectorAll('.music-genre-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeGenre = btn.dataset.genre || 'ALL';
+        document.querySelectorAll('.music-genre-pill').forEach((b) => {
+          const act = b.dataset.genre === activeGenre;
+          b.className = `music-genre-pill px-3 py-1.5 rounded-full text-xs font-medium ${act ? 'bg-carbon text-white' : 'surface-subtle hairline-border text-theme-muted'}`;
+        });
+        renderTrackGrid();
+      });
+    });
+
+    document.getElementById('music-import-btn')?.addEventListener('click', async () => {
+      const inp = document.getElementById('music-import-url');
+      const btn = document.getElementById('music-import-btn');
+      const url = (inp?.value || '').trim();
+      if (!url) return toast('Hãy dán link YouTube MV cần phát.', 'info');
+      if (btn) { btn.disabled = true; btn.textContent = 'Đang xử lý...'; }
+      try {
+        const res = await window.OmniAPI.post('/api/music/import', { url });
+        if (res && res.track) {
+          activeTrack = res.track;
+          renderActivePlayerSection();
+          toast(`Đã nạp "${res.track.title}" vào Studio!`, 'success');
+        }
+      } catch (err) {
+        toast(err.message || 'Không nạp được link YouTube.', 'error');
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '+ Nạp MV YouTube'; }
+      }
+    });
+
+    renderTrackGrid();
+    if (!activeTrack && allTracks.length) {
+      await selectTrack(allTracks[0].id);
+    } else if (activeTrack) {
+      renderActivePlayerSection();
+    }
+    renderLucide();
+  }
+
+  window.OmniMusic = {
+    renderMusicStudio,
+    stopPlayback,
+    selectTrack,
+  };
+})();

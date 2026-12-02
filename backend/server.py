@@ -670,6 +670,7 @@ class ExamSubmitPayload(BaseModel):
     duration_sec: int = 300
     ai_score: float | None = None
     notes: str = ""
+    merged_exam_ids: list[int] = Field(default_factory=list)
 
 
 class AiEvaluatePayload(BaseModel):
@@ -2216,6 +2217,155 @@ async def log_study(payload: StudyLogPayload, request: Request) -> dict[str, Any
 
 
 # ---------------------------------------------------------------------------
+# US-UK Music & Bilingual Karaoke Lyrics Studio
+# ---------------------------------------------------------------------------
+def _extract_yt_id_music(raw: str) -> str:
+    txt = (raw or "").strip()
+    if re.fullmatch(r"[A-Za-z0-9_-]{11}", txt):
+        return txt
+    m = re.search(r"(?:v=|youtu\.be/|/embed/|/shorts/)([A-Za-z0-9_-]{11})", txt)
+    return m.group(1) if m else ""
+
+
+@app.get("/api/music/tracks")
+async def list_music_tracks(genre: str = Query("", max_length=40), q: str = Query("", max_length=80)) -> dict[str, Any]:
+    def _q(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+        has_tbl = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='music_tracks'"
+        ).fetchone()
+        if not has_tbl:
+            return []
+        where = ["1=1"]
+        params: list[Any] = []
+        if genre and genre.lower() != "all":
+            where.append("lower(genre) = lower(?)")
+            params.append(genre.strip())
+        if q.strip():
+            like = f"%{q.strip()}%"
+            where.append("(title LIKE ? OR artist LIKE ? OR genre LIKE ?)")
+            params.extend([like, like, like])
+        rows = conn.execute(
+            f"""
+            SELECT id, slug, title, artist, genre, cefr, youtube_id, duration_sec, lyrics_json
+            FROM music_tracks
+            WHERE {' AND '.join(where)}
+            ORDER BY id ASC
+            """,
+            params,
+        ).fetchall()
+        out = []
+        for r in rows:
+            d = dict(r)
+            try:
+                lyr = json.loads(d.pop("lyrics_json", "[]") or "[]")
+            except Exception:
+                lyr = []
+            d["line_count"] = len(lyr) if isinstance(lyr, list) else 0
+            d["preview_en"] = lyr[0].get("en", "") if lyr else ""
+            out.append(d)
+        return out
+
+    tracks = await run_ro_db(_q)
+    return {"tracks": tracks, "count": len(tracks)}
+
+
+@app.get("/api/music/tracks/{track_id}")
+async def get_music_track_detail(track_id: int) -> dict[str, Any]:
+    def _q(conn: sqlite3.Connection) -> dict[str, Any] | None:
+        row = conn.execute("SELECT * FROM music_tracks WHERE id = ?", (track_id,)).fetchone()
+        if not row:
+            return None
+        d = dict(row)
+        try:
+            d["lyrics"] = json.loads(d.pop("lyrics_json", "[]") or "[]")
+        except Exception:
+            d["lyrics"] = []
+        return d
+
+    track = await run_ro_db(_q)
+    if not track:
+        raise HTTPException(status_code=404, detail="Song track not found")
+    return {"track": track}
+
+
+@app.post("/api/music/import")
+async def import_custom_music_track(payload: dict[str, Any]) -> dict[str, Any]:
+    raw_url = str(payload.get("url") or payload.get("youtube_url") or "").strip()
+    custom_lyrics = str(payload.get("lyrics_text") or "").strip()
+    yt_id = _extract_yt_id_music(raw_url)
+    if not yt_id:
+        raise HTTPException(status_code=400, detail="Link YouTube không hợp lệ. Vui lòng dán link youtu.be hoặc youtube.com/watch?v=...")
+
+    title = f"YouTube Song ({yt_id})"
+    artist = "US-UK Artist"
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            r = await client.get(f"https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v={yt_id}&format=json")
+            if r.status_code == 200:
+                meta = r.json()
+                title = str(meta.get("title") or title).strip()
+                artist = str(meta.get("author_name") or artist).strip()
+    except Exception:
+        pass
+
+    lines: list[dict[str, Any]] = []
+    if not custom_lyrics:
+        try:
+            from youtube_transcript_api import YouTubeTranscriptApi
+
+            ytt = YouTubeTranscriptApi()
+            fetched = ytt.fetch(yt_id, languages=["en", "en-US", "en-GB"])
+            for idx, item in enumerate(list(fetched)[:40]):
+                txt = re.sub(r"\s+", " ", str(getattr(item, "text", item.get("text", "") if isinstance(item, dict) else ""))).strip()
+                if not txt or txt.startswith("["):
+                    continue
+                st = float(getattr(item, "start", item.get("start", idx * 8.0) if isinstance(item, dict) else idx * 8.0))
+                lines.append({"start": round(st, 1), "en": txt, "vi": "", "key_phrase": ""})
+        except Exception:
+            pass
+
+    if custom_lyrics and not lines:
+        raw_split = [ln.strip() for ln in custom_lyrics.splitlines() if ln.strip()][:40]
+        for idx, ln in enumerate(raw_split):
+            lines.append({"start": float(idx * 10 + 4), "en": ln, "vi": "", "key_phrase": ""})
+
+    if lines:
+        # Enrich Vietnamese translations via Groq when key exists
+        try:
+            sample_en = "\n".join(f"{i+1}. {it['en']}" for i, it in enumerate(lines[:18]))
+            sys_p = "Translate numbered English song lyrics concisely into natural Vietnamese and extract 1 key phrase per line. Return JSON {items:[{idx, vi, key_phrase}]}."
+            raw_ai = await ai_engine._call_groq_json(sys_p, sample_en, json_mode=True, max_tokens=900)
+            parsed = ai_engine._extract_json_block(raw_ai) or {}
+            for row in parsed.get("items") or []:
+                i = int(row.get("idx", 0)) - 1
+                if 0 <= i < len(lines):
+                    lines[i]["vi"] = str(row.get("vi") or "").strip()
+                    lines[i]["key_phrase"] = str(row.get("key_phrase") or "").strip()
+        except Exception:
+            pass
+
+    if not lines:
+        lines = [
+            {"start": 6.0, "en": f"Listening to {title} — click words or paste lyrics to generate interactive fill-in blanks.", "vi": "Video nhạc YouTube đã sẵn sàng! Bạn có thể dán lời bài hát hoặc bật phụ đề tiếng Anh.", "key_phrase": "listening to"},
+        ]
+
+    return {
+        "ok": True,
+        "track": {
+            "id": -int(time.time()),
+            "slug": f"custom-{yt_id}",
+            "title": title,
+            "artist": artist,
+            "genre": "Custom Import",
+            "cefr": "B1",
+            "youtube_id": yt_id,
+            "duration_sec": 240,
+            "lyrics": lines,
+        },
+    }
+
+
+# ---------------------------------------------------------------------------
 # IELTS / TOEIC / APTIS / SCHOOL Exams & Weak-Topic Drills
 # ---------------------------------------------------------------------------
 @app.get("/api/exams")
@@ -2254,6 +2404,8 @@ async def list_exams(request: Request, exam_type: str = Query("", max_length=20)
                 qj = []
             d["volume"] = cj.get("volume") or ""
             d["part"] = cj.get("part") or d.get("skill") or ""
+            d["part_code"] = cj.get("part_code") or ""
+            d["official_q_count"] = cj.get("official_q_count") or (len(qj) if isinstance(qj, list) else 0)
             d["source_provenance"] = cj.get("source_provenance") or cj.get("source") or "Cambridge / Official Corpus"
             d["question_count"] = len(qj) if isinstance(qj, list) else 0
             out.append(d)
@@ -2307,6 +2459,123 @@ async def get_weak_topic_drill(tag: str, request: Request) -> dict[str, Any]:
     }
 
 
+@app.post("/api/exams/merged")
+async def build_merged_exam(payload: dict[str, Any]) -> dict[str, Any]:
+    raw_ids = payload.get("exam_ids") or []
+    try:
+        exam_ids = [int(x) for x in raw_ids if int(x) > 0]
+    except Exception:
+        exam_ids = []
+    # Preserve order, deduplicate
+    ordered_ids: list[int] = list(dict.fromkeys(exam_ids))
+    if not ordered_ids:
+        raise HTTPException(status_code=400, detail="Vui lòng chọn ít nhất 1 phần thi để bắt đầu.")
+
+    def _q(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+        placeholders = ",".join("?" for _ in ordered_ids)
+        rows = conn.execute(
+            f"SELECT * FROM exam_sets WHERE id IN ({placeholders})",
+            ordered_ids,
+        ).fetchall()
+        by_id = {int(r["id"]): dict(r) for r in rows}
+        return [by_id[eid] for eid in ordered_ids if eid in by_id]
+
+    parts = await run_ro_db(_q)
+    if not parts:
+        raise HTTPException(status_code=404, detail="Không tìm thấy các phần thi đã chọn.")
+
+    exam_type = str(parts[0]["exam_type"]).upper()
+    skills_set = {str(p["skill"]).lower() for p in parts}
+    is_mixed = len(skills_set) > 1 or ("listening" in skills_set and "reading" in skills_set)
+    combined_skill = "mixed_full" if is_mixed else str(parts[0]["skill"])
+
+    combined_paragraphs: list[dict[str, Any]] = []
+    combined_transcript: list[dict[str, Any]] = []
+    combined_questions: list[dict[str, Any]] = []
+    total_mins = 0
+    titles: list[str] = []
+
+    for p in parts:
+        eid = int(p["id"])
+        total_mins += max(1, int(p.get("duration_mins") or 15))
+        titles.append(str(p.get("title") or ""))
+        cj = json.loads(p.get("content_json") or "{}")
+        qj = json.loads(p.get("questions_json") or "[]")
+        part_label = str(cj.get("part") or p.get("skill") or "")
+        hide_flag = bool(cj.get("hide_text_until_answered"))
+
+        # Merge reading paragraphs
+        if isinstance(cj.get("paragraphs"), list):
+            for idx_para, para in enumerate(cj["paragraphs"]):
+                if isinstance(para, dict):
+                    pc = dict(para)
+                    pc["id"] = f"m{eid}_{para.get('id', f'p{idx_para+1}')}"
+                    pc["label"] = f"{part_label} • {para.get('label', '')}".strip(" •")
+                    combined_paragraphs.append(pc)
+                elif isinstance(para, str) and para.strip():
+                    combined_paragraphs.append({"id": f"m{eid}_p{idx_para+1}", "label": part_label, "text": para})
+        elif cj.get("passage") or cj.get("text") or cj.get("article"):
+            raw_txt = str(cj.get("passage") or cj.get("text") or cj.get("article") or "")
+            combined_paragraphs.append({"id": f"m{eid}_p1", "label": part_label or str(p["title"]), "text": raw_txt})
+
+        # Merge listening transcript
+        tr = cj.get("transcript") or cj.get("audio_script") or cj.get("segments") or []
+        if isinstance(tr, list):
+            for idx_seg, seg in enumerate(tr):
+                if isinstance(seg, dict):
+                    sc = dict(seg)
+                    sc["speaker"] = f"[{part_label}] {seg.get('speaker', f'Line {idx_seg+1}')}"
+                    combined_transcript.append(sc)
+                elif isinstance(seg, str) and seg.strip():
+                    combined_transcript.append({"speaker": part_label, "text": seg})
+        elif isinstance(tr, str) and tr.strip():
+            combined_transcript.append({"speaker": part_label, "text": tr})
+
+        # Merge questions with non-colliding IDs
+        for idx_q, q in enumerate(qj if isinstance(qj, list) else []):
+            qc = dict(q)
+            orig_qid = str(q.get("id", f"q{idx_q + 1}"))
+            qc["id"] = f"m{eid}_{orig_qid}"
+            if q.get("evidence_id"):
+                qc["evidence_id"] = f"m{eid}_{q['evidence_id']}"
+            if hide_flag or q.get("hide_text_until_answered"):
+                qc["hide_text_until_answered"] = True
+            qc["part_label"] = part_label
+            combined_questions.append(qc)
+
+    is_full_mock = bool(payload.get("is_full_mock")) or (exam_type == "TOEIC" and len(combined_questions) >= 180)
+    if exam_type == "TOEIC" and len(combined_questions) >= 190:
+        total_mins = 120
+
+    merged_title = (
+        f"{exam_type} Full Timed Exam ({len(combined_questions)} câu)"
+        if is_full_mock
+        else f"{exam_type} Đề gộp ({len(parts)} phần · {len(combined_questions)} câu)"
+    )
+
+    return {
+        "exam": {
+            "id": 0,
+            "merged_exam_ids": ordered_ids,
+            "is_full_mock": is_full_mock,
+            "slug": f"merged-{exam_type.lower()}-{'-'.join(map(str, ordered_ids[:5]))}",
+            "exam_type": exam_type,
+            "skill": combined_skill,
+            "title": merged_title,
+            "subtitle_vi": " • ".join(titles[:4]),
+            "duration_mins": total_mins,
+            "difficulty_label": "Official Blueprint",
+            "content": {
+                "title": merged_title,
+                "paragraphs": combined_paragraphs,
+                "transcript": combined_transcript,
+                "merged_parts": titles,
+            },
+            "questions": combined_questions,
+        }
+    }
+
+
 @app.get("/api/exams/{exam_id}")
 async def get_exam_detail(exam_id: int) -> dict[str, Any]:
     def _q(conn: sqlite3.Connection) -> dict[str, Any] | None:
@@ -2324,13 +2593,19 @@ async def get_exam_detail(exam_id: int) -> dict[str, Any]:
     return {"exam": exam}
 
 
-def _convert_exam_score(exam_type: str, raw: float, max_score: float, ai_score: float | None = None) -> float:
+def _convert_exam_score(
+    exam_type: str, raw: float, max_score: float, ai_score: float | None = None, is_full_toeic: bool = False
+) -> float:
     if ai_score is not None:
         return round(float(ai_score), 1)
     ratio = raw / max(1.0, max_score)
     et = exam_type.upper()
     if et == "TOEIC":
-        return float(round(5 + ratio * 490))
+        if is_full_toeic or max_score >= 101:
+            pts = 10 + ratio * 980
+            return float(min(990, max(10, round(pts / 5.0) * 5)))
+        pts = 5 + ratio * 490
+        return float(min(495, max(5, round(pts / 5.0) * 5)))
     if et == "APTIS":
         return float(round(ratio * 50))
     if et == "SCHOOL":
@@ -2343,17 +2618,44 @@ def _convert_exam_score(exam_type: str, raw: float, max_score: float, ai_score: 
 async def submit_exam(exam_id: int, payload: ExamSubmitPayload, request: Request) -> dict[str, Any]:
     uid = resolve_user_id(request)
 
-    def _q(conn: sqlite3.Connection) -> dict[str, Any] | None:
-        r = conn.execute("SELECT * FROM exam_sets WHERE id = ?", (exam_id,)).fetchone()
-        return dict(r) if r else None
+    if exam_id == 0 and payload.merged_exam_ids:
+        ordered_ids = list(dict.fromkeys(int(x) for x in payload.merged_exam_ids if int(x) > 0))
 
-    row = await run_ro_db(_q)
-    if not row:
-        raise HTTPException(status_code=404, detail="Exam set not found")
+        def _q_merged(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+            placeholders = ",".join("?" for _ in ordered_ids)
+            rows = conn.execute(f"SELECT * FROM exam_sets WHERE id IN ({placeholders})", ordered_ids).fetchall()
+            by_id = {int(r["id"]): dict(r) for r in rows}
+            return [by_id[eid] for eid in ordered_ids if eid in by_id]
 
-    questions = json.loads(row["questions_json"] or "[]")
-    skill = str(row["skill"])
-    exam_type = str(row["exam_type"])
+        parts = await run_ro_db(_q_merged)
+        if not parts:
+            raise HTTPException(status_code=404, detail="Merged exam parts not found")
+        questions = []
+        skills_set = set()
+        for p in parts:
+            eid = int(p["id"])
+            skills_set.add(str(p["skill"]).lower())
+            qj = json.loads(p.get("questions_json") or "[]")
+            for idx_q, q in enumerate(qj if isinstance(qj, list) else []):
+                qc = dict(q)
+                qc["id"] = f"m{eid}_{q.get('id', f'q{idx_q + 1}')}"
+                if q.get("evidence_id"):
+                    qc["evidence_id"] = f"m{eid}_{q['evidence_id']}"
+                questions.append(qc)
+        skill = "mixed_full" if len(skills_set) > 1 else str(parts[0]["skill"])
+        exam_type = str(parts[0]["exam_type"])
+    else:
+        def _q(conn: sqlite3.Connection) -> dict[str, Any] | None:
+            r = conn.execute("SELECT * FROM exam_sets WHERE id = ?", (exam_id,)).fetchone()
+            return dict(r) if r else None
+
+        row = await run_ro_db(_q)
+        if not row:
+            raise HTTPException(status_code=404, detail="Exam set not found")
+
+        questions = json.loads(row["questions_json"] or "[]")
+        skill = str(row["skill"])
+        exam_type = str(row["exam_type"])
     item_results: list[dict[str, Any]] = []
     correct_count = 0
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -2769,6 +3071,19 @@ async def ai_mascot_chat(payload: dict[str, Any]) -> dict[str, Any]:
     ctx = payload.get("context") if isinstance(payload.get("context"), dict) else {}
     hist = payload.get("history") if isinstance(payload.get("history"), list) else []
     return await ai_engine.mascot_chat(message=message, screen_context=ctx, history=hist)
+
+
+@app.post("/api/ai/mascot-voice-stream")
+async def ai_mascot_voice_stream(payload: dict[str, Any]) -> StreamingResponse:
+    message = str(payload.get("message") or "").strip()
+    if not message:
+        raise HTTPException(status_code=400, detail="Cần nội dung giọng nói cho LUMIX.")
+    ctx = payload.get("context") if isinstance(payload.get("context"), dict) else {}
+    hist = payload.get("history") if isinstance(payload.get("history"), list) else []
+    return StreamingResponse(
+        ai_engine.stream_mascot_voice_chunks(message=message, screen_context=ctx, history=hist),
+        media_type="application/x-ndjson",
+    )
 
 
 @app.post("/api/ocr/scan")
