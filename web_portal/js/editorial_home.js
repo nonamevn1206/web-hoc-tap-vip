@@ -1025,7 +1025,8 @@
             </div>
 
             <div class="pt-2 border-t border-[var(--border-glass)] flex flex-wrap items-center justify-between gap-2 text-xs text-theme-muted">
-              <span>Mẹo: Bấm nút <strong class="text-theme-primary">"Bắt đầu học theo trình độ ${roadmapSelectedLevel}"</strong> để toàn bộ Video, Từ vựng, Nhạc, Cẩm nang &amp; Phòng thi tự động lọc đúng mức ${roadmapSelectedLevel}.</span>
+              <span>Mẹo: Bấm nút <strong class="text-theme-primary">"Bắt đầu học theo trình độ ${roadmapSelectedLevel}"</strong> để toàn bộ module tự động lọc đúng mức ${roadmapSelectedLevel}, hoặc làm bài test đủ 4 kỹ năng.</span>
+              <button id="roadmap-4skill-test-btn" type="button" class="px-3.5 py-1.5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition whitespace-nowrap">🎯 Test Trình Độ 4 Kỹ Năng (40p) →</button>
             </div>
           </div>
         </div>
@@ -1053,6 +1054,11 @@
       window.OmniSFX?.play?.('click');
       window.OmniUI.setGlobalCefr?.('');
       renderCefrRoadmapHub();
+    });
+
+    document.getElementById('roadmap-4skill-test-btn')?.addEventListener('click', () => {
+      window.OmniSFX?.play?.('click');
+      window.OmniExams?.openPlacement4SkillExam?.();
     });
 
     hub.querySelectorAll('.roadmap-qlink').forEach((btn) => {

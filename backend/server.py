@@ -67,7 +67,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from backend import ai_engine, audio_engine, auto_janitor, music_stream, phonics, self_healing  # noqa: E402
+from backend import ai_engine, audio_engine, auto_janitor, music_stream, phonics, placement_4skill, self_healing  # noqa: E402
 from backend.cloud_user_db import cloud_db  # noqa: E402
 
 DB_PATH = PROJECT_ROOT / "data" / "omni_english.db"
@@ -932,6 +932,15 @@ class PlacementSubmitPayload(BaseModel):
     answers: dict[str, int | str] = Field(default_factory=dict)
 
 
+class Full4SkillPlacementPayload(BaseModel):
+    listening_answers: dict[str, int | str] = Field(default_factory=dict)
+    reading_answers: dict[str, int | str] = Field(default_factory=dict)
+    writing_task1: str = ""
+    writing_task2: str = ""
+    speaking_responses: dict[str, str] = Field(default_factory=dict)
+    elapsed_sec: int = 60
+
+
 class StudyLogPayload(BaseModel):
     skill: str = "general"
     minutes_spent: int = 5
@@ -1576,6 +1585,41 @@ async def admin_update_user_plan(user_id: str, payload: AdminUserPlanPayload, re
     await cloud_db.execute("UPDATE users SET plan = ?, role = ? WHERE id = ?", (new_plan, new_role, user_id))
     updated = await cloud_db.query_one("SELECT * FROM users WHERE id = ?", (user_id,))
     return {"ok": True, "user": await _sanitize_user(updated or {})}
+
+
+@app.get("/api/placement/full-4skills")
+async def get_full_4skill_placement() -> dict[str, Any]:
+    return placement_4skill.get_public_placement_4skills()
+
+
+@app.post("/api/placement/full-4skills/submit")
+async def submit_full_4skill_placement(payload: Full4SkillPlacementPayload, request: Request) -> dict[str, Any]:
+    uid = resolve_user_id(request)
+    settings = {
+        "ai_provider": request.headers.get("X-AI-Provider", ""),
+        "ai_api_key": request.headers.get("X-AI-Key", ""),
+        "ai_model": request.headers.get("X-AI-Model", ""),
+    }
+    report = await placement_4skill.grade_placement_4skills(
+        listening_answers=payload.listening_answers,
+        reading_answers=payload.reading_answers,
+        writing_task1=payload.writing_task1,
+        writing_task2=payload.writing_task2,
+        speaking_responses=payload.speaking_responses,
+        elapsed_sec=int(payload.elapsed_sec or 60),
+        db_path=DB_PATH,
+        settings=settings,
+    )
+    await cloud_db.ensure_user(uid)
+    await cloud_db.execute("UPDATE users SET cefr_level = ? WHERE id = ?", (report["overall_cefr"], uid))
+    profile = await cloud_db.record_study_and_xp(
+        uid,
+        skill="placement_4skill",
+        minutes_spent=max(5, int(payload.elapsed_sec or 60) // 60),
+        xp_earned=120,
+    )
+    report["profile"] = profile
+    return report
 
 
 @app.get("/api/placement/questions")

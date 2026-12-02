@@ -511,6 +511,16 @@
             <button id="pl-close-btn" class="p-1.5 rounded-lg hover:bg-[var(--bg-hover)] text-theme-muted"><i data-lucide="x" class="w-5 h-5"></i></button>
           </div>
 
+          <div class="p-3.5 rounded-2xl border border-indigo-500/35 bg-indigo-500/10 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="text-xs font-bold text-indigo-700">Muốn đánh giá chuẩn xác cả 4 kỹ năng (Nghe • Đọc • Viết • Nói)?</div>
+              <div class="text-[11px] text-theme-muted">Vào phòng thi độc lập 40 phút với bộ đề A1 → C2 chấm Band &amp; CEFR từng kỹ năng.</div>
+            </div>
+            <button id="pl-full-4skill-btn" type="button" class="px-4 py-2 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold whitespace-nowrap shadow-sm">
+              🎯 Thi Test 4 Kỹ Năng (40p) →
+            </button>
+          </div>
+
           <div class="space-y-4 max-h-[58dvh] overflow-y-auto pr-1">
             ${questions.map((q, idx) => {
               const qid = String(q.id ?? idx + 1);
@@ -550,6 +560,10 @@
       };
       document.getElementById('pl-close-btn')?.addEventListener('click', close);
       document.getElementById('pl-cancel-btn')?.addEventListener('click', close);
+      document.getElementById('pl-full-4skill-btn')?.addEventListener('click', () => {
+        close();
+        window.OmniExams?.openPlacement4SkillExam?.();
+      });
 
       box.querySelectorAll('.pl-radio').forEach((inp) => {
         inp.addEventListener('change', () => {

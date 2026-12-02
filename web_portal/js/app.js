@@ -362,7 +362,10 @@
     });
 
     document.addEventListener('keydown', (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openSpotlight(); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        if (!window.isExamLocked) openSpotlight();
+      }
       else if (e.key === 'Escape') {
         closeSpotlight(); closeWordPopup(); closeMobileSheet(); window.OmniYouTube?.closeModal?.();
         ['drill-modal', 'auth-modal', 'placement-modal', 'qr-modal', 'ocr-modal'].forEach((mid) => {
@@ -379,6 +382,7 @@
     });
 
     document.addEventListener('click', (e) => {
+      if (window.isExamLocked) return;
       const target = e.target.closest('.word-clickable');
       if (target) { e.stopPropagation(); window.OmniSFX.play('click'); openWordPopup(target.dataset.word || target.textContent, target); return; }
       const popup = document.getElementById('word-popup');
@@ -416,7 +420,9 @@
     const importYt = params.get('import_yt');
     const joinClass = params.get('join_class');
     const urlView = params.get('view');
-    if (joinClass) {
+    if (window.OmniExams?.hasActiveLockedSession?.()) {
+      await navigateTo('exams');
+    } else if (joinClass) {
       window.history.replaceState({}, '', window.location.pathname);
       try {
         await window.OmniAPI.post('/api/lms/classrooms/join', { code: joinClass });

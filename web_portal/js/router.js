@@ -98,7 +98,6 @@
     }
     if (nextRoute !== 'exams') {
       window.OmniExams?.cleanupExamTimers?.();
-      if (window.isExamLocked) window.isExamLocked = false;
     }
     if (nextRoute !== 'battle' && nextRoute !== 'classroom') {
       window.OmniSocialLMS?.cleanupSocialSockets?.();
@@ -107,6 +106,12 @@
 
   async function go(view, subArg = null) {
     let { route, subArg: resolvedArg } = normalizeRoute(view, subArg);
+
+    const isLocked = Boolean(window.isExamLocked || window.OmniExams?.hasActiveLockedSession?.());
+    if (isLocked && route !== 'exams') {
+      window.OmniUI?.toast?.('🔒 Đang trong phòng thi! Chỉ có thể Kết thúc thi hoặc tải lại ứng dụng.', 'warning');
+      return;
+    }
 
     if (route === 'admin' && !isAdminUser()) {
       window.OmniUI?.toast?.('Chỉ Quản trị viên (Admin) mới có quyền truy cập khu vực này.', 'warning');
@@ -167,7 +172,11 @@
       } else if (route === 'music') {
         await window.OmniMusic?.renderMusicStudio?.();
       } else if (route === 'exams') {
-        await window.OmniExams?.renderExamsLobby?.(resolvedArg || null);
+        if (window.OmniExams?.hasActiveLockedSession?.()) {
+          await window.OmniExams.resumeLockedSession();
+        } else {
+          await window.OmniExams?.renderExamsLobby?.(resolvedArg || null);
+        }
       } else if (route === 'study-guides') {
         await window.OmniModulesV12?.renderStudyGuidesView?.(resolvedArg || null);
       } else if (route === 'stories') {

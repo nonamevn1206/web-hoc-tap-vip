@@ -86,9 +86,69 @@
   let timerInterval = null;
   let remainingSec = 0;
   let elapsedSec = 0;
+  let activeEndTimestampMs = 0;
+  let activeStartedAtMs = 0;
+  let autoSubmitting = false;
   let highContrastCbt = false;
   let prevSkinBeforeCbt = null;
   let lastAiEval = null;
+
+  const EXAM_SESSION_KEY = 'zopalish_active_exam_session_v1';
+
+  function loadExamSession() {
+    try {
+      const raw = localStorage.getItem(EXAM_SESSION_KEY);
+      if (!raw) return null;
+      const obj = JSON.parse(raw);
+      if (!obj || typeof obj !== 'object' || !obj.exam || !Number.isFinite(Number(obj.endTimestampMs))) return null;
+      return obj;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function saveExamSession(patch = {}) {
+    try {
+      const cur = loadExamSession() || {};
+      const next = { ...cur, ...patch, updatedAtMs: Date.now() };
+      localStorage.setItem(EXAM_SESSION_KEY, JSON.stringify(next));
+      return next;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function clearExamSession() {
+    try { localStorage.removeItem(EXAM_SESSION_KEY); } catch (_) {}
+    activeEndTimestampMs = 0;
+    activeStartedAtMs = 0;
+    autoSubmitting = false;
+  }
+
+  function hasActiveLockedSession() {
+    return Boolean(loadExamSession());
+  }
+
+  function enterExamLockdown() {
+    window.isExamLocked = true;
+    document.body.classList.add('exam-lockdown-active');
+    document.getElementById('word-popup')?.classList.add('hidden');
+    const sp = document.getElementById('spotlight-modal');
+    if (sp) { sp.classList.add('hidden'); sp.classList.remove('flex'); }
+    const pl = document.getElementById('placement-modal');
+    if (pl) { pl.classList.add('hidden'); pl.classList.remove('flex'); }
+    window.OmniImmersion?.stopPodcastPlayback?.();
+    window.OmniMusic?.stopPlayback?.();
+    window.OmniMascot?.setMusicBeat?.(false);
+  }
+
+  function exitExamLockdown() {
+    window.isExamLocked = false;
+    document.body.classList.remove('exam-lockdown-active');
+    if (document.fullscreenElement) {
+      document.exitFullscreen?.().catch(() => {});
+    }
+  }
 
   // Listening scrubber state
   let audioSegments = [];
@@ -219,6 +279,19 @@
               </button>
             </div>
 
+            <div class="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-indigo-600/10 via-blue-500/10 to-cyan-500/10 border border-indigo-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div class="space-y-1">
+                <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-600 text-white text-[10.5px] font-bold uppercase">
+                  🎯 Đánh giá trình độ chuẩn 4 kỹ năng (A1 → C2)
+                </div>
+                <h2 class="text-base sm:text-lg font-bold text-theme-primary">Bài Test Trình Độ Đầy Đủ 4 Kỹ Năng (Nghe • Đọc • Viết • Nói — 40 phút)</h2>
+                <p class="text-xs text-theme-muted">12 câu Nghe audio bản ngữ • 18 câu Đọc hiểu học thuật • 2 bài Viết • 3 câu Nói ghi âm. Phòng thi độc lập giữ nguyên giờ khi tải lại trang.</p>
+              </div>
+              <button id="ex-start-4skill-btn" type="button" class="btn-primary-gradient px-5 py-2.5 text-xs sm:text-sm font-bold whitespace-nowrap shrink-0">
+                Vào phòng thi Test 4 Kỹ Năng →
+              </button>
+            </div>
+
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               ${SYSTEMS.map((sys) => {
                 const items = allLoadedExams.filter((e) => String(e.exam_type).toUpperCase() === sys.id);
@@ -270,6 +343,10 @@
         document.getElementById('ex-quick-drill-btn')?.addEventListener('click', () => {
           window.OmniSFX?.play('click');
           window.OmniAnalytics?.openWeakTopicDrill?.('T/F/NG Logic');
+        });
+        document.getElementById('ex-start-4skill-btn')?.addEventListener('click', () => {
+          window.OmniSFX?.play('click');
+          openPlacement4SkillExam();
         });
         renderLucide();
         return;
@@ -480,6 +557,10 @@
   }
 
   async function renderExamsLobby(examType = null) {
+    if (hasActiveLockedSession()) {
+      await resumeLockedSession();
+      return;
+    }
     if (examType !== null) {
       const up = String(examType).toUpperCase();
       currentExamType = up === 'ALL' ? '' : up;
@@ -720,59 +801,165 @@
     renderLucide();
   }
 
-  function renderExamSimulatorShell(exam) {
+  function bindExamAnswerAutoSave(exam) {
+    const collectAndSave = () => {
+      const answers = {};
+      (exam.questions || []).forEach((q, idx) => {
+        const qid = String(q.id || `q${idx + 1}`);
+        const radio = document.querySelector(`input[name="cbt-q-${CSS.escape(qid)}"]:checked`);
+        const textIn = document.querySelector(`input[type="text"][name="cbt-q-${CSS.escape(qid)}"]`);
+        const selIn = document.querySelector(`select[name="cbt-q-${CSS.escape(qid)}"]`);
+        const reIn = document.querySelector(`input.cbt-ans-reorder[data-qid="${CSS.escape(qid)}"]`);
+        const val = radio ? radio.value : (selIn ? selIn.value : (reIn ? reIn.value : (textIn ? textIn.value : '')));
+        if (val !== '') answers[qid] = val;
+      });
+      const wrVal = document.getElementById('wr-essay-input')?.value || '';
+      const spkVal = document.getElementById('spk-transcript-input')?.value || '';
+      saveExamSession({ answers, writing_notes: wrVal, speaking_notes: spkVal });
+    };
+    const shell = document.getElementById('cbt-shell');
+    shell?.addEventListener('change', collectAndSave);
+    shell?.addEventListener('input', collectAndSave);
+  }
+
+  function restoreSavedExamAnswers(exam, session) {
+    if (!session) return;
+    const saved = session.answers || {};
+    (exam.questions || []).forEach((q, idx) => {
+      const qid = String(q.id || `q${idx + 1}`);
+      const val = saved[qid];
+      if (val === undefined || val === '') return;
+      const radios = document.querySelectorAll(`input[name="cbt-q-${CSS.escape(qid)}"]`);
+      radios.forEach((r) => {
+        if (String(r.value) === String(val)) r.checked = true;
+      });
+      const textIn = document.querySelector(`input[type="text"][name="cbt-q-${CSS.escape(qid)}"]`);
+      if (textIn) textIn.value = String(val);
+      const selIn = document.querySelector(`select[name="cbt-q-${CSS.escape(qid)}"]`);
+      if (selIn) selIn.value = String(val);
+      const reIn = document.querySelector(`input.cbt-ans-reorder[data-qid="${CSS.escape(qid)}"]`);
+      if (reIn) reIn.value = String(val);
+    });
+    const wrIn = document.getElementById('wr-essay-input');
+    if (wrIn && session.writing_notes) {
+      wrIn.value = session.writing_notes;
+      wrIn.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    const spkIn = document.getElementById('spk-transcript-input');
+    if (spkIn && session.speaking_notes) spkIn.value = session.speaking_notes;
+  }
+
+  function showConfirmEndExam(onConfirm) {
+    const existing = document.getElementById('cbt-confirm-overlay');
+    if (existing) existing.remove();
+    const ov = document.createElement('div');
+    ov.id = 'cbt-confirm-overlay';
+    ov.className = 'fixed inset-0 z-[150] flex items-center justify-center p-4 modal-backdrop';
+    ov.innerHTML = `
+      <div class="auth-modal-card w-full max-w-sm p-6 rounded-3xl space-y-4 text-center">
+        <div class="w-11 h-11 mx-auto rounded-full bg-rose-500/15 text-rose-600 flex items-center justify-center font-bold text-lg">⚠️</div>
+        <h3 class="text-base font-bold text-theme-primary">Kết thúc bài thi ngay bây giờ?</h3>
+        <p class="text-xs text-theme-muted leading-relaxed">Nếu kết thúc sớm mà chưa nộp, tiến trình bài thi đang làm sẽ bị hủy và thoát khỏi chế độ phòng thi.</p>
+        <div class="flex items-center justify-center gap-2.5 pt-1">
+          <button id="cbt-cfm-cancel" type="button" class="px-4 py-2 rounded-xl surface-subtle text-xs font-semibold text-theme-primary">Tiếp tục làm bài</button>
+          <button id="cbt-cfm-ok" type="button" class="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold hover:bg-rose-700">Kết thúc phòng thi</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(ov);
+    document.getElementById('cbt-cfm-cancel')?.addEventListener('click', () => ov.remove());
+    document.getElementById('cbt-cfm-ok')?.addEventListener('click', () => {
+      ov.remove();
+      onConfirm();
+    });
+  }
+
+  function renderExamSimulatorShell(exam, resumeSession = null) {
     const container = document.getElementById('view-exams');
     if (!container || !exam) return;
 
     activeExam = exam;
-    window.isExamLocked = Boolean(exam.is_full_mock);
-    remainingSec = (Number(exam.duration_mins) || 20) * 60;
-    elapsedSec = 0;
+    const durationMins = Number(exam.duration_mins) || 20;
+    if (resumeSession && Number.isFinite(Number(resumeSession.endTimestampMs))) {
+      activeEndTimestampMs = Number(resumeSession.endTimestampMs);
+      activeStartedAtMs = Number(resumeSession.startedAtMs) || Date.now();
+    } else {
+      activeStartedAtMs = Date.now();
+      activeEndTimestampMs = activeStartedAtMs + durationMins * 60 * 1000;
+    }
+    remainingSec = Math.max(0, Math.ceil((activeEndTimestampMs - Date.now()) / 1000));
+    elapsedSec = Math.max(0, Math.floor((Date.now() - activeStartedAtMs) / 1000));
 
     const skill = String(exam.skill || 'reading').toLowerCase();
     const content = parseJsonSafe(exam.content || exam.content_json, {});
     const questions = parseJsonSafe(exam.questions || exam.questions_json, []);
     activeExam.questions = questions;
 
+    enterExamLockdown();
+    saveExamSession({
+      kind: 'standard',
+      exam,
+      startedAtMs: activeStartedAtMs,
+      endTimestampMs: activeEndTimestampMs,
+      answers: resumeSession?.answers || {},
+      writing_notes: resumeSession?.writing_notes || '',
+      speaking_notes: resumeSession?.speaking_notes || '',
+    });
+
     container.innerHTML = `
       <div id="cbt-shell" class="space-y-4 ${highContrastCbt ? 'bg-white text-slate-900 p-4 rounded-2xl' : ''}">
         <div class="glass-card p-3.5 sm:px-5 flex flex-wrap items-center justify-between gap-3">
-          <div class="flex items-center gap-3 min-w-0">
-            <button id="cbt-back-btn" class="px-3 py-1.5 rounded-xl surface-subtle text-xs font-bold text-theme-secondary hover:text-theme-primary">← Thoát phòng thi</button>
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="px-2.5 py-1 rounded-full bg-rose-500/12 border border-rose-500/30 text-rose-700 text-[11px] font-bold whitespace-nowrap shrink-0">
+              🔒 Phòng thi độc lập
+            </span>
             <div class="min-w-0">
               <div class="text-xs font-mono text-indigo-400 uppercase">${escapeHtml(exam.exam_type)} • ${escapeHtml(exam.skill)}</div>
               <h2 class="text-sm sm:text-base font-extrabold text-theme-primary truncate">${escapeHtml(exam.title)}</h2>
             </div>
           </div>
 
-          <div class="flex items-center gap-2.5 shrink-0">
-            <button id="cbt-contrast-btn" class="px-3 py-1.5 rounded-xl surface-subtle text-xs font-semibold text-theme-secondary hover:text-theme-primary" title="Chế độ phòng thi IDP/BC tương phản cao">
-              Chế độ Phòng thi
+          <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto min-w-0">
+            <button id="cbt-reload-btn" type="button" class="px-2.5 sm:px-3 py-1.5 rounded-xl surface-subtle text-xs font-semibold text-theme-secondary hover:text-theme-primary" title="Tải lại ứng dụng — đồng hồ vẫn đếm tiếp không reset">
+              ↻ Tải lại app
             </button>
-            <div class="px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-400 font-mono text-sm font-extrabold flex items-center gap-1.5">
+            <button id="cbt-contrast-btn" type="button" class="px-2.5 sm:px-3 py-1.5 rounded-xl surface-subtle text-xs font-semibold text-theme-secondary hover:text-theme-primary" title="Chế độ phòng thi IDP/BC tương phản cao">
+              Tương phản
+            </button>
+            <div class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-600 font-mono text-sm font-extrabold flex items-center gap-1.5">
               <i data-lucide="clock" class="w-4 h-4"></i>
               <span id="cbt-timer">${formatDuration(remainingSec)}</span>
             </div>
-            <button id="cbt-submit-btn" class="btn-primary-gradient px-4 py-2 text-xs sm:text-sm">
+            <button id="cbt-end-early-btn" type="button" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-rose-500/12 border border-rose-500/30 text-rose-700 text-xs font-bold hover:bg-rose-500/20">
+              Kết thúc
+            </button>
+            <button id="cbt-submit-btn" type="button" class="btn-primary-gradient px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-bold whitespace-nowrap">
               Nộp bài thi
             </button>
           </div>
         </div>
 
         <div class="cbt-split-pane">
-          <div class="glass-card p-5 space-y-4 max-h-[72vh] overflow-y-auto" id="cbt-left-pane"></div>
-          <div class="glass-card p-5 space-y-4 max-h-[72vh] overflow-y-auto" id="cbt-right-pane"></div>
+          <div class="glass-card p-5 space-y-4 max-h-[75vh] overflow-y-auto" id="cbt-left-pane"></div>
+          <div class="glass-card p-5 space-y-4 max-h-[75vh] overflow-y-auto" id="cbt-right-pane"></div>
         </div>
 
         <div id="cbt-result-area" class="hidden"></div>
       </div>
     `;
 
-    startCountdownTimer();
+    startCountdownTimer(() => submitCurrentExam(exam));
 
-    document.getElementById('cbt-back-btn')?.addEventListener('click', () => {
-      cleanupExamTimers();
-      renderExamsLobby(currentExamType);
+    document.getElementById('cbt-reload-btn')?.addEventListener('click', () => {
+      window.location.reload();
+    });
+    document.getElementById('cbt-end-early-btn')?.addEventListener('click', () => {
+      showConfirmEndExam(() => {
+        clearExamSession();
+        cleanupExamTimers();
+        exitExamLockdown();
+        renderExamsLobby(currentExamType);
+      });
     });
     document.getElementById('cbt-contrast-btn')?.addEventListener('click', () => {
       highContrastCbt = !highContrastCbt;
@@ -802,6 +989,9 @@
       renderReadingWorkspace(leftPane, rightPane, exam, content, questions);
     }
 
+    restoreSavedExamAnswers(exam, resumeSession);
+    bindExamAnswerAutoSave(exam);
+
     document.getElementById('cbt-submit-btn')?.addEventListener('click', () => submitCurrentExam(exam));
     renderLucide();
   }
@@ -824,13 +1014,28 @@
     renderObjectiveQuestions(rightPane, questions);
   }
 
-  function startCountdownTimer() {
-    timerInterval = setInterval(() => {
-      elapsedSec++;
-      if (remainingSec > 0) remainingSec--;
+  function startCountdownTimer(onTimeout = null) {
+    if (timerInterval) clearInterval(timerInterval);
+    const tick = () => {
+      if (activeEndTimestampMs > 0) {
+        remainingSec = Math.max(0, Math.ceil((activeEndTimestampMs - Date.now()) / 1000));
+        elapsedSec = Math.max(0, Math.floor((Date.now() - activeStartedAtMs) / 1000));
+      } else if (remainingSec > 0) {
+        elapsedSec++;
+        remainingSec--;
+      }
       const el = document.getElementById('cbt-timer');
       if (el) el.textContent = formatDuration(remainingSec);
-    }, 1000);
+      if (activeEndTimestampMs > 0 && remainingSec <= 0 && !autoSubmitting && typeof onTimeout === 'function') {
+        autoSubmitting = true;
+        clearInterval(timerInterval);
+        timerInterval = null;
+        toast('Hết giờ làm bài! Hệ thống đang tự động nộp bài...', 'warning');
+        onTimeout();
+      }
+    };
+    tick();
+    timerInterval = setInterval(tick, 1000);
   }
 
   /* ---------------- Reading / Grammar / TOEIC Parts 5-7 Split Screen ---------------- */
@@ -1691,7 +1896,9 @@
         subset_ids: exam.is_subset ? subsetIds : [],
       });
 
+      clearExamSession();
       cleanupExamTimers();
+      exitExamLockdown();
       window.OmniSFX.play('levelup');
       confetti();
 
@@ -1750,19 +1957,465 @@
                 <span class="text-sm text-theme-muted font-normal ml-2">(Đúng ${res.score_raw}/${res.max_score})</span>
               </div>
             </div>
-            <button onclick="window.OmniApp.navigateTo('analytics')" class="btn-primary-gradient px-4 py-2 text-xs">Xem biểu đồ & Điểm yếu →</button>
+            <div class="flex flex-wrap gap-2">
+              <button id="cbt-done-lobby-btn" type="button" class="px-4 py-2 rounded-xl surface-subtle text-xs font-bold text-theme-primary">← Về Sảnh Phòng Thi</button>
+              <button onclick="window.OmniApp.navigateTo('analytics')" class="btn-primary-gradient px-4 py-2 text-xs">Xem biểu đồ & Điểm yếu →</button>
+            </div>
           </div>
         `;
+        document.getElementById('cbt-done-lobby-btn')?.addEventListener('click', () => renderExamsLobby(currentExamType));
       }
 
       toast(`Hoàn thành bài thi! Điểm quy đổi: ${res.score_converted}`, 'success');
     } catch (err) {
+      autoSubmitting = false;
       toast(`Lỗi nộp bài thi: ${err.message}`, 'error');
     }
   }
 
+  /* ========================================================================
+     COMPREHENSIVE 4-SKILL PLACEMENT TEST (A1 -> C2, LOCKED & RELOAD-SAFE)
+     ======================================================================== */
+  async function openPlacement4SkillExam() {
+    if (hasActiveLockedSession()) {
+      await window.OmniRouter?.go?.('exams');
+      return;
+    }
+    if (window.OmniState?.activeView !== 'exams') {
+      await window.OmniRouter?.go?.('exams');
+    }
+    const container = document.getElementById('view-exams');
+    if (!container) return;
+
+    cleanupExamTimers();
+    container.innerHTML = `<div class="luxury-card p-6 text-sm text-theme-muted">Đang tải bộ đề Test Trình Độ Đầy Đủ 4 Kỹ Năng (Nghe • Đọc • Viết • Nói)...</div>`;
+
+    try {
+      const paper = await window.OmniAPI.get('/api/placement/full-4skills');
+      renderPlacement4SkillBriefing(paper);
+    } catch (err) {
+      container.innerHTML = `<div class="luxury-card p-6 text-rose-500 text-sm">Không thể tải đề Test 4 Kỹ năng: ${escapeHtml(err.message)}</div>`;
+    }
+  }
+
+  function renderPlacement4SkillBriefing(paper) {
+    const container = document.getElementById('view-exams');
+    if (!container || !paper) return;
+    container.innerHTML = `
+      <div class="max-w-3xl mx-auto">
+        <div class="luxury-card p-6 sm:p-8 space-y-5">
+          <div class="flex items-center justify-between gap-3">
+            <button id="pl4-brief-back" type="button" class="px-3.5 py-1.5 rounded-full surface-subtle text-xs font-bold text-theme-primary">← Quay lại Phòng thi</button>
+            <span class="px-3 py-1 rounded-full bg-indigo-500/12 text-indigo-700 border border-indigo-500/25 text-xs font-bold">40 phút • 4 Kỹ năng A1→C2</span>
+          </div>
+          <div class="space-y-1.5">
+            <h1 class="text-xl sm:text-2xl font-bold text-theme-primary">${escapeHtml(paper.title)}</h1>
+            <p class="text-xs sm:text-sm text-theme-muted">${escapeHtml(paper.subtitle_vi)}</p>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+            <div class="p-3 rounded-2xl surface-subtle"><div class="font-bold text-cyan-700">1. Listening</div><div class="text-theme-muted mt-0.5">4 đoạn • 12 câu A1→C2</div></div>
+            <div class="p-3 rounded-2xl surface-subtle"><div class="font-bold text-emerald-700">2. Reading</div><div class="text-theme-muted mt-0.5">3 bài đọc • 18 câu A1→C2</div></div>
+            <div class="p-3 rounded-2xl surface-subtle"><div class="font-bold text-indigo-700">3. Writing</div><div class="text-theme-muted mt-0.5">Task 1 (60t) &amp; Task 2 (150t)</div></div>
+            <div class="p-3 rounded-2xl surface-subtle"><div class="font-bold text-rose-700">4. Speaking</div><div class="text-theme-muted mt-0.5">3 câu nói ghi âm trực tiếp</div></div>
+          </div>
+          <div class="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs text-theme-secondary space-y-1.5 leading-relaxed">
+            <div class="font-bold text-amber-800">🔒 Quy chế Phòng thi Độc lập:</div>
+            <p>• Khi bấm <strong>Bắt đầu làm bài</strong>, toàn bộ thanh điều hướng &amp; module học tập khác sẽ bị khóa lại.</p>
+            <p>• Bạn chỉ có thể làm hết 4 kỹ năng, bấm <strong>Kết thúc</strong> hoặc <strong>Tải lại app</strong> (đồng hồ 40:00 vẫn giữ nguyên thời gian đang đếm, không reset lại từ đầu).</p>
+          </div>
+          <div class="flex justify-end">
+            <button id="pl4-start-btn" type="button" class="btn-primary-gradient px-6 py-3 text-sm font-bold">
+              Bắt đầu Test 4 Kỹ Năng (Khóa phòng thi) →
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+    document.getElementById('pl4-brief-back')?.addEventListener('click', () => renderExamsLobby(currentExamType));
+    document.getElementById('pl4-start-btn')?.addEventListener('click', () => {
+      renderPlacement4SkillShell(paper, null);
+    });
+    renderLucide();
+  }
+
+  function renderPlacement4SkillShell(paper, resumeSession = null) {
+    const container = document.getElementById('view-exams');
+    if (!container || !paper) return;
+
+    const durationMins = Number(paper.duration_mins) || 40;
+    if (resumeSession && Number.isFinite(Number(resumeSession.endTimestampMs))) {
+      activeEndTimestampMs = Number(resumeSession.endTimestampMs);
+      activeStartedAtMs = Number(resumeSession.startedAtMs) || Date.now();
+    } else {
+      activeStartedAtMs = Date.now();
+      activeEndTimestampMs = activeStartedAtMs + durationMins * 60 * 1000;
+    }
+    remainingSec = Math.max(0, Math.ceil((activeEndTimestampMs - Date.now()) / 1000));
+    elapsedSec = Math.max(0, Math.floor((Date.now() - activeStartedAtMs) / 1000));
+
+    const state = {
+      activeTab: resumeSession?.activeTab || 'listening',
+      listening_answers: { ...(resumeSession?.listening_answers || {}) },
+      reading_answers: { ...(resumeSession?.reading_answers || {}) },
+      writing_task1: resumeSession?.writing_task1 || '',
+      writing_task2: resumeSession?.writing_task2 || '',
+      speaking_responses: { ...(resumeSession?.speaking_responses || {}) },
+    };
+
+    const persistState = () => {
+      saveExamSession({
+        kind: 'placement_4skill',
+        exam: paper,
+        startedAtMs: activeStartedAtMs,
+        endTimestampMs: activeEndTimestampMs,
+        ...state,
+      });
+    };
+
+    enterExamLockdown();
+    persistState();
+
+    const tabs = [
+      { id: 'listening', label: '1. Listening (12)' },
+      { id: 'reading', label: '2. Reading (18)' },
+      { id: 'writing', label: '3. Writing (2 Task)' },
+      { id: 'speaking', label: '4. Speaking (3 Câu)' },
+    ];
+
+    container.innerHTML = `
+      <div id="cbt-shell" class="max-w-6xl mx-auto space-y-4">
+        <div class="glass-card p-3.5 sm:px-5 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="px-2.5 py-1 rounded-full bg-rose-500/12 border border-rose-500/30 text-rose-700 text-[11px] font-bold whitespace-nowrap shrink-0">
+              🔒 Phòng thi 4 Kỹ năng Độc lập
+            </span>
+            <h2 class="text-sm sm:text-base font-extrabold text-theme-primary truncate">${escapeHtml(paper.title)}</h2>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto min-w-0">
+            <button id="pl4-reload-btn" type="button" class="px-2.5 sm:px-3 py-1.5 rounded-xl surface-subtle text-xs font-semibold text-theme-secondary hover:text-theme-primary" title="Tải lại app — giữ nguyên đồng hồ">
+              ↻ Tải lại app
+            </button>
+            <div class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-600 font-mono text-sm font-extrabold flex items-center gap-1.5">
+              <i data-lucide="clock" class="w-4 h-4"></i>
+              <span id="cbt-timer">${formatDuration(remainingSec)}</span>
+            </div>
+            <button id="pl4-end-early-btn" type="button" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-rose-500/12 border border-rose-500/30 text-rose-700 text-xs font-bold hover:bg-rose-500/20">
+              Kết thúc
+            </button>
+            <button id="pl4-submit-btn" type="button" class="btn-primary-gradient px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-bold whitespace-nowrap">
+              Nộp bài &amp; Chấm 4 Kỹ Năng
+            </button>
+          </div>
+        </div>
+
+        <div id="pl4-tabs-bar" class="liquid-pill-group grid grid-cols-2 sm:grid-cols-4 w-full">
+          ${tabs.map((t) => `<button type="button" class="liquid-pill-btn pl4-tab-btn text-center ${state.activeTab === t.id ? 'is-active' : ''}" data-pl4-tab="${t.id}">${t.label}</button>`).join('')}
+        </div>
+
+        <div id="pl4-stage" class="space-y-4"></div>
+        <div id="cbt-result-area" class="hidden"></div>
+      </div>
+    `;
+
+    const renderTabContent = () => {
+      const stage = document.getElementById('pl4-stage');
+      if (!stage) return;
+      if (state.activeTab === 'listening') {
+        stage.innerHTML = (paper.listening_parts || []).map((part, pIdx) => `
+          <div class="glass-card p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border-glass)]">
+              <div>
+                <span class="badge-cefr ${cefrClass(part.cefr.split('-')[0])}">${escapeHtml(part.cefr)}</span>
+                <h3 class="text-sm sm:text-base font-bold text-theme-primary mt-1">${escapeHtml(part.title)}</h3>
+              </div>
+              <button type="button" class="pl4-play-audio px-4 py-2 rounded-full bg-carbon text-white text-xs font-bold hover:opacity-90 flex items-center gap-1.5" data-pidx="${pIdx}">
+                ▶ Nghe Audio (${escapeHtml(part.accent || 'UK')})
+              </button>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+              ${(part.questions || []).map((q, qi) => `
+                <div class="p-3.5 rounded-2xl surface-subtle space-y-2.5">
+                  <div class="text-xs font-bold text-theme-primary">${pIdx * 3 + qi + 1}. ${escapeHtml(q.prompt)}</div>
+                  <div class="space-y-1.5">
+                    ${(q.options || []).map((opt, oi) => `
+                      <label class="flex items-start gap-2 p-2 rounded-xl bg-[var(--bg-elevated-solid)] border border-[var(--border-glass)] cursor-pointer text-xs text-theme-primary hover:border-indigo-400">
+                        <input type="radio" name="pl4_l_${escapeHtml(q.id)}" value="${oi}" class="pl4-l-radio mt-0.5 accent-indigo-600" data-qid="${escapeHtml(q.id)}" ${String(state.listening_answers[q.id]) === String(oi) ? 'checked' : ''} />
+                        <span>${escapeHtml(opt)}</span>
+                      </label>
+                    `).join('')}
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `).join('');
+
+        stage.querySelectorAll('.pl4-play-audio').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const p = paper.listening_parts[Number(btn.dataset.pidx)];
+            if (!p) return;
+            window.OmniTTS?.playNeuralTts?.(p.script, p.accent || 'UK', '0%', null, p.title);
+          });
+        });
+        stage.querySelectorAll('.pl4-l-radio').forEach((r) => {
+          r.addEventListener('change', () => {
+            state.listening_answers[r.dataset.qid] = Number(r.value);
+            persistState();
+          });
+        });
+      } else if (state.activeTab === 'reading') {
+        stage.innerHTML = (paper.reading_passages || []).map((rp, rIdx) => `
+          <div class="glass-card p-5 space-y-4">
+            <div class="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-glass)]">
+              <h3 class="text-sm sm:text-base font-bold text-theme-primary">${escapeHtml(rp.title)}</h3>
+              <span class="badge-cefr ${cefrClass(rp.cefr.split('-')[0])}">${escapeHtml(rp.cefr)}</span>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+              <div class="lg:col-span-5 p-4 rounded-2xl surface-subtle text-xs sm:text-sm leading-relaxed text-theme-secondary">
+                ${escapeHtml(rp.passage)}
+              </div>
+              <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                ${(rp.questions || []).map((q, qi) => `
+                  <div class="p-3 rounded-2xl surface-subtle space-y-2">
+                    <div class="text-xs font-bold text-theme-primary">${rIdx * 6 + qi + 1}. ${escapeHtml(q.prompt)}</div>
+                    <div class="space-y-1">
+                      ${(q.options || []).map((opt, oi) => `
+                        <label class="flex items-start gap-2 p-1.5 rounded-lg bg-[var(--bg-elevated-solid)] border border-[var(--border-glass)] cursor-pointer text-[11.5px] text-theme-primary">
+                          <input type="radio" name="pl4_r_${escapeHtml(q.id)}" value="${oi}" class="pl4-r-radio mt-0.5 accent-indigo-600" data-qid="${escapeHtml(q.id)}" ${String(state.reading_answers[q.id]) === String(oi) ? 'checked' : ''} />
+                          <span>${escapeHtml(opt)}</span>
+                        </label>
+                      `).join('')}
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        `).join('');
+
+        stage.querySelectorAll('.pl4-r-radio').forEach((r) => {
+          r.addEventListener('change', () => {
+            state.reading_answers[r.dataset.qid] = Number(r.value);
+            persistState();
+          });
+        });
+      } else if (state.activeTab === 'writing') {
+        const wc1 = (state.writing_task1 || '').trim().split(/\s+/).filter(Boolean).length;
+        const wc2 = (state.writing_task2 || '').trim().split(/\s+/).filter(Boolean).length;
+        stage.innerHTML = `
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="glass-card p-5 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-sm font-bold text-theme-primary">${escapeHtml(paper.writing_tasks[0].title)}</span>
+                <span id="pl4-wc1" class="font-mono text-xs text-indigo-600 font-bold">${wc1} từ</span>
+              </div>
+              <p class="text-xs text-theme-secondary leading-relaxed p-3 rounded-xl surface-subtle">${escapeHtml(paper.writing_tasks[0].prompt)}</p>
+              <p class="text-[11px] text-theme-muted">${escapeHtml(paper.writing_tasks[0].tips_vi)}</p>
+              <textarea id="pl4-w1-input" rows="8" placeholder="Viết email tiếng Anh của bạn tại đây..." class="studio-input w-full p-3.5 text-sm leading-relaxed">${escapeHtml(state.writing_task1)}</textarea>
+            </div>
+            <div class="glass-card p-5 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-sm font-bold text-theme-primary">${escapeHtml(paper.writing_tasks[1].title)}</span>
+                <span id="pl4-wc2" class="font-mono text-xs text-indigo-600 font-bold">${wc2} từ</span>
+              </div>
+              <p class="text-xs text-theme-secondary leading-relaxed p-3 rounded-xl surface-subtle">${escapeHtml(paper.writing_tasks[1].prompt)}</p>
+              <p class="text-[11px] text-theme-muted">${escapeHtml(paper.writing_tasks[1].tips_vi)}</p>
+              <textarea id="pl4-w2-input" rows="8" placeholder="Viết bài luận tiếng Anh của bạn tại đây..." class="studio-input w-full p-3.5 text-sm leading-relaxed">${escapeHtml(state.writing_task2)}</textarea>
+            </div>
+          </div>
+        `;
+        const w1 = document.getElementById('pl4-w1-input');
+        const w2 = document.getElementById('pl4-w2-input');
+        w1?.addEventListener('input', () => {
+          state.writing_task1 = w1.value;
+          const cnt = w1.value.trim().split(/\s+/).filter(Boolean).length;
+          const el = document.getElementById('pl4-wc1');
+          if (el) el.textContent = `${cnt} từ`;
+          persistState();
+        });
+        w2?.addEventListener('input', () => {
+          state.writing_task2 = w2.value;
+          const cnt = w2.value.trim().split(/\s+/).filter(Boolean).length;
+          const el = document.getElementById('pl4-wc2');
+          if (el) el.textContent = `${cnt} từ`;
+          persistState();
+        });
+      } else {
+        stage.innerHTML = `
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            ${(paper.speaking_prompts || []).map((sp) => `
+              <div class="glass-card p-5 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-bold text-theme-primary">${escapeHtml(sp.title)}</span>
+                  <span class="badge-cefr ${cefrClass(sp.cefr.split('-')[0])}">${escapeHtml(sp.cefr)}</span>
+                </div>
+                <p class="text-xs sm:text-sm font-semibold text-theme-primary p-3 rounded-xl surface-subtle">${escapeHtml(sp.prompt)}</p>
+                <p class="text-[11px] text-theme-muted">${escapeHtml(sp.guide_vi)}</p>
+                <div class="flex items-center gap-2">
+                  <button type="button" class="pl4-spk-mic px-3.5 py-1.5 rounded-full bg-rose-600 text-white text-xs font-bold hover:bg-rose-700" data-sid="${escapeHtml(sp.id)}">🎤 Bắt đầu nói</button>
+                  <button type="button" class="pl4-spk-hear px-3 py-1.5 rounded-full surface-subtle text-xs font-semibold text-theme-primary" data-prompt="${escapeHtml(sp.prompt)}">🔊 Nghe câu hỏi</button>
+                </div>
+                <textarea id="pl4-s-${escapeHtml(sp.id)}" rows="5" placeholder="Nhấn Bắt đầu nói để nhận giọng nói, hoặc gõ câu trả lời tiếng Anh..." class="pl4-s-text studio-input w-full p-3 text-xs leading-relaxed" data-sid="${escapeHtml(sp.id)}">${escapeHtml(state.speaking_responses[sp.id] || '')}</textarea>
+              </div>
+            `).join('')}
+          </div>
+        `;
+        stage.querySelectorAll('.pl4-spk-hear').forEach((b) => {
+          b.addEventListener('click', () => window.OmniTTS?.playNeuralTts?.(b.dataset.prompt || '', 'UK', '0%', null, 'Speaking Prompt'));
+        });
+        stage.querySelectorAll('.pl4-s-text').forEach((ta) => {
+          ta.addEventListener('input', () => {
+            state.speaking_responses[ta.dataset.sid] = ta.value;
+            persistState();
+          });
+        });
+        stage.querySelectorAll('.pl4-spk-mic').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SR) {
+              toast('Trình duyệt không hỗ trợ Web Speech mic — bạn có thể gõ trực tiếp vào ô bên dưới.', 'warning');
+              return;
+            }
+            if (spkIsRec) {
+              try { spkRecognition?.stop(); } catch (_) {}
+              spkIsRec = false;
+              btn.textContent = '🎤 Bắt đầu nói';
+              return;
+            }
+            const sid = btn.dataset.sid;
+            const ta = document.getElementById(`pl4-s-${sid}`);
+            spkRecognition = new SR();
+            spkRecognition.lang = 'en-US';
+            spkRecognition.continuous = true;
+            spkRecognition.interimResults = true;
+            const baseVal = ta ? ta.value.trim() : '';
+            spkRecognition.onresult = (ev) => {
+              let full = '';
+              for (let i = 0; i < ev.results.length; i++) full += ev.results[i][0].transcript + ' ';
+              const merged = (baseVal ? baseVal + ' ' : '') + full.trim();
+              if (ta) ta.value = merged;
+              state.speaking_responses[sid] = merged;
+              persistState();
+            };
+            spkRecognition.onend = () => {
+              spkIsRec = false;
+              btn.textContent = '🎤 Bắt đầu nói';
+            };
+            spkRecognition.start();
+            spkIsRec = true;
+            btn.textContent = '⏹ Dừng ghi âm';
+          });
+        });
+      }
+    };
+
+    const submitPlacement4Skills = async () => {
+      const btn = document.getElementById('pl4-submit-btn');
+      if (btn) { btn.disabled = true; btn.textContent = 'Đang chấm điểm 4 kỹ năng...'; }
+      try {
+        const res = await window.OmniAPI.post('/api/placement/full-4skills/submit', {
+          listening_answers: state.listening_answers,
+          reading_answers: state.reading_answers,
+          writing_task1: state.writing_task1,
+          writing_task2: state.writing_task2,
+          speaking_responses: state.speaking_responses,
+          elapsed_sec: Math.max(15, elapsedSec),
+        });
+        clearExamSession();
+        cleanupExamTimers();
+        exitExamLockdown();
+        window.OmniSFX?.play('levelup');
+        confetti();
+        if (res.profile) window.OmniUI?.updateTopbarProfile?.(res.profile);
+
+        const sk = res.skills || {};
+        const resultArea = document.getElementById('cbt-result-area');
+        if (resultArea) {
+          resultArea.classList.remove('hidden');
+          resultArea.innerHTML = `
+            <div class="luxury-card p-6 border border-emerald-500/40 space-y-5">
+              <div class="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <div class="text-xs font-bold uppercase text-emerald-600">Kết quả Đánh giá Trình độ 4 Kỹ năng</div>
+                  <div class="text-2xl font-extrabold text-theme-primary mt-1">
+                    Trình độ CEFR: <span class="text-indigo-600 font-mono">${escapeHtml(res.overall_cefr)}</span>
+                    • IELTS ~<span class="font-mono text-emerald-600">${res.overall_band}</span>
+                    • TOEIC ~<span class="font-mono text-blue-600">${res.toeic_estimate}</span>
+                  </div>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <button id="pl4-apply-cefr-btn" type="button" class="btn-primary-gradient px-4 py-2 text-xs font-bold">Áp dụng lọc ${escapeHtml(res.overall_cefr)} toàn app</button>
+                  <button id="pl4-back-lobby-btn" type="button" class="px-4 py-2 rounded-xl surface-subtle text-xs font-bold text-theme-primary">← Về Sảnh Phòng Thi</button>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                <div class="p-3.5 rounded-2xl surface-subtle"><div class="font-bold text-cyan-700">Listening</div><div class="text-lg font-mono font-extrabold text-theme-primary">${sk.listening?.band || 0} (${sk.listening?.cefr})</div><div class="text-theme-muted">${sk.listening?.score || 0}/${sk.listening?.total || 12} câu đúng</div></div>
+                <div class="p-3.5 rounded-2xl surface-subtle"><div class="font-bold text-emerald-700">Reading</div><div class="text-lg font-mono font-extrabold text-theme-primary">${sk.reading?.band || 0} (${sk.reading?.cefr})</div><div class="text-theme-muted">${sk.reading?.score || 0}/${sk.reading?.total || 18} câu đúng</div></div>
+                <div class="p-3.5 rounded-2xl surface-subtle"><div class="font-bold text-indigo-700">Writing</div><div class="text-lg font-mono font-extrabold text-theme-primary">${sk.writing?.band || 0} (${sk.writing?.cefr})</div><div class="text-theme-muted">${sk.writing?.word_count || 0} từ</div></div>
+                <div class="p-3.5 rounded-2xl surface-subtle"><div class="font-bold text-rose-700">Speaking</div><div class="text-lg font-mono font-extrabold text-theme-primary">${sk.speaking?.band || 0} (${sk.speaking?.cefr})</div><div class="text-theme-muted">${sk.speaking?.word_count || 0} từ</div></div>
+              </div>
+              <p class="text-xs sm:text-sm text-theme-secondary leading-relaxed p-3.5 rounded-2xl bg-indigo-500/[0.06] border border-indigo-500/20">${escapeHtml(res.recommendation_vi || '')}</p>
+            </div>
+          `;
+          document.getElementById('pl4-apply-cefr-btn')?.addEventListener('click', () => {
+            window.OmniUI?.setGlobalCefr?.(res.overall_cefr);
+          });
+          document.getElementById('pl4-back-lobby-btn')?.addEventListener('click', () => renderExamsLobby(currentExamType));
+          resultArea.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        toast(`Hoàn thành Test 4 Kỹ năng: Trình độ ${res.overall_cefr}!`, 'success');
+      } catch (err) {
+        autoSubmitting = false;
+        if (btn) { btn.disabled = false; btn.textContent = 'Nộp bài & Chấm 4 Kỹ Năng'; }
+        toast(`Lỗi chấm bài 4 kỹ năng: ${err.message}`, 'error');
+      }
+    };
+
+    renderTabContent();
+    window.OmniUI?.mountLiquidPills?.(document.getElementById('pl4-tabs-bar'));
+    startCountdownTimer(submitPlacement4Skills);
+
+    document.querySelectorAll('.pl4-tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.activeTab = btn.dataset.pl4Tab;
+        persistState();
+        document.querySelectorAll('.pl4-tab-btn').forEach((b) => b.classList.toggle('is-active', b === btn));
+        window.OmniUI?.mountLiquidPills?.(document.getElementById('pl4-tabs-bar'));
+        renderTabContent();
+      });
+    });
+
+    document.getElementById('pl4-reload-btn')?.addEventListener('click', () => window.location.reload());
+    document.getElementById('pl4-end-early-btn')?.addEventListener('click', () => {
+      showConfirmEndExam(() => {
+        clearExamSession();
+        cleanupExamTimers();
+        exitExamLockdown();
+        renderExamsLobby(currentExamType);
+      });
+    });
+    document.getElementById('pl4-submit-btn')?.addEventListener('click', submitPlacement4Skills);
+    renderLucide();
+  }
+
+  async function resumeLockedSession() {
+    const sess = loadExamSession();
+    if (!sess) {
+      exitExamLockdown();
+      await renderExamsLobby(currentExamType);
+      return;
+    }
+    if (sess.kind === 'placement_4skill') {
+      renderPlacement4SkillShell(sess.exam, sess);
+    } else {
+      renderExamSimulatorShell(sess.exam, sess);
+    }
+  }
+
   function cleanupExamTimers() {
-    window.isExamLocked = false;
+    if (!hasActiveLockedSession()) {
+      window.isExamLocked = false;
+    }
     if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
     if (spkPrepInterval) { clearInterval(spkPrepInterval); spkPrepInterval = null; }
     isPlayingAudio = false;
@@ -1781,5 +2434,12 @@
     return fallback;
   }
 
-  window.OmniExams = { renderExamsLobby, openExamSimulator, cleanupExamTimers };
+  window.OmniExams = {
+    renderExamsLobby,
+    openExamSimulator,
+    openPlacement4SkillExam,
+    hasActiveLockedSession,
+    resumeLockedSession,
+    cleanupExamTimers,
+  };
 })();
