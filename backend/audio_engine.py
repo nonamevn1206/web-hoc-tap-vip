@@ -108,6 +108,7 @@ class RAMAudioLRU:
     def __init__(self, max_bytes: int = MAX_CACHE_BYTES) -> None:
         self.max_bytes = max_bytes
         self._store: OrderedDict[str, bytes] = OrderedDict()
+        self._timestamps: dict[str, float] = {}
         self._total_bytes: int = 0
         self._lock = asyncio.Lock()
 
@@ -116,6 +117,7 @@ class RAMAudioLRU:
             val = self._store.get(key)
             if val is not None:
                 self._store.move_to_end(key)
+                self._timestamps[key] = time.time()
             return val
 
     async def put(self, key: str, data: bytes) -> None:
@@ -126,10 +128,26 @@ class RAMAudioLRU:
                 old = self._store.pop(key)
                 self._total_bytes -= len(old)
             while self._total_bytes + len(data) > self.max_bytes and self._store:
-                _, evicted = self._store.popitem(last=False)
+                evk, evicted = self._store.popitem(last=False)
+                self._timestamps.pop(evk, None)
                 self._total_bytes -= len(evicted)
             self._store[key] = data
+            self._timestamps[key] = time.time()
             self._total_bytes += len(data)
+
+    async def purge_ephemeral(self, keep_top: int = 50, max_age_sec: int = 900) -> int:
+        removed = 0
+        now = time.time()
+        async with self._lock:
+            keys = list(self._store.keys())
+            for idx, k in enumerate(keys):
+                age = now - self._timestamps.get(k, now)
+                if idx < max(0, len(keys) - keep_top) and age > max_age_sec:
+                    old = self._store.pop(k, b"")
+                    self._timestamps.pop(k, None)
+                    self._total_bytes -= len(old)
+                    removed += 1
+        return removed
 
     def stats(self) -> dict[str, Any]:
         return {

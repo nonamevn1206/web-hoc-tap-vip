@@ -63,7 +63,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from backend import ai_engine, audio_engine, phonics  # noqa: E402
+from backend import ai_engine, audio_engine, phonics, self_healing  # noqa: E402
 from backend.cloud_user_db import cloud_db  # noqa: E402
 
 DB_PATH = PROJECT_ROOT / "data" / "omni_english.db"
@@ -239,20 +239,30 @@ def _ro_columns(conn: sqlite3.Connection, table_name: str) -> set[str]:
 # Lifespan: CloudUserDB + Background Audio Pre-Warming
 # ---------------------------------------------------------------------------
 _prewarm_task: asyncio.Task | None = None
+_watchdog_task: asyncio.Task | None = None
 
 
 @asynccontextmanager
 async def lifespan(app_instance: FastAPI):
-    global _prewarm_task
+    global _prewarm_task, _watchdog_task
     await cloud_db.init()
     await cloud_db.ensure_user("guest")
     if os.environ.get("OMNI_SKIP_PREWARM", "").strip() != "1":
         _prewarm_task = asyncio.create_task(audio_engine.prewarm_top_clips())
+    _watchdog_task = asyncio.create_task(
+        self_healing.watchdog_loop(
+            cloud_db,
+            audio_engine,
+            {"yt": _YT_RAM_CACHE, "lookup": _LOOKUP_RAM_CACHE},
+        )
+    )
     try:
         yield
     finally:
         if _prewarm_task and not _prewarm_task.done():
             _prewarm_task.cancel()
+        if _watchdog_task and not _watchdog_task.done():
+            _watchdog_task.cancel()
         await audio_engine.close_audio_engine()
         await cloud_db.close()
 
@@ -2224,14 +2234,30 @@ async def list_exams(request: Request, exam_type: str = Query("", max_length=20)
         where_sql = " AND ".join(where)
         rows = conn.execute(
             f"""
-            SELECT id, slug, exam_type, skill, title, subtitle_vi, duration_mins, difficulty_label
+            SELECT id, slug, exam_type, skill, title, subtitle_vi, duration_mins, difficulty_label, content_json, questions_json
             FROM exam_sets
             WHERE {where_sql}
             ORDER BY id ASC
             """,
             params,
         ).fetchall()
-        return [dict(r) for r in rows]
+        out = []
+        for r in rows:
+            d = dict(r)
+            try:
+                cj = json.loads(d.pop("content_json", "{}") or "{}")
+            except Exception:
+                cj = {}
+            try:
+                qj = json.loads(d.pop("questions_json", "[]") or "[]")
+            except Exception:
+                qj = []
+            d["volume"] = cj.get("volume") or ""
+            d["part"] = cj.get("part") or d.get("skill") or ""
+            d["source_provenance"] = cj.get("source_provenance") or cj.get("source") or "Cambridge / Official Corpus"
+            d["question_count"] = len(qj) if isinstance(qj, list) else 0
+            out.append(d)
+        return out
 
     exams = await run_ro_db(_q)
     attempts = await cloud_db.query_all("SELECT exam_id, score_converted FROM exam_attempts WHERE user_id = ?", (uid,))
@@ -2697,6 +2723,16 @@ async def _get_user_settings(user_id: str) -> dict[str, str]:
     return settings
 
 
+@app.post("/api/system/self-heal")
+async def trigger_self_heal() -> dict[str, Any]:
+    return await self_healing.run_self_heal(
+        cloud_db,
+        audio_engine,
+        {"yt": _YT_RAM_CACHE, "lookup": _LOOKUP_RAM_CACHE},
+        force_purge=True,
+    )
+
+
 @app.post("/api/ai/evaluate")
 async def ai_evaluate(payload: AiEvaluatePayload, request: Request) -> dict[str, Any]:
     uid = resolve_user_id(request)
@@ -2713,7 +2749,26 @@ async def ai_evaluate(payload: AiEvaluatePayload, request: Request) -> dict[str,
         answer=answer_text,
         context=ctx,
         settings=settings,
+        db_path=DB_PATH,
     )
+
+
+@app.post("/api/ai/check-errors")
+async def ai_check_errors(payload: dict[str, Any]) -> dict[str, Any]:
+    text = str(payload.get("text") or payload.get("answer") or "")
+    style = str(payload.get("target_style") or payload.get("style") or "academic")
+    prompt = str(payload.get("prompt") or "")
+    return await ai_engine.check_errors(text=text, target_style=style, prompt=prompt, db_path=DB_PATH)
+
+
+@app.post("/api/ai/mascot-chat")
+async def ai_mascot_chat(payload: dict[str, Any]) -> dict[str, Any]:
+    message = str(payload.get("message") or "").strip()
+    if not message:
+        raise HTTPException(status_code=400, detail="Cần nhập tin nhắn cho LUMIX.")
+    ctx = payload.get("context") if isinstance(payload.get("context"), dict) else {}
+    hist = payload.get("history") if isinstance(payload.get("history"), list) else []
+    return await ai_engine.mascot_chat(message=message, screen_context=ctx, history=hist)
 
 
 @app.post("/api/ocr/scan")

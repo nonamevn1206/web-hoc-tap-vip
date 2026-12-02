@@ -6,13 +6,14 @@
   'use strict';
 
   const DB_NAME = 'omni_client_vault';
-  const DB_VERSION = 1;
+  const DB_VERSION = 2;
   const GUEST_KEY = 'omni_guest_id';
   const TOKEN_KEY = 'omni_jwt_token';
   const USER_KEY = 'omni_auth_user';
 
   let dbPromise = null;
   let cloudStatusTimer = null;
+  let silentHealAttempted = false;
   let lastCloudStatus = { backend: 'tmp_sqlite_fallback', connected: true };
 
   function getOrCreateGuestId() {
@@ -69,6 +70,7 @@
         if (!db.objectStoreNames.contains('progress')) db.createObjectStore('progress', { keyPath: 'key' });
         if (!db.objectStoreNames.contains('notes')) db.createObjectStore('notes', { keyPath: 'key' });
         if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', { keyPath: 'key' });
+        if (!db.objectStoreNames.contains('pending_sync_queue')) db.createObjectStore('pending_sync_queue', { keyPath: 'key' });
       };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => resolve(null);
@@ -179,24 +181,61 @@
 
   async function pollCloudStatus() {
     const badgeText = document.getElementById('cloud-status-text');
+    const dotEl = document.getElementById('cloud-status-dot');
     try {
-      const res = await fetch('/api/cloud/status', { headers: getAuthHeaders() });
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 7000);
+      const res = await fetch('/api/cloud/status', { headers: getAuthHeaders(), signal: ctrl.signal });
+      clearTimeout(t);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       lastCloudStatus = data;
+
+      if (!data.connected && !silentHealAttempted) {
+        silentHealAttempted = true;
+        fetch('/api/system/self-heal', { method: 'POST', headers: getAuthHeaders() }).catch(() => {});
+      } else if (data.connected) {
+        silentHealAttempted = false;
+      }
+
       if (badgeText) {
         if (data.backend === 'turso' && data.connected) {
-          badgeText.textContent = 'Turso Cloud';
+          badgeText.textContent = '🟢 Cloud Đã Đồng Bộ';
         } else if (data.backend === 'postgres' && data.connected) {
-          badgeText.textContent = 'Postgres Cloud';
+          badgeText.textContent = '🟢 Cloud Đã Đồng Bộ';
         } else {
-          badgeText.textContent = 'Cloud Fallback';
+          badgeText.textContent = '🟡 Đang đồng bộ nền';
         }
+      }
+      if (dotEl) {
+        dotEl.className = data.connected ? 'w-1.5 h-1.5 rounded-full bg-emerald-500' : 'w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse';
       }
       return data;
     } catch (_) {
-      if (badgeText) badgeText.textContent = 'Vault Offline';
+      if (badgeText) badgeText.textContent = '🟡 Đang đồng bộ nền';
+      if (dotEl) dotEl.className = 'w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse';
       return lastCloudStatus;
+    }
+  }
+
+  async function enqueuePendingWrite(kind, itemKey, payload) {
+    await idbPut('pending_sync_queue', {
+      key: `${kind}:${itemKey}:${Date.now()}`,
+      kind,
+      itemKey,
+      payload,
+      queued_at: new Date().toISOString(),
+    });
+  }
+
+  async function flushPendingQueue() {
+    const pending = await idbGetAll('pending_sync_queue');
+    if (!pending.length) return;
+    const synced = await syncWithCloud(true);
+    if (synced) {
+      for (const item of pending) {
+        await idbDelete('pending_sync_queue', item.key);
+      }
     }
   }
 
@@ -234,13 +273,16 @@
         await saveSrsSnapshot(data.srs_cards);
       }
       await idbPut('meta', { key: 'last_sync', at: new Date().toISOString() });
+      const pending = await idbGetAll('pending_sync_queue');
+      for (const p of pending) await idbDelete('pending_sync_queue', p.key);
       if (!silent) {
-        window.OmniUI?.toast?.('Đã đồng bộ IndexedDB <-> CloudUserDB thành công!', 'success');
+        window.OmniUI?.toast?.('Đã đồng bộ tài khoản lên Cloud thành công!', 'success');
       }
       return data;
     } catch (err) {
+      await enqueuePendingWrite('snapshot', 'auto', { at: Date.now() });
       if (!silent) {
-        window.OmniUI?.toast?.(`Đồng bộ lưu cục bộ (Offline Vault): ${err.message}`, 'warning');
+        window.OmniUI?.toast?.('Đã lưu tạm trên thiết bị, sẽ tự đồng bộ khi có mạng.', 'warning');
       }
       return null;
     }
@@ -255,68 +297,35 @@
     modal.classList.add('flex');
 
     const user = getAuthUser();
-    const guestId = getOrCreateGuestId();
-    const [srsCards, progressList, notesList, metaList, cloud] = await Promise.all([
-      idbGetAll('srs_cards'),
-      idbGetAll('progress'),
-      idbGetAll('notes'),
-      idbGetAll('meta'),
-      pollCloudStatus(),
-    ]);
-    const lastSync = metaList.find((m) => m.key === 'last_sync')?.at || 'Chưa đồng bộ';
+    const cloud = await pollCloudStatus();
     const esc = window.OmniUI?.escapeHtml || ((s) => String(s || ''));
 
     box.innerHTML = `
       <div class="space-y-5">
         <div class="flex items-center justify-between gap-3">
           <div>
-            <h3 class="text-lg font-extrabold text-theme-primary">Tài khoản & Cloud Browser Vault</h3>
-            <p class="text-xs text-theme-muted mt-0.5">Lưu offline an toàn trong IndexedDB và đồng bộ đa thiết bị với CloudUserDB.</p>
+            <h3 class="text-lg font-bold text-theme-primary">Tài khoản OmniEnglish</h3>
+            <p class="text-xs text-theme-muted mt-0.5">Đồng bộ tự động tiến độ, từ vựng SRS &amp; điểm thi giữa Web và Android.</p>
           </div>
           <button id="auth-close-btn" class="p-1.5 rounded-lg hover:bg-[var(--bg-hover)] text-theme-muted">
             <i data-lucide="x" class="w-5 h-5"></i>
           </button>
         </div>
 
-        <!-- Cloud & Vault Status -->
-        <div class="p-3.5 rounded-2xl surface-subtle space-y-2 text-xs">
-          <div class="flex items-center justify-between gap-2">
-            <span class="font-bold text-theme-primary flex items-center gap-1.5">
-              <i data-lucide="cloud" class="w-4 h-4 text-cyan-400"></i>
-              <span>Trạng thái Cloud DB</span>
-            </span>
-            <span class="px-2 py-0.5 rounded-full font-mono text-[11px] font-bold ${cloud.connected ? 'bg-emerald-500/15 text-emerald-400' : 'bg-amber-500/15 text-amber-400'}">
-              ${esc(cloud.backend || 'fallback')} • ${cloud.connected ? 'Connected' : 'Local'}
-            </span>
-          </div>
-          <div class="grid grid-cols-3 gap-2 pt-1 text-center font-mono">
-            <div class="p-2 rounded-xl bg-[var(--bg-elevated-solid)] border border-[var(--border-glass)]">
-              <div class="text-[10px] text-theme-muted">Thẻ SRS</div>
-              <div class="font-bold text-indigo-400">${srsCards.length}</div>
-            </div>
-            <div class="p-2 rounded-xl bg-[var(--bg-elevated-solid)] border border-[var(--border-glass)]">
-              <div class="text-[10px] text-theme-muted">Tiến độ</div>
-              <div class="font-bold text-emerald-400">${progressList.length}</div>
-            </div>
-            <div class="p-2 rounded-xl bg-[var(--bg-elevated-solid)] border border-[var(--border-glass)]">
-              <div class="text-[10px] text-theme-muted">Sổ tay</div>
-              <div class="font-bold text-amber-400">${notesList.length}</div>
-            </div>
-          </div>
-          <div class="flex items-center justify-between text-[11px] text-theme-muted pt-1">
-            <span class="truncate">ID: <code class="font-mono">${esc(user ? user.username : guestId)}</code></span>
-            <button id="auth-sync-now-btn" class="text-indigo-400 font-bold hover:underline whitespace-nowrap">↻ Đồng bộ ngay</button>
-          </div>
-          <div class="text-[10px] text-theme-muted">Lần cuối: ${esc(String(lastSync).slice(0, 19).replace('T', ' '))}</div>
+        <div class="px-3.5 py-2.5 rounded-2xl surface-subtle flex items-center justify-between text-xs">
+          <span class="font-medium text-theme-primary flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full ${cloud.connected ? 'bg-emerald-500' : 'bg-amber-500'}"></span>
+            <span>${cloud.connected ? 'Cloud Đã Đồng Bộ (Bảo vệ dữ liệu 3 lớp)' : 'Đang tự động kết nối lại Cloud...'}</span>
+          </span>
         </div>
 
         ${user ? `
           <div class="p-4 rounded-2xl border border-emerald-500/35 bg-emerald-500/10 flex items-center justify-between gap-3">
             <div>
-              <div class="text-sm font-extrabold text-theme-primary">${esc(user.display_name || user.username)}</div>
-              <div class="text-xs text-theme-muted">${esc(user.email || 'Đã đăng nhập Cloud')} • Trình độ: <strong>${esc(user.cefr_level || 'B1')}</strong></div>
+              <div class="text-sm font-bold text-theme-primary">${esc(user.display_name || user.username)}</div>
+              <div class="text-xs text-theme-muted">${esc(user.email || 'Thành viên Cloud')} • Trình độ: <strong>${esc(user.cefr_level || 'B1')}</strong></div>
             </div>
-            <button id="auth-logout-btn" class="px-3 py-1.5 rounded-xl bg-rose-500/15 text-rose-400 border border-rose-500/30 text-xs font-bold whitespace-nowrap">Đăng xuất</button>
+            <button id="auth-logout-btn" class="px-3 py-1.5 rounded-xl bg-rose-500/15 text-rose-500 border border-rose-500/30 text-xs font-bold whitespace-nowrap">Đăng xuất</button>
           </div>
         ` : `
           <div class="flex items-center gap-2">
@@ -327,7 +336,7 @@
           <form id="auth-login-form" class="space-y-3">
             <input id="auth-login-user" type="text" required placeholder="Tên đăng nhập hoặc Email" class="studio-input w-full px-3.5 py-2.5 text-sm" />
             <input id="auth-login-pass" type="password" required placeholder="Mật khẩu" class="studio-input w-full px-3.5 py-2.5 text-sm" />
-            <button type="submit" class="btn-primary-gradient w-full py-2.5 text-sm">Đăng nhập & Đồng bộ</button>
+            <button type="submit" class="btn-primary-gradient w-full py-2.5 text-sm">Đăng nhập</button>
           </form>
 
           <form id="auth-reg-form" class="hidden space-y-3">
@@ -339,7 +348,7 @@
             <input id="auth-reg-pass" type="password" required minlength="4" placeholder="Mật khẩu (tối thiểu 4 ký tự)" class="studio-input w-full px-3.5 py-2 text-sm" />
             <div class="grid grid-cols-2 gap-2.5">
               <select id="auth-reg-cefr" class="studio-input px-3 py-2 text-xs">
-                <option value="A2">Mục tiêu / Trình độ: A2</option>
+                <option value="A2">Trình độ: A2</option>
                 <option value="B1" selected>Trình độ: B1 (IELTS 5.0)</option>
                 <option value="B2">Trình độ: B2 (IELTS 6.5)</option>
                 <option value="C1">Trình độ: C1 (IELTS 7.5+)</option>
@@ -351,11 +360,11 @@
                 <option value="SCHOOL">Mục tiêu: THPTQG / HSG</option>
               </select>
             </div>
-            <button type="submit" class="btn-primary-gradient w-full py-2.5 text-sm">Tạo tài khoản Cloud</button>
+            <button type="submit" class="btn-primary-gradient w-full py-2.5 text-sm">Tạo tài khoản</button>
           </form>
 
           <button id="auth-guest-btn" class="w-full py-2 rounded-xl surface-subtle text-xs font-semibold text-theme-secondary hover:text-theme-primary">
-            Tiếp tục dùng Chế độ Khách (${esc(guestId)})
+            Tiếp tục học ngay (Không cần đăng ký)
           </button>
         `}
       </div>
@@ -443,8 +452,11 @@
     pollCloudStatus();
     if (cloudStatusTimer) clearInterval(cloudStatusTimer);
     cloudStatusTimer = setInterval(pollCloudStatus, 30000);
-    // Gentle background sync after boot
-    setTimeout(() => syncWithCloud(true), 2500);
+    window.addEventListener('online', () => {
+      pollCloudStatus();
+      flushPendingQueue();
+    });
+    setTimeout(() => flushPendingQueue(), 2200);
   }
 
   window.OmniVault = {

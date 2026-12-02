@@ -1020,3 +1020,66 @@ html.skin-dark-aurora #editorial-statement .editorial-word.active {
     padding-bottom: calc(68px + env(safe-area-inset-bottom));
   }
 }
+
+/* ==========================================================================
+   V11 LUMIX Quantum Alien Mascot Animations
+   ========================================================================== */
+@keyframes lumixFloat {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-7px); }
+}
+@keyframes lumixSpin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+@keyframes lumixPulseGlow {
+  0%, 100% { opacity: 0.45; transform: scale(0.95); }
+  50% { opacity: 0.85; transform: scale(1.08); }
+}
+@keyframes lumixGlitch {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  20% { transform: translate(-3px, 2px) rotate(-4deg); }
+  40% { transform: translate(3px, -2px) rotate(4deg); }
+  60% { transform: translate(-2px, -1px) rotate(-2deg); }
+  80% { transform: translate(2px, 1px) rotate(2deg); }
+}
+
+.lumix-sprite {
+  transition: transform 0.25s ease, filter 0.25s ease;
+}
+.lumix-sprite:hover {
+  transform: scale(1.07);
+}
+.lumix-aurora-glow {
+  position: absolute;
+  inset: -6px;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.38), rgba(168, 85, 247, 0.2), transparent 72%);
+  filter: blur(8px);
+  animation: lumixPulseGlow 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+.lumix-sprite.mood-idle svg {
+  animation: lumixFloat 3.6s ease-in-out infinite;
+}
+.lumix-sprite.mood-thinking .lumix-orbit-1 {
+  transform-origin: 60px 76px;
+  animation: lumixSpin 1.1s linear infinite;
+}
+.lumix-sprite.mood-thinking .lumix-aurora-glow {
+  background: radial-gradient(circle, rgba(99, 102, 241, 0.55), rgba(56, 189, 248, 0.4), transparent 70%);
+}
+.lumix-sprite.mood-combo svg {
+  animation: lumixFloat 1.4s ease-in-out infinite;
+  filter: drop-shadow(0 0 12px rgba(245, 158, 11, 0.65));
+}
+.lumix-sprite.mood-combo .lumix-aurora-glow {
+  background: radial-gradient(circle, rgba(16, 185, 129, 0.55), rgba(245, 158, 11, 0.45), transparent 72%);
+}
+.lumix-sprite.mood-gibberish svg {
+  animation: lumixGlitch 0.45s ease-in-out infinite;
+  filter: drop-shadow(0 0 10px rgba(244, 63, 94, 0.6));
+}
+.lumix-sprite.mood-gibberish .lumix-aurora-glow {
+  background: radial-gradient(circle, rgba(244, 63, 94, 0.55), rgba(168, 85, 247, 0.4), transparent 72%);
+}

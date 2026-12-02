@@ -6,8 +6,10 @@
 
   const { escapeHtml, wrapClickableWords, formatDuration, toast, confetti, renderLucide } = window.OmniUI;
 
-  let currentExamType = 'ALL'; // 'ALL' | 'IELTS' | 'TOEIC' | 'APTIS' | 'SCHOOL'
-  let activeSkillFilter = 'all';
+  let currentExamType = ''; // '' = Level 1 System Cards | 'IELTS' | 'TOEIC' | 'APTIS' | 'SCHOOL'
+  let activeVolumeFilter = 'all';
+  let activePartFilter = 'all';
+  let allLoadedExams = [];
   let activeExam = null;
   let timerInterval = null;
   let remainingSec = 0;
@@ -28,180 +30,243 @@
   let spkPrepInterval = null;
 
   async function renderExamsLobby(examType = null) {
-    if (examType) currentExamType = String(examType).toUpperCase();
+    if (examType !== null) {
+      const up = String(examType).toUpperCase();
+      currentExamType = up === 'ALL' ? '' : up;
+      activeVolumeFilter = 'all';
+      activePartFilter = 'all';
+    }
     const container = document.getElementById('view-exams');
     if (!container) return;
 
     cleanupExamTimers();
-    container.innerHTML = `<div class="glass-card p-6 text-sm text-theme-muted">Đang tải Phòng thi ${escapeHtml(currentExamType)}...</div>`;
+    container.innerHTML = `<div class="glass-card p-6 text-sm text-theme-muted">Đang tải Phòng thi Chuyên sâu (3 Cấp)...</div>`;
 
     try {
-      const apiPath = currentExamType === 'ALL'
-        ? '/api/exams'
-        : `/api/exams?exam_type=${encodeURIComponent(currentExamType)}`;
-      const res = await window.OmniAPI.get(apiPath);
-      const exams = Array.isArray(res) ? res : (res.exams || res.items || []);
-      window.OmniState.examsList = exams;
+      if (!allLoadedExams.length) {
+        const res = await window.OmniAPI.get('/api/exams');
+        allLoadedExams = Array.isArray(res) ? res : (res.exams || res.items || []);
+        window.OmniState.examsList = allLoadedExams;
+      }
 
-      const skillsBySystem = {
-        ALL: [
-          { id: 'all', label: 'Tất cả kỹ năng' },
-          { id: 'reading', label: 'Reading' },
-          { id: 'listening', label: 'Listening' },
-          { id: 'writing', label: 'Writing' },
-          { id: 'speaking', label: 'Speaking' },
-          { id: 'grammar', label: 'Grammar & THPT' },
-        ],
-        IELTS: [
-          { id: 'all', label: 'Tất cả kỹ năng' },
-          { id: 'reading', label: 'Reading' },
-          { id: 'listening', label: 'Listening' },
-          { id: 'writing', label: 'Writing (Task 1 & 2)' },
-          { id: 'speaking', label: 'Speaking (Part 1–3)' },
-        ],
-        TOEIC: [
-          { id: 'all', label: 'Tất cả đề TOEIC' },
-          { id: 'listening', label: 'Listening (Parts 1–4)' },
-          { id: 'reading', label: 'Reading (Parts 5–7)' },
-        ],
-        APTIS: [
-          { id: 'all', label: 'Tất cả đề Aptis' },
-          { id: 'grammar_vocab', label: 'Grammar & Vocab' },
-          { id: 'reading', label: 'Reading' },
-          { id: 'listening', label: 'Listening' },
-          { id: 'writing', label: 'Writing' },
-          { id: 'speaking', label: 'Speaking' },
-        ],
-        SCHOOL: [
-          { id: 'all', label: 'Tất cả đề THPTQG & HSG' },
-          { id: 'grammar', label: 'Ngữ âm & Ngữ pháp' },
-          { id: 'reading', label: 'Đọc hiểu & Cloze' },
-        ],
-      };
-
-      const skills = skillsBySystem[currentExamType] || skillsBySystem.ALL;
-      const filtered = activeSkillFilter === 'all'
-        ? exams
-        : exams.filter((e) => String(e.skill).toLowerCase().includes(activeSkillFilter));
-
-      const titles = {
-        ALL: 'Kho Đề Thi Tổng Hợp (IELTS • TOEIC • Aptis • THPTQG)',
-        IELTS: 'Phòng Thi IELTS 4 Kỹ Năng & AI Red-Pen Clinic',
-        TOEIC: 'Phòng Thi TOEIC Listening & Reading (Parts 1–7)',
-        APTIS: 'Phòng Thi British Council Aptis ESOL (A1–C2)',
-        SCHOOL: 'Phòng Thi THPT Quốc Gia, Chuyên Anh & HSG (Lớp 10–12)',
-      };
-
-      const systems = [
-        { id: 'ALL', label: 'ALL' },
-        { id: 'IELTS', label: 'IELTS' },
-        { id: 'TOEIC', label: 'TOEIC' },
-        { id: 'APTIS', label: 'APTIS' },
-        { id: 'SCHOOL', label: 'SCHOOL (THPT)' },
+      const SYSTEMS = [
+        {
+          id: 'IELTS',
+          title: 'Cambridge IELTS',
+          badge: 'Band 5.0–9.0',
+          desc: 'Listening Sec 1–4 • Academic Reading Passage 1–3 • Writing Task 1–2 • Speaking',
+          icon: 'award',
+          accent: 'text-blue-600 bg-blue-50 border-blue-200',
+        },
+        {
+          id: 'TOEIC',
+          title: 'ETS TOEIC L&R',
+          badge: 'Parts 1–7',
+          desc: 'Photos, Q-Response, Conversations, Talks, Incomplete Sentences, Text Completion & Reading',
+          icon: 'briefcase',
+          accent: 'text-emerald-600 bg-emerald-50 border-emerald-200',
+        },
+        {
+          id: 'APTIS',
+          title: 'Aptis ESOL',
+          badge: 'A1–C2 CEFR',
+          desc: 'British Council Core Grammar & Vocab • Reading • Listening • Writing • Speaking',
+          icon: 'layers',
+          accent: 'text-violet-600 bg-violet-50 border-violet-200',
+        },
+        {
+          id: 'SCHOOL',
+          title: 'Đề kiểm tra & Đề cương',
+          badge: 'THPTQG / HSG',
+          desc: 'Đề thi thử THPT Quốc Gia, Chuyên Anh & Đề cương Ngữ âm – Ngữ pháp – Đọc hiểu',
+          icon: 'book-open',
+          accent: 'text-amber-600 bg-amber-50 border-amber-200',
+        },
       ];
+
+      // LEVEL 1: SYSTEM SELECTOR CARDS
+      if (!currentExamType) {
+        container.innerHTML = `
+          <div class="glass-card p-6 space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div class="font-mono text-[11px] uppercase tracking-wider text-theme-muted mb-1">Cấp 1 / Chọn Hệ Thống Khảo Thí</div>
+                <h1 class="text-xl sm:text-2xl font-bold text-theme-primary">Phòng Thi Chuyên Sâu (Drill-Down 3 Cấp)</h1>
+                <p class="text-xs sm:text-sm text-theme-muted mt-1">Chọn hệ thống thi → Lọc theo Bộ đề / Kỹ năng / Part cụ thể → Vào phòng thi CBT chia đôi màn hình.</p>
+              </div>
+              <button id="ex-quick-drill-btn" class="px-3.5 py-2 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold hover:bg-rose-100 whitespace-nowrap">
+                🎯 Luyện Bẫy T/F/NG &amp; Paraphrase
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              ${SYSTEMS.map((sys) => {
+                const items = allLoadedExams.filter((e) => String(e.exam_type).toUpperCase() === sys.id);
+                const qSum = items.reduce((a, b) => a + Number(b.question_count || 0), 0);
+                return `
+                  <button data-sys="${sys.id}" class="ex-lvl1-card text-left p-6 rounded-[24px] glass-card glass-card-interactive hairline-border flex flex-col justify-between gap-4">
+                    <div class="space-y-2.5">
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold border ${sys.accent}">${escapeHtml(sys.badge)}</span>
+                        <span class="font-mono text-xs text-theme-muted">${items.length} bộ đề · ${qSum.toLocaleString('vi-VN')} câu</span>
+                      </div>
+                      <h3 class="text-lg font-bold text-theme-primary">${escapeHtml(sys.title)}</h3>
+                      <p class="text-xs text-theme-muted leading-relaxed">${escapeHtml(sys.desc)}</p>
+                    </div>
+                    <div class="flex items-center justify-between pt-3 border-t border-[var(--border-glass)] text-xs font-semibold text-blue-600">
+                      <span>Mở danh sách Bộ đề &amp; Kỹ năng</span>
+                      <span>→</span>
+                    </div>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+
+        container.querySelectorAll('.ex-lvl1-card').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            window.OmniSFX?.play('click');
+            renderExamsLobby(btn.dataset.sys);
+          });
+        });
+        document.getElementById('ex-quick-drill-btn')?.addEventListener('click', () => {
+          window.OmniSFX?.play('click');
+          window.OmniAnalytics?.openWeakTopicDrill?.('T/F/NG Logic');
+        });
+        renderLucide();
+        return;
+      }
+
+      // LEVEL 2: VOLUME & SPECIFIC PART / SKILL DRILL-DOWN
+      const sysMeta = SYSTEMS.find((s) => s.id === currentExamType) || SYSTEMS[0];
+      const sysExams = allLoadedExams.filter((e) => String(e.exam_type).toUpperCase() === currentExamType);
+      const volumes = ['all', ...Array.from(new Set(sysExams.map((e) => e.volume).filter(Boolean)))];
+      const parts = ['all', ...Array.from(new Set(sysExams.map((e) => e.part || e.skill).filter(Boolean)))];
+
+      const filtered = sysExams.filter((e) => {
+        const volOk = activeVolumeFilter === 'all' || e.volume === activeVolumeFilter;
+        const partVal = e.part || e.skill || '';
+        const partOk = activePartFilter === 'all' || partVal === activePartFilter;
+        return volOk && partOk;
+      });
 
       container.innerHTML = `
         <div class="glass-card p-6 space-y-4">
-          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div>
-              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 mb-2 whitespace-nowrap">
-                <i data-lucide="award" class="w-3.5 h-3.5"></i>
-                <span>Phòng thi Chuẩn Quốc Tế CBT • ${exams.length} Đề thi sẵn sàng</span>
-              </span>
-              <h1 class="text-xl sm:text-2xl font-extrabold text-theme-primary">${titles[currentExamType] || titles.ALL}</h1>
-              <p class="text-xs sm:text-sm text-theme-muted mt-1">
-                Chia đôi màn hình, bấm tra bất kỳ từ nào, tô màu highlight, âm thanh Neural TTS, đồng hồ đếm ngược và Drill sửa điểm yếu tức thì.
-              </p>
+          <!-- Breadcrumb -->
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2 text-xs font-mono">
+              <button id="ex-back-lvl1" class="px-3 py-1.5 rounded-full surface-subtle font-bold text-theme-primary hover:border-carbon">
+                ← Tất cả Hệ thống
+              </button>
+              <span class="text-theme-muted">/</span>
+              <span class="px-2.5 py-1 rounded-full bg-carbon text-white font-semibold">${escapeHtml(sysMeta.title)}</span>
+              ${activePartFilter !== 'all' ? `<span class="text-theme-muted">/</span><span class="text-blue-600 font-semibold">${escapeHtml(activePartFilter)}</span>` : ''}
             </div>
+            <button id="ex-quick-drill-btn" class="px-3 py-1.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold hover:bg-rose-100 whitespace-nowrap">
+              🎯 Luyện Bẫy &amp; Điểm yếu
+            </button>
+          </div>
 
-            <!-- 5 Exam Systems Switcher -->
-            <div class="flex flex-wrap items-center gap-2 shrink-0">
-              ${systems.map((sys) => `
-                <button class="ex-sys-pill pill-tab ${currentExamType === sys.id ? 'active' : ''}" data-sys="${sys.id}">
-                  ${escapeHtml(sys.label)}
-                </button>
+          <div>
+            <div class="font-mono text-[11px] uppercase tracking-wider text-theme-muted">Cấp 2 / Chọn Bộ đề (Volume) &amp; Phần thi (Skill / Part)</div>
+            <h2 class="text-xl font-bold text-theme-primary mt-0.5">${escapeHtml(sysMeta.title)} (${filtered.length} đề phù hợp)</h2>
+          </div>
+
+          <!-- Volume Filter Row -->
+          <div class="space-y-1.5">
+            <div class="text-[11px] font-mono uppercase text-theme-muted">Theo Bộ đề / Quyển (Volume):</div>
+            <div class="flex flex-wrap gap-1.5">
+              ${volumes.map((v) => `
+                <button class="ex-vol-pill pill-tab ${activeVolumeFilter === v ? 'active' : ''}" data-vol="${escapeHtml(v)}">${v === 'all' ? 'Tất cả bộ đề' : escapeHtml(v)}</button>
               `).join('')}
             </div>
           </div>
 
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex flex-wrap items-center gap-2">
-              ${skills.map((s) => `
-                <button class="ex-skill-pill pill-tab ${activeSkillFilter === s.id ? 'active' : ''}" data-skill="${s.id}">${escapeHtml(s.label)}</button>
+          <!-- Specific Skill / Part Filter Row -->
+          <div class="space-y-1.5">
+            <div class="text-[11px] font-mono uppercase text-theme-muted">Theo Kỹ năng / Part cụ thể:</div>
+            <div class="flex flex-wrap gap-1.5">
+              ${parts.map((pt) => `
+                <button class="ex-part-pill pill-tab ${activePartFilter === pt ? 'active' : ''}" data-part="${escapeHtml(pt)}">${pt === 'all' ? 'Tất cả phần thi' : escapeHtml(pt)}</button>
               `).join('')}
             </div>
-            <button id="ex-quick-drill-btn" class="px-3 py-1.5 rounded-xl bg-rose-500/12 text-rose-400 border border-rose-500/30 text-xs font-bold hover:bg-rose-500/20 whitespace-nowrap">
-              🎯 Luyện Bẫy T/F/NG & Paraphrase
-            </button>
           </div>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           ${filtered.map((ex) => {
             const sk = String(ex.skill || '').toLowerCase();
-            const skillColors = {
-              reading: 'text-emerald-400 bg-emerald-500/15 border-emerald-500/30',
-              listening: 'text-cyan-400 bg-cyan-500/15 border-cyan-500/30',
-              writing: 'text-indigo-400 bg-indigo-500/15 border-indigo-500/30',
-              speaking: 'text-amber-400 bg-amber-500/15 border-amber-500/30',
-            };
-            const badgeCls = skillColors[sk] || 'text-violet-400 bg-violet-500/15 border-violet-500/30';
+            const badgeCls = sk === 'reading'
+              ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
+              : sk === 'listening'
+                ? 'text-sky-700 bg-sky-50 border-sky-200'
+                : sk === 'writing'
+                  ? 'text-indigo-700 bg-indigo-50 border-indigo-200'
+                  : 'text-amber-700 bg-amber-50 border-amber-200';
             return `
               <div class="glass-card glass-card-interactive p-5 flex flex-col justify-between gap-4">
-                <div class="space-y-2.5">
-                  <div class="flex items-center justify-between gap-2">
-                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase border ${badgeCls}">${escapeHtml(ex.skill)}</span>
-                    <span class="font-mono text-xs text-theme-muted">${ex.duration_mins || 20} phút • ${escapeHtml(ex.difficulty_label || '')}</span>
+                <div class="space-y-2">
+                  <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${badgeCls}">${escapeHtml(ex.part || ex.skill)}</span>
+                    <span class="font-mono text-[11px] text-theme-muted">${ex.duration_mins || 20}p · ${ex.question_count || 0} câu</span>
                   </div>
-                  <h3 class="text-base font-extrabold text-theme-primary leading-snug">${escapeHtml(ex.title)}</h3>
+                  ${ex.volume ? `<div class="font-mono text-[11px] text-blue-600 font-medium">${escapeHtml(ex.volume)}</div>` : ''}
+                  <h3 class="text-base font-bold text-theme-primary leading-snug">${escapeHtml(ex.title)}</h3>
                   <p class="text-xs text-theme-muted leading-relaxed">${escapeHtml(ex.subtitle_vi || '')}</p>
                 </div>
 
                 <div class="pt-3 border-t border-[var(--border-glass)] flex items-center justify-between gap-2">
-                  <div class="text-xs font-mono text-theme-muted">
-                    ${ex.best_score != null ? `Kỷ lục: <strong class="text-emerald-400">${ex.best_score}</strong>` : `Chưa thi (${ex.attempt_count || 0} lượt)`}
+                  <div class="text-[11px] font-mono text-theme-muted truncate max-w-[155px]" title="${escapeHtml(ex.source_provenance || '')}">
+                    ${ex.best_score != null ? `Kỷ lục: <strong class="text-emerald-600">${ex.best_score}</strong>` : escapeHtml(ex.source_provenance || 'Official Format')}
                   </div>
-                  <button class="ex-start-btn btn-primary-gradient px-4 py-2 text-xs" data-id="${ex.id}">
-                    Vào phòng thi →
+                  <button class="ex-start-btn btn-primary-gradient px-4 py-2 text-xs whitespace-nowrap" data-id="${ex.id}">
+                    Làm bài (Cấp 3) →
                   </button>
                 </div>
               </div>
             `;
-          }).join('') || '<div class="col-span-full glass-card p-8 text-center text-sm text-theme-muted">Chưa có đề thi cho kỹ năng này.</div>'}
+          }).join('') || '<div class="col-span-full glass-card p-8 text-center text-sm text-theme-muted">Không có đề phù hợp bộ lọc này.</div>'}
         </div>
       `;
 
-      container.querySelectorAll('.ex-sys-pill').forEach((btn) => {
+      document.getElementById('ex-back-lvl1')?.addEventListener('click', () => {
+        window.OmniSFX?.play('click');
+        currentExamType = '';
+        renderExamsLobby();
+      });
+
+      container.querySelectorAll('.ex-vol-pill').forEach((btn) => {
         btn.addEventListener('click', () => {
-          window.OmniSFX.play('click');
-          activeSkillFilter = 'all';
-          renderExamsLobby(btn.dataset.sys);
+          window.OmniSFX?.play('click');
+          activeVolumeFilter = btn.dataset.vol;
+          renderExamsLobby();
         });
       });
 
-      container.querySelectorAll('.ex-skill-pill').forEach((btn) => {
+      container.querySelectorAll('.ex-part-pill').forEach((btn) => {
         btn.addEventListener('click', () => {
-          window.OmniSFX.play('click');
-          activeSkillFilter = btn.dataset.skill;
-          renderExamsLobby(currentExamType);
+          window.OmniSFX?.play('click');
+          activePartFilter = btn.dataset.part;
+          renderExamsLobby();
         });
       });
 
       container.querySelectorAll('.ex-start-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
-          window.OmniSFX.play('click');
+          window.OmniSFX?.play('click');
           openExamSimulator(Number(btn.dataset.id));
         });
       });
 
       document.getElementById('ex-quick-drill-btn')?.addEventListener('click', () => {
-        window.OmniSFX.play('click');
+        window.OmniSFX?.play('click');
         window.OmniAnalytics?.openWeakTopicDrill?.('T/F/NG Logic');
       });
 
       renderLucide();
     } catch (err) {
-      container.innerHTML = `<div class="glass-card p-6 text-rose-400 text-sm">Lỗi tải danh sách đề thi: ${escapeHtml(err.message)}</div>`;
+      container.innerHTML = `<div class="glass-card p-6 text-rose-500 text-sm">Lỗi tải danh sách đề thi: ${escapeHtml(err.message)}</div>`;
     }
   }
 

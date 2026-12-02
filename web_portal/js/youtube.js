@@ -29,10 +29,12 @@
   let totalPages = 1;
 
   let currentLesson = null;
-  let currentMode = null; // 'dictation' | 'shadowing'
+  let currentMode = null; // 'dictation' | 'fill' | 'shadowing' | 'transcript'
   let currentSentenceIdx = 0;
   let sentenceScores = {};
   let ytPlayer = null;
+  let autoLoop = false;
+  let globalShortcutBound = false;
   let segmentTimer = null;
   let playbackRate = 1.0;
 
@@ -364,17 +366,24 @@
     box.innerHTML = `
       <div class="space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border-glass)]">
-          <div class="flex items-center gap-2.5 min-w-0">
+          <div class="flex items-center gap-2 min-w-0 flex-wrap">
             <button onclick="window.OmniYouTube.openModeSelector('${escapeHtml(String(vid))}')" class="px-2.5 py-1.5 rounded-xl surface-subtle text-xs font-semibold text-theme-secondary hover:text-theme-primary">
-              ← Đổi chế độ
+              ← Menu
             </button>
-            <span class="px-2.5 py-1 rounded-full text-xs font-bold ${mode === 'dictation' ? 'bg-indigo-500/20 text-indigo-400' : 'bg-emerald-500/20 text-emerald-400'}">
-              ${mode === 'dictation' ? 'Chính tả (LCS)' : 'AI Shadowing'}
-            </span>
-            <h3 class="text-sm sm:text-base font-extrabold text-theme-primary truncate max-w-md">${escapeHtml(currentLesson.title)}</h3>
+            <div class="inline-flex p-1 rounded-xl surface-subtle gap-1 text-xs">
+              <button data-ytmode="dictation" class="yt-mode-tab px-2.5 py-1 rounded-lg font-bold ${mode === 'dictation' ? 'bg-carbon text-white' : 'text-theme-muted hover:text-theme-primary'}">Chép chính tả</button>
+              <button data-ytmode="fill" class="yt-mode-tab px-2.5 py-1 rounded-lg font-bold ${mode === 'fill' ? 'bg-carbon text-white' : 'text-theme-muted hover:text-theme-primary'}">Điền từ</button>
+              <button data-ytmode="shadowing" class="yt-mode-tab px-2.5 py-1 rounded-lg font-bold ${mode === 'shadowing' ? 'bg-carbon text-white' : 'text-theme-muted hover:text-theme-primary'}">Shadowing</button>
+              <button data-ytmode="transcript" class="yt-mode-tab px-2.5 py-1 rounded-lg font-bold ${mode === 'transcript' ? 'bg-carbon text-white' : 'text-theme-muted hover:text-theme-primary'}">BẢN CHÉP</button>
+            </div>
+            <h3 class="text-sm font-extrabold text-theme-primary truncate max-w-xs sm:max-w-md">${escapeHtml(currentLesson.title)}</h3>
           </div>
 
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl surface-subtle text-xs font-semibold text-theme-primary cursor-pointer">
+              <input id="yt-autoloop-chk" type="checkbox" ${autoLoop ? 'checked' : ''} class="accent-indigo-600" />
+              <span>Auto-Loop</span>
+            </label>
             <select id="yt-speed-select" class="studio-input px-2.5 py-1 text-xs font-mono">
               <option value="0.75">0.75x</option>
               <option value="0.85">0.85x</option>
@@ -396,9 +405,9 @@
 
             <div class="flex items-center justify-between gap-2">
               <button id="yt-prev-btn" class="px-3 py-2 rounded-xl surface-subtle text-xs font-bold text-theme-primary hover:border-[var(--border-accent)]">← Câu trước</button>
-              <button id="yt-replay-btn" class="btn-primary-gradient px-4 py-2 text-xs flex items-center gap-1.5">
+              <button id="yt-replay-btn" class="btn-primary-gradient px-3.5 py-2 text-xs flex items-center gap-1.5">
                 <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
-                <span>Phát câu này (Tab)</span>
+                <span>Phát đoạn (Tab / Ctrl+Space)</span>
               </button>
               <button id="yt-next-btn" class="px-3 py-2 rounded-xl surface-subtle text-xs font-bold text-theme-primary hover:border-[var(--border-accent)]">Câu tiếp →</button>
             </div>
@@ -406,7 +415,7 @@
             <div class="surface-subtle rounded-xl p-3 space-y-2">
               <div class="flex items-center justify-between text-xs">
                 <span class="font-bold text-theme-secondary">Danh sách câu (<span id="yt-idx-label">1/${sentences.length}</span>)</span>
-                <span class="font-mono text-emerald-400">Điểm TB: <strong id="yt-avg-score">0%</strong></span>
+                <span class="font-mono text-emerald-500">Điểm TB: <strong id="yt-avg-score">0%</strong></span>
               </div>
               <div id="yt-sentence-pills" class="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto"></div>
             </div>
@@ -460,12 +469,23 @@
     }
   }
 
+  function playSegment(index) {
+    const sentences = currentLesson?.sentences || [];
+    if (!sentences.length) return;
+    currentSentenceIdx = Math.max(0, Math.min(sentences.length - 1, Number(index) || 0));
+    revealedMaskWords = 0;
+    renderSentenceNavigator();
+    renderActiveExercise();
+    playCurrentSegment();
+  }
+
   function playCurrentSegment() {
     const s = currentLesson?.sentences?.[currentSentenceIdx];
     if (!s) return;
-    const start = Number(s.start ?? s.start_sec ?? 0);
-    const dur = Math.max(1.2, Number(s.duration ?? (s.end_sec ? s.end_sec - start : 4)));
-    const end = start + dur;
+    const rawStart = Number(s.start_sec ?? s.start ?? 0);
+    const start = Math.max(0, rawStart - 0.15);
+    const dur = Math.max(1.2, Number(s.duration_sec ?? s.duration ?? (s.end_sec ? s.end_sec - rawStart : 4)));
+    const end = rawStart + dur + 0.2;
 
     if (segmentTimer) {
       clearInterval(segmentTimer);
@@ -483,12 +503,17 @@
         segmentTimer = setInterval(() => {
           if (!ytPlayer || typeof ytPlayer.getCurrentTime !== 'function') return;
           const now = ytPlayer.getCurrentTime();
-          if (now >= end - 0.05) {
-            ytPlayer.pauseVideo();
-            clearInterval(segmentTimer);
-            segmentTimer = null;
+          if (now >= end) {
+            if (autoLoop) {
+              ytPlayer.seekTo(start, true);
+              ytPlayer.playVideo();
+            } else {
+              ytPlayer.pauseVideo();
+              clearInterval(segmentTimer);
+              segmentTimer = null;
+            }
           }
-        }, 80);
+        }, 50);
       } catch (_) {}
     } else {
       window.OmniTTS.playNeuralTts(s.text, 'US', playbackRate < 0.9 ? '-20%' : '0%');
@@ -496,23 +521,25 @@
   }
 
   function bindPlayerControls() {
-    document.getElementById('yt-prev-btn')?.addEventListener('click', () => {
-      if (currentSentenceIdx > 0) {
-        currentSentenceIdx--;
-        revealedMaskWords = 0;
-        renderSentenceNavigator();
+    document.querySelectorAll('.yt-mode-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        currentMode = btn.dataset.ytmode;
+        document.querySelectorAll('.yt-mode-tab').forEach((b) => {
+          const act = b.dataset.ytmode === currentMode;
+          b.className = `yt-mode-tab px-2.5 py-1 rounded-lg font-bold ${act ? 'bg-carbon text-white' : 'text-theme-muted hover:text-theme-primary'}`;
+        });
         renderActiveExercise();
-        playCurrentSegment();
-      }
+      });
+    });
+
+    document.getElementById('yt-autoloop-chk')?.addEventListener('change', (e) => {
+      autoLoop = Boolean(e.target.checked);
+    });
+    document.getElementById('yt-prev-btn')?.addEventListener('click', () => {
+      if (currentSentenceIdx > 0) playSegment(currentSentenceIdx - 1);
     });
     document.getElementById('yt-next-btn')?.addEventListener('click', () => {
-      if (currentSentenceIdx < currentLesson.sentences.length - 1) {
-        currentSentenceIdx++;
-        revealedMaskWords = 0;
-        renderSentenceNavigator();
-        renderActiveExercise();
-        playCurrentSegment();
-      }
+      if (currentSentenceIdx < currentLesson.sentences.length - 1) playSegment(currentSentenceIdx + 1);
     });
     document.getElementById('yt-replay-btn')?.addEventListener('click', () => {
       window.OmniSFX.play('click');
@@ -524,6 +551,18 @@
         try { ytPlayer.setPlaybackRate(playbackRate); } catch (_) {}
       }
     });
+
+    if (!globalShortcutBound) {
+      globalShortcutBound = true;
+      document.addEventListener('keydown', (e) => {
+        const modal = document.getElementById('yt-modal');
+        if (!modal || modal.classList.contains('hidden')) return;
+        if (e.ctrlKey && e.code === 'Space') {
+          e.preventDefault();
+          playCurrentSegment();
+        }
+      });
+    }
   }
 
   function renderSentenceNavigator() {
@@ -542,19 +581,13 @@
       const scored = sentenceScores[idx];
       let cls = 'surface-subtle text-theme-muted';
       if (idx === currentSentenceIdx) cls = 'bg-indigo-500 text-white border-indigo-400';
-      else if (scored >= 80) cls = 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40';
-      else if (scored !== undefined) cls = 'bg-amber-500/20 text-amber-400 border-amber-500/40';
+      else if (scored >= 80) cls = 'bg-emerald-500/20 text-emerald-500 border-emerald-500/40';
+      else if (scored !== undefined) cls = 'bg-amber-500/20 text-amber-500 border-amber-500/40';
       return `<button class="yt-sent-pill w-7 h-7 rounded-lg font-mono text-[11px] font-bold border border-[var(--border-glass)] ${cls}" data-idx="${idx}">${idx + 1}</button>`;
     }).join('');
 
     pills.querySelectorAll('.yt-sent-pill').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        currentSentenceIdx = Number(btn.dataset.idx);
-        revealedMaskWords = 0;
-        renderSentenceNavigator();
-        renderActiveExercise();
-        playCurrentSegment();
-      });
+      btn.addEventListener('click', () => playSegment(Number(btn.dataset.idx)));
     });
   }
 
@@ -564,7 +597,103 @@
     if (!pane || !s) return;
 
     if (currentMode === 'dictation') renderDictationPane(pane, s);
+    else if (currentMode === 'fill') renderFillBlankPane(pane, s);
+    else if (currentMode === 'transcript') renderTranscriptPane(pane);
     else renderShadowingPane(pane, s);
+  }
+
+  function renderFillBlankPane(pane, s) {
+    const words = String(s.text || '').trim().split(/\s+/).filter(Boolean);
+    const blanksIdx = new Set();
+    words.forEach((w, i) => {
+      if (w.replace(/[^A-Za-z]/g, '').length >= 4 && i % 3 === 1) blanksIdx.add(i);
+    });
+    if (!blanksIdx.size && words.length > 1) blanksIdx.add(words.length - 1);
+
+    const htmlLine = words.map((w, i) => {
+      if (!blanksIdx.has(i)) return `<span class="mx-0.5">${wrapClickableWords(w)}</span>`;
+      const clean = w.replace(/[^A-Za-z0-9'-]/g, '');
+      const trail = w.slice(clean.length);
+      return `<input type="text" data-answer="${escapeHtml(clean)}" class="yt-fill-inp cloze-blank-input mx-1" placeholder="..." />${escapeHtml(trail)}`;
+    }).join(' ');
+
+    pane.innerHTML = `
+      <div class="glass-card p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-indigo-500">Điền từ vào chỗ trống · Câu ${currentSentenceIdx + 1}</span>
+          <button onclick="window.OmniYouTube.playSegment(${currentSentenceIdx})" class="px-3 py-1 rounded-lg surface-subtle text-xs font-semibold text-theme-primary">▶ Nghe lại đoạn này</button>
+        </div>
+        <div class="p-4 rounded-2xl surface-subtle text-sm sm:text-base leading-loose text-theme-primary">${htmlLine}</div>
+        <div class="flex justify-end gap-2">
+          <button id="yt-fill-check-btn" class="btn-primary-gradient px-5 py-2 text-xs">Chấm &amp; Qua câu tiếp (Enter)</button>
+        </div>
+        <div id="yt-fill-res" class="hidden text-xs font-bold"></div>
+      </div>
+    `;
+
+    const checkFill = () => {
+      const inputs = Array.from(pane.querySelectorAll('.yt-fill-inp'));
+      let ok = 0;
+      inputs.forEach((inp) => {
+        const exp = normalizeWord(inp.dataset.answer);
+        const got = normalizeWord(inp.value);
+        const good = exp === got;
+        inp.classList.toggle('correct', good);
+        inp.classList.toggle('wrong', !good);
+        if (good) ok++;
+      });
+      const pct = inputs.length ? Math.round((ok / inputs.length) * 100) : 100;
+      sentenceScores[currentSentenceIdx] = pct;
+      window.OmniSFX?.play(pct >= 80 ? 'success' : 'thud');
+      renderSentenceNavigator();
+      const resEl = document.getElementById('yt-fill-res');
+      if (resEl) {
+        resEl.classList.remove('hidden');
+        resEl.className = `text-xs font-bold ${pct >= 80 ? 'text-emerald-500' : 'text-amber-500'}`;
+        resEl.textContent = `Đúng ${ok}/${inputs.length} từ (${pct}%). ${pct >= 80 && currentSentenceIdx < currentLesson.sentences.length - 1 ? 'Đang chuyển câu tiếp theo...' : ''}`;
+      }
+      if (pct >= 80 && currentSentenceIdx < currentLesson.sentences.length - 1) {
+        setTimeout(() => playSegment(currentSentenceIdx + 1), 850);
+      }
+    };
+
+    document.getElementById('yt-fill-check-btn')?.addEventListener('click', checkFill);
+    pane.querySelectorAll('.yt-fill-inp').forEach((inp) => {
+      inp.addEventListener('keydown', (e) => {
+        if (e.key === 'Tab') { e.preventDefault(); playCurrentSegment(); }
+        else if (e.key === 'Enter') { e.preventDefault(); checkFill(); }
+      });
+    });
+    pane.querySelector('.yt-fill-inp')?.focus();
+  }
+
+  function renderTranscriptPane(pane) {
+    const sentences = currentLesson?.sentences || [];
+    pane.innerHTML = `
+      <div class="glass-card p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <h4 class="text-sm font-bold text-theme-primary">BẢN CHÉP ĐẦY ĐỦ (${sentences.length} câu — Bấm bất kỳ câu nào để nhảy tới phát ngay)</h4>
+        </div>
+        <div class="space-y-2 max-h-[420px] overflow-y-auto pr-1">
+          ${sentences.map((seg, i) => {
+            const st = Number(seg.start_sec ?? seg.start ?? 0);
+            const active = i === currentSentenceIdx;
+            return `
+              <button data-tr-idx="${i}" class="yt-tr-row w-full text-left p-3 rounded-xl border transition-all flex items-start gap-3 ${active ? 'bg-indigo-500/10 border-indigo-500/40 text-theme-primary' : 'surface-subtle text-theme-secondary hover:border-[var(--border-accent)]'}">
+                <span class="px-2 py-0.5 rounded bg-carbon text-white font-mono text-[10px] shrink-0 mt-0.5">#${i + 1} · ${st.toFixed(1)}s</span>
+                <span class="text-xs sm:text-sm leading-relaxed">${escapeHtml(seg.text || '')}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `;
+    pane.querySelectorAll('.yt-tr-row').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.trIdx);
+        playSegment(idx);
+      });
+    });
   }
 
   function renderDictationPane(pane, s) {
@@ -621,7 +750,10 @@
         playCurrentSegment();
       } else if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
-        gradeDictationLcs(s.text);
+        const sc = gradeDictationLcs(s.text);
+        if (sc >= 80 && currentSentenceIdx < (currentLesson?.sentences?.length || 0) - 1) {
+          setTimeout(() => playSegment(currentSentenceIdx + 1), 900);
+        }
       }
     });
 
@@ -716,6 +848,7 @@
         <div class="text-[11px] text-theme-muted">Mẹo: Bấm vào bất kỳ từ màu đỏ nào để tra âm tiết, nghe UK/US và thêm vào bộ thẻ SRS.</div>
       `;
     }
+    return score;
   }
 
   /* ---------------- Mode B: AI Shadowing ---------------- */
@@ -1033,6 +1166,7 @@
     renderYouTubeStudio,
     openModeSelector,
     importAndOpenUrl,
+    playSegment,
     closeModal,
     finishLesson,
   };

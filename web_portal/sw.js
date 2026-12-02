@@ -2,7 +2,7 @@
    OmniEnglish AI V9.0 — Resilient Static Shell Service Worker
    Never stalls /api/*, /ws/*, /health, or external streaming requests.
    ========================================================================== */
-const CACHE_NAME = 'omni-v10-editorial-v1';
+const CACHE_NAME = 'omni-v11-groq-lumix-v1';
 
 const SHELL_ASSETS = [
   '/',
@@ -16,12 +16,13 @@ const SHELL_ASSETS = [
   '/js/ipa_lab.js',
   '/js/vocab_srs.js',
   '/js/youtube.js',
+  '/js/immersion.js',
   '/js/grammar.js',
   '/js/tracks.js',
   '/js/exams.js',
-  '/js/immersion.js',
   '/js/social_lms.js',
   '/js/analytics.js',
+  '/js/mascot_bot.js',
   '/js/editorial_home.js',
   '/js/app.js',
 ];

@@ -387,6 +387,36 @@ class CloudUserDB:
             "error": self.error,
         }
 
+    async def reconnect(self) -> bool:
+        """Reset hung Turso HTTP pool & re-handshake cleanly without dropping user data."""
+        turso_raw = os.environ.get("TURSO_DATABASE_URL", "").strip()
+        turso_tok = os.environ.get("TURSO_AUTH_TOKEN", "").strip()
+        if not (turso_raw and turso_tok):
+            return self.connected
+        pipeline_url = _normalize_turso_pipeline_url(turso_raw)
+        try:
+            if self._http_client is not None:
+                await self._http_client.aclose()
+        except Exception:
+            pass
+        self._turso_url = pipeline_url
+        self._turso_token = turso_tok
+        self.url_masked = _mask_url(turso_raw)
+        self._http_client = httpx.AsyncClient(
+            timeout=15.0,
+            limits=httpx.Limits(max_connections=100, max_keepalive_connections=15, keepalive_expiry=15.0),
+            headers={"Authorization": f"Bearer {turso_tok}", "Content-Type": "application/json"},
+        )
+        try:
+            await self._turso_batch([("SELECT 1 AS ok", [])])
+            self.backend = "turso"
+            self.connected = True
+            self.error = None
+            return True
+        except Exception as exc:
+            self.error = f"Turso reconnect failed: {exc}"
+            return False
+
     # -----------------------------------------------------------------------
     # Low-Level Query Execution Across Backends
     # -----------------------------------------------------------------------
@@ -411,13 +441,17 @@ class CloudUserDB:
 
         resp: httpx.Response | None = None
         last_exc: Exception | None = None
-        for attempt in range(2):
+        for attempt, delay in enumerate((0.0, 0.4, 1.2)):
+            if delay > 0:
+                await asyncio.sleep(delay)
             try:
                 resp = await self._http_client.post(self._turso_url, json={"requests": reqs})
+                if resp.status_code >= 500 and attempt < 2:
+                    continue
                 break
             except (httpx.TransportError, httpx.TimeoutException) as exc:
                 last_exc = exc
-                if attempt == 0:
+                if attempt < 2:
                     try:
                         await self._http_client.aclose()
                     except Exception:
