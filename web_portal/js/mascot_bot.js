@@ -11,10 +11,10 @@
   'use strict';
 
   const HOST_SIZE = 128;
-  const GREETING_TEXT = 'Chào bạn! Mình là Lumix. Bạn muốn luyện gì hôm nay?';
-  const GREETING_URL = `/api/audio/stream?text=${encodeURIComponent(GREETING_TEXT)}&accent=VI&rate=%2B10%25`;
+  const GREETING_TEXT = 'Chào bạn! Mình là Lumix từ Zopalish. Bạn muốn luyện gì hôm nay?';
+  const GREETING_URL = `/api/audio/stream?text=${encodeURIComponent(GREETING_TEXT)}&accent=VI&rate=%2B8%25`;
   const PROCTOR_REFUSAL_TEXT = 'Ê đang trong phòng thi nghiêm túc nha, tui làm giám thị chứ hỏng nhắc bài đâu! Cứ chọn theo phán đoán rồi nộp bài xong tui mổ xẻ từng câu cho!';
-  const PROCTOR_URL = `/api/audio/stream?text=${encodeURIComponent(PROCTOR_REFUSAL_TEXT)}&accent=VI&rate=%2B10%25`;
+  const PROCTOR_URL = `/api/audio/stream?text=${encodeURIComponent(PROCTOR_REFUSAL_TEXT)}&accent=VI&rate=%2B8%25`;
   const CHEAT_ASK_RE = /(đáp án|chọn\s*(gì|nào|a|b|c|d)|câu\s*\d+|nghĩa\s*(là\s*)?gì|dịch\s*(giúp|hộ|câu|từ)|gợi ý|mẹo làm câu|hint|answer|which option|translate|what does .* mean)/i;
 
   const MICRO_REACTIONS = [
@@ -43,7 +43,7 @@
     { re: /(từ vựng|thẻ srs|ôn tập|flashcard|261)/i, route: 'vocab', reply: 'Vào Kho Từ vựng và Ôn thẻ ngay!' },
     { re: /(đấu|1v1|thách đấu|arena)/i, route: 'battle', reply: 'Vào Đấu trường 1v1 thôi nào!' },
     { re: /(lớp học|classroom|điểm danh)/i, route: 'classroom', reply: 'Mở Lớp học trực tuyến nhé!' },
-    { re: /(gói|thành viên|nâng cấp|pro|promax|vietqr)/i, route: 'pricing', reply: 'Xem các Gói thành viên OmniEnglish nha.' },
+    { re: /(gói|thành viên|nâng cấp|pro|promax|vietqr)/i, route: 'pricing', reply: 'Xem các Gói thành viên Zopalish nha.' },
     { re: /(tổng quan|trang chủ|home|dashboard)/i, route: 'dashboard', reply: 'Quay về Tổng quan ngay!' },
   ];
 
@@ -113,7 +113,7 @@
     decodeToRamBuffer(PROCTOR_URL).then((b) => { if (b) proctorDecoded = b; });
     Promise.all(
       MICRO_REACTIONS.map((m) =>
-        decodeToRamBuffer(`/api/audio/stream?text=${encodeURIComponent(m.text)}&accent=${m.accent}&rate=%2B10%25`)
+        decodeToRamBuffer(`/api/audio/stream?text=${encodeURIComponent(m.text)}&accent=${m.accent}&rate=%2B8%25`)
       )
     ).then((arr) => {
       microReactionBuffers = arr.filter(Boolean);
@@ -282,7 +282,7 @@
 
   async function fetchSegmentBuffer(text, lang) {
     const accent = lang === 'vi' ? 'VI' : 'US';
-    const url = `/api/audio/stream?text=${encodeURIComponent(text)}&accent=${accent}&rate=%2B10%25`;
+    const url = `/api/audio/stream?text=${encodeURIComponent(text)}&accent=${accent}&rate=%2B8%25`;
     try {
       const resp = await fetch(url);
       if (!resp.ok) return null;

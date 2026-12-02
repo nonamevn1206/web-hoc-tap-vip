@@ -20,7 +20,7 @@
     { title: 'Kho Từ Vựng 261k+, Ôn Thẻ & Quét Ảnh', desc: 'Quét ảnh sách + Ôn thẻ thông minh', view: 'vocab', kw: 'vocab srs tinder ocr flashcard' },
     { title: 'Đấu Trường 1v1 Esports', desc: 'Thách đấu tốc độ cùng bạn bè & bảng Tug-of-War', view: 'battle', kw: 'battle 1v1 arena' },
     { title: 'Lớp Học Trực Tuyến & Điểm Danh', desc: 'Mã QR tham gia lớp, chấm bài .docx/.pdf & Sổ tay', view: 'classroom', kw: 'classroom social lms analytics' },
-    { title: 'Gói Thành Viên OmniEnglish', desc: 'Free Starter • Omni Pro • Omni ProMax VietQR', view: 'pricing', kw: 'pricing plan pro promax vietqr' },
+    { title: 'Gói Thành Viên Zopalish', desc: 'Free Starter • Zopalish Pro • ProMax VietQR', view: 'pricing', kw: 'pricing plan pro promax vietqr' },
   ];
 
   let spotlightTimer = null;

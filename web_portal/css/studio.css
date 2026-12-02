@@ -754,6 +754,45 @@ html.skin-dark-aurora .shadow-close {
   color: #9F1239;
   border: 1px solid #FDA4AF;
 }
+
+/* YouTube Studio Live Karaoke Word-Pop Magnification */
+.yt-karaoke-word {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 4px 7px;
+  margin: 2px 3px;
+  border-radius: 10px;
+  cursor: pointer;
+  transform-origin: center bottom;
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+.yt-karaoke-word:hover {
+  background: rgba(79, 70, 229, 0.08);
+}
+.yt-karaoke-word.is-active {
+  transform: scale(1.22);
+  background: linear-gradient(135deg, rgba(79, 70, 229, 0.16), rgba(16, 185, 129, 0.16));
+  color: #4338CA;
+  box-shadow: 0 6px 18px -4px rgba(79, 70, 229, 0.28);
+  z-index: 2;
+}
+html.skin-dark-aurora .yt-karaoke-word.is-active {
+  color: #6EE7B7;
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.32), rgba(16, 185, 129, 0.28));
+}
+.yt-karaoke-ipa {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10px;
+  line-height: 1.15;
+  color: #64748B;
+  font-weight: 500;
+}
+.yt-karaoke-word.is-active .yt-karaoke-ipa {
+  color: #059669;
+  font-weight: 700;
+}
+}
 html.skin-dark-aurora .shadow-miss {
   background: rgba(244, 63, 94, 0.22);
   color: #FB7185;

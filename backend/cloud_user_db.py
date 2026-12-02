@@ -361,11 +361,11 @@ class CloudUserDB:
                         await self._pg_pool.close()
                         self._pg_pool = None
 
-            # Priority 3: Zero-Config Automatic Fallback (/tmp/cloud_users.db or Windows temp)
+            # Priority 3: Zero-Config Automatic Hot SQLite Vault (/tmp/hot_users.db or Windows temp)
             if os.name == "nt":
-                fallback_path = str(Path(tempfile.gettempdir()) / "omni_cloud_users.db")
+                fallback_path = str(Path(tempfile.gettempdir()) / "zopalish_hot_users.db")
             else:
-                fallback_path = "/tmp/cloud_users.db"
+                fallback_path = "/tmp/hot_users.db"
 
             self._sqlite_path = fallback_path
             self.url_masked = fallback_path
@@ -397,12 +397,74 @@ class CloudUserDB:
         self._initialized = False
 
     def get_status(self) -> dict[str, Any]:
+        gdrive_ready = bool(
+            os.environ.get("GDRIVE_SERVICE_ACCOUNT_JSON", "").strip()
+            and os.environ.get("GDRIVE_FOLDER_ID", "").strip()
+        )
         return {
             "backend": self.backend,
             "connected": self.connected,
             "url_masked": self.url_masked,
             "error": self.error,
+            "tiers": {
+                "tier1_hot_sqlite": "/tmp/hot_users.db" if os.name != "nt" else "temp/zopalish_hot_users.db",
+                "tier2_turso_sync": bool(self._turso_url and self._turso_token),
+                "tier3_scoped_gdrive_vault": gdrive_ready,
+            },
         }
+
+    async def backup_to_scoped_gdrive_vault(self) -> bool:
+        """
+        Tier-3 Scoped Service-Account Google Drive Vault (5m sync).
+        Strictly no-op unless BOTH GDRIVE_SERVICE_ACCOUNT_JSON and GDRIVE_FOLDER_ID are configured.
+        Never touches user's personal PC Drive!
+        """
+        sa_raw = os.environ.get("GDRIVE_SERVICE_ACCOUNT_JSON", "").strip()
+        folder_id = os.environ.get("GDRIVE_FOLDER_ID", "").strip()
+        if not sa_raw or not folder_id:
+            return False
+        # Only snapshot SQLite/user state if local hot SQLite file exists; skip cleanly otherwise
+        if not self._sqlite_path or not os.path.exists(self._sqlite_path):
+            return False
+        try:
+            import json as _json
+            from google.oauth2 import service_account  # type: ignore
+            from google.auth.transport.requests import Request as GoogleAuthRequest  # type: ignore
+
+            sa_info = _json.loads(sa_raw) if sa_raw.startswith("{") else _json.loads(Path(sa_raw).read_text(encoding="utf-8"))
+            creds = service_account.Credentials.from_service_account_info(
+                sa_info, scopes=["https://www.googleapis.com/auth/drive.file"]
+            )
+            creds.refresh(GoogleAuthRequest())
+            data_bytes = Path(self._sqlite_path).read_bytes()
+            meta = _json.dumps({"name": "zopalish_hot_users_backup.db", "parents": [folder_id]})
+            boundary = "===zopalish_vault==="
+            body = (
+                f"--{boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{meta}\r\n"
+                f"--{boundary}\r\nContent-Type: application/octet-stream\r\n\r\n"
+            ).encode("utf-8") + data_bytes + f"\r\n--{boundary}--\r\n".encode("utf-8")
+            async with httpx.AsyncClient(timeout=20.0) as client:
+                resp = await client.post(
+                    "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart",
+                    headers={
+                        "Authorization": f"Bearer {creds.token}",
+                        "Content-Type": f"multipart/related; boundary={boundary}",
+                    },
+                    content=body,
+                )
+                return resp.status_code in (200, 201)
+        except Exception:
+            return False
+
+    async def drive_vault_loop(self) -> None:
+        while True:
+            await asyncio.sleep(300)
+            try:
+                await self.backup_to_scoped_gdrive_vault()
+            except asyncio.CancelledError:
+                break
+            except Exception:
+                pass
 
     async def reconnect(self) -> bool:
         """Reset hung Turso HTTP pool & re-handshake cleanly without dropping user data."""

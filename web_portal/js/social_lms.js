@@ -1008,7 +1008,8 @@
         const modal = document.getElementById('qr-modal');
         const box = document.getElementById('qr-modal-box');
         if (!modal || !box) return;
-        const joinUrl = `${window.location.origin}/?join_class=${encodeURIComponent(cls.code || '')}`;
+        const baseOrigin = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') ? window.location.origin : 'https://zopalish.id.vn';
+      const joinUrl = `${baseOrigin}/?join_class=${encodeURIComponent(cls.code || '')}`;
         const qrImg = `https://api.qrserver.com/v1/create-qr-code/?format=svg&size=240x240&data=${encodeURIComponent(joinUrl)}`;
         box.innerHTML = `
           <div class="space-y-4 text-center">

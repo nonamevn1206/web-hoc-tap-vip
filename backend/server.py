@@ -63,7 +63,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from backend import ai_engine, audio_engine, phonics, self_healing  # noqa: E402
+from backend import ai_engine, audio_engine, auto_janitor, phonics, self_healing  # noqa: E402
 from backend.cloud_user_db import cloud_db  # noqa: E402
 
 DB_PATH = PROJECT_ROOT / "data" / "omni_english.db"
@@ -240,11 +240,13 @@ def _ro_columns(conn: sqlite3.Connection, table_name: str) -> set[str]:
 # ---------------------------------------------------------------------------
 _prewarm_task: asyncio.Task | None = None
 _watchdog_task: asyncio.Task | None = None
+_janitor_task: asyncio.Task | None = None
+_drive_vault_task: asyncio.Task | None = None
 
 
 @asynccontextmanager
 async def lifespan(app_instance: FastAPI):
-    global _prewarm_task, _watchdog_task
+    global _prewarm_task, _watchdog_task, _janitor_task, _drive_vault_task
     await cloud_db.init()
     await cloud_db.ensure_user("guest")
     await _seed_admin_account()
@@ -257,13 +259,20 @@ async def lifespan(app_instance: FastAPI):
             {"yt": _YT_RAM_CACHE, "lookup": _LOOKUP_RAM_CACHE},
         )
     )
+    _janitor_task = asyncio.create_task(
+        auto_janitor.janitor_loop(
+            audio_engine,
+            {"yt": _YT_RAM_CACHE, "lookup": _LOOKUP_RAM_CACHE},
+        )
+    )
+    if os.environ.get("GDRIVE_SERVICE_ACCOUNT_JSON", "").strip() and os.environ.get("GDRIVE_FOLDER_ID", "").strip():
+        _drive_vault_task = asyncio.create_task(cloud_db.drive_vault_loop())
     try:
         yield
     finally:
-        if _prewarm_task and not _prewarm_task.done():
-            _prewarm_task.cancel()
-        if _watchdog_task and not _watchdog_task.done():
-            _watchdog_task.cancel()
+        for t in (_prewarm_task, _watchdog_task, _janitor_task, _drive_vault_task):
+            if t and not t.done():
+                t.cancel()
         await audio_engine.close_audio_engine()
         await cloud_db.close()
 
@@ -836,6 +845,7 @@ class ExamSubmitPayload(BaseModel):
     ai_score: float | None = None
     notes: str = ""
     merged_exam_ids: list[int] = Field(default_factory=list)
+    subset_ids: list[str] = Field(default_factory=list)
 
 
 class AiEvaluatePayload(BaseModel):
@@ -889,8 +899,8 @@ class AssessmentSubmitPayload(BaseModel):
 async def health_check() -> dict[str, Any]:
     return {
         "status": "ok",
-        "service": "omnienglish-ai",
-        "version": "9.0.0",
+        "service": "zopalish",
+        "version": "14.0.0",
         "cloud_backend": cloud_db.backend,
     }
 
@@ -899,6 +909,7 @@ async def health_check() -> dict[str, Any]:
 async def get_cloud_status() -> dict[str, Any]:
     status = cloud_db.get_status()
     status["audio_cache"] = audio_engine.get_audio_cache_stats()
+    status["janitor_status"] = auto_janitor.get_janitor_stats()
     return status
 
 
@@ -1212,10 +1223,10 @@ async def request_checkout(payload: CheckoutRequestPayload, request: Request) ->
     code_up = payload.promo_code.strip().upper()
     discount_pct = int(promo_map.get(code_up) or 0)
     final_price = max(0, round(base_price * (100 - discount_pct) / 100))
-    ref_code = f"OMNI{plan_id.upper()}{secrets.token_hex(3).upper()}"
+    ref_code = f"ZOPA{plan_id.upper()}{secrets.token_hex(3).upper()}"
     bank_id = str(bank.get("bank_id") or "MB")
     acct_no = str(bank.get("account_no") or "0988886868")
-    acct_name = str(bank.get("account_name") or "OMNIENGLISH AI STUDIO")
+    acct_name = str(bank.get("account_name") or "ZOPALISH STUDIO")
     from urllib.parse import quote
     vietqr_url = (
         f"https://img.vietqr.io/image/{quote(bank_id)}-{quote(acct_no)}-compact2.png"
@@ -1493,6 +1504,48 @@ async def get_word_breakdown(word: str) -> dict[str, Any]:
     else:
         info.update({"ipa_uk": "", "ipa_us": "", "pos": "word", "cefr": "B2", "meaning_vi": "", "meaning_en": ""})
     return info
+
+
+@app.post("/api/ipa/batch")
+async def get_words_ipa_batch(payload: dict[str, Any]) -> dict[str, Any]:
+    raw_words = payload.get("words") or []
+    cleaned = []
+    seen = set()
+    for w in raw_words[:60]:
+        c = re.sub(r"[^A-Za-z'\-]", "", str(w or "").strip().lower()).strip("-'")
+        if c and c not in seen:
+            seen.add(c)
+            cleaned.append(c)
+
+    if not cleaned:
+        return {"ipa": {}}
+
+    def _q(conn: sqlite3.Connection) -> dict[str, str]:
+        placeholders = ",".join("?" * len(cleaned))
+        rows = conn.execute(
+            f"SELECT lower(word) AS w, ipa_us, ipa_uk FROM vocab WHERE lower(word) IN ({placeholders}) ORDER BY enriched DESC, id ASC",
+            cleaned,
+        ).fetchall()
+        out: dict[str, str] = {}
+        for r in rows:
+            w = r["w"]
+            if w not in out:
+                ipa = (r["ipa_us"] or r["ipa_uk"] or "").strip()
+                if ipa:
+                    out[w] = ipa
+        for w in cleaned:
+            if w not in out:
+                try:
+                    info = phonics.analyze_word_phonics(w)
+                    est = info.get("ipa_us") or info.get("ipa_uk") or info.get("ipa") or ""
+                    if est:
+                        out[w] = str(est)
+                except Exception:
+                    pass
+        return out
+
+    ipa_map = await run_ro_db(_q)
+    return {"ipa": ipa_map}
 
 
 @app.get("/api/spelling/arena")
@@ -2751,11 +2804,14 @@ async def list_music_tracks(genre: str = Query("", max_length=40), q: str = Quer
         for r in rows:
             d = dict(r)
             try:
-                lyr = json.loads(d.pop("lyrics_json", "[]") or "[]")
+                raw_lyr = json.loads(d.pop("lyrics_json", "[]") or "[]")
+                lyr = raw_lyr.get("lines") if isinstance(raw_lyr, dict) else raw_lyr
+                if not isinstance(lyr, list):
+                    lyr = []
             except Exception:
                 lyr = []
-            d["line_count"] = len(lyr) if isinstance(lyr, list) else 0
-            d["preview_en"] = lyr[0].get("en", "") if lyr else ""
+            d["line_count"] = len(lyr)
+            d["preview_en"] = lyr[0].get("en", "") if lyr and isinstance(lyr[0], dict) else ""
             out.append(d)
         return out
 
@@ -2771,9 +2827,16 @@ async def get_music_track_detail(track_id: int) -> dict[str, Any]:
             return None
         d = dict(row)
         try:
-            d["lyrics"] = json.loads(d.pop("lyrics_json", "[]") or "[]")
+            parsed = json.loads(d.pop("lyrics_json", "[]") or "[]")
+            if isinstance(parsed, dict):
+                d["lyrics"] = parsed.get("lines") or []
+                d["sync_offset_sec"] = float(parsed.get("sync_offset_sec") or 0.0)
+            else:
+                d["lyrics"] = parsed if isinstance(parsed, list) else []
+                d["sync_offset_sec"] = 0.0
         except Exception:
             d["lyrics"] = []
+            d["sync_offset_sec"] = 0.0
         return d
 
     track = await run_ro_db(_q)
@@ -2985,6 +3048,7 @@ async def build_merged_exam(payload: dict[str, Any]) -> dict[str, Any]:
 
     combined_paragraphs: list[dict[str, Any]] = []
     combined_transcript: list[dict[str, Any]] = []
+    combined_visuals: list[str] = []
     combined_questions: list[dict[str, Any]] = []
     total_mins = 0
     titles: list[str] = []
@@ -2997,6 +3061,8 @@ async def build_merged_exam(payload: dict[str, Any]) -> dict[str, Any]:
         qj = json.loads(p.get("questions_json") or "[]")
         part_label = str(cj.get("part") or p.get("skill") or "")
         hide_flag = bool(cj.get("hide_text_until_answered"))
+        if cj.get("visual_html"):
+            combined_visuals.append(str(cj["visual_html"]))
 
         # Merge reading paragraphs
         if isinstance(cj.get("paragraphs"), list):
@@ -3063,6 +3129,7 @@ async def build_merged_exam(payload: dict[str, Any]) -> dict[str, Any]:
                 "title": merged_title,
                 "paragraphs": combined_paragraphs,
                 "transcript": combined_transcript,
+                "visual_html": "".join(combined_visuals),
                 "merged_parts": titles,
             },
             "questions": combined_questions,
@@ -3156,6 +3223,11 @@ async def submit_exam(exam_id: int, payload: ExamSubmitPayload, request: Request
     weak_stmts: list[tuple[str, list[Any]]] = []
 
     if questions and skill.lower() not in ("writing", "speaking"):
+        if payload.subset_ids:
+            sub_set = {str(x) for x in payload.subset_ids}
+            filtered_qs = [q for idx, q in enumerate(questions) if str(q.get("id", f"q{idx + 1}")) in sub_set]
+            if filtered_qs:
+                questions = filtered_qs
         for idx, q in enumerate(questions):
             qid = str(q.get("id", f"q{idx + 1}"))
             user_ans = str(payload.answers.get(qid, "")).strip()
@@ -3369,30 +3441,73 @@ async def list_study_guides(
 @app.get("/api/k12/curriculum")
 async def list_k12_curriculum(
     stage: str = Query("", max_length=32),
+    grade: int = Query(-1, ge=-1, le=12),
+    unit: int = Query(0, ge=0, le=30),
 ) -> dict[str, Any]:
     def _q(conn: sqlite3.Connection) -> dict[str, Any]:
         lessons: list[dict[str, Any]] = []
         if _ro_table_exists(conn, "k12_lessons"):
-            where = "WHERE lower(stage) = ?" if stage.strip() else ""
-            params = [stage.strip().lower()] if stage.strip() else []
+            where = ["1=1"]
+            params: list[Any] = []
+            if stage.strip():
+                where.append("lower(stage) = ?")
+                params.append(stage.strip().lower())
+            if grade >= 0:
+                where.append("grade_num = ?")
+                params.append(grade)
+            if unit > 0:
+                where.append("unit_num = ?")
+                params.append(unit)
+            include_full = (grade >= 0 or unit > 0 or stage.strip().lower() == "preschool")
+            cols = "*" if include_full else "id, slug, stage, grade_label, grade_num, unit_num, cefr, title, title_vi, content_json"
             rows = conn.execute(
-                f"SELECT * FROM k12_lessons {where} ORDER BY id ASC",
+                f"SELECT {cols} FROM k12_lessons WHERE {' AND '.join(where)} ORDER BY grade_num ASC, unit_num ASC, id ASC",
                 params,
             ).fetchall()
             for r in rows:
                 d = dict(r)
-                d["vocab"] = json.loads(d.pop("vocab_json", "[]") or "[]")
-                d["quiz"] = json.loads(d.pop("quiz_json", "[]") or "[]")
+                cj_raw = d.pop("content_json", "{}") or "{}"
+                try:
+                    d["content"] = json.loads(cj_raw)
+                except Exception:
+                    d["content"] = {}
+                if include_full:
+                    d["vocab"] = json.loads(d.pop("vocab_json", "[]") or "[]")
+                    d["quiz"] = json.loads(d.pop("quiz_json", "[]") or "[]")
+                else:
+                    d["vocab"] = []
+                    d["quiz"] = []
                 lessons.append(d)
         school_exams = []
         if _ro_table_exists(conn, "exam_sets"):
             erows = conn.execute(
-                "SELECT id, title, subtitle_vi, duration_mins, difficulty_label FROM exam_sets WHERE exam_type='SCHOOL' ORDER BY id ASC LIMIT 20"
+                "SELECT id, slug, title, subtitle_vi, duration_mins, difficulty_label FROM exam_sets WHERE exam_type='SCHOOL' ORDER BY id DESC LIMIT 40"
             ).fetchall()
             school_exams = [dict(e) for e in erows]
         return {"lessons": lessons, "school_exams": school_exams, "total": len(lessons)}
 
     return await run_ro_db(_q)
+
+
+@app.get("/api/k12/lesson/{slug}")
+async def get_k12_lesson_detail(slug: str) -> dict[str, Any]:
+    def _q(conn: sqlite3.Connection) -> dict[str, Any] | None:
+        r = conn.execute("SELECT * FROM k12_lessons WHERE slug = ?", (slug.strip(),)).fetchone()
+        if not r:
+            return None
+        d = dict(r)
+        d["vocab"] = json.loads(d.pop("vocab_json", "[]") or "[]")
+        d["quiz"] = json.loads(d.pop("quiz_json", "[]") or "[]")
+        try:
+            d["content"] = json.loads(d.pop("content_json", "{}") or "{}")
+        except Exception:
+            d["content"] = {}
+        return d
+
+    lesson = await run_ro_db(_q)
+    if not lesson:
+        raise HTTPException(status_code=404, detail="K12 lesson not found")
+    return {"lesson": lesson}
 
 
 @app.get("/api/immersion/reels")

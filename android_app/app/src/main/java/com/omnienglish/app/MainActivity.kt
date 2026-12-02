@@ -919,7 +919,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
-        const val DEFAULT_SERVER_URL = "https://web-hoc-tap-vip.onrender.com"
+        const val DEFAULT_SERVER_URL = "https://zopalish.id.vn"
         private const val PRODUCTION_HOST = "web-hoc-tap-vip.onrender.com"
 
         internal const val PREFS_NAME = "omni_english_prefs"

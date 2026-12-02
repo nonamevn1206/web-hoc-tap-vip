@@ -20,6 +20,7 @@
 
   let ytPlayer = null;
   let syncTimer = null;
+  let syncOffsetSec = 0;
   let gapChecked = false;
   let shadowRec = null;
   let shadowActiveIdx = -1;
@@ -158,7 +159,7 @@
     syncTimer = setInterval(() => {
       if (!ytPlayer || typeof ytPlayer.getCurrentTime !== 'function' || !activeTrack) return;
       let t = 0;
-      try { t = Number(ytPlayer.getCurrentTime() || 0); } catch (_) { return; }
+      try { t = Number(ytPlayer.getCurrentTime() || 0) + syncOffsetSec; } catch (_) { return; }
 
       const lyrics = activeTrack.lyrics || [];
       if (!lyrics.length) return;
@@ -167,13 +168,13 @@
         const curStart = Number(lyrics[loopLineIdx].start || 0);
         const nextStart = lyrics[loopLineIdx + 1] ? Number(lyrics[loopLineIdx + 1].start || curStart + 18) : curStart + 18;
         if (t >= nextStart - 0.35) {
-          try { ytPlayer.seekTo(Math.max(0, curStart - 0.3), true); } catch (_) {}
+          try { ytPlayer.seekTo(Math.max(0, curStart - syncOffsetSec - 0.3), true); } catch (_) {}
         }
       }
 
       let foundIdx = -1;
       for (let i = 0; i < lyrics.length; i += 1) {
-        if (t >= Number(lyrics[i].start || 0) - 0.4) foundIdx = i;
+        if (t >= Number(lyrics[i].start || 0) - 0.35) foundIdx = i;
       }
       if (foundIdx !== activeLineIdx) {
         activeLineIdx = foundIdx;
@@ -205,7 +206,7 @@
     highlightLyricLine(idx);
     if (ytPlayer && typeof ytPlayer.seekTo === 'function') {
       try {
-        ytPlayer.seekTo(Math.max(0, Number(item.start || 0)), true);
+        ytPlayer.seekTo(Math.max(0, Number(item.start || 0) - syncOffsetSec), true);
         ytPlayer.playVideo?.();
       } catch (_) {}
     }
@@ -429,6 +430,14 @@
               <button class="music-mode-tab px-3.5 py-1.5 rounded-full text-xs font-semibold ${activeMode === 'gapfill' ? 'bg-carbon text-white' : 'surface-subtle text-theme-muted'}" data-mode="gapfill">✍️ Điền Từ Lỗ Trống</button>
               <button class="music-mode-tab px-3.5 py-1.5 rounded-full text-xs font-semibold ${activeMode === 'shadow' ? 'bg-carbon text-white' : 'surface-subtle text-theme-muted'}" data-mode="shadow">🎤 Hát Theo</button>
             </div>
+            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl surface-subtle hairline-border text-[11px] font-mono">
+              <span class="text-theme-muted">Khớp nhịp lời: <strong id="music-sync-offset-val" class="text-theme-primary">${syncOffsetSec >= 0 ? '+' : ''}${syncOffsetSec.toFixed(1)}s</strong></span>
+              <div class="flex items-center gap-1">
+                <button type="button" id="music-sync-minus" class="px-2 py-0.5 rounded-lg bg-[var(--bg-elevated-solid)] hairline-border hover:border-carbon">-0.5s</button>
+                <button type="button" id="music-sync-reset" class="px-2 py-0.5 rounded-lg bg-[var(--bg-elevated-solid)] hairline-border hover:border-carbon">0s</button>
+                <button type="button" id="music-sync-plus" class="px-2 py-0.5 rounded-lg bg-[var(--bg-elevated-solid)] hairline-border hover:border-carbon">+0.5s</button>
+              </div>
+            </div>
           </div>
 
           <div class="lg:col-span-7">
@@ -448,6 +457,15 @@
       }
     });
 
+    const updateSyncUi = (delta) => {
+      syncOffsetSec = delta === null ? 0 : Math.round((syncOffsetSec + delta) * 10) / 10;
+      const el = document.getElementById('music-sync-offset-val');
+      if (el) el.textContent = `${syncOffsetSec >= 0 ? '+' : ''}${syncOffsetSec.toFixed(1)}s`;
+    };
+    document.getElementById('music-sync-minus')?.addEventListener('click', () => updateSyncUi(-0.5));
+    document.getElementById('music-sync-plus')?.addEventListener('click', () => updateSyncUi(0.5));
+    document.getElementById('music-sync-reset')?.addEventListener('click', () => updateSyncUi(null));
+
     box.querySelectorAll('.music-mode-tab').forEach((btn) => {
       btn.addEventListener('click', () => {
         activeMode = btn.dataset.mode || 'karaoke';
@@ -465,6 +483,7 @@
       const res = await window.OmniAPI.get(`/api/music/tracks/${trackId}`);
       if (res && res.track) {
         activeTrack = res.track;
+        syncOffsetSec = Number(res.track.sync_offset_sec || 0);
         activeLineIdx = -1;
         loopLineIdx = -1;
         renderActivePlayerSection();

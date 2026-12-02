@@ -53,15 +53,21 @@
 
     function resize() {
       const rect = section.getBoundingClientRect();
-      if (!rect.width) return;
-      w = rect.width;
-      h = rect.height;
+      const nw = rect.width || section.clientWidth || 720;
+      const nh = rect.height || section.clientHeight || 340;
+      if (!nw || !nh) return;
+      if (nw === w && nh === h) return;
+      w = nw;
+      h = nh;
       canvas.width = w * dpr;
       canvas.height = h * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       buildDots();
     }
 
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(resize).observe(section);
+    }
     section.addEventListener('mousemove', (e) => {
       const rect = section.getBoundingClientRect();
       mouse.x = e.clientX - rect.left;
@@ -73,43 +79,51 @@
     resize();
 
     function tick() {
-      ctx.clearRect(0, 0, w, h);
-      const cx = w * 0.66;
-      const cy = h * 0.52;
-      for (let i = 0; i < dots.length; i++) {
-        const d = dots[i];
-        d.angle += d.speed;
-        d.bx = cx + Math.cos(d.angle) * d.ring * 1.15;
-        d.by = cy + Math.sin(d.angle) * d.ring * 0.72;
-        d.vx += (d.bx - d.x) * 0.045;
-        d.vy += (d.by - d.y) * 0.045;
-        if (mouse.active) {
-          const dx = d.x - mouse.x;
-          const dy = d.y - mouse.y;
-          const dist = Math.hypot(dx, dy);
-          if (dist < 130 && dist > 1) {
-            const force = (1 - dist / 130) * 1.6;
-            d.vx += (dx / dist) * force;
-            d.vy += (dy / dist) * force;
+      if (!w || !h) resize();
+      if (w && h) {
+        ctx.clearRect(0, 0, w, h);
+        const cx = w * 0.66;
+        const cy = h * 0.52;
+        for (let i = 0; i < dots.length; i++) {
+          const d = dots[i];
+          d.angle += d.speed;
+          d.bx = cx + Math.cos(d.angle) * d.ring * 1.15;
+          d.by = cy + Math.sin(d.angle) * d.ring * 0.72;
+          d.vx += (d.bx - d.x) * 0.045;
+          d.vy += (d.by - d.y) * 0.045;
+          if (mouse.active) {
+            const dx = d.x - mouse.x;
+            const dy = d.y - mouse.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist < 130 && dist > 1) {
+              const force = (1 - dist / 130) * 1.6;
+              d.vx += (dx / dist) * force;
+              d.vy += (dy / dist) * force;
+            }
           }
+          d.vx *= 0.84;
+          d.vy *= 0.84;
+          d.x += d.vx;
+          d.y += d.vy;
+          ctx.beginPath();
+          ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+          ctx.fillStyle = d.color;
+          ctx.globalAlpha = d.alpha;
+          ctx.fill();
         }
-        d.vx *= 0.84;
-        d.vy *= 0.84;
-        d.x += d.vx;
-        d.y += d.vy;
-        ctx.beginPath();
-        ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
-        ctx.fillStyle = d.color;
-        ctx.globalAlpha = d.alpha;
-        ctx.fill();
+        ctx.globalAlpha = 1;
       }
-      ctx.globalAlpha = 1;
       requestAnimationFrame(tick);
     }
     tick();
   }
 
-  /* ---------------- 2. Cinema Showcase + Neural Audio ---------------- */
+  /* ---------------- 2. Cinema Showcase + WebAudio Analyser ---------------- */
+  let cinemaAudioCtx = null;
+  let cinemaAnalyser = null;
+  let cinemaFreqData = null;
+  let cinemaSource = null;
+
   function setCinemaAccent(acc) {
     cinemaAccent = acc === 'US' ? 'US' : 'UK';
     const uk = document.getElementById('cin-uk');
@@ -120,6 +134,10 @@
 
   function resetCinemaBtn() {
     isCinemaSpeaking = false;
+    if (cinemaSource) {
+      try { cinemaSource.stop(); } catch (_) {}
+      cinemaSource = null;
+    }
     const icon = document.getElementById('cinema-play-icon');
     const text = document.getElementById('cinema-play-text');
     const dot = document.getElementById('cinema-dot');
@@ -128,7 +146,7 @@
     if (dot) dot.className = 'w-2 h-2 rounded-full bg-blue-500';
   }
 
-  function toggleCinemaSpeech() {
+  async function toggleCinemaSpeech() {
     if (isCinemaSpeaking) {
       window.OmniTTS?.stop?.();
       resetCinemaBtn();
@@ -141,7 +159,37 @@
     if (icon) icon.textContent = '■';
     if (text) text.textContent = `Đang phát giọng ${cinemaAccent}...`;
     if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
-    if (window.OmniTTS?.playNeuralTts) window.OmniTTS.playNeuralTts(CINEMA_SENTENCE, cinemaAccent, 0.95, resetCinemaBtn);
+
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) {
+        if (!cinemaAudioCtx) cinemaAudioCtx = new AC();
+        if (cinemaAudioCtx.state === 'suspended') await cinemaAudioCtx.resume();
+        if (!cinemaAnalyser) {
+          cinemaAnalyser = cinemaAudioCtx.createAnalyser();
+          cinemaAnalyser.fftSize = 128;
+          cinemaFreqData = new Uint8Array(cinemaAnalyser.frequencyBinCount);
+        }
+        const url = `/api/audio/tts?text=${encodeURIComponent(CINEMA_SENTENCE)}&accent=${encodeURIComponent(cinemaAccent)}&rate=%2B8%25`;
+        const resp = await fetch(url);
+        if (!resp.ok) throw new Error('TTS HTTP ' + resp.status);
+        const buf = await resp.arrayBuffer();
+        if (!isCinemaSpeaking) return;
+        const decoded = await cinemaAudioCtx.decodeAudioData(buf);
+        const src = cinemaAudioCtx.createBufferSource();
+        src.buffer = decoded;
+        src.connect(cinemaAnalyser);
+        cinemaAnalyser.connect(cinemaAudioCtx.destination);
+        cinemaSource = src;
+        src.onended = () => {
+          if (cinemaSource === src) resetCinemaBtn();
+        };
+        src.start(0);
+        return;
+      }
+    } catch (_) {}
+
+    if (window.OmniTTS?.playNeuralTts) window.OmniTTS.playNeuralTts(CINEMA_SENTENCE, cinemaAccent, 1.0, resetCinemaBtn);
     else resetCinemaBtn();
   }
 
@@ -156,47 +204,89 @@
     let t = 0;
 
     function resize() {
-      const rect = canvas.parentElement?.getBoundingClientRect();
-      if (!rect || !rect.width) return;
-      w = rect.width;
-      h = rect.height;
+      const host = canvas.parentElement;
+      const rect = host?.getBoundingClientRect();
+      const nw = (rect && rect.width > 20) ? rect.width : (host?.clientWidth || 720);
+      const nh = (rect && rect.height > 20) ? rect.height : (host?.clientHeight || 260);
+      if (nw === w && nh === h) return;
+      w = nw;
+      h = nh;
       canvas.width = w * dpr;
       canvas.height = h * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    if (typeof ResizeObserver !== 'undefined' && canvas.parentElement) {
+      new ResizeObserver(resize).observe(canvas.parentElement);
     }
     window.addEventListener('resize', resize);
     resize();
 
     function draw() {
+      if (!w || !h) resize();
       ctx.clearRect(0, 0, w, h);
-      const targetEnergy = isCinemaSpeaking ? 0.78 + Math.sin(t * 7) * 0.22 : 0.2;
-      ribbonEnergy += (targetEnergy - ribbonEnergy) * 0.08;
-      t += 0.018 + ribbonEnergy * 0.015;
+
+      let audioBoost = 0;
+      if (isCinemaSpeaking && cinemaAnalyser && cinemaFreqData) {
+        cinemaAnalyser.getByteFrequencyData(cinemaFreqData);
+        let sum = 0;
+        for (let b = 0; b < 24; b++) sum += cinemaFreqData[b];
+        audioBoost = Math.min(1.15, (sum / (24 * 255)) * 1.9);
+      } else if (isCinemaSpeaking) {
+        audioBoost = 0.65 + Math.sin(t * 7) * 0.25;
+      }
+
+      const targetEnergy = isCinemaSpeaking ? Math.max(0.45, audioBoost) : 0.26;
+      ribbonEnergy += (targetEnergy - ribbonEnergy) * 0.1;
+      t += 0.02 + ribbonEnergy * 0.018;
       const baseY = h * 0.48;
+
+      // Ambient radial aurora glow inside obsidian card
+      const glow = ctx.createRadialGradient(w * 0.5, baseY * 0.9, 10, w * 0.5, baseY, w * 0.52);
+      glow.addColorStop(0, `rgba(79, 70, 229, ${0.14 + ribbonEnergy * 0.18})`);
+      glow.addColorStop(0.55, `rgba(56, 189, 248, ${0.08 + ribbonEnergy * 0.1})`);
+      glow.addColorStop(1, 'rgba(8, 9, 12, 0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, w, h);
+
+      // Subtle vertical spectrum harmonic bars at center
+      const bars = 40;
+      const barSpan = w * 0.64;
+      const startX = (w - barSpan) * 0.5;
+      for (let b = 0; b < bars; b++) {
+        const binVal = (isCinemaSpeaking && cinemaFreqData)
+          ? (cinemaFreqData[b % 32] / 255)
+          : (0.16 + 0.12 * Math.sin(t * 2.2 + b * 0.45));
+        const bh = Math.max(6, binVal * (isCinemaSpeaking ? 76 : 26) * Math.sin((b / (bars - 1)) * Math.PI));
+        const bx = startX + (b / (bars - 1)) * barSpan;
+        ctx.fillStyle = b % 2 === 0 ? `rgba(56, 189, 248, ${0.18 + binVal * 0.35})` : `rgba(129, 140, 248, ${0.18 + binVal * 0.35})`;
+        ctx.fillRect(bx - 1.5, baseY - bh * 0.5, 3, bh);
+      }
+
+      // Multi-harmonic luminous aurora ribbons
       const layers = 14;
       for (let i = 0; i < layers; i++) {
         const ratio = i / (layers - 1);
-        const grad = ctx.createLinearGradient(w * 0.12, 0, w * 0.88, 0);
+        const grad = ctx.createLinearGradient(w * 0.08, 0, w * 0.92, 0);
         grad.addColorStop(0.0, 'rgba(37, 99, 235, 0)');
-        grad.addColorStop(0.22, `rgba(59, 130, 246, ${0.42 - ratio * 0.22})`);
-        grad.addColorStop(0.48, `rgba(56, 189, 248, ${0.52 - ratio * 0.2})`);
-        grad.addColorStop(0.72, `rgba(245, 158, 11, ${0.46 - ratio * 0.2})`);
-        grad.addColorStop(0.88, `rgba(244, 114, 182, ${0.32 - ratio * 0.18})`);
+        grad.addColorStop(0.2, `rgba(59, 130, 246, ${0.52 - ratio * 0.24})`);
+        grad.addColorStop(0.48, `rgba(56, 189, 248, ${0.65 - ratio * 0.24})`);
+        grad.addColorStop(0.72, `rgba(245, 158, 11, ${0.52 - ratio * 0.22})`);
+        grad.addColorStop(0.88, `rgba(244, 114, 182, ${0.38 - ratio * 0.18})`);
         grad.addColorStop(1.0, 'rgba(244, 114, 182, 0)');
         ctx.beginPath();
-        const steps = 56;
+        const steps = 64;
         for (let s = 0; s <= steps; s++) {
           const xNorm = s / steps;
-          const x = w * 0.08 + xNorm * (w * 0.84);
+          const x = w * 0.06 + xNorm * (w * 0.88);
           const env = Math.sin(xNorm * Math.PI);
-          const arch = -Math.pow(env, 1.35) * (62 + ribbonEnergy * 30);
-          const wave = Math.sin(xNorm * 6.5 + t * 1.4 + i * 0.28) * (8 + ribbonEnergy * 22) * env;
+          const arch = -Math.pow(env, 1.3) * (46 + ribbonEnergy * 34);
+          const wave = Math.sin(xNorm * 6.5 + t * 1.45 + i * 0.28) * (10 + ribbonEnergy * 24) * env;
           const y = baseY + arch + wave + (ratio - 0.5) * 24;
           if (s === 0) ctx.moveTo(x, y);
           else ctx.lineTo(x, y);
         }
         ctx.strokeStyle = grad;
-        ctx.lineWidth = 1.5 + (1 - ratio) * 1.1;
+        ctx.lineWidth = 1.6 + (1 - ratio) * 1.15;
         ctx.stroke();
       }
       requestAnimationFrame(draw);
@@ -662,7 +752,7 @@
 
   function downloadCertificate() {
     const p = window.OmniState.profile || {};
-    const name = window.OmniVault?.getAuthUser?.()?.display_name || p.display_name || 'Học viên OmniEnglish AI';
+    const name = window.OmniVault?.getAuthUser?.()?.display_name || p.display_name || 'Học viên Zopalish';
     const canvas = document.createElement('canvas');
     canvas.width = 1200;
     canvas.height = 760;
@@ -675,7 +765,7 @@
     ctx.strokeRect(36, 36, 1128, 688);
     ctx.fillStyle = '#0F1115';
     ctx.font = 'bold 24px monospace';
-    ctx.fillText('OMNIENGLISH AI · CERTIFICATE OF MASTERY', 90, 125);
+    ctx.fillText('ZOPALISH · CERTIFICATE OF MASTERY', 90, 125);
     ctx.fillStyle = '#5F6368';
     ctx.font = '24px sans-serif';
     ctx.fillText('Chứng nhận tích lũy năng lực Anh ngữ cho:', 90, 220);
@@ -687,7 +777,7 @@
     ctx.fillText(`CEFR: ${p.cefr_level || 'B1'} • LEVEL ${p.level || 1} • ${p.xp || 0} XP`, 90, 405);
     const a = document.createElement('a');
     a.href = canvas.toDataURL('image/png');
-    a.download = `OmniEnglish_Certificate_${Date.now()}.png`;
+    a.download = `Zopalish_Certificate_${Date.now()}.png`;
     a.click();
     window.OmniSFX?.play('levelup');
     confetti();
@@ -697,7 +787,7 @@
     const modal = document.getElementById('qr-modal');
     const box = document.getElementById('qr-modal-box');
     if (!modal || !box) return;
-    const shareUrl = window.location.origin;
+    const shareUrl = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1' ? window.location.origin : 'https://zopalish.id.vn';
     const qrImg = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(shareUrl)}`;
     box.innerHTML = `
       <div class="space-y-4 text-center">

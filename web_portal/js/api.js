@@ -88,13 +88,13 @@
     return objUrl;
   }
 
-  function updateMediaSession(title, artist = 'OmniEnglish AI Neural Voice') {
+  function updateMediaSession(title, artist = 'Zopalish Neural Voice') {
     try {
       if (!('mediaSession' in navigator)) return;
       navigator.mediaSession.metadata = new MediaMetadata({
-        title: String(title || 'OmniEnglish Audio').slice(0, 80),
+        title: String(title || 'Zopalish Audio').slice(0, 80),
         artist,
-        album: 'OmniEnglish AI V9.0',
+        album: 'Zopalish Studio',
       });
       navigator.mediaSession.setActionHandler('play', () => {
         currentAudioEl?.play?.().catch(() => {});
@@ -146,7 +146,7 @@
 
     playUrl(url, fallbackText = '', accent = 'en-US', rate = 0.96, onEnd = null, label = '') {
       this.stop();
-      updateMediaSession(label || fallbackText || 'OmniEnglish Audio', `Giọng ${accent}`);
+      updateMediaSession(label || fallbackText || 'Zopalish Audio', `Giọng ${accent}`);
       if (url) {
         const audio = new Audio();
         currentAudioEl = audio;

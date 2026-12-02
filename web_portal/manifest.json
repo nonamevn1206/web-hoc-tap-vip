@@ -1,13 +1,13 @@
 {
-  "name": "OmniEnglish AI — Studio IELTS, TOEIC, Aptis, IPA & LMS",
-  "short_name": "OmniEnglish",
+  "name": "Zopalish — Studio IELTS, TOEIC, Aptis, IPA & K12",
+  "short_name": "Zopalish",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#FFFFFF",
   "theme_color": "#FFFFFF",
-  "description": "Nền tảng học tiếng Anh & luyện thi IELTS, TOEIC, Aptis, THPTQG với 261K+ từ vựng, 44 âm IPA, YouTube AI, Truyện song ngữ, Podcast & LMS.",
+  "description": "Nền tảng học tiếng Anh & luyện thi IELTS, TOEIC, Aptis, THPTQG Zopalish với 261K+ từ vựng, 44 âm IPA, YouTube AI, Truyện song ngữ, Podcast & Lớp học.",
   "icons": [
     {
       "src": "/favicon.svg",

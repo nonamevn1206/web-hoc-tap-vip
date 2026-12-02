@@ -307,9 +307,9 @@
       <div class="space-y-5">
         <div class="flex items-center justify-between gap-3">
           <div class="flex items-center gap-2.5">
-            <img src="/favicon.svg" alt="OmniEnglish" class="w-8 h-8 rounded-xl shrink-0" />
+            <img src="/favicon.svg" alt="Zopalish" class="w-8 h-8 rounded-xl shrink-0" />
             <div>
-              <h3 class="text-lg font-bold tracking-tight text-theme-primary">Tài khoản OmniEnglish</h3>
+              <h3 class="text-lg font-bold tracking-tight text-theme-primary">Tài khoản Zopalish</h3>
               <p class="text-xs text-theme-muted">Đồng bộ tiến độ học, thẻ nhớ &amp; kết quả thi trên mọi thiết bị.</p>
             </div>
           </div>

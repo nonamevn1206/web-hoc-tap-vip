@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">OmniEnglish AI</string>
-    <string name="share_import_youtube_label">Nhập bài học vào OmniEnglish AI</string>
-    <string name="offline_title">Không thể kết nối máy chủ OmniEnglish AI</string>
+    <string name="app_name">Zopalish</string>
+    <string name="share_import_youtube_label">Nhập bài học vào Zopalish</string>
+    <string name="offline_title">Không thể kết nối máy chủ Zopalish</string>
     <string name="offline_subtitle">Vui lòng kiểm tra kết nối Wi-Fi / 4G / 5G rồi thử lại. Máy chủ Cloud có thể đang khởi động lại (mất khoảng 15–30 giây).</string>
     <string name="retry_button">Thử kết nối lại</string>
     <string name="save_url_button">Lưu URL &amp; Kết nối</string>
-    <string name="reset_url_button">Mặc định Cloud (Render)</string>
-    <string name="server_url_hint">https://web-hoc-tap-vip.onrender.com</string>
+    <string name="reset_url_button">Mặc định Cloud (Zopalish)</string>
+    <string name="server_url_hint">https://zopalish.id.vn</string>
     <string name="debug_server_label">Debug Menu — Tùy chỉnh Server URL</string>
     <string name="choose_file_or_camera">Chọn tệp (.docx, .csv, ảnh) hoặc chụp Camera OCR</string>
     <string name="bg_audio_channel_name">Phát âm thanh nền</string>
     <string name="bg_audio_channel_desc">Giữ YouTube Premium, edge-tts và bài nghe chạy mượt khi tắt màn hình hoặc chuyển ứng dụng.</string>
-    <string name="bg_audio_notification_title">OmniEnglish AI — Đang phát âm thanh nền</string>
+    <string name="bg_audio_notification_title">Zopalish — Đang phát âm thanh nền</string>
     <string name="bg_audio_notification_text">YouTube Premium &amp; Bài luyện nghe đang hoạt động</string>
     <string name="bg_audio_stop_action">Dừng phát nền</string>
 </resources>

@@ -63,7 +63,7 @@ TOP_PREWARM_CLIPS: list[tuple[str, str]] = [
     ("Nice! Let's break that sentence down naturally.", "US"),
     ("Listen to the British pronunciation carefully.", "UK"),
     ("You nailed it! Keep going.", "US"),
-    ("Hello! Welcome back to OmniEnglish AI.", "US"),
+    ("Hello! Welcome back to Zopalish.", "US"),
     ("Good morning! Let's start today's session.", "US"),
     ("Great job! Keep up the momentum.", "US"),
     ("Listen carefully and repeat after me.", "UK"),
@@ -298,7 +298,7 @@ async def _dedup_produce(key: str, producer) -> tuple[bytes, bool]:
 async def synthesize_tts_bytes(
     text: str,
     accent: str = "US",
-    rate: str = "+0%",
+    rate: str = "+8%",
     voice: str = "",
 ) -> tuple[bytes, str, float]:
     """Return `(mp3_bytes, source_header, latency_ms)` purely from RAM."""

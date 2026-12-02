@@ -1,5 +1,5 @@
 /* ==========================================================================
-   OmniEnglish AI — IELTS / TOEIC / Aptis CBT Split-Screen Simulator
+   Zopalish — IELTS / TOEIC / Aptis CBT Split-Screen Simulator
    ========================================================================== */
 (function () {
   'use strict';
@@ -11,7 +11,75 @@
   let activePartFilter = 'all';
   let allLoadedExams = [];
   let selectedMergeIds = new Set();
+  let shuffleMode = false;
+  let questionLimit = 0; // 0 = Full | 10 | 20 | 50
   let activeExam = null;
+
+  function shuffleArray(arr) {
+    const out = arr.slice();
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = out[i];
+      out[i] = out[j];
+      out[j] = tmp;
+    }
+    return out;
+  }
+
+  function applyShuffleAndLimit(examObj) {
+    if (!examObj) return examObj;
+    let qs = parseJsonSafe(examObj.questions || examObj.questions_json, []);
+    if (!Array.isArray(qs) || !qs.length) return examObj;
+    const isObjective = !String(examObj.skill || '').toLowerCase().match(/writing|speaking/);
+    if (shuffleMode && isObjective) {
+      qs = shuffleArray(qs).map((q) => {
+        const qc = { ...q };
+        if (Array.isArray(qc.options) && qc.options.length > 1 && qc.item_type !== 'reorder' && qc.item_type !== 'vocab_match') {
+          const origAns = qc.answer;
+          const idxAns = typeof qc.answer_index === 'number' ? qc.options[qc.answer_index] : null;
+          qc.options = shuffleArray(qc.options);
+          if (idxAns && !origAns) qc.answer = idxAns;
+          if (qc.answer !== undefined) {
+            const newIdx = qc.options.findIndex((o) => String(o) === String(qc.answer));
+            if (newIdx >= 0) qc.answer_index = newIdx;
+          }
+        }
+        return qc;
+      });
+    }
+    if (questionLimit > 0 && isObjective && qs.length > questionLimit) {
+      qs = qs.slice(0, questionLimit);
+      examObj.is_subset = true;
+    }
+    examObj.questions = qs;
+    return examObj;
+  }
+
+  function openPhotoZoom(url, caption = '') {
+    if (!url) return;
+    let ov = document.getElementById('cbt-photo-zoom');
+    if (!ov) {
+      ov = document.createElement('div');
+      ov.id = 'cbt-photo-zoom';
+      ov.className = 'fixed inset-0 z-[95] hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4';
+      document.body.appendChild(ov);
+    }
+    ov.innerHTML = `
+      <div class="max-w-3xl w-full bg-slate-950 rounded-2xl p-3 border border-white/15 space-y-2 text-center relative">
+        <button id="cbt-zoom-close" class="absolute top-3 right-3 px-3 py-1 rounded-full bg-white text-carbon text-xs font-bold">✕ Đóng</button>
+        <img src="${escapeHtml(url)}" alt="${escapeHtml(caption)}" class="max-h-[78vh] w-auto mx-auto rounded-xl object-contain" />
+        ${caption ? `<div class="text-xs font-mono text-white/75">${escapeHtml(caption)}</div>` : ''}
+      </div>
+    `;
+    ov.classList.remove('hidden');
+    ov.classList.add('flex');
+    ov.onclick = (e) => {
+      if (e.target === ov || e.target.id === 'cbt-zoom-close') {
+        ov.classList.add('hidden');
+        ov.classList.remove('flex');
+      }
+    };
+  }
   let timerInterval = null;
   let remainingSec = 0;
   let elapsedSec = 0;
@@ -207,6 +275,16 @@
               <button id="ex-preset-full" class="px-4 py-1.5 rounded-full bg-carbon text-white text-xs font-semibold hover:bg-black/85">
                 3. Thi Full Đề Chuẩn Giờ ⚡
               </button>
+              <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full surface-subtle hairline-border text-xs font-semibold text-theme-primary cursor-pointer" title="Đảo ngẫu nhiên thứ tự câu hỏi & đáp án">
+                <input id="ex-shuffle-chk" type="checkbox" ${shuffleMode ? 'checked' : ''} class="accent-indigo-600" />
+                <span>🔀 Xáo trộn đề</span>
+              </label>
+              <select id="ex-limit-sel" class="studio-input px-2.5 py-1.5 text-xs font-mono" title="Chọn số câu muốn luyện">
+                <option value="0" ${questionLimit === 0 ? 'selected' : ''}>Full đề</option>
+                <option value="10" ${questionLimit === 10 ? 'selected' : ''}>10 câu</option>
+                <option value="20" ${questionLimit === 20 ? 'selected' : ''}>20 câu</option>
+                <option value="50" ${questionLimit === 50 ? 'selected' : ''}>50 câu</option>
+              </select>
             </div>
             <div id="ex-merge-summary" class="font-mono text-[11px] text-theme-muted">
               Tick ô [✓] trên từng Part để tự ghép đề hoặc bấm Thi Full Đề
@@ -283,6 +361,13 @@
           chk.closest('.glass-card')?.classList.toggle('ring-indigo-500/45', chk.checked);
           updateMergeBar();
         });
+      });
+
+      document.getElementById('ex-shuffle-chk')?.addEventListener('change', (e) => {
+        shuffleMode = Boolean(e.target.checked);
+      });
+      document.getElementById('ex-limit-sel')?.addEventListener('change', (e) => {
+        questionLimit = Number(e.target.value) || 0;
       });
 
       document.getElementById('ex-preset-single')?.addEventListener('click', () => {
@@ -375,7 +460,7 @@
 
     try {
       const res = await window.OmniAPI.get(`/api/exams/${examId}`);
-      renderPreExamBriefing(res.exam || res);
+      renderPreExamBriefing(applyShuffleAndLimit(res.exam || res));
     } catch (err) {
       container.innerHTML = `<div class="luxury-card p-6 text-rose-500 text-sm">Lỗi mở đề thi: ${escapeHtml(err.message)}</div>`;
     }
@@ -391,7 +476,7 @@
 
     try {
       const res = await window.OmniAPI.post('/api/exams/merged', { exam_ids: examIds, is_full_mock: isFullMock });
-      renderPreExamBriefing(res.exam || res);
+      renderPreExamBriefing(applyShuffleAndLimit(res.exam || res));
     } catch (err) {
       container.innerHTML = `<div class="luxury-card p-6 text-rose-500 text-sm">Lỗi ghép đề thi: ${escapeHtml(err.message)}</div>`;
     }
@@ -686,6 +771,7 @@
         </div>
       </div>
       ${content.title ? `<h3 class="text-lg font-extrabold text-theme-primary">${escapeHtml(content.title)}</h3>` : ''}
+      ${content.visual_html ? `<div class="rounded-2xl overflow-hidden border border-[var(--border-glass)] bg-white p-2">${content.visual_html}</div>` : ''}
       <div id="reading-passage-body" class="space-y-4 text-sm sm:text-[15px] leading-7 text-theme-secondary select-text">
         ${paragraphs.map((p, idx) => {
           const text = typeof p === 'string' ? p : (p.text || '');
@@ -816,6 +902,7 @@
             </div>
           `).join('')}
         </div>
+        ${content.visual_html ? `<div class="rounded-2xl overflow-hidden border border-[var(--border-glass)] bg-white p-2">${content.visual_html}</div>` : ''}
         ${content.chart_spec || content.chart ? renderSvgChartFromSpec(content.chart_spec || content.chart) : ''}
       </div>
     `;
@@ -899,12 +986,46 @@
                 </div>
               </div>
               ${q.image_url ? `
-                <div class="rounded-xl overflow-hidden border border-[var(--border-glass)] bg-slate-900/5 p-2">
-                  <img src="${escapeHtml(q.image_url)}" alt="${escapeHtml(q.scene_label || 'TOEIC Part 1 Photo')}" class="w-full max-h-52 object-cover rounded-lg" onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');" />
-                  <div class="hidden p-4 rounded-lg bg-gradient-to-br from-slate-800 to-indigo-950 text-white text-xs font-mono text-center">🖼️ TOEIC Part 1 Scene: ${escapeHtml(q.scene_label || 'Workplace / Public Scene')}</div>
+                <div class="rounded-xl overflow-hidden border border-[var(--border-glass)] bg-slate-950/5 p-2 space-y-1">
+                  <img src="${escapeHtml(q.image_url)}" alt="${escapeHtml(q.scene_label || 'Exam Scene Photograph')}" class="cbt-zoom-img w-full max-h-56 object-cover rounded-lg cursor-zoom-in" data-zoom="${escapeHtml(q.image_url)}" data-cap="${escapeHtml(q.scene_label || '')}" />
+                  <div class="text-[10px] font-mono text-theme-muted flex justify-between"><span>📷 ${escapeHtml(q.scene_label || 'Real Photo Prompt')}</span><span>Bấm ảnh để phóng to</span></div>
                 </div>
               ` : ''}
-              ${opts.length ? `
+              ${Array.isArray(q.image_urls) && q.image_urls.length ? `
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  ${q.image_urls.map((u, ui) => `
+                    <div class="rounded-xl overflow-hidden border border-[var(--border-glass)] bg-slate-950/5 p-1.5">
+                      <img src="${escapeHtml(u)}" alt="Photo ${ui + 1}" class="cbt-zoom-img w-full h-36 object-cover rounded-lg cursor-zoom-in" data-zoom="${escapeHtml(u)}" data-cap="Photo ${ui + 1}" />
+                    </div>
+                  `).join('')}
+                </div>
+              ` : ''}
+              ${q.item_type === 'reorder' ? `
+                <div class="space-y-2 p-3 rounded-xl bg-[var(--bg-elevated-solid)] border border-[var(--border-glass)]">
+                  ${q.anchor_sentence ? `<div class="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-xs font-semibold text-emerald-700">${escapeHtml(q.anchor_sentence)}</div>` : ''}
+                  <div class="text-[11px] font-mono text-theme-muted">Kéo hoặc bấm ↑ / ↓ để sắp xếp 4 câu theo đúng mạch thời gian:</div>
+                  <div class="cbt-reorder-list space-y-1.5" data-qid="${escapeHtml(qid)}">
+                    ${(q.jumbled_sentences || []).map((sent, si) => `
+                      <div class="cbt-reorder-item flex items-center justify-between gap-2 p-2.5 rounded-lg surface-subtle border border-[var(--border-glass)] text-xs text-theme-primary cursor-grab" draggable="true" data-val="${escapeHtml(sent)}">
+                        <span class="flex-1"><strong class="font-mono text-indigo-600 mr-1">#${si + 1}</strong> ${escapeHtml(sent)}</span>
+                        <div class="flex items-center gap-1 shrink-0">
+                          <button type="button" class="cbt-move-up px-2 py-0.5 rounded surface-subtle font-bold hover:border-carbon">↑</button>
+                          <button type="button" class="cbt-move-dn px-2 py-0.5 rounded surface-subtle font-bold hover:border-carbon">↓</button>
+                        </div>
+                      </div>
+                    `).join('')}
+                  </div>
+                  <input type="hidden" name="cbt-q-${escapeHtml(qid)}" class="cbt-ans-reorder" data-qid="${escapeHtml(qid)}" value="${escapeHtml((q.jumbled_sentences || []).join('|'))}" />
+                </div>
+              ` : (['vocab_match', 'inline_dropdown', 'opinion_match', 'heading_match'].includes(q.item_type) && opts.length) ? `
+                <div class="space-y-2">
+                  ${q.paragraph_text ? `<div class="p-2.5 rounded-lg bg-[var(--bg-elevated-solid)] text-xs text-theme-secondary leading-relaxed">${wrapClickableWords(q.paragraph_text)}</div>` : ''}
+                  <select name="cbt-q-${escapeHtml(qid)}" data-qid="${escapeHtml(qid)}" class="studio-input cbt-ans-select w-full px-3 py-2 text-xs sm:text-sm font-medium">
+                    <option value="">-- Chọn đáp án phù hợp --</option>
+                    ${opts.map((opt) => `<option value="${escapeHtml(opt)}">${escapeHtml(opt)}</option>`).join('')}
+                  </select>
+                </div>
+              ` : opts.length ? `
                 <div class="space-y-1.5">
                   ${opts.map((opt, oi) => {
                     const letter = String.fromCharCode(65 + oi);
@@ -946,7 +1067,9 @@
         const qid = pill.dataset.qid;
         const radioChecked = Boolean(rightPane.querySelector(`input[type="radio"][name="cbt-q-${qid}"]:checked`));
         const textEl = rightPane.querySelector(`input[type="text"][name="cbt-q-${qid}"]`);
-        const textFilled = Boolean(textEl && textEl.value.trim());
+        const selEl = rightPane.querySelector(`select[name="cbt-q-${qid}"]`);
+        const reEl = rightPane.querySelector(`input.cbt-ans-reorder[data-qid="${qid}"]`);
+        const textFilled = Boolean((textEl && textEl.value.trim()) || (selEl && selEl.value.trim()) || (reEl && reEl.dataset.touched === '1'));
         const answered = radioChecked || textFilled;
         const flagged = flaggedSet.has(qid);
         pill.classList.toggle('!bg-emerald-600', answered && !flagged);
@@ -964,8 +1087,51 @@
     rightPane.querySelectorAll('.cbt-ans-radio').forEach((radio) => {
       radio.addEventListener('change', refreshPalette);
     });
+    rightPane.querySelectorAll('.cbt-ans-select').forEach((sel) => {
+      sel.addEventListener('change', refreshPalette);
+    });
     rightPane.querySelectorAll('.cbt-ans-text').forEach((inp) => {
       inp.addEventListener('input', refreshPalette);
+    });
+    rightPane.querySelectorAll('.cbt-zoom-img').forEach((img) => {
+      img.addEventListener('click', () => openPhotoZoom(img.dataset.zoom, img.dataset.cap));
+    });
+    rightPane.querySelectorAll('.cbt-reorder-list').forEach((listEl) => {
+      const qid = listEl.dataset.qid;
+      const syncReorderVal = () => {
+        const vals = Array.from(listEl.querySelectorAll('.cbt-reorder-item')).map((el) => el.dataset.val || '');
+        const hid = rightPane.querySelector(`input.cbt-ans-reorder[data-qid="${qid}"]`);
+        if (hid) {
+          hid.value = vals.join('|');
+          hid.dataset.touched = '1';
+        }
+        refreshPalette();
+      };
+      listEl.addEventListener('click', (e) => {
+        const up = e.target.closest('.cbt-move-up');
+        const dn = e.target.closest('.cbt-move-dn');
+        const item = e.target.closest('.cbt-reorder-item');
+        if (!item) return;
+        if (up && item.previousElementSibling) {
+          listEl.insertBefore(item, item.previousElementSibling);
+          syncReorderVal();
+        } else if (dn && item.nextElementSibling) {
+          listEl.insertBefore(item.nextElementSibling, item);
+          syncReorderVal();
+        }
+      });
+      let dragSrc = null;
+      listEl.querySelectorAll('.cbt-reorder-item').forEach((it) => {
+        it.addEventListener('dragstart', () => { dragSrc = it; });
+        it.addEventListener('dragover', (ev) => ev.preventDefault());
+        it.addEventListener('drop', (ev) => {
+          ev.preventDefault();
+          if (dragSrc && dragSrc !== it) {
+            listEl.insertBefore(dragSrc, it);
+            syncReorderVal();
+          }
+        });
+      });
     });
     rightPane.querySelectorAll('.cbt-flag-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -996,7 +1162,19 @@
         <div class="p-4 rounded-xl surface-subtle text-sm sm:text-base font-semibold text-theme-primary leading-relaxed">
           ${wrapClickableWords(prompt)}
         </div>
+        ${content.visual_html ? `<div class="rounded-2xl overflow-hidden border border-[var(--border-glass)] bg-white p-2">${content.visual_html}</div>` : ''}
         ${renderSvgChartFromSpec(content.chart_spec || content.chart)}
+        ${(exam.questions || []).length ? `
+          <div class="space-y-2.5">
+            <div class="text-xs font-bold uppercase tracking-wider text-indigo-500">Các phần thi Writing (${(exam.questions || []).length} tasks)</div>
+            ${(exam.questions || []).map((wq) => `
+              <div class="p-3 rounded-xl surface-subtle border border-[var(--border-glass)] space-y-1 text-xs">
+                <div class="font-bold text-theme-primary">${escapeHtml(wq.part || 'Task')} ${wq.word_limit ? `<span class="font-mono text-indigo-500">(${escapeHtml(wq.word_limit)})</span>` : ''}</div>
+                <div class="text-theme-secondary leading-relaxed">${wrapClickableWords(wq.question || '')}</div>
+              </div>
+            `).join('')}
+          </div>
+        ` : ''}
         ${content.outline_vi ? `
           <div class="p-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 space-y-1.5 text-xs">
             <div class="font-bold text-emerald-400">Dàn ý chiến lược Band 7.5+</div>
@@ -1240,6 +1418,7 @@
   function renderSpeakingWorkspace(leftPane, rightPane, exam, content) {
     const prompt = content.prompt || content.cue_card || exam.subtitle_vi || '';
     const part = content.part || 'Part 2';
+    const spkQs = parseJsonSafe(exam.questions || exam.questions_json, []);
 
     leftPane.innerHTML = `
       <div class="space-y-4">
@@ -1253,6 +1432,30 @@
           ${wrapClickableWords(prompt)}
         </div>
 
+        ${spkQs.length ? `
+          <div class="space-y-3">
+            ${spkQs.map((sq) => `
+              <div class="p-3.5 rounded-xl surface-subtle border border-[var(--border-glass)] space-y-2">
+                <div class="flex items-center justify-between gap-2 text-xs">
+                  <span class="font-bold text-indigo-600">${escapeHtml(sq.part || 'Task')}</span>
+                  ${sq.speak_sec ? `<span class="font-mono text-[11px] text-theme-muted">${sq.prep_sec ? `Prep ${sq.prep_sec}s · ` : ''}Speak ${sq.speak_sec}s</span>` : ''}
+                </div>
+                <div class="text-xs sm:text-sm text-theme-primary leading-relaxed">${wrapClickableWords(sq.question || '')}</div>
+                ${sq.image_url ? `
+                  <img src="${escapeHtml(sq.image_url)}" alt="${escapeHtml(sq.scene_label || 'Speaking Part 2 Photo')}" class="cbt-zoom-img w-full max-h-52 object-cover rounded-xl cursor-zoom-in border border-[var(--border-glass)]" data-zoom="${escapeHtml(sq.image_url)}" data-cap="${escapeHtml(sq.scene_label || '')}" />
+                ` : ''}
+                ${Array.isArray(sq.image_urls) && sq.image_urls.length ? `
+                  <div class="grid grid-cols-2 gap-2">
+                    ${sq.image_urls.map((u, ui) => `
+                      <img src="${escapeHtml(u)}" alt="Compare Photo ${ui + 1}" class="cbt-zoom-img w-full h-36 object-cover rounded-xl cursor-zoom-in border border-[var(--border-glass)]" data-zoom="${escapeHtml(u)}" data-cap="Picture ${ui === 0 ? 'A' : 'B'}" />
+                    `).join('')}
+                  </div>
+                ` : ''}
+              </div>
+            `).join('')}
+          </div>
+        ` : ''}
+
         <div class="space-y-2">
           <div class="text-xs font-bold text-theme-secondary">Sổ tay 4 góc từ khóa (1 phút chuẩn bị):</div>
           <div class="grid grid-cols-2 gap-2">
@@ -1264,6 +1467,9 @@
         </div>
       </div>
     `;
+    leftPane.querySelectorAll('.cbt-zoom-img').forEach((img) => {
+      img.addEventListener('click', () => openPhotoZoom(img.dataset.zoom, img.dataset.cap));
+    });
 
     rightPane.innerHTML = `
       <div class="space-y-4">
@@ -1384,11 +1590,15 @@
   /* ---------------- Submit Exam & Score Conversion ---------------- */
   async function submitCurrentExam(exam) {
     const answers = {};
+    const subsetIds = [];
     (exam.questions || []).forEach((q, idx) => {
       const qid = String(q.id || `q${idx + 1}`);
+      subsetIds.push(qid);
       const radio = document.querySelector(`input[name="cbt-q-${CSS.escape(qid)}"]:checked`);
       const textIn = document.querySelector(`input[type="text"][name="cbt-q-${CSS.escape(qid)}"]`);
-      answers[qid] = radio ? radio.value : (textIn ? textIn.value : '');
+      const selIn = document.querySelector(`select[name="cbt-q-${CSS.escape(qid)}"]`);
+      const reIn = document.querySelector(`input.cbt-ans-reorder[data-qid="${CSS.escape(qid)}"]`);
+      answers[qid] = radio ? radio.value : (selIn ? selIn.value : (reIn ? reIn.value : (textIn ? textIn.value : '')));
     });
 
     const essayNotes = document.getElementById('wr-essay-input')?.value || document.getElementById('spk-transcript-input')?.value || '';
@@ -1400,6 +1610,7 @@
         ai_score: lastAiEval ? Number(lastAiEval.band_overall) : null,
         notes: essayNotes,
         merged_exam_ids: exam.merged_exam_ids || [],
+        subset_ids: exam.is_subset ? subsetIds : [],
       });
 
       cleanupExamTimers();
@@ -1492,5 +1703,5 @@
     return fallback;
   }
 
-  window.OmniExams = { renderExamsLobby, cleanupExamTimers };
+  window.OmniExams = { renderExamsLobby, openExamSimulator, cleanupExamTimers };
 })();

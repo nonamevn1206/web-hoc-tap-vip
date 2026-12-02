@@ -601,7 +601,7 @@
     if (!ctx) return;
 
     const user = window.OmniVault?.getAuthUser?.();
-    const learnerName = (user?.display_name || user?.username || 'Học viên OmniEnglish AI').toUpperCase();
+    const learnerName = (user?.display_name || user?.username || 'Học viên Zopalish').toUpperCase();
     const level = profile?.level || 1;
     const xp = profile?.xp || 0;
     const streak = profile?.streak_days || 1;
@@ -632,7 +632,7 @@
     ctx.fillStyle = '#4F46E5';
     ctx.font = 'bold 28px "Plus Jakarta Sans", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('OMNIENGLISH AI • APPLE EDITORIAL STUDIO', 800, 165);
+    ctx.fillText('ZOPALISH • APPLE EDITORIAL STUDIO', 800, 165);
 
     ctx.fillStyle = '#0F1115';
     ctx.font = 'bold 68px Georgia, serif';
@@ -697,10 +697,10 @@
     ctx.fillText(`Ngày cấp: ${dateStr}`, 130, 945);
 
     ctx.textAlign = 'right';
-    ctx.fillText('Xác thực bởi OmniEnglish AI V9.0', 1470, 945);
+    ctx.fillText('Xác thực bởi Zopalish • zopalish.id.vn', 1470, 945);
 
     const link = document.createElement('a');
-    link.download = `OmniEnglish_Certificate_${Date.now()}.png`;
+    link.download = `Zopalish_Certificate_${Date.now()}.png`;
     link.href = canvas.toDataURL('image/png');
     link.click();
 
