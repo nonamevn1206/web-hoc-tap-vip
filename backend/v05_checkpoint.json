@@ -1,0 +1,39 @@
+{
+  "phase_completed": "P0",
+  "timestamp": "2026-12-03T01:46:35.791800+00:00",
+  "backup_path": "backups\\omni_english_pre_v05.db",
+  "disposable_double_run_passed": true,
+  "live_db_mb": 87.54,
+  "staged_media_files": 25,
+  "counts": {
+    "source_catalog": 65,
+    "curriculum_units_v05": 120,
+    "grade_source_map": 364,
+    "v05_lessons": 15,
+    "v05_practice_groups": 18,
+    "v05_practice_items": 49,
+    "v05_media": 25,
+    "v05_official_sources": 3,
+    "v05_scoring_policy": 3,
+    "v05_import_policy": 6,
+    "v05_quarantine": 1,
+    "v05_content_hashes": 563
+  },
+  "integrity": "ok",
+  "fk_errors": [],
+  "orphan_grade_source_map": 0,
+  "missing_media": 0,
+  "fail_closed_violations": 0,
+  "exact_exam_duplicates_detected": 0,
+  "next_phases": {
+    "P1": [
+      "Curriculum path UI using curriculum_units_v05 & outline vs complete badge",
+      "Content validation pipeline UI (discovered -> rights_verified -> content_reviewed -> media_verified -> publishable)",
+      "Admin quality & copyright coverage dashboard powered strictly by live SQL queries"
+    ],
+    "P2": [
+      "Resumable item-level OER acquisition (Book Dash CC-BY-4.0 / eligible VOA) under quota reset",
+      "Batch original mock test expansion passing official timing/length/media gates"
+    ]
+  }
+}

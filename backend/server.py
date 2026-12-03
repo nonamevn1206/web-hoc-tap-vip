@@ -4321,6 +4321,279 @@ async def get_study_guide_detail(guide_id: str) -> dict[str, Any]:
     return {"guide": guide}
 
 
+def _parse_grade_filter(grade: str) -> tuple[str, int | None]:
+    g = (grade or "").strip().upper()
+    if g in ("PK3", "PK4", "PK5"):
+        return g, {"PK3": -3, "PK4": -2, "PK5": -1}[g]
+    if g.startswith("G") and g[1:].isdigit():
+        num = int(g[1:])
+        return f"G{num:02d}", num
+    if g.isdigit():
+        num = int(g)
+        return f"G{num:02d}", num
+    return "", None
+
+
+@app.get("/api/resources/library")
+async def get_resources_library(
+    grade: str = Query("", max_length=16),
+    skill: str = Query("", max_length=32),
+    exam: str = Query("", max_length=32),
+    kind: str = Query("", max_length=32),
+    access_mode: str = Query("", max_length=40),
+    q: str = Query("", max_length=80),
+) -> dict[str, Any]:
+    grade_id, grade_num = _parse_grade_filter(grade)
+    sk = (skill or "").strip().lower()
+    ex = (exam or "").strip().lower()
+    kd = (kind or "").strip().lower()
+    am = (access_mode or "").strip().lower()
+    query = (q or "").strip().lower()
+
+    def _q(conn: sqlite3.Connection) -> dict[str, Any]:
+        if not _ro_table_exists(conn, "source_catalog"):
+            return {"catalog": [], "outlines": [], "lessons": [], "practice_groups": [], "policies": {}, "summary": {}}
+
+        media_by_id: dict[str, dict[str, Any]] = {}
+        if _ro_table_exists(conn, "v05_media"):
+            for mr in conn.execute("SELECT id, data_json, local_url, sha256, file_exists, disclosure FROM v05_media").fetchall():
+                md = json.loads(mr["data_json"] or "{}")
+                media_by_id[mr["id"]] = {
+                    "id": mr["id"],
+                    "local_url": mr["local_url"],
+                    "credit": md.get("credit", ""),
+                    "license": md.get("license", ""),
+                    "source": md.get("source", ""),
+                    "sha256": mr["sha256"],
+                    "file_exists": bool(mr["file_exists"]),
+                    "disclosure": mr["disclosure"],
+                }
+
+        # 1. Source catalog filtering
+        sc_where = ["1=1"]
+        sc_params: list[Any] = []
+        if grade_id and _ro_table_exists(conn, "grade_source_map"):
+            sc_where.append("id IN (SELECT source_id FROM grade_source_map WHERE grade_id = ?)")
+            sc_params.append(grade_id)
+        if sk:
+            sc_where.append("lower(skills_json) LIKE ?")
+            sc_params.append(f'%"{sk}"%')
+        if ex:
+            sc_where.append("(lower(id) LIKE ? OR lower(parent_id) = ? OR lower(title) LIKE ?)")
+            sc_params.extend([f"%{ex}%", ex, f"%{ex}%"])
+        if kd:
+            sc_where.append("lower(kind) = ?")
+            sc_params.append(kd)
+        if am:
+            sc_where.append("lower(access_mode) = ?")
+            sc_params.append(am)
+        if query:
+            like = f"%{query}%"
+            sc_where.append("(lower(title) LIKE ? OR lower(url) LIKE ? OR lower(notes) LIKE ? OR lower(license_hint) LIKE ?)")
+            sc_params.extend([like, like, like, like])
+
+        sc_rows = conn.execute(
+            f"SELECT * FROM source_catalog WHERE {' AND '.join(sc_where)} ORDER BY id ASC",
+            sc_params,
+        ).fetchall()
+        catalog = []
+        for r in sc_rows:
+            d = dict(r)
+            d["skills"] = json.loads(d.pop("skills_json", "[]") or "[]")
+            d["is_downloaded"] = d.get("download_status") == "downloaded"
+            d["is_collection"] = d.get("kind") in ("collection", "directory")
+            catalog.append(d)
+
+        # 2. Curriculum outline-only units
+        cu_where = ["1=1"]
+        cu_params: list[Any] = []
+        if grade_id:
+            cu_where.append("grade_id = ?")
+            cu_params.append(grade_id)
+        if sk:
+            cu_where.append("lower(skills_json) LIKE ?")
+            cu_params.append(f'%"{sk}"%')
+        if query:
+            like = f"%{query}%"
+            cu_where.append("(lower(topic) LIKE ? OR lower(language_focus) LIKE ? OR lower(outcome) LIKE ?)")
+            cu_params.extend([like, like, like])
+        outlines = []
+        for r in conn.execute(
+            f"SELECT * FROM curriculum_units_v05 WHERE {' AND '.join(cu_where)} ORDER BY grade_id ASC, sequence ASC",
+            cu_params,
+        ).fetchall():
+            d = dict(r)
+            d["skills"] = json.loads(d.pop("skills_json", "[]") or "[]")
+            d["source_ids"] = json.loads(d.pop("source_ids_json", "[]") or "[]")
+            outlines.append(d)
+
+        # 3. Real verified v0.4 lessons
+        ls_where = ["1=1"]
+        ls_params: list[Any] = []
+        if grade_id:
+            ls_where.append("level_id = ?")
+            ls_params.append(grade_id)
+        if query:
+            ls_where.append("lower(topic) LIKE ?")
+            ls_params.append(f"%{query}%")
+        lessons = []
+        if _ro_table_exists(conn, "v05_lessons"):
+            for r in conn.execute(
+                f"SELECT * FROM v05_lessons WHERE {' AND '.join(ls_where)} ORDER BY id ASC",
+                ls_params,
+            ).fetchall():
+                d = json.loads(r["data_json"] or "{}")
+                pid = d.get("photo_id")
+                lessons.append(
+                    {
+                        "id": r["id"],
+                        "level_id": r["level_id"],
+                        "topic": r["topic"],
+                        "audio_url": r["audio_url"],
+                        "synthetic_audio": bool(r["audio_url"]),
+                        "audio_disclosure": "Audio tổng hợp (Synthetic TTS — không phải băng thi chính thức)",
+                        "photo": media_by_id.get(pid) if pid else None,
+                        "vocabulary": d.get("vocabulary") or [],
+                        "grammar": d.get("grammar") or {},
+                        "reading": d.get("reading") or {},
+                        "listening": d.get("listening") or {},
+                        "release_status": d.get("release_status", ""),
+                        "calibrated": bool(d.get("calibrated", False)),
+                    }
+                )
+
+        # 4. Verified v0.4 practice groups
+        pg_where = ["1=1"]
+        pg_params: list[Any] = []
+        if ex:
+            pg_where.append("lower(exam) LIKE ?")
+            pg_params.append(f"%{ex}%")
+        if sk:
+            pg_where.append("lower(skill) = ?")
+            pg_params.append(sk)
+        if query:
+            pg_where.append("(lower(id) LIKE ? OR lower(data_json) LIKE ?)")
+            pg_params.extend([f"%{query}%", f"%{query}%"])
+        practice_groups = []
+        if _ro_table_exists(conn, "v05_practice_groups"):
+            for r in conn.execute(
+                f"""
+                SELECT g.*, (SELECT COUNT(*) FROM v05_practice_items i WHERE i.group_id = g.id) AS item_count
+                FROM v05_practice_groups g
+                WHERE {' AND '.join(pg_where)}
+                ORDER BY g.exam ASC, g.skill ASC, g.part ASC
+                """,
+                pg_params,
+            ).fetchall():
+                d = json.loads(r["data_json"] or "{}")
+                pid = d.get("photo_id")
+                practice_groups.append(
+                    {
+                        "id": r["id"],
+                        "exam": r["exam"],
+                        "skill": r["skill"],
+                        "part": r["part"],
+                        "item_count": int(r["item_count"] or 0),
+                        "difficulty_hint": d.get("difficulty_hint", ""),
+                        "official_exam": bool(d.get("official_exam", False)),
+                        "calibrated": bool(d.get("calibrated", False)),
+                        "release_status": d.get("release_status", ""),
+                        "audio_url": r["audio_url"],
+                        "synthetic_audio": bool(r["audio_url"]),
+                        "photo": media_by_id.get(pid) if pid else None,
+                    }
+                )
+
+        # 5. Live SQL summary counts + scoring policies
+        scoring = {}
+        if _ro_table_exists(conn, "v05_scoring_policy"):
+            for sr in conn.execute("SELECT exam, data_json FROM v05_scoring_policy").fetchall():
+                scoring[sr["exam"]] = json.loads(sr["data_json"] or "{}")
+        import_pol = {}
+        if _ro_table_exists(conn, "v05_import_policy"):
+            import_pol = {ir["key"]: ir["value"] for ir in conn.execute("SELECT key, value FROM v05_import_policy").fetchall()}
+
+        summary = {
+            "source_catalog": int(conn.execute("SELECT COUNT(*) FROM source_catalog").fetchone()[0]),
+            "curriculum_units_v05": int(conn.execute("SELECT COUNT(*) FROM curriculum_units_v05").fetchone()[0]),
+            "grade_source_map": int(conn.execute("SELECT COUNT(*) FROM grade_source_map").fetchone()[0]),
+            "v05_lessons": int(conn.execute("SELECT COUNT(*) FROM v05_lessons").fetchone()[0]) if _ro_table_exists(conn, "v05_lessons") else 0,
+            "v05_practice_groups": int(conn.execute("SELECT COUNT(*) FROM v05_practice_groups").fetchone()[0]) if _ro_table_exists(conn, "v05_practice_groups") else 0,
+            "v05_practice_items": int(conn.execute("SELECT COUNT(*) FROM v05_practice_items").fetchone()[0]) if _ro_table_exists(conn, "v05_practice_items") else 0,
+            "v05_media": int(conn.execute("SELECT COUNT(*) FROM v05_media").fetchone()[0]) if _ro_table_exists(conn, "v05_media") else 0,
+            "missing_media": int(conn.execute("SELECT COUNT(*) FROM v05_media WHERE file_exists = 0").fetchone()[0]) if _ro_table_exists(conn, "v05_media") else 0,
+            "quarantine_count": int(conn.execute("SELECT COUNT(*) FROM v05_quarantine").fetchone()[0]) if _ro_table_exists(conn, "v05_quarantine") else 0,
+            "access_modes": {
+                r["access_mode"]: int(r["cnt"])
+                for r in conn.execute("SELECT access_mode, COUNT(*) AS cnt FROM source_catalog GROUP BY access_mode").fetchall()
+            },
+        }
+        return {
+            "catalog": catalog,
+            "outlines": outlines,
+            "lessons": lessons,
+            "practice_groups": practice_groups,
+            "policies": {"scoring": scoring, "import": import_pol},
+            "summary": summary,
+        }
+
+    return await run_ro_db(_q)
+
+
+@app.get("/api/resources/practice/{group_id}")
+async def get_v05_practice_detail(group_id: str) -> dict[str, Any]:
+    gid = group_id.strip()
+
+    def _q(conn: sqlite3.Connection) -> dict[str, Any] | None:
+        if not _ro_table_exists(conn, "v05_practice_groups"):
+            return None
+        row = conn.execute("SELECT * FROM v05_practice_groups WHERE id = ?", (gid,)).fetchone()
+        if not row:
+            return None
+        d = json.loads(row["data_json"] or "{}")
+        items = []
+        for ir in conn.execute("SELECT * FROM v05_practice_items WHERE group_id = ? ORDER BY id ASC", (gid,)).fetchall():
+            id_json = json.loads(ir["data_json"] or "{}")
+            ans = json.loads(ir["answer_json"] or "null")
+            items.append(
+                {
+                    "id": ir["id"],
+                    "type": ir["type"],
+                    "prompt": ir["prompt"],
+                    "options": id_json.get("options") or [],
+                    "accepted_answers": id_json.get("accepted_answers") or ([ans] if ans is not None else []),
+                    "answer": ans,
+                    "explanation_vi": id_json.get("explanation_vi") or "",
+                }
+            )
+        photo = None
+        if d.get("photo_id") and _ro_table_exists(conn, "v05_media"):
+            mr = conn.execute("SELECT local_url, data_json, sha256 FROM v05_media WHERE id = ?", (d["photo_id"],)).fetchone()
+            if mr:
+                md = json.loads(mr["data_json"] or "{}")
+                photo = {"local_url": mr["local_url"], "credit": md.get("credit", ""), "license": md.get("license", ""), "source": md.get("source", ""), "sha256": mr["sha256"]}
+        return {
+            "id": row["id"],
+            "exam": row["exam"],
+            "skill": row["skill"],
+            "part": row["part"],
+            "official_exam": bool(d.get("official_exam", False)),
+            "calibrated": bool(d.get("calibrated", False)),
+            "stimulus": d.get("stimulus") or {},
+            "audio_text": d.get("audio_text") or "",
+            "audio_url": row["audio_url"],
+            "synthetic_audio": bool(row["audio_url"]),
+            "audio_disclosure": "Audio tổng hợp từ transcript gốc (Synthetic TTS — không phải băng thi chính thức)",
+            "photo": photo,
+            "items": items,
+        }
+
+    detail = await run_ro_db(_q)
+    if not detail:
+        raise HTTPException(status_code=404, detail="Practice group not found")
+    return {"group": detail}
+
+
 @app.get("/api/k12/curriculum")
 async def list_k12_curriculum(
     stage: str = Query("", max_length=32),

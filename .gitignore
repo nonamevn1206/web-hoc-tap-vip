@@ -28,3 +28,6 @@ android_app/local.properties
 tools/
 database.db*
 !data/omni_english.db
+!web_portal/assets/v05/audio/*.mp3
+backups/
+Zopalish_Database_v05/

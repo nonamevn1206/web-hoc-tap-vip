@@ -1772,7 +1772,7 @@
   }
 
   async function renderStudyGuidesView(subMode = null) {
-    if (subMode && ['guides', 'grammar', 'tracks'].includes(subMode)) {
+    if (subMode && ['guides', 'grammar', 'tracks', 'resources'].includes(subMode)) {
       guideSubMode = subMode;
     }
     if (!guideCefrOverridden) {
@@ -1787,13 +1787,14 @@
           <div>
             <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-500/12 text-indigo-700 border border-indigo-500/25 mb-2">
               <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
-              <span>Kho Đề Cương Tổng Hợp • 60+ Cẩm Nang A1–C2 • IELTS • TOEIC • Aptis • THPTQG</span>
+              <span>Kho Đề Cương Tổng Hợp • Thư viện Nguồn OER &amp; Đề mẫu • Ngữ pháp A1–C2</span>
             </span>
-            <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-theme-primary">Tài Liệu &amp; Đề Cương Chuyên Sâu</h1>
-            <p class="text-sm text-theme-muted mt-1">Bí kíp giải bẫy phòng thi kèm 30 câu luyện tập mỗi chuyên đề, 60 chuyên đề Ngữ pháp A1–C2 và Lộ trình 120 bài.</p>
+            <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-theme-primary">Tài Liệu, Đề Cương &amp; Thư Viện Nguồn</h1>
+            <p class="text-sm text-theme-muted mt-1">Bí kíp giải bẫy phòng thi, Khung đề cương 120 bài, Bài thực hành v0.4 có audio &amp; ảnh xác thực bản quyền, cùng Danh mục 65 nguồn mở/chính thức.</p>
           </div>
           <div class="flex flex-wrap gap-2">
-            <button class="sg-sub-btn px-4 py-2 rounded-full text-xs font-semibold ${guideSubMode === 'guides' ? 'bg-carbon text-white' : 'bg-[var(--bg-subtle)] hairline-border text-theme-muted'}" data-mode="guides">Tài liệu &amp; Đề cương (60+)</button>
+            <button class="sg-sub-btn px-4 py-2 rounded-full text-xs font-semibold ${guideSubMode === 'guides' ? 'bg-carbon text-white' : 'bg-[var(--bg-subtle)] hairline-border text-theme-muted'}" data-mode="guides">Tài liệu &amp; Đề cương</button>
+            <button class="sg-sub-btn px-4 py-2 rounded-full text-xs font-semibold ${guideSubMode === 'resources' ? 'bg-carbon text-white' : 'bg-[var(--bg-subtle)] hairline-border text-theme-muted'}" data-mode="resources">🌐 Thư viện Nguồn (v0.5)</button>
             <button class="sg-sub-btn px-4 py-2 rounded-full text-xs font-semibold ${guideSubMode === 'grammar' ? 'bg-carbon text-white' : 'bg-[var(--bg-subtle)] hairline-border text-theme-muted'}" data-mode="grammar">Ngữ pháp A1–C2 (60)</button>
             <button class="sg-sub-btn px-4 py-2 rounded-full text-xs font-semibold ${guideSubMode === 'tracks' ? 'bg-carbon text-white' : 'bg-[var(--bg-subtle)] hairline-border text-theme-muted'}" data-mode="tracks">Lộ trình 120 Bài</button>
           </div>
@@ -1801,6 +1802,7 @@
       </div>
 
       <div id="sg-guides-pane" class="${guideSubMode === 'guides' ? 'space-y-4' : 'hidden'}"></div>
+      <div id="sg-resources-pane" class="${guideSubMode === 'resources' ? 'space-y-5' : 'hidden'}"></div>
       <section id="view-grammar" class="${guideSubMode === 'grammar' ? 'space-y-6' : 'hidden'}"></section>
       <section id="view-tracks" class="${guideSubMode === 'tracks' ? 'space-y-6' : 'hidden'}"></section>
     `;
@@ -1819,6 +1821,11 @@
     }
     if (guideSubMode === 'tracks') {
       await window.OmniTracks?.renderTracksView?.();
+      renderLucide();
+      return;
+    }
+    if (guideSubMode === 'resources') {
+      await renderResourceLibraryPane(document.getElementById('sg-resources-pane'));
       renderLucide();
       return;
     }
@@ -1868,6 +1875,273 @@
     });
 
     await fetchAndRenderStudyGuidesGrid();
+  }
+
+  let resLibState = { grade: '', skill: '', exam: '', kind: '', access_mode: '', q: '', sectionTab: 'catalog' };
+
+  async function renderResourceLibraryPane(pane) {
+    if (!pane) return;
+    const grades = [
+      ['', 'Tất cả khối/tuổi'],
+      ['PK3', 'Mầm non 3 tuổi (PK3)'],
+      ['PK4', 'Mầm non 4 tuổi (PK4)'],
+      ['PK5', 'Mầm non 5 tuổi (PK5)'],
+      ...Array.from({ length: 12 }, (_, i) => [`G${String(i + 1).padStart(2, '0')}`, `Lớp ${i + 1}`]),
+    ];
+    const skills = ['', 'listening', 'speaking', 'reading', 'writing', 'vocabulary', 'grammar', 'phonics'];
+    const exams = ['', 'ielts', 'toeic', 'aptis', 'cambridge', 'vn-thpt'];
+    const kinds = ['', 'collection', 'reader', 'lesson', 'course', 'activities', 'exam', 'format', 'rubric', 'curriculum', 'curriculum_reference', 'directory', 'teacher', 'media_reference'];
+    const rightsModes = [
+      ['', 'Tất cả trạng thái bản quyền'],
+      ['link_only', 'link_only (Chỉ dẫn liên kết gốc)'],
+      ['reference_only', 'reference_only (Tham khảo chuẩn)'],
+      ['candidate_open_item_review', 'candidate_open_item_review (Ứng viên OER cần duyệt)'],
+    ];
+
+    pane.innerHTML = `
+      <div class="glass-card p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="font-bold text-theme-primary">🛡️ Chính sách Fail-Closed &amp; Độc lập Khung CEFR (Lớp học tách biệt hoàn toàn với trình độ CEFR)</div>
+          <div id="rl-live-counts" class="font-mono text-theme-muted">Đang tải số liệu thực từ SQL...</div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
+          <select id="rl-grade" class="studio-input px-3 py-2 text-xs" aria-label="Lọc theo tuổi mầm non hoặc lớp 1-12">
+            ${grades.map(([v, lbl]) => `<option value="${v}" ${resLibState.grade === v ? 'selected' : ''}>${lbl}</option>`).join('')}
+          </select>
+          <select id="rl-skill" class="studio-input px-3 py-2 text-xs" aria-label="Lọc theo kỹ năng">
+            <option value="">Tất cả kỹ năng</option>
+            ${skills.filter(Boolean).map((s) => `<option value="${s}" ${resLibState.skill === s ? 'selected' : ''}>${s.toUpperCase()}</option>`).join('')}
+          </select>
+          <select id="rl-exam" class="studio-input px-3 py-2 text-xs" aria-label="Lọc theo kỳ thi">
+            <option value="">Tất cả kỳ thi</option>
+            ${exams.filter(Boolean).map((e) => `<option value="${e}" ${resLibState.exam === e ? 'selected' : ''}>${e.toUpperCase()}</option>`).join('')}
+          </select>
+          <select id="rl-kind" class="studio-input px-3 py-2 text-xs" aria-label="Lọc theo loại tài nguyên">
+            <option value="">Tất cả loại tài nguyên</option>
+            ${kinds.filter(Boolean).map((k) => `<option value="${k}" ${resLibState.kind === k ? 'selected' : ''}>${k}</option>`).join('')}
+          </select>
+          <select id="rl-access" class="studio-input px-3 py-2 text-xs" aria-label="Lọc theo trạng thái bản quyền">
+            ${rightsModes.map(([v, lbl]) => `<option value="${v}" ${resLibState.access_mode === v ? 'selected' : ''}>${lbl}</option>`).join('')}
+          </select>
+          <input id="rl-search" type="search" value="${escapeHtml(resLibState.q)}" placeholder="Tìm nguồn, giấy phép, chủ đề..." class="studio-input px-3 py-2 text-xs" />
+        </div>
+        <div class="flex flex-wrap gap-2 pt-1">
+          <button type="button" class="rl-sec-tab px-3.5 py-1.5 rounded-full text-xs font-bold ${resLibState.sectionTab === 'catalog' ? 'bg-indigo-600 text-white' : 'surface-subtle text-theme-muted'}" data-tab="catalog">🔗 Danh mục Nguồn &amp; Bản quyền</button>
+          <button type="button" class="rl-sec-tab px-3.5 py-1.5 rounded-full text-xs font-bold ${resLibState.sectionTab === 'outlines' ? 'bg-indigo-600 text-white' : 'surface-subtle text-theme-muted'}" data-tab="outlines">📋 Khung 120 Đề cương (Outline)</button>
+          <button type="button" class="rl-sec-tab px-3.5 py-1.5 rounded-full text-xs font-bold ${resLibState.sectionTab === 'practice' ? 'bg-indigo-600 text-white' : 'surface-subtle text-theme-muted'}" data-tab="practice">🎧 Bài học &amp; Bài tập Thực hành (v0.4)</button>
+        </div>
+      </div>
+      <div id="rl-results-stage" class="space-y-4">
+        <div class="glass-card p-6 text-sm text-theme-muted">Đang truy vấn Thư viện Nguồn v0.5...</div>
+      </div>
+    `;
+
+    const loadLibrary = async () => {
+      const stage = document.getElementById('rl-results-stage');
+      if (!stage) return;
+      const qs = new URLSearchParams();
+      if (resLibState.grade) qs.set('grade', resLibState.grade);
+      if (resLibState.skill) qs.set('skill', resLibState.skill);
+      if (resLibState.exam) qs.set('exam', resLibState.exam);
+      if (resLibState.kind) qs.set('kind', resLibState.kind);
+      if (resLibState.access_mode) qs.set('access_mode', resLibState.access_mode);
+      if (resLibState.q) qs.set('q', resLibState.q);
+
+      try {
+        const data = await window.OmniAPI.get(`/api/resources/library?${qs.toString()}`);
+        const sum = data.summary || {};
+        const cntEl = document.getElementById('rl-live-counts');
+        if (cntEl) {
+          cntEl.textContent = `Nguồn: ${sum.source_catalog || 0} • Khung bài: ${sum.curriculum_units_v05 || 0} • Bài v0.4: ${sum.v05_lessons || 0} • Bộ luyện: ${sum.v05_practice_groups || 0} (${sum.v05_practice_items || 0} câu) • Media thiếu: ${sum.missing_media ?? 0}`;
+        }
+
+        if (resLibState.sectionTab === 'catalog') {
+          const items = data.catalog || [];
+          stage.innerHTML = `
+            <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs text-amber-800">
+              ⚠️ Danh mục dưới đây là <strong>metadata tham chiếu &amp; liên kết ngoài</strong> (chưa tải nội dung bản quyền về máy chủ). Nhãn <code>collection</code> là bộ sưu tập nhiều đầu mục; <code>link_only</code>/<code>reference_only</code> chỉ mở tại trang chính thức.
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              ${items.map((it) => {
+                const modeCls = it.access_mode === 'candidate_open_item_review'
+                  ? 'bg-emerald-500/15 text-emerald-700 border-emerald-500/30'
+                  : 'bg-amber-500/15 text-amber-800 border-amber-500/30';
+                return `
+                  <div class="glass-card p-4 space-y-2.5 flex flex-col justify-between">
+                    <div class="space-y-1.5">
+                      <div class="flex flex-wrap items-center justify-between gap-1.5">
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${modeCls} border">${escapeHtml(it.access_mode)}</span>
+                        <span class="px-2 py-0.5 rounded-md surface-subtle text-[10px] font-mono">${escapeHtml(it.kind)} • ${it.is_collection ? 'Bộ sưu tập' : 'Tài nguyên lẻ'} • Chưa tải nội dung</span>
+                      </div>
+                      <h3 class="text-sm font-extrabold text-theme-primary">${escapeHtml(it.title)}</h3>
+                      <div class="text-[11px] text-theme-secondary">Bản quyền: <strong>${escapeHtml(it.license_hint || 'Chưa rõ')}</strong> • Lớp gợi ý: ${it.grade_min} → ${it.grade_max}</div>
+                      ${it.notes ? `<div class="text-[11px] text-theme-muted">${escapeHtml(it.notes)}</div>` : ''}
+                    </div>
+                    <div class="pt-2 border-t border-[var(--border-glass)] flex items-center justify-between gap-2 text-xs">
+                      <span class="font-mono text-[10px] text-theme-muted truncate">${escapeHtml(it.url)}</span>
+                      <a href="${escapeHtml(it.url)}" target="_blank" rel="noopener noreferrer" class="px-3 py-1 rounded-full bg-indigo-600 text-white font-bold shrink-0 hover:bg-indigo-500">Mở nguồn gốc ↗</a>
+                    </div>
+                  </div>
+                `;
+              }).join('') || '<div class="col-span-full glass-card p-8 text-center text-sm text-theme-muted">Không có nguồn nào khớp bộ lọc hiện tại.</div>'}
+            </div>
+          `;
+        } else if (resLibState.sectionTab === 'outlines') {
+          const outs = data.outlines || [];
+          stage.innerHTML = `
+            <div class="p-3 rounded-xl bg-indigo-500/10 border border-indigo-500/25 text-xs text-indigo-800">
+              📋 Đây là <strong>120 Khung đề cương gợi ý (outline_only_not_a_complete_lesson)</strong> — không thay thế bài học đầy đủ và không gắn cứng CEFR theo khối lớp.
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              ${outs.map((o) => `
+                <div class="glass-card p-4 space-y-1.5">
+                  <div class="flex items-center justify-between gap-2 text-[10px] font-mono">
+                    <span class="px-2 py-0.5 rounded-full bg-indigo-500/12 text-indigo-700 font-bold">${escapeHtml(o.grade_id)} · Bài ${o.sequence}</span>
+                    <span class="px-2 py-0.5 rounded-md bg-slate-500/15 text-theme-muted">Outline Only</span>
+                  </div>
+                  <div class="text-sm font-bold text-theme-primary">${escapeHtml(o.topic)}</div>
+                  <div class="text-xs text-indigo-600 font-mono">Trọng tâm: ${escapeHtml(o.language_focus || '')}</div>
+                  <div class="text-[11px] text-theme-muted leading-snug">${escapeHtml(o.outcome || '')}</div>
+                </div>
+              `).join('') || '<div class="col-span-full glass-card p-6 text-center text-sm text-theme-muted">Không có khung đề cương khớp bộ lọc.</div>'}
+            </div>
+          `;
+        } else {
+          const lessons = data.lessons || [];
+          const groups = data.practice_groups || [];
+          stage.innerHTML = `
+            <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-xs text-emerald-800">
+              🎧 Bài học &amp; Nhóm bài luyện v0.4 sử dụng <strong>Audio tổng hợp (Synthetic TTS — không phải băng thi chính thức)</strong> và ảnh CC0-1.0 đã kiểm tra SHA-256. Điểm AI chỉ mang tính ước lượng tham khảo.
+            </div>
+            <div class="space-y-4">
+              <h3 class="text-base font-extrabold text-theme-primary">Bài học có Audio &amp; Ảnh xác thực (${lessons.length})</h3>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                ${lessons.map((l) => `
+                  <div class="glass-card p-4 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="px-2.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-600 font-mono text-xs font-bold">${escapeHtml(l.level_id)}</span>
+                      <span class="text-[10px] font-mono text-amber-700">Synthetic TTS (Chưa chuẩn hóa điểm)</span>
+                    </div>
+                    <div class="text-sm font-extrabold text-theme-primary">${escapeHtml(l.topic)}</div>
+                    ${l.photo ? `
+                      <div class="flex items-center gap-3 p-2 rounded-xl surface-subtle">
+                        <img src="${escapeHtml(l.photo.local_url)}" alt="${escapeHtml(l.topic)}" class="w-20 h-14 rounded-lg object-cover shrink-0" />
+                        <div class="text-[10px] text-theme-muted">Ảnh CC0-1.0 • Tác giả: ${escapeHtml(l.photo.credit || 'Verified')}</div>
+                      </div>
+                    ` : ''}
+                    ${l.audio_url ? `<audio controls preload="none" class="w-full h-9" src="${escapeHtml(l.audio_url)}"></audio>` : ''}
+                    <div class="flex flex-wrap gap-1.5">
+                      ${(l.vocabulary || []).slice(0, 5).map((v) => `<span class="px-2 py-0.5 rounded-md surface-subtle text-[11px] font-semibold">${escapeHtml(v.word || '')} — ${escapeHtml(v.meaning_vi || '')}</span>`).join('')}
+                    </div>
+                  </div>
+                `).join('') || '<div class="col-span-full glass-card p-4 text-xs text-theme-muted">Không có bài học v0.4 khớp bộ lọc.</div>'}
+              </div>
+
+              <h3 class="text-base font-extrabold text-theme-primary pt-2">Nhóm Bài tập Độc lập theo Kỹ năng (${groups.length})</h3>
+              <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                ${groups.map((g) => `
+                  <div class="glass-card p-4 space-y-2.5 flex flex-col justify-between">
+                    <div class="space-y-1.5">
+                      <div class="flex items-center justify-between text-[11px] font-mono">
+                        <span class="px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-700 font-bold">${escapeHtml(String(g.exam).toUpperCase())} • ${escapeHtml(g.skill)}</span>
+                        <span class="text-theme-muted">Part ${escapeHtml(g.part)} · ${g.item_count} câu</span>
+                      </div>
+                      <div class="text-xs font-bold text-theme-primary">Luyện lẻ có giải thích (Không phải đề thi chính thức)</div>
+                      ${g.photo ? `<img src="${escapeHtml(g.photo.local_url)}" alt="Practice Photo" class="w-full h-28 object-cover rounded-xl" />` : ''}
+                      ${g.audio_url ? `<audio controls preload="none" class="w-full h-9" src="${escapeHtml(g.audio_url)}"></audio>` : ''}
+                    </div>
+                    <button type="button" class="rl-open-pg btn-primary-gradient w-full py-2 text-xs font-bold" data-gid="${escapeHtml(g.id)}">Làm bài thực hành →</button>
+                  </div>
+                `).join('') || '<div class="col-span-full glass-card p-4 text-xs text-theme-muted">Không có nhóm luyện tập khớp bộ lọc.</div>'}
+              </div>
+              <div id="rl-pg-runner"></div>
+            </div>
+          `;
+
+          stage.querySelectorAll('.rl-open-pg').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+              const runner = document.getElementById('rl-pg-runner');
+              if (!runner) return;
+              const det = await window.OmniAPI.get(`/api/resources/practice/${encodeURIComponent(btn.dataset.gid)}`);
+              const grp = det.group;
+              runner.innerHTML = `
+                <div class="glass-card p-5 border border-indigo-500/40 space-y-4">
+                  <div class="flex items-center justify-between gap-2">
+                    <div>
+                      <span class="text-xs font-mono font-bold text-indigo-600">${escapeHtml(String(grp.exam).toUpperCase())} • ${escapeHtml(grp.skill)} • Part ${escapeHtml(grp.part)}</span>
+                      <div class="text-xs text-amber-700">${escapeHtml(grp.audio_disclosure)}</div>
+                    </div>
+                    <button type="button" id="rl-pg-close" class="px-3 py-1 rounded-full surface-subtle text-xs font-bold">✕ Đóng</button>
+                  </div>
+                  ${grp.photo ? `<img src="${escapeHtml(grp.photo.local_url)}" alt="Practice Photo" class="max-h-56 rounded-xl object-cover" />` : ''}
+                  ${grp.audio_url ? `<audio controls class="w-full h-9" src="${escapeHtml(grp.audio_url)}"></audio>` : ''}
+                  ${grp.stimulus?.passage || grp.audio_text ? `<div class="p-3.5 rounded-xl surface-subtle text-xs sm:text-sm leading-relaxed whitespace-pre-line">${escapeHtml(grp.stimulus?.passage || grp.audio_text)}</div>` : ''}
+                  <div class="space-y-3">
+                    ${(grp.items || []).map((it, ii) => `
+                      <div class="p-3 rounded-xl surface-subtle space-y-1.5" data-ans="${escapeHtml(String(it.answer || ''))}">
+                        <div class="text-xs sm:text-sm font-bold text-theme-primary">${ii + 1}. ${escapeHtml(it.prompt)}</div>
+                        ${(it.options || []).length ? `
+                          <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                            ${it.options.map((o) => `<label class="flex items-center gap-2 text-xs p-2 rounded-lg border border-[var(--border-glass)]"><input type="radio" name="rl-q-${escapeHtml(it.id)}" value="${escapeHtml(o)}" /><span>${escapeHtml(o)}</span></label>`).join('')}
+                          </div>
+                        ` : `<input type="text" id="rl-inp-${escapeHtml(it.id)}" placeholder="Nhập đáp án..." class="studio-input w-full px-3 py-1.5 text-xs" />`}
+                        <button type="button" class="rl-check-one px-3 py-1 rounded-lg bg-indigo-600 text-white text-[11px] font-bold" data-qid="${escapeHtml(it.id)}" data-ans="${escapeHtml(String(it.answer || ''))}" data-exp="${escapeHtml(it.explanation_vi || '')}">Kiểm tra đáp án</button>
+                        <div id="rl-fb-${escapeHtml(it.id)}" class="hidden text-xs p-2 rounded-lg"></div>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+              `;
+              runner.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              document.getElementById('rl-pg-close')?.addEventListener('click', () => { runner.innerHTML = ''; });
+              runner.querySelectorAll('.rl-check-one').forEach((chkBtn) => {
+                chkBtn.addEventListener('click', () => {
+                  const qid = chkBtn.dataset.qid;
+                  const radio = runner.querySelector(`input[name="rl-q-${CSS.escape(qid)}"]:checked`);
+                  const inp = document.getElementById(`rl-inp-${qid}`);
+                  const userVal = (radio ? radio.value : (inp ? inp.value : '')).trim();
+                  const ok = userVal.toLowerCase() === String(chkBtn.dataset.ans || '').trim().toLowerCase();
+                  const fb = document.getElementById(`rl-fb-${qid}`);
+                  if (fb) {
+                    fb.classList.remove('hidden');
+                    fb.className = `text-xs p-2 rounded-lg ${ok ? 'bg-emerald-500/15 text-emerald-700' : 'bg-rose-500/15 text-rose-700'}`;
+                    fb.textContent = `${ok ? '✓ Chính xác!' : `✕ Đáp án đúng: ${chkBtn.dataset.ans}`} ${chkBtn.dataset.exp ? `— ${chkBtn.dataset.exp}` : ''}`;
+                  }
+                });
+              });
+            });
+          });
+        }
+      } catch (err) {
+        stage.innerHTML = `<div class="glass-card p-6 text-rose-500 text-sm">Lỗi tải Thư viện Nguồn: ${escapeHtml(err.message)}</div>`;
+      }
+    };
+
+    ['rl-grade', 'rl-skill', 'rl-exam', 'rl-kind', 'rl-access'].forEach((id) => {
+      document.getElementById(id)?.addEventListener('change', (e) => {
+        const key = id.replace('rl-', '').replace('access', 'access_mode');
+        resLibState[key] = e.target.value || '';
+        loadLibrary();
+      });
+    });
+    let rlDeb = null;
+    document.getElementById('rl-search')?.addEventListener('input', (e) => {
+      resLibState.q = e.target.value.trim();
+      clearTimeout(rlDeb);
+      rlDeb = setTimeout(loadLibrary, 220);
+    });
+    pane.querySelectorAll('.rl-sec-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        resLibState.sectionTab = btn.dataset.tab || 'catalog';
+        pane.querySelectorAll('.rl-sec-tab').forEach((b) => {
+          const act = b === btn;
+          b.className = `rl-sec-tab px-3.5 py-1.5 rounded-full text-xs font-bold ${act ? 'bg-indigo-600 text-white' : 'surface-subtle text-theme-muted'}`;
+        });
+        loadLibrary();
+      });
+    });
+
+    await loadLibrary();
   }
 
   window.addEventListener('zopalish:cefr-change', (e) => {
