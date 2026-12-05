@@ -69,32 +69,40 @@ export const ZopalishLogo: React.FC<ZopalishLogoProps> = ({
   const crestFillClass = isMono ? 'fill-current' : 'fill-[#38BDF8]';
   const bodyFillClass = isMono ? 'fill-current' : 'fill-white';
 
-  const renderMark = (px: number) => (
-    <svg
-      width={px}
-      height={px}
-      viewBox="0 0 64 64"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      aria-hidden={variant !== 'icon'}
-      role={variant === 'icon' ? 'img' : undefined}
-      aria-label={variant === 'icon' ? 'Zopalish' : undefined}
-      className="shrink-0"
-    >
-      <rect
-        x="2"
-        y="2"
-        width="60"
-        height="60"
-        rx="16"
-        strokeWidth={isMono ? 2.5 : 1.5}
-        className={badgeFillClass}
+  const renderMark = (px: number) =>
+    isMono ? (
+      <svg
+        width={px}
+        height={px}
+        viewBox="0 0 64 64"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        aria-hidden="true"
+        className="shrink-0"
+      >
+        <rect
+          x="2"
+          y="2"
+          width="60"
+          height="60"
+          rx="16"
+          strokeWidth={2.5}
+          className={badgeFillClass}
+        />
+        <path d={TOP_CREST_FIN_PATH} className={crestFillClass} />
+        <path d={LOWER_Z_BODY_PATH} className={bodyFillClass} />
+        <path d={WAVE_SUBTLE_PATH} className={crestFillClass} opacity={0.75} />
+      </svg>
+    ) : (
+      <img
+        src="/assets/brand/icon-192.png"
+        alt={variant === 'icon' ? 'Zopalish' : ''}
+        width={px}
+        height={px}
+        style={{ width: px, height: px }}
+        className="shrink-0 rounded-xl object-cover shadow-xs ring-1 ring-sky-300/60 dark:ring-sky-500/40"
       />
-      <path d={TOP_CREST_FIN_PATH} className={crestFillClass} />
-      <path d={LOWER_Z_BODY_PATH} className={bodyFillClass} />
-      <path d={WAVE_SUBTLE_PATH} className={crestFillClass} opacity={isMono ? 0.75 : 0.9} />
-    </svg>
-  );
+    );
 
   if (variant === 'icon') {
     return (
