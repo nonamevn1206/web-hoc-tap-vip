@@ -47,6 +47,7 @@ export const MusicStudioPage: React.FC = () => {
         genre: string;
         cefr: string;
         youtube_id: string;
+        local_audio_url?: string;
         duration_sec: number;
         recording_identity: RecordingIdentity;
         global_offset_ms: number;
@@ -68,6 +69,7 @@ export const MusicStudioPage: React.FC = () => {
         genre: timing.genre,
         cefr: timing.cefr,
         youtube_id: timing.youtube_id,
+        local_audio_url: timing.local_audio_url,
         duration_sec: timing.duration_sec,
         recording_identity: timing.recording_identity,
         global_offset_ms: timing.global_offset_ms,

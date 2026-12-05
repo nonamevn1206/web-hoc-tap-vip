@@ -1768,7 +1768,7 @@ export const Layout: React.FC<LayoutProps> = ({
                           className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-slate-200/80 bg-white/80 px-2 sm:px-2.5 text-xs font-bold text-[#202C49] transition-colors hover:border-indigo-300 hover:bg-white dark:border-slate-700/70 dark:bg-slate-800/80 dark:text-slate-200 zopa-btn-press ${FOCUS_RING}`}
                         >
                           <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
-                          <span className="hidden sm:inline">Quay lại</span>
+                          <span className="hidden xl:inline">Quay lại</span>
                         </button>
                       )}
 
@@ -1949,7 +1949,7 @@ export const Layout: React.FC<LayoutProps> = ({
                         title={motionTitle}
                         aria-label={motionTitle}
                         aria-pressed={effectiveReducedMotion}
-                        className={`hidden h-8 w-8 items-center justify-center rounded-full border text-[11px] font-bold transition-colors sm:inline-flex zopa-btn-press ${FOCUS_RING} ${
+                        className={`hidden h-8 w-8 items-center justify-center rounded-full border text-[11px] font-bold transition-colors xl:inline-flex zopa-btn-press ${FOCUS_RING} ${
                           effectiveReducedMotion
                             ? 'border-amber-400/70 bg-amber-50/90 text-amber-800 dark:border-amber-500/50 dark:bg-amber-950/60 dark:text-amber-200'
                             : 'border-slate-200/80 bg-white/75 text-[#202C49] hover:border-indigo-300 dark:border-slate-700/70 dark:bg-slate-800/75 dark:text-slate-200'
@@ -1986,7 +1986,7 @@ export const Layout: React.FC<LayoutProps> = ({
                       </button>
 
                       {/* Age-Profile Quick Switcher */}
-                      <div ref={ageDropdownRef} className="relative hidden md:block">
+                      <div ref={ageDropdownRef} className="relative hidden xl:block">
                         <button
                           type="button"
                           onClick={() => setAgeMenuOpen((v) => !v)}
@@ -2064,7 +2064,7 @@ export const Layout: React.FC<LayoutProps> = ({
                                     )
                               }
                               data-testid="header-register-btn"
-                              className={`hidden sm:inline-flex h-8 items-center gap-1 rounded-full border border-slate-200/80 bg-white/85 px-2.5 text-xs font-semibold text-[#202C49] transition hover:border-indigo-300 dark:border-slate-700/70 dark:bg-slate-800/85 dark:text-slate-200 zopa-btn-press ${FOCUS_RING}`}
+                              className={`hidden xl:inline-flex h-8 items-center gap-1 rounded-full border border-slate-200/80 bg-white/85 px-2.5 text-xs font-semibold text-[#202C49] transition hover:border-indigo-300 dark:border-slate-700/70 dark:bg-slate-800/85 dark:text-slate-200 zopa-btn-press ${FOCUS_RING}`}
                             >
                               <UserPlus className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
                               <span>Đăng ký</span>
