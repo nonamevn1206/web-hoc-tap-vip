@@ -100,6 +100,7 @@ export interface MusicTrackSummary {
   review_state?: string;
   timing_source?: string;
   license_type?: string;
+  local_audio_url?: string;
 }
 
 export interface MusicTrackDetail extends MusicTrackSummary {
@@ -541,6 +542,8 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
     if (melodySong && (!activeTrack.youtube_id || activeTrack.timing_source === 'beat_grid_webaudio_v16')) {
       melodyPlayer.primeSong(melodySong, 0);
       setPlayerMode('webaudio');
+    } else if (activeTrack.local_audio_url && allowVinylMode) {
+      setPlayerMode('vinyl');
     } else if (activeTrack.youtube_id && !ytBlockedIds[activeTrack.youtube_id]) {
       setPlayerMode('youtube');
     } else if (melodySong) {
@@ -691,16 +694,19 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
     setCurrentTimeMs(0);
 
     const setupVinyl = async () => {
+      const localUrl = String(activeTrack.local_audio_url || '').trim();
       const q = `yt_id=${encodeURIComponent(ytId)}&title=${encodeURIComponent(activeTrack.title)}&artist=${encodeURIComponent(activeTrack.artist)}`;
-      let art = ytId ? `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg` : '';
-      let hasAudio = false;
-      try {
-        const meta = await apiGet<MusicMetaResponse>(`/api/music/meta?${q}`);
-        if (cancelled || myGen !== playbackGenRef.current) return;
-        if (meta.artwork) art = meta.artwork;
-        hasAudio = Boolean(meta.has_audio);
-      } catch {
-        // fallback below
+      let art = ytId ? `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg` : '/assets/brand/zopa-official-avatar.png';
+      let hasAudio = Boolean(localUrl);
+      if (!hasAudio) {
+        try {
+          const meta = await apiGet<MusicMetaResponse>(`/api/music/meta?${q}`);
+          if (cancelled || myGen !== playbackGenRef.current) return;
+          if (meta.artwork) art = meta.artwork;
+          hasAudio = Boolean(meta.has_audio);
+        } catch {
+          // fallback below
+        }
       }
       if (cancelled || myGen !== playbackGenRef.current) return;
       setArtworkUrl(art);
@@ -710,7 +716,7 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
         return;
       }
 
-      const audio = new Audio(`/api/music/audio-stream?${q}`);
+      const audio = new Audio(localUrl || `/api/music/audio-stream?${q}`);
       audio.preload = 'metadata';
       audio.playbackRate = playbackRate;
       audio.volume = volume;
@@ -741,11 +747,31 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
           setIsPlaying(false);
         }
       };
+      audio.onseeking = () => {
+        if (myGen === playbackGenRef.current) {
+          seekGuardRef.current.isBuffering = true;
+          setIsBuffering(true);
+        }
+      };
+      audio.onseeked = () => {
+        if (myGen === playbackGenRef.current) {
+          seekGuardRef.current.isBuffering = false;
+          seekGuardRef.current.pendingSeekTargetMs = null;
+          const settledMs = Math.round((audio.currentTime || 0) * 1000);
+          seekGuardRef.current.lastStableTimeMs = settledMs;
+          seekGuardRef.current.lastRawMs = settledMs;
+          setIsBuffering(false);
+          setCurrentTimeMs(settledMs);
+        }
+      };
       audio.onended = () => {
         if (myGen === playbackGenRef.current) {
           seekGuardRef.current.isBuffering = false;
           setIsBuffering(false);
           setIsPlaying(false);
+          if (Number.isFinite(audio.duration) && audio.duration > 0) {
+            setCurrentTimeMs(Math.round(audio.duration * 1000));
+          }
         }
       };
       audio.onloadedmetadata = () => {
@@ -1910,7 +1936,11 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
                       </div>
                     )}
                     <div className="relative z-10 mt-4 rounded-full border border-white/15 bg-black/50 px-3 py-1 font-mono text-[10px] uppercase tracking-widest text-sky-200 backdrop-blur-md">
-                      {playerMode === 'vinyl' ? 'Liquid Vinyl Stream' : 'Neural Sample Fallback'}
+                      {playerMode === 'vinyl'
+                        ? activeTrack.local_audio_url
+                          ? 'Real Human Vocal · Master Clock'
+                          : 'Liquid Vinyl Stream'
+                        : 'Neural Sample Fallback'}
                     </div>
                   </div>
                 )}

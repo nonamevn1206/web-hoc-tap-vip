@@ -277,6 +277,7 @@ def _format_track_timing(row: sqlite3.Row) -> dict[str, Any]:
         "line_count": meta_cls["line_count"],
         "license_type": license_type,
         "source_attribution": source_attribution,
+        "local_audio_url": str(parsed_dict.get("local_audio_url") or ""),
         "instrumental_gaps": gaps,
         "lines": norm_lines,
     }
