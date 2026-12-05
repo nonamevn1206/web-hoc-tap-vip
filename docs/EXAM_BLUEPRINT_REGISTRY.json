@@ -1,0 +1,531 @@
+{
+  "generated_at": "2026-12-05T05:59:30.678848+00:00",
+  "total_blueprints": 11,
+  "generation_modes": {
+    "authorized_import": {
+      "mode": "authorized_import",
+      "label_vi": "Nhập khẩu từ nguồn được cấp phép chính thức",
+      "requires_authorization": "true",
+      "claim_policy": "Must carry verified provenance and open/authorized license; rejects unverified claims."
+    },
+    "source_grounded_mock": {
+      "mode": "source_grounded_mock",
+      "label_vi": "Đề luyện tập bám nguồn tri thức (Source-Grounded Practice)",
+      "requires_authorization": "false",
+      "claim_policy": "Grounded on Knowledge Engine chunks/curriculum DB; labeled honestly as Source-Grounded Practice."
+    },
+    "personalized_practice": {
+      "mode": "personalized_practice",
+      "label_vi": "Luyện tập cá nhân hóa theo CEFR & kỹ năng yếu",
+      "requires_authorization": "false",
+      "claim_policy": "Adapted dynamically to learner CEFR & focus skills; labeled honestly as Personalized Practice."
+    }
+  },
+  "blueprints": {
+    "IELTS_AC": {
+      "blueprint_id": "IELTS_AC",
+      "version": "2026.1",
+      "title": "IELTS Academic",
+      "exam_family": "IELTS",
+      "track": "Academic",
+      "cefr_range": "B1-C2",
+      "duration_minutes": 165,
+      "total_questions": 83,
+      "scoring_scale": "Band 0.0 - 9.0 (0.5 increments)",
+      "sections": [
+        {
+          "section_id": "listening",
+          "skill": "listening",
+          "parts": 4,
+          "question_count": 40,
+          "question_types": [
+            "mcq",
+            "form_completion",
+            "matching"
+          ]
+        },
+        {
+          "section_id": "reading",
+          "skill": "reading",
+          "parts": 3,
+          "question_count": 40,
+          "question_types": [
+            "tfng",
+            "mcq",
+            "summary_completion"
+          ]
+        },
+        {
+          "section_id": "writing",
+          "skill": "writing",
+          "parts": 2,
+          "question_count": 2,
+          "question_types": [
+            "academic_task1_chart",
+            "academic_task2_essay"
+          ]
+        },
+        {
+          "section_id": "speaking",
+          "skill": "speaking",
+          "parts": 3,
+          "question_count": 1,
+          "question_types": [
+            "interview",
+            "long_turn",
+            "discussion"
+          ]
+        }
+      ]
+    },
+    "IELTS_GT": {
+      "blueprint_id": "IELTS_GT",
+      "version": "2026.1",
+      "title": "IELTS General Training",
+      "exam_family": "IELTS",
+      "track": "General Training",
+      "cefr_range": "A2-C1",
+      "duration_minutes": 165,
+      "total_questions": 83,
+      "scoring_scale": "Band 0.0 - 9.0 (0.5 increments)",
+      "sections": [
+        {
+          "section_id": "listening",
+          "skill": "listening",
+          "parts": 4,
+          "question_count": 40,
+          "question_types": [
+            "mcq",
+            "form_completion"
+          ]
+        },
+        {
+          "section_id": "reading",
+          "skill": "reading",
+          "parts": 3,
+          "question_count": 40,
+          "question_types": [
+            "tfng",
+            "workplace_notice_matching"
+          ]
+        },
+        {
+          "section_id": "writing",
+          "skill": "writing",
+          "parts": 2,
+          "question_count": 2,
+          "question_types": [
+            "gt_letter",
+            "essay"
+          ]
+        },
+        {
+          "section_id": "speaking",
+          "skill": "speaking",
+          "parts": 3,
+          "question_count": 1,
+          "question_types": [
+            "interview",
+            "long_turn",
+            "discussion"
+          ]
+        }
+      ]
+    },
+    "TOEIC_LR": {
+      "blueprint_id": "TOEIC_LR",
+      "version": "2026.1",
+      "title": "TOEIC Listening & Reading",
+      "exam_family": "TOEIC",
+      "track": "Listening & Reading",
+      "cefr_range": "A2-C1",
+      "duration_minutes": 120,
+      "total_questions": 200,
+      "scoring_scale": "10 - 990",
+      "sections": [
+        {
+          "section_id": "listening",
+          "skill": "listening",
+          "parts": 4,
+          "question_count": 100,
+          "question_types": [
+            "p1_photo",
+            "p2_qa",
+            "p3_conversation",
+            "p4_talk"
+          ]
+        },
+        {
+          "section_id": "reading",
+          "skill": "reading",
+          "parts": 3,
+          "question_count": 100,
+          "question_types": [
+            "p5_incomplete_sentence",
+            "p6_text_completion",
+            "p7_reading_comprehension"
+          ]
+        }
+      ]
+    },
+    "TOEIC_SW": {
+      "blueprint_id": "TOEIC_SW",
+      "version": "2026.1",
+      "title": "TOEIC Speaking & Writing",
+      "exam_family": "TOEIC",
+      "track": "Speaking & Writing",
+      "cefr_range": "B1-C1",
+      "duration_minutes": 80,
+      "total_questions": 19,
+      "scoring_scale": "0 - 200 per skill",
+      "sections": [
+        {
+          "section_id": "speaking",
+          "skill": "speaking",
+          "parts": 5,
+          "question_count": 11,
+          "question_types": [
+            "read_aloud",
+            "describe_picture",
+            "respond_questions",
+            "propose_solution",
+            "express_opinion"
+          ]
+        },
+        {
+          "section_id": "writing",
+          "skill": "writing",
+          "parts": 3,
+          "question_count": 8,
+          "question_types": [
+            "write_sentence_picture",
+            "respond_written_request",
+            "opinion_essay"
+          ]
+        }
+      ]
+    },
+    "APTIS_GENERAL": {
+      "blueprint_id": "APTIS_GENERAL",
+      "version": "2026.1",
+      "title": "Aptis ESOL General",
+      "exam_family": "APTIS",
+      "track": "General",
+      "cefr_range": "A1-C",
+      "duration_minutes": 170,
+      "total_questions": 108,
+      "scoring_scale": "0 - 50 per skill + CEFR A1-C",
+      "sections": [
+        {
+          "section_id": "grammar_vocab",
+          "skill": "core",
+          "parts": 2,
+          "question_count": 50,
+          "question_types": [
+            "grammar_mcq",
+            "vocab_synonym_definition_collocation"
+          ]
+        },
+        {
+          "section_id": "reading",
+          "skill": "reading",
+          "parts": 4,
+          "question_count": 29,
+          "question_types": [
+            "sentence_comprehension",
+            "text_cohesion",
+            "opinion_matching",
+            "heading_matching"
+          ]
+        },
+        {
+          "section_id": "listening",
+          "skill": "listening",
+          "parts": 4,
+          "question_count": 25,
+          "question_types": [
+            "short_monologue",
+            "speaker_matching",
+            "inference"
+          ]
+        },
+        {
+          "section_id": "writing",
+          "skill": "writing",
+          "parts": 4,
+          "question_count": 4,
+          "question_types": [
+            "short_answers",
+            "form_fill",
+            "chat_responses",
+            "formal_informal_emails"
+          ]
+        }
+      ]
+    },
+    "CAMBRIDGE_A2_KEY": {
+      "blueprint_id": "CAMBRIDGE_A2_KEY",
+      "version": "2026.1",
+      "title": "Cambridge A2 Key (KET)",
+      "exam_family": "CAMBRIDGE",
+      "track": "A2 Key",
+      "cefr_range": "A2",
+      "duration_minutes": 100,
+      "total_questions": 57,
+      "scoring_scale": "100 - 150",
+      "sections": [
+        {
+          "section_id": "reading_writing",
+          "skill": "reading_writing",
+          "parts": 7,
+          "question_count": 32,
+          "question_types": [
+            "notices_mcq",
+            "3_text_matching",
+            "cloze",
+            "guided_email",
+            "picture_story"
+          ]
+        },
+        {
+          "section_id": "listening",
+          "skill": "listening",
+          "parts": 5,
+          "question_count": 25,
+          "question_types": [
+            "short_dialogue_mcq",
+            "gap_fill",
+            "matching"
+          ]
+        }
+      ]
+    },
+    "CAMBRIDGE_B1_PRELIM": {
+      "blueprint_id": "CAMBRIDGE_B1_PRELIM",
+      "version": "2026.1",
+      "title": "Cambridge B1 Preliminary (PET)",
+      "exam_family": "CAMBRIDGE",
+      "track": "B1 Preliminary",
+      "cefr_range": "B1",
+      "duration_minutes": 120,
+      "total_questions": 59,
+      "scoring_scale": "120 - 170",
+      "sections": [
+        {
+          "section_id": "reading",
+          "skill": "reading",
+          "parts": 6,
+          "question_count": 32,
+          "question_types": [
+            "signs_mcq",
+            "matching",
+            "gapped_text",
+            "open_cloze"
+          ]
+        },
+        {
+          "section_id": "writing",
+          "skill": "writing",
+          "parts": 2,
+          "question_count": 2,
+          "question_types": [
+            "email",
+            "article_or_story"
+          ]
+        },
+        {
+          "section_id": "listening",
+          "skill": "listening",
+          "parts": 4,
+          "question_count": 25,
+          "question_types": [
+            "mcq",
+            "gap_fill"
+          ]
+        }
+      ]
+    },
+    "CAMBRIDGE_YL": {
+      "blueprint_id": "CAMBRIDGE_YL",
+      "version": "2026.1",
+      "title": "Cambridge Young Learners (Starters / Movers / Flyers)",
+      "exam_family": "CAMBRIDGE",
+      "track": "Young Learners",
+      "cefr_range": "Pre-A1-A2",
+      "duration_minutes": 65,
+      "total_questions": 50,
+      "scoring_scale": "1 - 5 Shields per skill",
+      "sections": [
+        {
+          "section_id": "listening",
+          "skill": "listening",
+          "parts": 4,
+          "question_count": 20,
+          "question_types": [
+            "picture_matching",
+            "note_taking"
+          ]
+        },
+        {
+          "section_id": "reading_writing",
+          "skill": "reading_writing",
+          "parts": 5,
+          "question_count": 30,
+          "question_types": [
+            "yes_no_picture",
+            "word_spelling",
+            "story_cloze"
+          ]
+        }
+      ]
+    },
+    "VSTEP": {
+      "blueprint_id": "VSTEP",
+      "version": "2026.1",
+      "title": "VSTEP (Vietnamese Standardized Test of English Proficiency)",
+      "exam_family": "VSTEP",
+      "track": "B1-B2-C1 (Levels 3-5)",
+      "cefr_range": "B1-C1",
+      "duration_minutes": 172,
+      "total_questions": 78,
+      "scoring_scale": "0.0 - 10.0 (Levels 3, 4, 5)",
+      "sections": [
+        {
+          "section_id": "listening",
+          "skill": "listening",
+          "parts": 3,
+          "question_count": 35,
+          "question_types": [
+            "short_announcements",
+            "conversations",
+            "lectures"
+          ]
+        },
+        {
+          "section_id": "reading",
+          "skill": "reading",
+          "parts": 4,
+          "question_count": 40,
+          "question_types": [
+            "academic_passage_mcq"
+          ]
+        },
+        {
+          "section_id": "writing",
+          "skill": "writing",
+          "parts": 2,
+          "question_count": 2,
+          "question_types": [
+            "letter_email",
+            "argumentative_essay"
+          ]
+        },
+        {
+          "section_id": "speaking",
+          "skill": "speaking",
+          "parts": 3,
+          "question_count": 1,
+          "question_types": [
+            "social_interaction",
+            "solution_discussion",
+            "topic_development"
+          ]
+        }
+      ]
+    },
+    "K12": {
+      "blueprint_id": "K12",
+      "version": "2026.1",
+      "title": "Vietnam K12 National Curriculum & THPTQG Prep",
+      "exam_family": "K12",
+      "track": "Grades 1-12",
+      "cefr_range": "Pre-A1-B2",
+      "duration_minutes": 50,
+      "total_questions": 40,
+      "scoring_scale": "0.0 - 10.0",
+      "sections": [
+        {
+          "section_id": "phonetics_lexis_grammar",
+          "skill": "core",
+          "parts": 3,
+          "question_count": 20,
+          "question_types": [
+            "phonics_stress",
+            "grammar_vocab_mcq",
+            "sentence_transformation"
+          ]
+        },
+        {
+          "section_id": "reading_cloze",
+          "skill": "reading",
+          "parts": 2,
+          "question_count": 15,
+          "question_types": [
+            "guided_cloze",
+            "reading_comprehension"
+          ]
+        },
+        {
+          "section_id": "writing_communication",
+          "skill": "writing",
+          "parts": 1,
+          "question_count": 5,
+          "question_types": [
+            "functional_exchange",
+            "error_identification"
+          ]
+        }
+      ]
+    },
+    "PLACEMENT": {
+      "blueprint_id": "PLACEMENT",
+      "version": "2026.1",
+      "title": "Zopalish Adaptive 4/6-Skill Placement",
+      "exam_family": "PLACEMENT",
+      "track": "Quick & Comprehensive Diagnostic",
+      "cefr_range": "Pre-A1-C2",
+      "duration_minutes": 25,
+      "total_questions": 24,
+      "scoring_scale": "Pre-A1..C2 + Band/TOEIC/VSTEP mapping",
+      "sections": [
+        {
+          "section_id": "vocab_grammar",
+          "skill": "core",
+          "parts": 2,
+          "question_count": 12,
+          "question_types": [
+            "adaptive_cefr_mcq"
+          ]
+        },
+        {
+          "section_id": "reading",
+          "skill": "reading",
+          "parts": 1,
+          "question_count": 6,
+          "question_types": [
+            "comprehension_mcq"
+          ]
+        },
+        {
+          "section_id": "listening",
+          "skill": "listening",
+          "parts": 1,
+          "question_count": 4,
+          "question_types": [
+            "audio_comprehension"
+          ]
+        },
+        {
+          "section_id": "writing_speaking",
+          "skill": "productive",
+          "parts": 2,
+          "question_count": 2,
+          "question_types": [
+            "short_writing",
+            "pronunciation_prompt"
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -34,39 +34,35 @@
     highschool: [10, 11, 12].map((g) => ({ g, label: `Lớp ${g}` })),
   };
 
+  const PRESCHOOL_ART_KEYWORDS = [
+    ['apple', 'apple.svg'], ['fruit', 'apple.svg'], ['ball', 'ball.svg'], ['toy', 'ball.svg'],
+    ['book', 'book.svg'], ['read', 'book.svg'], ['bike', 'bike.svg'], ['bicycle', 'bike.svg'],
+    ['cat', 'cat.svg'], ['kitten', 'cat.svg'], ['dog', 'dog.svg'], ['puppy', 'dog.svg'],
+    ['duck', 'duck.svg'], ['sun', 'sun.svg'], ['morning', 'sun.svg'], ['family', 'family.svg'],
+    ['mom', 'family.svg'], ['dad', 'family.svg'], ['school', 'school.svg'], ['class', 'school.svg'],
+    ['car', 'car.svg'], ['bus', 'car.svg'], ['fish', 'fish.svg'], ['flower', 'flower.svg'],
+    ['house', 'house.svg'], ['home', 'house.svg'], ['tree', 'tree.svg'], ['garden', 'tree.svg'],
+    ['rainbow', 'rainbow.svg'], ['color', 'rainbow.svg'], ['star', 'star.svg'],
+    ['music', 'music.svg'], ['sing', 'music.svg'], ['bird', 'bird.svg'],
+  ];
+
   function buildPreschoolSvgCard(v, idx) {
-    const palettes = [
-      ['#E0F2FE', '#7DD3FC', '#0284C7', '#0369A1'],
-      ['#FCE7F3', '#F9A8D4', '#DB2777', '#BE185D'],
-      ['#DCFCE7', '#86EFAC', '#16A34A', '#15803D'],
-      ['#FEF3C7', '#FCD34D', '#D97706', '#B45309'],
-      ['#EDE9FE', '#C4B5FD', '#7C3AED', '#6D28D9'],
-      ['#FFEDD5', '#FDBA74', '#EA580C', '#C2410C'],
-    ];
     const wordStr = String(v?.word || 'word');
-    let h = 0;
-    for (let i = 0; i < wordStr.length; i++) h = (h * 31 + wordStr.charCodeAt(i)) >>> 0;
-    const [c1, c2, accent, dark] = palettes[(h + idx) % palettes.length];
-    const gid = `k12svg-${idx}-${h % 997}`;
-    const emoji = escapeHtml(v?.emoji || '🌟');
-    const safeWord = escapeHtml(wordStr.slice(0, 18));
+    const low = `${wordStr} ${v?.meaning_vi || ''}`.toLowerCase();
+    let artFile = '';
+    for (const [kw, fname] of PRESCHOOL_ART_KEYWORDS) {
+      if (low.includes(kw)) { artFile = fname; break; }
+    }
+    if (!artFile) {
+      const cycle = ['sun.svg', 'book.svg', 'ball.svg', 'tree.svg', 'flower.svg', 'house.svg', 'star.svg', 'rainbow.svg'];
+      artFile = cycle[(Number(idx) || 0) % cycle.length];
+    }
+    const safeWord = escapeHtml(wordStr.slice(0, 22));
     return `
-      <svg viewBox="0 0 240 132" class="w-full h-32 rounded-2xl mb-2 shadow-sm border border-white/60" role="img" aria-label="${safeWord}">
-        <defs>
-          <linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="${c1}" />
-            <stop offset="100%" stop-color="${c2}" />
-          </linearGradient>
-        </defs>
-        <rect width="240" height="132" rx="18" fill="url(#${gid})" />
-        <path d="M0 98 Q65 72 135 94 T240 86 L240 132 L0 132 Z" fill="${accent}" opacity="0.22" />
-        <circle cx="34" cy="28" r="18" fill="#FFFFFF" opacity="0.55" />
-        <circle cx="205" cy="30" r="10" fill="${accent}" opacity="0.25" />
-        <rect x="74" y="18" width="92" height="72" rx="22" fill="#FFFFFF" opacity="0.82" />
-        <text x="120" y="56" text-anchor="middle" dominant-baseline="central" font-size="46">${emoji}</text>
-        <rect x="44" y="98" width="152" height="24" rx="12" fill="${dark}" opacity="0.88" />
-        <text x="120" y="114" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" font-weight="800" fill="#FFFFFF">${safeWord}</text>
-      </svg>
+      <div class="relative rounded-2xl overflow-hidden mb-2 border border-amber-300/40 bg-amber-50/40 shadow-sm">
+        <img src="/assets/v5-preschool/${artFile}" alt="${safeWord}" class="w-full h-32 object-cover block" loading="lazy" />
+        <div class="px-3 py-1.5 bg-slate-900/80 text-white text-center text-xs font-extrabold tracking-wide truncate">${safeWord}</div>
+      </div>
     `;
   }
 
@@ -114,6 +110,8 @@
             ].map((s) => `
               <button class="k12-stage-btn px-3.5 py-1.5 rounded-full text-xs font-semibold transition ${k12Stage === s.id ? 'bg-carbon text-white' : 'bg-[var(--bg-subtle)] hairline-border text-theme-muted hover:text-theme-primary'}" data-stage="${s.id}">${s.label}</button>
             `).join('')}
+            <button type="button" id="k12-open-s1-rev" onclick="window.OmniUltra?.openK12RevisionOverlay?.()" class="px-3.5 py-1.5 rounded-full text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 transition">📚 Ôn tập HK1 Lớp 2–5 &amp; Ma trận K12</button>
+            <button type="button" id="k12-open-units-104" onclick="window.OmniUltra?.openK12UnitsStudio?.(2, 1)" class="px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition">🧭 Học 104 Units Mầm non → Lớp 12 (HK1 &amp; HK2)</button>
           </div>
         </div>
 
@@ -453,7 +451,7 @@
           odd_one_out: 'Khác loại',
         };
         const typeLabel = typeBadgeMap[qtype] || '';
-        const renderedPrompt = qtype === 'error_spot' ? formatErrorSpotPrompt(promptTxt) : escapeHtml(promptTxt);
+        const renderedPrompt = qtype === 'picture_sound' && q.audio_word ? 'Nghe và chọn đáp án phù hợp.' : qtype === 'error_spot' ? formatErrorSpotPrompt(promptTxt) : escapeHtml(promptTxt);
         const gridCols = qtype === 'rewrite' || opts.some((o) => String(o).length > 34)
           ? 'grid-cols-1 sm:grid-cols-2'
           : 'grid-cols-2 sm:grid-cols-4';
@@ -775,13 +773,57 @@
       const cdial = studyDoc.communication_dialogue || [];
       const wg = studyDoc.writing_guide || {};
       const tips = studyDoc.exam_tips_vi;
+      const objectives = studyDoc.objectives || [];
+      const worksheet = studyDoc.worksheet_items || [];
+      const phonicsFocus = studyDoc.phonics_or_focus || '';
+      const phonicsChant = studyDoc.phonics_chant || '';
       const cdialSpeech = cdial.map((d) => d.text || d.en || '').filter(Boolean).join('. ');
 
       return `
         <div class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-2xl bg-indigo-500/10 border border-indigo-500/25">
+            <div class="text-xs sm:text-sm font-bold text-indigo-800">📚 Tài liệu Chủ đề &amp; Phiếu tự luyện (${escapeHtml(les.grade_label)})</div>
+            <button type="button" onclick="window.print?.()" class="px-3 py-1 rounded-full bg-carbon text-white text-xs font-semibold hover:opacity-90">🖨️ In phiếu học tập</button>
+          </div>
+
+          ${(Array.isArray(objectives) && objectives.length) ? `
+            <div class="p-4 rounded-2xl surface-subtle hairline-border space-y-2">
+              <div class="text-xs font-bold uppercase text-indigo-600">🎯 Mục tiêu cần đạt (${objectives.length})</div>
+              <ul class="list-disc pl-5 text-xs sm:text-sm text-theme-primary space-y-1">
+                ${objectives.map((o) => `<li>${escapeHtml(o)}</li>`).join('')}
+              </ul>
+              ${phonicsFocus ? `<div class="mt-2 p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs font-bold text-amber-800">🔑 Trọng tâm: ${escapeHtml(phonicsFocus)}</div>` : ''}
+              ${phonicsChant ? `
+                <div class="mt-2 flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[var(--bg-elevated-solid)] hairline-border">
+                  <div class="text-xs sm:text-sm font-semibold text-theme-primary">🎵 ${escapeHtml(phonicsChant)}</div>
+                  <button type="button" class="k12-ex-speak px-2.5 py-1 rounded-full bg-indigo-600 text-white text-[11px] font-bold shrink-0" data-text="${escapeHtml(phonicsChant)}">🔊 Nghe</button>
+                </div>
+              ` : ''}
+            </div>
+          ` : ''}
+
           ${studyDoc.topic_overview_vi ? `
-            <div class="p-4 rounded-2xl bg-indigo-500/10 border border-indigo-500/25 text-xs sm:text-sm text-theme-primary leading-relaxed">
+            <div class="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 text-xs sm:text-sm text-theme-primary leading-relaxed">
               📘 <strong>Tổng quan chủ đề:</strong> ${escapeHtml(studyDoc.topic_overview_vi)}
+            </div>
+          ` : ''}
+
+          ${Array.isArray(worksheet) && worksheet.length ? `
+            <div class="p-4 rounded-2xl surface-subtle hairline-border space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold uppercase text-sky-600">📝 Bảng Từ vựng &amp; Phát âm nhanh (${worksheet.length} mục)</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                ${worksheet.map((w) => `
+                  <div class="p-2.5 rounded-xl bg-[var(--bg-elevated-solid)] hairline-border flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                      <div class="text-xs font-bold text-theme-primary truncate">${escapeHtml(w.item || '')}</div>
+                      <div class="text-[11px] text-theme-muted truncate">${escapeHtml(w.task || '')}</div>
+                    </div>
+                    ${w.audio ? `<button type="button" class="k12-card-speak px-2.5 py-1 rounded-lg surface-subtle text-[11px] font-bold text-indigo-600 shrink-0" data-word="${escapeHtml(w.audio)}">🔊</button>` : ''}
+                  </div>
+                `).join('')}
+              </div>
             </div>
           ` : ''}
 
@@ -938,18 +980,22 @@
           </div>
 
           <div id="k12-detail-stage" class="space-y-4"></div>
+          <nav class="k12-step-nav" aria-label="Chuyển nội dung bài học"><button type="button" class="pill-tab" id="k12-step-prev" ${activeTab===tabDefs[0].id?'disabled':''}>← Nội dung trước</button><span>${Math.max(1,tabDefs.findIndex(t=>t.id===activeTab)+1)}/${tabDefs.length}</span><button type="button" class="pill-tab" id="k12-step-next" ${activeTab===tabDefs.at(-1).id?'disabled':''}>Nội dung tiếp theo →</button></nav>
         </div>
       `;
 
+      const switchTab=target=>{if(!target)return;window.OmniTTS?.stop();activeTab=target.id;drawDetail();host.querySelector('.k12-tab-btn.is-active')?.focus();};
+      document.getElementById('k12-step-prev').onclick=()=>switchTab(tabDefs[tabDefs.findIndex(t=>t.id===activeTab)-1]);
+      document.getElementById('k12-step-next').onclick=()=>switchTab(tabDefs[tabDefs.findIndex(t=>t.id===activeTab)+1]);
       window.OmniUI.mountLiquidPills?.(host);
       document.getElementById('k12-back-units')?.addEventListener('click', () => {
+        window.OmniTTS?.stop();
         activeK12Lesson = null;
         renderK12View();
       });
       host.querySelectorAll('.k12-tab-btn').forEach((b) => {
         b.addEventListener('click', () => {
-          activeTab = b.dataset.ktab;
-          drawDetail();
+          switchTab(tabDefs.find(t=>t.id===b.dataset.ktab));
         });
       });
 
@@ -983,7 +1029,19 @@
 
       if (activeTab === 'cards' || activeTab === 'vocab' || activeTab === 'closer_look_1') {
         const pronunTip = secTabs.find((x) => x.id === 'closer_look_1')?.pronunciation_tip;
-        stage.innerHTML = (pronunTip ? `<div class="p-3.5 rounded-2xl bg-indigo-500/10 border border-indigo-500/25 text-xs font-semibold text-indigo-800">🎙️ Trọng âm & Phát âm: ${escapeHtml(pronunTip)}</div>` : '') + renderVocabGrid(vocab);
+        const phonicsObj = les.sections?.phonics;
+        const phonicsBanner = (phonicsObj && (phonicsObj.letter || phonicsObj.sound)) ? `
+          <div class="p-4 rounded-2xl bg-gradient-to-r from-indigo-500/12 via-sky-500/10 to-emerald-500/10 border border-indigo-500/25 flex flex-wrap items-center justify-between gap-3">
+            <div class="space-y-1">
+              <div class="text-[11px] font-mono font-bold uppercase text-indigo-600">🔤 PHONICS FOCUS · ${escapeHtml(phonicsObj.letter || '')} (${escapeHtml(phonicsObj.sound || '')})</div>
+              <div class="text-sm font-bold text-theme-primary">${escapeHtml(phonicsObj.chant || '')}</div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" class="k12-ex-speak px-3.5 py-1.5 rounded-full bg-indigo-600 text-white text-xs font-bold" data-text="${escapeHtml(phonicsObj.chant || '')}">🔊 Nghe UK/US Chant</button>
+            </div>
+          </div>
+        ` : '';
+        stage.innerHTML = phonicsBanner + (pronunTip ? `<div class="p-3.5 rounded-2xl bg-indigo-500/10 border border-indigo-500/25 text-xs font-semibold text-indigo-800">🎙️ Trọng âm & Phát âm: ${escapeHtml(pronunTip)}</div>` : '') + renderVocabGrid(vocab);
         bindAudioBtns();
       } else if (activeTab === 'story') {
         stage.innerHTML = renderPreschoolStoryTab();
@@ -1004,7 +1062,7 @@
           ${dial.length ? `
             <div class="p-4 rounded-2xl surface-subtle hairline-border space-y-2.5">
               <div class="flex items-center justify-between gap-2 flex-wrap">
-                <span class="text-xs font-bold uppercase text-cyan-600">🎧 Hội thoại Audio SGK</span>
+                <span class="text-xs font-bold uppercase text-cyan-600">🎧 Hội thoại luyện tập · giọng tổng hợp</span>
                 <button id="k12-play-dialogue" class="px-3.5 py-1 rounded-full bg-carbon text-white text-xs font-semibold">🔊 Nghe toàn đoạn</button>
               </div>
               ${dial.map((d) => `<div class="text-xs sm:text-sm text-theme-primary"><strong class="text-indigo-600">${escapeHtml(d.speaker)}:</strong> ${escapeHtml(d.text)}</div>`).join('')}
@@ -1016,7 +1074,7 @@
                 <span class="text-xs font-bold uppercase text-emerald-600">📖 ${escapeHtml(readingObj.title || 'Reading Comprehension')}</span>
                 <div class="flex items-center gap-2">
                   ${readingObj.vi_summary ? `<button type="button" id="k12-toggle-vi-sum" class="px-3 py-1 rounded-full surface-subtle hairline-border text-xs font-bold text-emerald-700">🇻🇳 Tóm tắt Tiếng Việt</button>` : ''}
-                  <button id="k12-read-aloud" class="px-3 py-1 rounded-full bg-carbon text-white text-xs font-semibold">🔊 Nghe đọc bản xứ</button>
+                  <button id="k12-read-aloud" class="px-3 py-1 rounded-full bg-carbon text-white text-xs font-semibold">🔊 Nghe đọc · giọng tổng hợp</button>
                 </div>
               </div>
               <p class="text-sm leading-relaxed text-theme-primary whitespace-pre-line">${escapeHtml(readingObj.text)}</p>
@@ -2157,6 +2215,7 @@
      3. GÓI THÀNH VIÊN & VIETQR CHECKOUT (ZERO BETA/TRIAL FLAGS!)
      ======================================================================== */
   async function renderPricingView() {
+    if (!window.MONETIZATION_ENABLED) return;
     const host = document.getElementById('ws-pricing');
     if (!host) return;
 
@@ -2233,6 +2292,7 @@
   }
 
   async function openCheckoutModal(planId = 'pro', initialPromo = '') {
+    if (!window.MONETIZATION_ENABLED) return;
     const modal = document.getElementById('drill-modal');
     const box = document.getElementById('drill-modal-box');
     if (!modal || !box) return;
@@ -2357,7 +2417,7 @@
           </div>
 
           <!-- Global Trial Master Toggle (Strict Admin Control) -->
-          <div class="p-5 rounded-2xl border border-indigo-500/30 bg-indigo-500/[0.05] flex flex-wrap items-center justify-between gap-4">
+          <div data-commercial class="p-5 rounded-2xl border border-indigo-500/30 bg-indigo-500/[0.05] flex flex-wrap items-center justify-between gap-4">
             <div>
               <div class="text-sm font-bold text-theme-primary">Mở khóa Dùng Thử ProMax Toàn Hệ Thống</div>
               <div class="text-xs text-theme-muted mt-0.5">Khi bật, mọi học viên được trải nghiệm đầy đủ tính năng AI &amp; Phòng thi mà không hiển thị nút công tắc thử nghiệm ra ngoài.</div>
@@ -2371,7 +2431,7 @@
           <div id="admin-promo-control" class="min-w-0"></div>
 
           <!-- Admin Official Bank QR Uploader (Persisted in Turso) -->
-          <div class="p-5 rounded-2xl border border-emerald-500/30 bg-emerald-500/[0.04] space-y-3">
+          <div data-commercial class="p-5 rounded-2xl border border-emerald-500/30 bg-emerald-500/[0.04] space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <div class="text-sm font-bold text-theme-primary">💳 Tải ảnh Mã QR Ngân hàng thật</div>
@@ -2427,7 +2487,7 @@
                   <th class="py-2.5 pr-3">Tài khoản</th>
                   <th class="py-2.5 px-3">Email</th>
                   <th class="py-2.5 px-3">Vai trò</th>
-                  <th class="py-2.5 px-3">Gói dịch vụ</th>
+                  <th data-commercial class="py-2.5 px-3">Gói dịch vụ</th>
                   <th class="py-2.5 px-3">XP / Streak</th>
                   <th class="py-2.5 pl-3 text-right">Thao tác</th>
                 </tr>
@@ -2446,7 +2506,7 @@
                         <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>Admin</option>
                       </select>
                     </td>
-                    <td class="py-2.5 px-3">
+                    <td data-commercial class="py-2.5 px-3">
                       <select class="adm-plan-sel studio-input px-2 py-1 text-xs" data-uid="${escapeHtml(u.id)}">
                         <option value="free" ${u.plan === 'free' ? 'selected' : ''}>Free</option>
                         <option value="pro" ${u.plan === 'pro' ? 'selected' : ''}>Pro</option>

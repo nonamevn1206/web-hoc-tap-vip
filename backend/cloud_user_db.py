@@ -96,7 +96,7 @@ SQLITE_SCHEMA_STATEMENTS: list[str] = [
         facebook_id TEXT NOT NULL DEFAULT '',
         reset_code TEXT NOT NULL DEFAULT '',
         reset_code_exp TEXT NOT NULL DEFAULT '',
-        cefr_level TEXT NOT NULL DEFAULT 'B1',
+        cefr_level TEXT NOT NULL DEFAULT '',
         target_exam TEXT NOT NULL DEFAULT 'IELTS',
         streak_days INTEGER NOT NULL DEFAULT 1,
         xp INTEGER NOT NULL DEFAULT 0,
@@ -262,10 +262,41 @@ SQLITE_SCHEMA_STATEMENTS: list[str] = [
         updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     )
     """,
+    """
+    CREATE TABLE IF NOT EXISTS exam_sessions (
+        attempt_id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        exam_id INTEGER NOT NULL DEFAULT 0,
+        merged_exam_ids_json TEXT NOT NULL DEFAULT '[]',
+        status TEXT NOT NULL DEFAULT 'in_progress',
+        answers_json TEXT NOT NULL DEFAULT '{}',
+        flagged_json TEXT NOT NULL DEFAULT '[]',
+        notes_text TEXT NOT NULL DEFAULT '',
+        remaining_sec INTEGER NOT NULL DEFAULT 0,
+        started_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+        submitted_at TEXT NOT NULL DEFAULT '',
+        result_json TEXT NOT NULL DEFAULT '{}'
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS game_saves (
+        user_id TEXT NOT NULL,
+        game_id TEXT NOT NULL,
+        state_json TEXT NOT NULL DEFAULT '{}',
+        high_score INTEGER NOT NULL DEFAULT 0,
+        updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+        PRIMARY KEY (user_id, game_id)
+    )
+    """,
     "CREATE INDEX IF NOT EXISTS idx_srs_user_due ON srs_cards(user_id, next_review_date)",
+    "CREATE INDEX IF NOT EXISTS idx_game_saves_user ON game_saves(user_id, updated_at DESC)",
     "CREATE INDEX IF NOT EXISTS idx_prog_user_kind ON user_progress(user_id, kind)",
     "CREATE INDEX IF NOT EXISTS idx_act_user_date ON study_activity(user_id, study_date)",
     "CREATE INDEX IF NOT EXISTS idx_notes_user ON user_notes(user_id, updated_at)",
+    "CREATE INDEX IF NOT EXISTS idx_exam_attempts_user ON exam_attempts(user_id, created_at DESC)",
+    "CREATE INDEX IF NOT EXISTS idx_exam_sessions_user ON exam_sessions(user_id, status, updated_at DESC)",
+    "CREATE INDEX IF NOT EXISTS idx_srs_decks_user ON user_decks(user_id)",
 ]
 
 
@@ -279,7 +310,7 @@ VAULT_TABLES = (
     "users", "user_decks", "srs_cards", "user_progress", "exam_attempts",
     "weak_topics", "study_activity", "classrooms", "classroom_members",
     "custom_assessments", "assessment_submissions", "community_posts",
-    "user_notes", "app_settings",
+    "user_notes", "app_settings", "game_saves",
 )
 
 
@@ -369,7 +400,16 @@ class CloudUserDB:
                         await self._pg_pool.close()
                         self._pg_pool = None
 
-            fallback_path = ":memory:" if os.name == "nt" else "/tmp/hot_users.db"
+            custom_db = os.environ.get("OMNI_USER_DB_PATH", "").strip()
+            if custom_db:
+                Path(custom_db).parent.mkdir(parents=True, exist_ok=True)
+                fallback_path = custom_db
+            else:
+                fallback_path = ":memory:" if os.name == "nt" else "/tmp/hot_users.db"
+                if os.environ.get("ZOPALISH_V09_STAGE") == "1":
+                    stage_dir = Path(__file__).resolve().parents[1] / ".cache" / "v09"
+                    fallback_path = (":memory:" if os.environ.get("ZOPALISH_STAGE_EPHEMERAL") == "1"
+                                     else str(stage_dir / "users.db"))
 
             self._sqlite_path = fallback_path
             self.url_masked = fallback_path
@@ -789,7 +829,7 @@ class CloudUserDB:
         await self.execute(
             """
             INSERT INTO users(id, username, email, password_hash, display_name, cefr_level, target_exam, streak_days, xp, level, last_study_date)
-            VALUES (?, ?, '', '', ?, 'B1', 'IELTS', 1, 0, 1, ?)
+            VALUES (?, ?, '', '', ?, '', 'IELTS', 1, 0, 1, ?)
             ON CONFLICT(id) DO NOTHING
             """,
             (uid, uname if uid == "guest" else f"{uname}_{abs(hash(uid)) % 10000}", disp, today),
@@ -868,7 +908,7 @@ class CloudUserDB:
                 merged_xp = max(int(prof.get("xp") or 0), int(client_prof.get("xp") or 0))
                 merged_streak = max(int(prof.get("streak_days") or 1), int(client_prof.get("streak_days") or 1))
                 merged_level = max(int(prof.get("level") or 1), 1 + (merged_xp // 250))
-                cefr = str(client_prof.get("cefr_level") or prof.get("cefr_level") or "B1")
+                cefr = str(client_prof.get("cefr_level") or prof.get("cefr_level") or "")
                 target_exam = str(client_prof.get("target_exam") or prof.get("target_exam") or "IELTS")
                 stmts.append(
                     (

@@ -17,7 +17,7 @@ android {
         buildConfigField(
             "String",
             "DEFAULT_SERVER_URL",
-            "\"https://zopalish.id.vn\""
+            "\"https://zopalish.id.vn/next/\""
         )
     }
 

@@ -1,0 +1,116 @@
+{
+  "generated_at": "2026-12-05T05:59:30.678848+00:00",
+  "gdrive_authorized": false,
+  "discovery_policy": "metadata_only_no_unauthorized_download",
+  "total_owner_sources": 9,
+  "sources": [
+    {
+      "source_id": "SRC-01",
+      "drive_id": "1bIabHAM3M_IeU656GCx8PILbd3UEvq5s",
+      "kind": "folder",
+      "source_url": "https://drive.google.com/drive/folders/1bIabHAM3M_IeU656GCx8PILbd3UEvq5s",
+      "title": "Great Writing Foundation to Level 5",
+      "curriculum": "Writing Academy",
+      "exam_family": "GENERAL",
+      "cefr": "A1-C1",
+      "gdrive_authorized": false,
+      "ingestion_policy": "metadata_reference_only"
+    },
+    {
+      "source_id": "SRC-02",
+      "drive_id": "0B2Q8XuO2ebzxMEYzb0RYV1NBZVU",
+      "kind": "folder",
+      "source_url": "https://drive.google.com/drive/folders/0B2Q8XuO2ebzxMEYzb0RYV1NBZVU?resourcekey=0-BWzZkxRhza1OYEyUK_tXEg",
+      "title": "General English Educational Library",
+      "curriculum": "General English / Multi-exam",
+      "exam_family": "IELTS,KET,PET,GENERAL",
+      "cefr": "Pre-A1-C2",
+      "gdrive_authorized": false,
+      "ingestion_policy": "metadata_reference_only"
+    },
+    {
+      "source_id": "SRC-03",
+      "drive_id": "1SDsOtPq9CuV84TMddqeqOtJAPI90bigO",
+      "kind": "file",
+      "source_url": "https://drive.google.com/file/d/1SDsOtPq9CuV84TMddqeqOtJAPI90bigO/view",
+      "title": "1000 Sentence Transformations B1+/B2",
+      "curriculum": "Sentence Transformation",
+      "exam_family": "GENERAL",
+      "cefr": "B1+-B2",
+      "gdrive_authorized": false,
+      "ingestion_policy": "metadata_reference_only"
+    },
+    {
+      "source_id": "SRC-04",
+      "drive_id": "10BRQKqoQM0wotBSaMBQBlHunqPPHB_1d",
+      "kind": "folder",
+      "source_url": "https://drive.google.com/drive/folders/10BRQKqoQM0wotBSaMBQBlHunqPPHB_1d",
+      "title": "Grade 2 Semester 1 (Primary English)",
+      "curriculum": "K12 Vietnam Primary",
+      "exam_family": "K12",
+      "cefr": "Pre-A1",
+      "gdrive_authorized": false,
+      "ingestion_policy": "metadata_reference_only"
+    },
+    {
+      "source_id": "SRC-05",
+      "drive_id": "14bjYyJoiqpH_0QmoL4PwXpfynSnu1DKq",
+      "kind": "folder",
+      "source_url": "https://drive.google.com/drive/folders/14bjYyJoiqpH_0QmoL4PwXpfynSnu1DKq",
+      "title": "Grade 3 Semester 1 (Primary English)",
+      "curriculum": "K12 Vietnam Primary",
+      "exam_family": "K12",
+      "cefr": "Pre-A1-A1",
+      "gdrive_authorized": false,
+      "ingestion_policy": "metadata_reference_only"
+    },
+    {
+      "source_id": "SRC-06",
+      "drive_id": "1na-gJeiONGL-AysQX0DRTyhlCzVONdQ2",
+      "kind": "folder",
+      "source_url": "https://drive.google.com/drive/folders/1na-gJeiONGL-AysQX0DRTyhlCzVONdQ2",
+      "title": "Grade 4 Semester 1 (Primary English)",
+      "curriculum": "K12 Vietnam Primary",
+      "exam_family": "K12",
+      "cefr": "A1",
+      "gdrive_authorized": false,
+      "ingestion_policy": "metadata_reference_only"
+    },
+    {
+      "source_id": "SRC-07",
+      "drive_id": "1h_uQvnnGk44q078APqGTM1QNupMFq8rB",
+      "kind": "folder",
+      "source_url": "https://drive.google.com/drive/folders/1h_uQvnnGk44q078APqGTM1QNupMFq8rB",
+      "title": "Grade 5 Semester 1 (Primary English)",
+      "curriculum": "K12 Vietnam Primary",
+      "exam_family": "K12",
+      "cefr": "A1-A2",
+      "gdrive_authorized": false,
+      "ingestion_policy": "metadata_reference_only"
+    },
+    {
+      "source_id": "SRC-08",
+      "drive_id": "18SftF72g50dVEJkgj9OMj9yL39U7IWkk",
+      "kind": "folder",
+      "source_url": "https://drive.google.com/drive/folders/18SftF72g50dVEJkgj9OMj9yL39U7IWkk",
+      "title": "DK Knowledge English Collection",
+      "curriculum": "Knowledge English & ESP",
+      "exam_family": "GENERAL",
+      "cefr": "B1-C1",
+      "gdrive_authorized": false,
+      "ingestion_policy": "metadata_reference_only"
+    },
+    {
+      "source_id": "SRC-09",
+      "drive_id": "1M5jjzSA9pzF8RH5WGJk8xZY8xaocWdgD",
+      "kind": "folder",
+      "source_url": "https://drive.google.com/drive/folders/1M5jjzSA9pzF8RH5WGJk8xZY8xaocWdgD",
+      "title": "Cambridge A2 Key / KET Collection",
+      "curriculum": "Cambridge English",
+      "exam_family": "CAMBRIDGE",
+      "cefr": "A2",
+      "gdrive_authorized": false,
+      "ingestion_policy": "metadata_reference_only"
+    }
+  ]
+}

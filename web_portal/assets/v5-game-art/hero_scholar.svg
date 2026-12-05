@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="hg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#4F46E5"/><stop offset="100%" stop-color="#06B6D4"/></linearGradient>
+    <linearGradient id="cloak" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#312E81"/><stop offset="100%" stop-color="#1E1B4B"/></linearGradient>
+  </defs>
+  <circle cx="64" cy="64" r="58" fill="url(#hg)" opacity="0.16"/>
+  <path d="M32 110 C32 82, 96 82, 96 110 Z" fill="url(#cloak)"/>
+  <circle cx="64" cy="52" r="24" fill="#FDE68A"/>
+  <path d="M40 48 C40 24, 88 24, 88 48 C82 39, 46 39, 40 48 Z" fill="#1E293B"/>
+  <circle cx="55" cy="54" r="3.2" fill="#0F172A"/><circle cx="73" cy="54" r="3.2" fill="#0F172A"/>
+  <path d="M58 63 Q64 68 70 63" stroke="#92400E" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+  <rect x="44" y="84" width="40" height="22" rx="5" fill="#F8FAFC" stroke="#4F46E5" stroke-width="2.5"/>
+  <line x1="64" y1="84" x2="64" y2="106" stroke="#CBD5E1" stroke-width="2"/>
+  <circle cx="96" cy="30" r="8" fill="#FBBF24"/><path d="M96 24 L98 28 L102 30 L98 32 L96 36 L94 32 L90 30 L94 28 Z" fill="#FFFBEB"/>
+</svg>

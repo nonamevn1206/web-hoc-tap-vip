@@ -1,0 +1,54 @@
+{
+  "generated_at": "2026-12-04T19:48:55.948254",
+  "provider": "local",
+  "gdrive_authorized": false,
+  "gdrive_blocked_verified": true,
+  "archive": "zopalish_v50_dryrun_20261204_194852.zip",
+  "archive_bytes": 37071304,
+  "archive_sha256": "8d1f0e3b662eee16d59a27facf886bb2630c066c6cac68e20cd033a06e5b98c3",
+  "databases_verified": 6,
+  "entries": [
+    {
+      "db_name": "omni_english.db",
+      "source_bytes": 91906048,
+      "snapshot_bytes": 91906048,
+      "sha256": "b555e48c761fe7f3a1e24b63d3729b16fa7ae2a257754225125d8c4d2abece66",
+      "relative_path": "backups/dryrun_20261204_194852/omni_english.db"
+    },
+    {
+      "db_name": "ultra_curriculum.sqlite",
+      "source_bytes": 4153344,
+      "snapshot_bytes": 4153344,
+      "sha256": "9c26d5efdc4e5b40363a8c14ad42385b9580069f9bb7677ae4c0a2b6577cba0a",
+      "relative_path": "backups/dryrun_20261204_194852/ultra_curriculum.sqlite"
+    },
+    {
+      "db_name": "ultra_exam_bank.sqlite",
+      "source_bytes": 19357696,
+      "snapshot_bytes": 19357696,
+      "sha256": "d254a1ad82621e030c4951a8384d027adc078025a1f85e7dfd93ec5aeefd92ea",
+      "relative_path": "backups/dryrun_20261204_194852/ultra_exam_bank.sqlite"
+    },
+    {
+      "db_name": "aptis_practice.sqlite",
+      "source_bytes": 217088,
+      "snapshot_bytes": 217088,
+      "sha256": "baa236070a02d9004da22d38ef8412d35c94951ec4cfb4f85948908208d5d836",
+      "relative_path": "backups/dryrun_20261204_194852/aptis_practice.sqlite"
+    },
+    {
+      "db_name": "resource_registry.sqlite",
+      "source_bytes": 1482752,
+      "snapshot_bytes": 1482752,
+      "sha256": "7cdf5ddbfddd9f0011b1c7b317741106c6296c7871bcceb55ea6ca66a0240da2",
+      "relative_path": "backups/dryrun_20261204_194852/resource_registry.sqlite"
+    },
+    {
+      "db_name": "vocab_vi_overlay.sqlite",
+      "source_bytes": 23216128,
+      "snapshot_bytes": 23216128,
+      "sha256": "27f7591a1e5434980b509299641101a135f822cd41e03a35c3245bd99b15dbe8",
+      "relative_path": "backups/dryrun_20261204_194852/vocab_vi_overlay.sqlite"
+    }
+  ]
+}

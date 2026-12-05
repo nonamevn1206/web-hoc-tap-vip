@@ -1,13 +1,16 @@
 <!DOCTYPE html>
 <html lang="vi" class="scroll-smooth skin-editorial-light theme-daylight">
 <head>
+  <style>html:not(.paid-features) :is([data-view="pricing"],#auth-pricing-jump){display:none!important}</style>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
   <meta name="theme-color" content="#FFFFFF" id="meta-theme-color" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=25" />
-  <link rel="apple-touch-icon" href="/assets/zopalish-icon-192.png?v=25" />
+  <link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/assets/brand/icon-192.png" />
+  <link rel="alternate icon" href="/assets/brand/favicon.ico" />
+  <link rel="apple-touch-icon" href="/assets/brand/icon-192.png" />
   <link rel="manifest" href="/manifest.json" />
   <title>Zopalish — Không gian học tiếng Anh thế hệ mới</title>
 
@@ -20,11 +23,12 @@
     })();
   </script>
 
+  <script src="/feature-flags.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
-  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/vendor/tailwindcss.js"></script>
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -46,11 +50,12 @@
     };
   </script>
 
-  <script src="https://unpkg.com/lucide@latest"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="/vendor/lucide.min.js"></script>
+  <script src="/vendor/chart.umd.min.js"></script>
   <script src="https://www.youtube.com/iframe_api"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <link rel="stylesheet" href="/css/studio.css?v=24" />
+  <link rel="stylesheet" href="/css/studio.css?v=32" />
+  <link rel="stylesheet" href="/css/v47_design_system.css?v=52" />
 </head>
 <body class="font-sans antialiased selection:bg-blue-600/10 selection:text-carbon">
 
@@ -66,7 +71,7 @@
     <aside id="sidebar" class="studio-sidebar flex flex-col shrink-0 h-[100dvh] lg:sticky top-0 select-none">
       <div class="h-16 px-4 flex items-center justify-between border-b border-[var(--border-glass)]">
         <a href="#top" onclick="window.OmniRouter?.go('dashboard')" class="flex items-center gap-2.5 min-w-0">
-          <img src="/assets/zopalish-logo.png?v=25" alt="Zopalish" class="w-8 h-8 rounded-xl object-contain shrink-0" onerror="this.onerror=null;this.src='/favicon.svg?v=25'" />
+          <img src="/assets/brand/zopalish-logo-icon.svg" alt="Zopalish" class="w-8 h-8 rounded-xl object-contain shrink-0" onerror="this.onerror=null;this.src='/assets/brand/icon-192.png'" />
           <div class="sidebar-brand-text whitespace-nowrap">
             <div class="text-[15px] font-bold tracking-[-0.02em] text-theme-primary leading-none">Zopalish</div>
             <div class="text-[10px] font-mono text-theme-muted mt-0.5">English Studio · AI</div>
@@ -77,87 +82,145 @@
         </button>
       </div>
 
-      <nav id="sidebar-nav" class="relative flex-1 overflow-y-auto px-2 py-3 space-y-0.5">
+      <nav id="sidebar-nav" class="relative flex-1 overflow-y-auto px-2.5 py-3 space-y-2">
         <div id="sidebar-active-pill" class="sidebar-active-pill" aria-hidden="true"></div>
-        <div class="sidebar-section-title relative z-10 px-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-theme-muted">Nhập môn</div>
 
-        <button class="nav-item active" data-view="dashboard">
-          <i data-lucide="sparkles" class="w-4 h-4 text-blue-600 shrink-0"></i>
-          <span class="sidebar-label">Tổng quan</span>
-        </button>
-        <button class="nav-item" data-view="ipa">
-          <i data-lucide="audio-waveform" class="w-4 h-4 text-cyan-500 shrink-0"></i>
-          <span class="sidebar-label">Phát âm IPA</span>
-        </button>
-        <button class="nav-item" data-view="vocab">
-          <i data-lucide="layers" class="w-4 h-4 text-emerald-600 shrink-0"></i>
-          <span class="sidebar-label">Kho từ vựng &amp; OCR</span>
-        </button>
-        <button class="nav-item" data-view="k12">
-          <i data-lucide="graduation-cap" class="w-4 h-4 text-amber-500 shrink-0"></i>
-          <span class="sidebar-label">Mầm non &amp; K12</span>
-        </button>
+        <div class="v47-nav-group" data-group="personal">
+          <button type="button" class="v47-nav-group-btn" data-toggle-group="personal">
+            <span>Học tập cá nhân</span>
+            <i data-lucide="chevron-down" class="v47-chevron w-3.5 h-3.5"></i>
+          </button>
+          <div class="v47-nav-items">
+            <button class="nav-item active" data-view="dashboard">
+              <i data-lucide="sparkles" class="w-4 h-4 text-blue-600 shrink-0"></i>
+              <span class="sidebar-label">Tổng quan Studio</span>
+            </button>
+            <button class="nav-item" data-view="roadmap">
+              <i data-lucide="map" class="w-4 h-4 text-sky-500 shrink-0"></i>
+              <span class="sidebar-label">Lộ trình cá nhân</span>
+            </button>
+            <button class="nav-item" data-view="vocab">
+              <i data-lucide="layers" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+              <span class="sidebar-label">Từ vựng 261k &amp; SRS</span>
+            </button>
+          </div>
+        </div>
 
-        <div class="sidebar-section-title relative z-10 px-2.5 pt-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-theme-muted">Thực hành</div>
+        <div class="v47-nav-group" data-group="academy">
+          <button type="button" class="v47-nav-group-btn" data-toggle-group="academy">
+            <span>Học viện Tiếng Anh</span>
+            <i data-lucide="chevron-down" class="v47-chevron w-3.5 h-3.5"></i>
+          </button>
+          <div class="v47-nav-items">
+            <button class="nav-item" data-view="preschool">
+              <i data-lucide="baby" class="w-4 h-4 text-pink-500 shrink-0"></i>
+              <span class="sidebar-label">Mầm non &amp; Khởi đầu</span>
+            </button>
+            <button class="nav-item" data-view="k12">
+              <i data-lucide="graduation-cap" class="w-4 h-4 text-amber-500 shrink-0"></i>
+              <span class="sidebar-label">Phổ thông K12 (1–12)</span>
+            </button>
+            <button class="nav-item" data-view="ipa">
+              <i data-lucide="audio-waveform" class="w-4 h-4 text-cyan-500 shrink-0"></i>
+              <span class="sidebar-label">Phát âm 44 Âm IPA</span>
+            </button>
+            <button class="nav-item" data-view="study-guides">
+              <i data-lucide="file-text" class="w-4 h-4 text-indigo-600 shrink-0"></i>
+              <span class="sidebar-label">Ngữ pháp &amp; Đề cương</span>
+            </button>
+            <button class="nav-item" data-view="writing-academy">
+              <i data-lucide="pen-tool" class="w-4 h-4 text-indigo-600 shrink-0"></i>
+              <span class="sidebar-label">Writing Academy</span>
+            </button>
+            <button class="nav-item" data-view="knowledge">
+              <i data-lucide="compass" class="w-4 h-4 text-teal-600 shrink-0"></i>
+              <span class="sidebar-label">Knowledge &amp; ESP</span>
+            </button>
+          </div>
+        </div>
 
-        <button class="nav-item" data-view="music">
-          <i data-lucide="music" class="w-4 h-4 text-fuchsia-500 shrink-0"></i>
-          <span class="sidebar-label">Nhạc US-UK</span>
-        </button>
-        <button class="nav-item" data-view="stories">
-          <i data-lucide="book-open" class="w-4 h-4 text-violet-500 shrink-0"></i>
-          <span class="sidebar-label">Truyện song ngữ</span>
-        </button>
-        <button class="nav-item" data-view="podcasts">
-          <i data-lucide="mic" class="w-4 h-4 text-sky-500 shrink-0"></i>
-          <span class="sidebar-label">Podcast</span>
-        </button>
-        <button class="nav-item" data-view="youtube">
-          <i data-lucide="play-circle" class="w-4 h-4 text-rose-500 shrink-0"></i>
-          <span class="sidebar-label">Luyện Video</span>
-        </button>
-        <button class="nav-item" data-view="battle">
-          <i data-lucide="swords" class="w-4 h-4 text-rose-600 shrink-0"></i>
-          <span class="sidebar-label">Trò chơi &amp; Đấu 1v1</span>
-        </button>
-        <button class="nav-item" data-view="classroom">
-          <i data-lucide="users" class="w-4 h-4 text-amber-600 shrink-0"></i>
-          <span class="sidebar-label">Lớp học</span>
-        </button>
+        <div class="v47-nav-group" data-group="exams">
+          <button type="button" class="v47-nav-group-btn" data-toggle-group="exams">
+            <span>Trung tâm Khảo thí</span>
+            <i data-lucide="chevron-down" class="v47-chevron w-3.5 h-3.5"></i>
+          </button>
+          <div class="v47-nav-items">
+            <button class="nav-item" data-view="ielts">
+              <i data-lucide="award" class="w-4 h-4 text-blue-600 shrink-0"></i>
+              <span class="sidebar-label">Luyện thi IELTS</span>
+            </button>
+            <button class="nav-item" data-view="toeic">
+              <i data-lucide="briefcase" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+              <span class="sidebar-label">Luyện thi TOEIC</span>
+            </button>
+            <button class="nav-item" data-view="aptis">
+              <i data-lucide="shield" class="w-4 h-4 text-violet-600 shrink-0"></i>
+              <span class="sidebar-label">Aptis ESOL (A1–C)</span>
+            </button>
+            <button class="nav-item" data-view="cambridge">
+              <i data-lucide="award" class="w-4 h-4 text-rose-500 shrink-0"></i>
+              <span class="sidebar-label">Cambridge A2 Key</span>
+            </button>
+          </div>
+        </div>
 
-        <div class="sidebar-section-title relative z-10 px-2.5 pt-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-theme-muted">Chứng chỉ</div>
+        <div class="v47-nav-group" data-group="world">
+          <button type="button" class="v47-nav-group-btn" data-toggle-group="world">
+            <span>Nhập vai &amp; Game World</span>
+            <i data-lucide="chevron-down" class="v47-chevron w-3.5 h-3.5"></i>
+          </button>
+          <div class="v47-nav-items">
+            <button class="nav-item" data-view="games">
+              <i data-lucide="gamepad-2" class="w-4 h-4 text-violet-600 shrink-0"></i>
+              <span class="sidebar-label">Game World V5.0</span>
+            </button>
+            <button class="nav-item" data-view="battle">
+              <i data-lucide="swords" class="w-4 h-4 text-rose-600 shrink-0"></i>
+              <span class="sidebar-label">Đấu trường &amp; Luyện AI</span>
+            </button>
+            <button class="nav-item" data-view="stories">
+              <i data-lucide="book-open" class="w-4 h-4 text-violet-500 shrink-0"></i>
+              <span class="sidebar-label">Truyện song ngữ</span>
+            </button>
+            <button class="nav-item" data-view="music">
+              <i data-lucide="music" class="w-4 h-4 text-fuchsia-500 shrink-0"></i>
+              <span class="sidebar-label">Karaoke Studio US-UK</span>
+            </button>
+            <button class="nav-item" data-view="youtube">
+              <i data-lucide="play-circle" class="w-4 h-4 text-rose-500 shrink-0"></i>
+              <span class="sidebar-label">Video &amp; Link Import</span>
+            </button>
+            <button class="nav-item" data-view="podcasts">
+              <i data-lucide="mic" class="w-4 h-4 text-sky-500 shrink-0"></i>
+              <span class="sidebar-label">Podcast Bản ngữ</span>
+            </button>
+          </div>
+        </div>
 
-        <button class="nav-item" data-view="ai-clinic">
-          <i data-lucide="wand-2" class="w-4 h-4 text-indigo-500 shrink-0"></i>
-          <span class="sidebar-label">Sửa câu AI</span>
-        </button>
-        <button class="nav-item" data-view="ielts">
-          <i data-lucide="award" class="w-4 h-4 text-blue-600 shrink-0"></i>
-          <span class="sidebar-label">Luyện thi IELTS</span>
-        </button>
-        <button class="nav-item" data-view="toeic">
-          <i data-lucide="briefcase" class="w-4 h-4 text-emerald-600 shrink-0"></i>
-          <span class="sidebar-label">Luyện thi TOEIC</span>
-        </button>
-        <button class="nav-item" data-view="aptis">
-          <i data-lucide="shield" class="w-4 h-4 text-violet-600 shrink-0"></i>
-          <span class="sidebar-label">Luyện thi Aptis</span>
-        </button>
-        <button class="nav-item" data-view="study-guides">
-          <i data-lucide="file-text" class="w-4 h-4 text-indigo-600 shrink-0"></i>
-          <span class="sidebar-label">Tài liệu &amp; Đề cương</span>
-        </button>
-
-        <div class="sidebar-section-title relative z-10 px-2.5 pt-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-theme-muted">Tài khoản</div>
-
-        <button class="nav-item" data-view="pricing">
-          <i data-lucide="crown" class="w-4 h-4 text-amber-500 shrink-0"></i>
-          <span class="sidebar-label">Gói thành viên</span>
-        </button>
-        <button id="nav-admin-btn" class="nav-item hidden" data-view="admin">
-          <i data-lucide="shield-check" class="w-4 h-4 text-rose-500 shrink-0"></i>
-          <span class="sidebar-label">Quản trị Admin</span>
-        </button>
+        <div class="v47-nav-group" data-group="assistant">
+          <button type="button" class="v47-nav-group-btn" data-toggle-group="assistant">
+            <span>Trợ lý cá nhân</span>
+            <i data-lucide="chevron-down" class="v47-chevron w-3.5 h-3.5"></i>
+          </button>
+          <div class="v47-nav-items">
+            <button class="nav-item" data-view="ai-clinic">
+              <i data-lucide="wand-2" class="w-4 h-4 text-indigo-500 shrink-0"></i>
+              <span class="sidebar-label">Sửa câu AI Red-Pen</span>
+            </button>
+            <button class="nav-item" data-view="classroom">
+              <i data-lucide="users" class="w-4 h-4 text-amber-600 shrink-0"></i>
+              <span class="sidebar-label">Lớp học &amp; Sổ tay</span>
+            </button>
+            <button class="nav-item" data-view="pricing">
+              <i data-lucide="crown" class="w-4 h-4 text-amber-500 shrink-0"></i>
+              <span class="sidebar-label">Quyền lợi Miễn phí</span>
+            </button>
+            <button id="nav-admin-btn" class="nav-item hidden" data-view="admin">
+              <i data-lucide="shield-check" class="w-4 h-4 text-rose-500 shrink-0"></i>
+              <span class="sidebar-label">Quản trị Admin</span>
+            </button>
+          </div>
+        </div>
       </nav>
     </aside>
 
@@ -169,6 +232,15 @@
         <div class="flex items-center gap-2 min-w-0">
           <button id="btn-mobile-menu" class="lg:hidden p-2 rounded-xl surface-subtle text-theme-primary shrink-0" aria-label="Mở menu">
             <i data-lucide="menu" class="w-5 h-5"></i>
+          </button>
+
+          <!-- Active Workspace Breadcrumb -->
+          <span id="topbar-crumb" class="v47-crumb-pill hidden sm:inline-flex">Tổng quan Studio</span>
+
+          <!-- Quick Global UK/US Accent Toggle -->
+          <button id="topbar-accent-btn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-[var(--bg-subtle)] hover:bg-[var(--bg-hover)] border border-[var(--border-glass)] text-[11px] font-mono font-bold text-theme-primary transition-colors" title="Đổi giọng phát âm ưu tiên (UK / US)">
+            <span>🔊</span>
+            <span id="topbar-accent-label">UK</span>
           </button>
 
           <!-- Spotlight Search Trigger -->
@@ -243,68 +315,102 @@
       <!-- ========================================================= -->
       <main id="app-stage" class="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1380px] w-full mx-auto space-y-6">
 
-        <!-- WORKSPACE 1: TỔNG QUAN & LỘ TRÌNH 90 NGÀY -->
-        <section id="ws-overview" class="ws-panel space-y-8">
-          <!-- Hero + 60fps Orbital Canvas -->
-          <div id="hero-section" class="relative w-full overflow-hidden rounded-[28px] bg-[var(--bg-canvas)] hairline-border apple-shadow px-5 sm:px-10 py-12 sm:py-16">
-            <canvas id="hero-particles" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
-            <div class="relative z-10 max-w-3xl mx-auto text-center">
-              <div class="inline-flex max-w-full items-center gap-2 pl-1.5 pr-3.5 py-1.5 rounded-full bg-[var(--bg-elevated-solid)]/90 border border-[var(--border-glass)] mb-6">
-                <span class="px-2 py-0.5 rounded-full bg-carbon text-white text-[10px] font-semibold tracking-wider uppercase shrink-0">LIVE</span>
-                <span id="hero-live-badge" class="text-[11px] sm:text-[13px] text-theme-muted font-medium truncate min-w-0">261,470 từ vựng • 60+ cẩm nang A1–C2 • 10,000+ câu thi →</span>
+        <!-- WORKSPACE 1: TỔNG QUAN & LỘ TRÌNH 90 NGÀY (V4.7 EDITORIAL BENTO) -->
+        <section id="ws-overview" class="ws-panel space-y-6">
+          <div class="v47-hero-bento">
+            <!-- Left Bento: Editorial Headline, Actions & Metrics -->
+            <div id="hero-section" class="v47-hero-editorial-card p-6 sm:p-8 flex flex-col justify-between">
+              <canvas id="hero-particles" class="absolute inset-0 w-full h-full pointer-events-none opacity-65"></canvas>
+              <div class="relative z-10 space-y-5">
+                <div class="inline-flex max-w-full items-center gap-2 pl-1.5 pr-3.5 py-1 rounded-full bg-[var(--bg-subtle)] border border-[var(--border-glass)]">
+                  <span class="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-bold tracking-wider uppercase shrink-0">V4.7 STUDIO</span>
+                  <span id="hero-live-badge" class="text-[11px] sm:text-[12px] text-theme-muted font-medium truncate min-w-0">190 Unit Mầm non–12 · 4 Hệ thống Thi · 261k+ Từ vựng</span>
+                </div>
+                <h1 class="font-bold text-theme-primary tracking-[-0.035em] leading-[1.1]" style="font-size: clamp(28px, 3.6vw, 44px);">
+                  Học tiếng Anh <span class="v47-display-serif">chuẩn mực</span>, có kiểm chứng từng kỹ năng.
+                </h1>
+                <p class="text-[14px] sm:text-[15px] leading-[1.6] text-theme-muted max-w-xl">
+                  Giáo trình Mầm non–Lớp 12 chuẩn mục tiêu từng khối, phòng thi độc lập IELTS · TOEIC · Aptis · Cambridge A2 Key, Karaoke đồng bộ lời và sửa lỗi AI.
+                </p>
+                <div class="flex flex-wrap items-center gap-2.5 pt-1">
+                  <button onclick="window.OmniDashboard?.openPlacementModal()" class="px-5 py-2.5 rounded-full bg-carbon text-white text-[13px] font-semibold hover:-translate-y-0.5 hover:shadow-lg transition-all">
+                    🎯 Test trình độ CEFR
+                  </button>
+                  <button onclick="window.OmniRouter?.go('k12')" class="px-4 py-2.5 rounded-full bg-indigo-600 text-white text-[13px] font-semibold hover:bg-indigo-700 transition-colors">
+                    📚 Mầm non &amp; K12
+                  </button>
+                  <button onclick="window.OmniApp?.navigateTo('exams')" class="px-4 py-2.5 rounded-full bg-[var(--bg-subtle)] hairline-border text-theme-primary text-[13px] font-semibold hover:border-carbon transition-colors">
+                    🏆 Phòng thi 4 Hệ thống
+                  </button>
+                </div>
               </div>
-              <h1 class="font-semibold text-theme-primary tracking-[-0.04em] leading-[1.08]" style="font-size: clamp(32px, 4.8vw, 56px);">
-                Làm chủ tiếng Anh với không gian học thế hệ mới
-              </h1>
-              <p class="mt-4 text-[15px] sm:text-[17px] leading-[1.6] text-theme-muted max-w-2xl mx-auto">
-                Chấm lỗi Red-Pen thật bằng Groq LLM, YouTube đồng bộ chính xác từng câu 3–6 giây, 44 âm IPA chuẩn bản xứ và phòng thi 3 cấp Cambridge IELTS • TOEIC • Aptis.
-              </p>
-              <div class="mt-7 flex flex-wrap items-center justify-center gap-3">
-                <button onclick="window.OmniApp?.navigateTo('ai-clinic')" class="px-6 py-3 rounded-full bg-carbon text-white text-[13px] font-medium hover:-translate-y-0.5 hover:shadow-lg transition-all">
-                  Vào AI Sửa Câu →
-                </button>
-                <button onclick="window.OmniDashboard?.openPlacementModal()" class="px-5 py-3 rounded-full bg-[var(--bg-subtle)] hairline-border text-theme-primary text-[13px] font-medium hover:border-carbon transition-colors">
-                  🎯 Test trình độ CEFR
-                </button>
-                <button onclick="window.OmniApp?.navigateTo('exams')" class="px-5 py-3 rounded-full bg-[var(--bg-subtle)] hairline-border text-theme-primary text-[13px] font-medium hover:border-carbon transition-colors">
-                  Phòng thi 3 Cấp
-                </button>
+              <div class="relative z-10 v47-stat-strip">
+                <div class="v47-stat-cell"><strong>190</strong><span>Unit K12 chuẩn hóa</span></div>
+                <div class="v47-stat-cell"><strong>4 Hệ thống</strong><span>IELTS · TOEIC · Aptis · KET</span></div>
+                <div class="v47-stat-cell"><strong>UK &amp; US</strong><span>Audio Cache đa tầng</span></div>
+              </div>
+            </div>
+
+            <!-- Right Bento: Matte-Black Neural Acoustic Showcase -->
+            <div id="cinema-card" class="cinema-card rounded-[22px] bg-obsidian text-white overflow-hidden relative shadow-[0_24px_64px_-20px_rgba(8,9,12,0.38)] border border-white/[0.06] flex flex-col justify-between min-h-[300px]">
+              <div class="relative z-10 flex flex-wrap items-center justify-between gap-3 px-5 pt-5">
+                <div class="flex items-center gap-2">
+                  <span id="cinema-dot" class="w-2 h-2 rounded-full bg-blue-500"></span>
+                  <span class="font-mono text-[11px] text-white/65 tracking-wide uppercase">UK/US Speech Engine · Disk-Cached Neural Audio</span>
+                </div>
+                <div class="inline-flex items-center p-1 rounded-full bg-white/[0.07] border border-white/[0.08]">
+                  <button onclick="window.OmniEditorial?.setCinemaAccent('UK')" id="cin-uk" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white text-carbon transition-all">UK</button>
+                  <button onclick="window.OmniEditorial?.setCinemaAccent('US')" id="cin-us" class="px-2.5 py-1 rounded-full text-[11px] font-semibold text-white/65 hover:text-white transition-all">US</button>
+                </div>
+              </div>
+
+              <div class="relative flex-1 min-h-[210px] flex items-center justify-center">
+                <canvas id="spectral-canvas" class="w-full h-full block"></canvas>
+                <div class="absolute inset-x-0 bottom-5 flex flex-col items-center gap-3 px-5">
+                  <p id="cinema-caption" class="text-[12px] sm:text-[13px] text-white/80 text-center max-w-md leading-relaxed">
+                    “Sustainable urban planning significantly reduces carbon emissions while elevating daily quality of life.”
+                  </p>
+                  <button onclick="window.OmniEditorial?.toggleCinemaSpeech()" id="cinema-play-btn" class="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-white text-carbon text-[12px] font-bold hover:bg-white/90 transition-all shadow-lg">
+                    <span id="cinema-play-icon">▶</span>
+                    <span id="cinema-play-text">Nghe mẫu bản xứ Neural Voice (Band 9.0)</span>
+                  </button>
+                </div>
               </div>
             </div>
           </div>
 
-          <!-- 12 Antigravity Quick Navigation Orbs -->
-          <div id="antigravity-strip" class="flex items-center justify-center gap-3 sm:gap-4 flex-wrap py-3 select-none"></div>
+          <!-- Quick Navigation Strip -->
+          <div id="antigravity-strip" class="flex items-center justify-center gap-2.5 sm:gap-3 flex-wrap py-2 select-none"></div>
 
-          <!-- Matte-Black Neural Acoustic Showcase -->
-          <div id="cinema-card" class="cinema-card rounded-[28px] bg-obsidian text-white overflow-hidden relative shadow-[0_24px_64px_-20px_rgba(8,9,12,0.38)] border border-white/[0.06]">
-            <div class="relative z-10 flex flex-wrap items-center justify-between gap-4 px-6 sm:px-8 pt-6">
-              <div class="flex items-center gap-2.5">
-                <span id="cinema-dot" class="w-2 h-2 rounded-full bg-blue-500"></span>
-                <span class="font-mono text-[11px] sm:text-[12px] text-white/60 tracking-wide uppercase">Neural Acoustic Engine · RAM &lt;150ms</span>
-              </div>
-              <div class="inline-flex items-center p-1 rounded-full bg-white/[0.07] border border-white/[0.08]">
-                <button onclick="window.OmniEditorial?.setCinemaAccent('UK')" id="cin-uk" class="px-3 py-1 rounded-full text-[12px] font-medium bg-white text-carbon transition-all">UK · British</button>
-                <button onclick="window.OmniEditorial?.setCinemaAccent('US')" id="cin-us" class="px-3 py-1 rounded-full text-[12px] font-medium text-white/65 hover:text-white transition-all">US · American</button>
-              </div>
-            </div>
-
-            <div class="relative w-full h-[250px] sm:h-[300px] flex items-center justify-center">
-              <canvas id="spectral-canvas" class="w-full h-full block"></canvas>
-              <div class="absolute inset-x-0 bottom-5 flex flex-col items-center gap-3 px-4">
-                <p id="cinema-caption" class="text-[13px] text-white/75 text-center max-w-xl">
-                  “Sustainable urban planning significantly reduces carbon emissions while elevating daily quality of life.”
-                </p>
-                <button onclick="window.OmniEditorial?.toggleCinemaSpeech()" id="cinema-play-btn" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-white text-carbon text-[13px] font-semibold hover:bg-white/90 transition-all shadow-lg">
-                  <span id="cinema-play-icon">▶</span>
-                  <span id="cinema-play-text">Nghe mẫu bản xứ Neural Voice (Band 9.0)</span>
-                </button>
-              </div>
-            </div>
+          <!-- 4-Step Learning Path Bar -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5" aria-label="Lộ trình học 4 bước">
+            <button type="button" onclick="window.OmniDashboard?.openPlacementModal()" class="v47-step-card p-4 text-left space-y-1">
+              <div class="text-[11px] font-mono font-bold text-indigo-600">BƯỚC 1 · CHẨN ĐOÁN</div>
+              <div class="text-sm font-bold text-theme-primary">Test CEFR &amp; AI Diagnostics</div>
+              <div class="text-xs text-theme-muted">Xác định điểm mạnh/yếu Pre-A1–C2</div>
+            </button>
+            <button type="button" onclick="window.OmniRouter?.go('k12')" class="v47-step-card p-4 text-left space-y-1">
+              <div class="text-[11px] font-mono font-bold text-emerald-600">BƯỚC 2 · PHỔ THÔNG &amp; TỪ VỰNG</div>
+              <div class="text-sm font-bold text-theme-primary">Mầm non – Lớp 12 &amp; SRS</div>
+              <div class="text-xs text-theme-muted">Phonics, Ngữ pháp &amp; Phiếu chủ đề</div>
+            </button>
+            <button type="button" onclick="window.OmniApp?.navigateTo('exams')" class="v47-step-card p-4 text-left space-y-1">
+              <div class="text-[11px] font-mono font-bold text-sky-600">BƯỚC 3 · LUYỆN ĐỀ ĐỘC LẬP</div>
+              <div class="text-sm font-bold text-theme-primary">IELTS · TOEIC · Aptis · KET</div>
+              <div class="text-xs text-theme-muted">Thi tách phiên, bảo mật theo tài khoản</div>
+            </button>
+            <button type="button" onclick="window.OmniRouter?.go('battle', 'games')" class="v47-step-card p-4 text-left space-y-1">
+              <div class="text-[11px] font-mono font-bold text-violet-600">BƯỚC 4 · TƯƠNG TÁC &amp; KARAOKE</div>
+              <div class="text-sm font-bold text-theme-primary">Game kỹ năng, Nhạc &amp; Video</div>
+              <div class="text-xs text-theme-muted">Chính tả, Ghép câu, IPA &amp; Karaoke</div>
+            </button>
           </div>
 
           <!-- iOS Liquid-Glass CEFR A1 -> C2 Roadmap & Study Guide Hub -->
           <div id="cefr-roadmap-hub"></div>
+
+          <!-- V4.2 AI Weak-Skill Diagnostics & Next Action Card -->
+          <div id="ai-diagnostics-panel" class="ai-diag-card p-5 sm:p-6"></div>
 
           <!-- 90-Day Heatmap + 4-Skill Progress + Daily Checklist + Cert/QR -->
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -430,58 +536,9 @@
           <section id="view-youtube" class="view-section space-y-6"></section>
         </section>
 
-        <!-- WORKSPACE 4: 44 ÂM IPA & VIDEO KHẨU HÌNH -->
+        <!-- WORKSPACE 4: 44 ÂM IPA & VIDEO KHẨU HÌNH (UNIFIED) -->
         <section id="ws-ipa" class="ws-panel hidden space-y-6">
-          <div id="ipa-studio-section" class="space-y-6">
-            <div class="rounded-[28px] bg-console text-white p-5 sm:p-7 shadow-[0_24px_60px_-18px_rgba(10,11,14,0.35)] border border-white/[0.06] space-y-5">
-              <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/[0.08]">
-                <div class="flex items-center gap-2 font-mono text-xs text-white/60">
-                  <span class="text-emerald-400">●</span>
-                  <span>Phòng Luyện 44 Âm IPA Chuẩn Bản Xứ</span>
-                </div>
-                <div class="inline-flex p-1 rounded-full bg-white/[0.06]">
-                  <button onclick="window.OmniEditorial?.setIpaGroup('mono')" data-ipag="mono" class="ipag-btn px-3 py-1 rounded-full text-xs font-medium bg-white text-carbon">Nguyên âm đơn</button>
-                  <button onclick="window.OmniEditorial?.setIpaGroup('diph')" data-ipag="diph" class="ipag-btn px-3 py-1 rounded-full text-xs font-medium text-white/60">Nguyên âm đôi</button>
-                  <button onclick="window.OmniEditorial?.setIpaGroup('cons')" data-ipag="cons" class="ipag-btn px-3 py-1 rounded-full text-xs font-medium text-white/60">Phụ âm</button>
-                </div>
-              </div>
-
-              <div id="ipa-tiles" class="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-2"></div>
-
-              <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 pt-4 border-t border-white/[0.08] items-center">
-                <div class="lg:col-span-5 p-3.5 rounded-2xl bg-white/[0.03] border border-white/[0.07] space-y-2">
-                  <div class="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-white/45">
-                    <span>Vocal Tract &amp; Mouth Video</span>
-                    <span id="ipa-voiced-label" class="text-emerald-400">Voiced</span>
-                  </div>
-                  <div id="ipa-svg-or-video"></div>
-                  <button id="ipa-toggle-yt-btn" onclick="window.OmniEditorial?.toggleIpaYoutubeVideo()" class="w-full py-1.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] text-[11px] font-mono text-sky-300">
-                    ▶ Xem Video Khẩu Hình YouTube
-                  </button>
-                </div>
-
-                <div class="lg:col-span-7 space-y-3">
-                  <div class="flex items-center justify-between gap-2">
-                    <div class="flex items-baseline gap-2.5">
-                      <span id="ipa-active-sym" class="font-mono text-[28px] font-medium text-sky-400">/iː/</span>
-                      <span id="ipa-active-word" class="text-base font-medium text-white">sheep</span>
-                    </div>
-                    <div class="flex items-center gap-1.5">
-                      <button onclick="window.OmniEditorial?.playActiveIpa(false)" class="px-3.5 py-1.5 rounded-full bg-white text-carbon text-xs font-semibold">▶ Nghe</button>
-                      <button onclick="window.OmniEditorial?.playActiveIpa(true)" class="px-3 py-1.5 rounded-full bg-white/[0.08] text-white/85 font-mono text-xs">0.6x</button>
-                    </div>
-                  </div>
-                  <p id="ipa-tip" class="text-xs sm:text-sm text-white/75 leading-relaxed"></p>
-                  <div class="space-y-1.5">
-                    <div class="font-mono text-[10px] uppercase tracking-wider text-amber-300/80">Minimal Pairs (Bấm nghe đối chiếu)</div>
-                    <div id="ipa-minimal-pairs" class="flex flex-wrap gap-2"></div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <section id="view-ipa" class="view-section space-y-6"></section>
-          </div>
+          <section id="view-ipa" class="view-section space-y-6"></section>
         </section>
 
         <!-- WORKSPACE 5: PHÒNG THI CHUYÊN SÂU (3-LEVEL DRILL-DOWN) -->
@@ -507,8 +564,10 @@
           <section id="view-vocab" class="view-section space-y-6"></section>
         </section>
 
-        <!-- WORKSPACE 10B: TRÒ CHƠI HỌC TẬP THỰC CHIẾN (GAME ARCADE) -->
-        <section id="ws-games" class="ws-panel hidden space-y-6"></section>
+        <!-- WORKSPACE 10B: GAME WORLD V5.0 (60FPS CANVAS & ARCADE) -->
+        <section id="ws-games" class="ws-panel hidden space-y-6">
+          <section id="view-games" class="view-section space-y-6"></section>
+        </section>
 
         <!-- WORKSPACE 10: ĐẤU TRƯỜNG 1V1 & TUG-OF-WAR ESPORTS -->
         <section id="ws-battle" class="ws-panel hidden space-y-6">
@@ -539,7 +598,41 @@
         <!-- WORKSPACE 14: QUẢN TRỊ ADMIN (CHỈ HIỆN KHI ROLE === 'ADMIN') -->
         <section id="ws-admin" class="ws-panel hidden space-y-6"></section>
 
+        <!-- WORKSPACE 15: WRITING ACADEMY & SENTENCE TRANSFORMATION -->
+        <section id="ws-writing-academy" class="ws-panel hidden space-y-6"></section>
+
+        <!-- WORKSPACE 16: KNOWLEDGE ENGLISH & ESP -->
+        <section id="ws-knowledge" class="ws-panel hidden space-y-6"></section>
+
         <section id="view-dashboard" class="hidden"></section>
+
+        <footer id="zopalish-footer" class="zopalish-footer mt-10 pt-6 border-t border-[var(--border-glass)] text-xs text-theme-muted">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-6 pb-4">
+            <div class="space-y-1.5">
+              <div class="font-bold text-theme-primary">Luyện thi &amp; Khảo thí</div>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" class="underline hover:text-theme-primary" onclick="window.OmniRouter?.go('ielts')">IELTS</button>
+                <button type="button" class="underline hover:text-theme-primary" onclick="window.OmniRouter?.go('toeic')">TOEIC</button>
+                <button type="button" class="underline hover:text-theme-primary" onclick="window.OmniRouter?.go('aptis')">Aptis ESOL</button>
+                <button type="button" class="underline hover:text-theme-primary" onclick="window.OmniRouter?.go('cambridge')">Cambridge A2 Key</button>
+              </div>
+            </div>
+            <div class="space-y-1.5">
+              <div class="font-bold text-theme-primary">Kỹ năng &amp; Phổ thông</div>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" class="underline hover:text-theme-primary" onclick="window.OmniRouter?.go('k12')">Mầm non &amp; K12</button>
+                <button type="button" class="underline hover:text-theme-primary" onclick="window.OmniRouter?.go('writing-academy')">Writing Academy</button>
+                <button type="button" class="underline hover:text-theme-primary" onclick="window.OmniRouter?.go('writing-academy','transformations')">Viết lại câu B1+/B2</button>
+                <button type="button" class="underline hover:text-theme-primary" onclick="window.OmniRouter?.go('knowledge')">Knowledge &amp; ESP</button>
+              </div>
+            </div>
+            <div class="space-y-1.5">
+              <div class="font-bold text-theme-primary">Zopalish Studio</div>
+              <p class="leading-relaxed">Học liệu độc lập, minh bạch bản quyền &amp; điểm thực hành tách biệt kết quả khảo thí chính thức.</p>
+              <div class="text-[11px] font-mono text-theme-muted">Build: <span id="footer-build-id">V5.2-20261204-r1</span></div>
+            </div>
+          </div>
+        </footer>
       </main>
     </div>
   </div>
@@ -646,26 +739,29 @@
 
   <script src="/js/sfx.js"></script>
   <script src="/js/skin_engine.js?v=21"></script>
-  <script src="/js/client_vault.js"></script>
+  <script src="/js/client_vault.js?v=36"></script>
   <script src="/js/custom_bg.js?v=21"></script>
-  <script src="/js/api.js?v=23"></script>
-  <script src="/js/dashboard.js?v=23"></script>
+  <script src="/js/api.js?v=36"></script>
+  <script src="/js/dashboard.js?v=34"></script>
   <script src="/js/ipa_lab.js"></script>
-  <script src="/js/vocab_srs.js?v=23"></script>
+  <script src="/js/vocab_srs.js?v=34"></script>
   <script src="/js/youtube.js?v=23"></script>
-  <script src="/js/immersion.js?v=25"></script>
+  <script src="/js/immersion.js?v=50"></script>
   <script src="/js/grammar.js"></script>
   <script src="/js/tracks.js"></script>
-  <script src="/js/exams.js?v=25"></script>
-  <script src="/js/social_lms.js?v=23"></script>
+  <script src="/js/aptis_speaking.js?v=36"></script>
+  <script src="/js/exams.js?v=52"></script>
+  <script src="/js/social_lms.js?v=36"></script>
   <script src="/js/analytics.js"></script>
-  <script src="/js/music_studio.js?v=23"></script>
+  <script src="/js/music_studio.js?v=52"></script>
   <script src="/js/mascot_bot.js?v=24"></script>
-  <script src="/js/editorial_home.js"></script>
+  <script src="/js/editorial_home.js?v=36"></script>
   <script src="/js/promo_lucky.js?v=20"></script>
-  <script src="/js/game_arcade.js?v=23"></script>
-  <script src="/js/modules_v12.js?v=26"></script>
-  <script src="/js/router.js?v=23"></script>
-  <script src="/js/app.js"></script>
+  <script src="/js/game_arcade.js?v=50"></script>
+  <script src="/js/game_world.js?v=52"></script>
+  <script src="/js/modules_v12.js?v=50"></script>
+  <script src="/js/ultra_studios.js?v=34"></script>
+  <script src="/js/router.js?v=50"></script>
+  <script src="/js/app.js?v=36"></script>
 </body>
 </html>

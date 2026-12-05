@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' http://127.0.0.1:* http://localhost:*; script-src 'self' http://127.0.0.1:* http://localhost:*; style-src 'self' http://127.0.0.1:* http://localhost:* 'unsafe-inline'; img-src 'self' data: http://127.0.0.1:* http://localhost:*; media-src 'none'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';">
+    <title>TypeBlaster — English Vocab Edition</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="gameContainer">
+        <div id="canvasStage" class="canvasStage">
+            <canvas id="gameCanvas" tabindex="0"></canvas>
+
+            <!-- Start Screen -->
+            <div id="startScreen" class="screen">
+                <h1>TypeBlaster</h1>
+                <p class="subtitle">English Vocab Edition · MIT Open Source</p>
+                <div id="startCefrPill" class="cefrPill">CEFR Pack: A1–C2</div>
+                <div class="instructions">
+                    <p>Gõ chuẩn từng từ tiếng Anh trên tàu địch để bắn laser tiêu diệt.</p>
+                    <p>Xem nghĩa tiếng Việt &amp; phiên âm IPA trực tiếp ở thanh mục tiêu.</p>
+                    <p>Nhấn <strong>Tab</strong> để chuyển mục tiêu · <strong>Esc</strong> để tạm dừng.</p>
+                </div>
+                <button id="startButton" type="button" class="gameButton">BẮT ĐẦU BẮN TỪ</button>
+                <div id="highScoreDisplay" class="highScore"></div>
+            </div>
+
+            <!-- Pause Screen -->
+            <div id="pauseScreen" class="screen pauseBox hidden">
+                <h2>TẠM DỪNG</h2>
+                <p class="subtitle">Nhấn Tiếp tục hoặc phím Esc để chơi tiếp</p>
+                <div>
+                    <button id="resumeButton" type="button" class="gameButton">Tiếp tục</button>
+                    <button id="pauseRestartButton" type="button" class="gameButton secondary">Chơi lại</button>
+                </div>
+            </div>
+
+            <!-- Game Over Screen -->
+            <div id="gameOverScreen" class="screen hidden">
+                <h2>KẾT THÚC LƯỢT</h2>
+                <div id="finalScore" class="finalScore"></div>
+                <div id="runSummary" class="runSummary"></div>
+                <div id="newHighScore" class="newHighScore hidden">★ KỶ LỤC MỚI ★</div>
+                <button id="restartButton" type="button" class="gameButton">CHƠI LẠI</button>
+            </div>
+
+            <!-- HUD Overlay -->
+            <div id="gameUI" class="gameUI hidden">
+                <div class="uiTop">
+                    <div class="statGroup">
+                        <div class="stat"><span class="label">Điểm:</span><span id="scoreDisplay">0</span></div>
+                        <div class="stat"><span class="label">Wave:</span><span id="waveDisplay">1</span></div>
+                        <div class="stat"><span class="label">Mạng:</span><span id="livesDisplay">3</span></div>
+                        <div class="stat"><span class="label">WPM:</span><span id="wpmDisplay">0</span></div>
+                        <div class="stat"><span class="label">Chính xác:</span><span id="accDisplay">100%</span></div>
+                        <div class="stat cefrStat">CEFR: <span id="cefrDisplay">A1–C2</span></div>
+                    </div>
+                    <button id="kbToggleBtn" type="button" class="kbToggleBtn">⌨ Bàn phím</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Target Lock Readout (spaced cleanly below canvas/player ship) -->
+        <div id="targetDock" class="targetDock hidden">
+            <div id="activeWord" class="activeWord"></div>
+            <div class="targetHint">
+                <span id="targetIpa" class="targetIpa"></span>
+                <span id="targetPos" class="targetPos"></span>
+                <span id="targetVi" class="targetVi"></span>
+            </div>
+        </div>
+
+        <!-- Optional Touch Keyboard for Mobile -->
+        <div id="touchKeyboard" class="touchKeyboard hidden" aria-label="Touch Keyboard"></div>
+    </div>
+
+    <script src="zopalish-adapter.js"></script>
+    <script src="main.js"></script>
+</body>
+</html>

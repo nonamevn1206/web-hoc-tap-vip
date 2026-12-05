@@ -814,8 +814,8 @@
         if (idx >= totalQ || !document.getElementById('bt-arena-stage')) {
           battleState.finished = true;
           battleState.players = [
-            { name: 'Bạn', score: myScore },
-            { name: 'Adaptive AI Bot', score: botScore },
+            { name: 'Bạn (Người thật)', score: myScore, is_bot: false },
+            { name: '🤖 AI Practice Bot (Mô phỏng)', score: botScore, is_bot: true },
           ];
           drawBattleStage();
           return;
@@ -825,8 +825,8 @@
         battleState.total = totalQ;
         battleState.timer = 15;
         battleState.players = [
-          { name: 'Bạn', score: myScore },
-          { name: 'Adaptive AI Bot', score: botScore },
+          { name: 'Bạn (Người thật)', score: myScore, is_bot: false },
+          { name: '🤖 AI Practice Bot (Mô phỏng)', score: botScore, is_bot: true },
         ];
         startBattleRoundTimer();
         let roundAnswered = false;
@@ -857,8 +857,14 @@
     if (!stage) return;
 
     const playersList = (battleState.players || []).slice().sort((a, b) => Number(b.score || 0) - Number(a.score || 0));
-    const p1 = playersList[0] || { name: 'Bạn', score: 0 };
-    const p2 = playersList[1] || { name: 'Đối thủ / Bot', score: 0 };
+    const p1 = playersList[0] || { name: 'Bạn', score: 0, is_bot: false };
+    const p2 = playersList[1] || { name: 'Adaptive AI Bot', score: 0, is_bot: true };
+    const formatBadge = (pl) => {
+      const isBot = pl.is_bot === true || /bot/i.test(String(pl.name || ''));
+      return isBot
+        ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 text-[10px] font-mono font-bold">[AI BOT]</span>`
+        : `<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 text-[10px] font-mono font-bold">[LIVE]</span>`;
+    };
     const p1s = Number(p1.score || 0);
     const p2s = Number(p2.score || 0);
     const totScore = Math.max(1, p1s + p2s);
@@ -866,10 +872,10 @@
 
     const tugOfWarHtml = `
       <div class="p-4 rounded-2xl bg-gradient-to-r from-indigo-500/[0.08] via-transparent to-rose-500/[0.08] border border-[var(--border-glass)] space-y-2">
-        <div class="flex items-center justify-between text-xs font-bold">
-          <span class="text-indigo-600">${escapeHtml(p1.name || 'Player 1')} • <span class="font-mono">${p1s} pts</span></span>
+        <div class="flex items-center justify-between text-xs font-bold gap-2">
+          <span class="text-indigo-600 flex items-center gap-1">${formatBadge(p1)} ${escapeHtml(p1.name || 'Player 1')} • <span class="font-mono">${p1s} pts</span></span>
           <span class="px-2 py-0.5 rounded-full bg-carbon text-white font-mono text-[10px]">VS</span>
-          <span class="text-rose-600"><span class="font-mono">${p2s} pts</span> • ${escapeHtml(p2.name || 'Challenger')}</span>
+          <span class="text-rose-600 flex items-center gap-1"><span class="font-mono">${p2s} pts</span> • ${escapeHtml(p2.name || 'Challenger')} ${formatBadge(p2)}</span>
         </div>
         <div class="h-3 w-full rounded-full bg-rose-500/35 overflow-hidden flex">
           <div class="h-full bg-gradient-to-r from-indigo-600 to-sky-500 transition-all duration-300" style="width:${p1Pct}%"></div>
@@ -1324,7 +1330,7 @@
                     <td class="px-3 py-2.5 font-mono">${m.study_minutes || 0}p · 🔥${m.streak_days || 1}</td>
                     <td class="px-3 py-2.5 font-mono">${m.srs_count || 0} từ</td>
                     <td class="px-3 py-2.5 font-mono">${m.video_avg_score || 0}%</td>
-                    <td class="px-3 py-2.5 font-mono">${m.exam_count || 0} bài (${m.best_exam_score || 0})</td>
+                    <td class="px-3 py-2.5 font-mono">${m.exam_count || 0} bài${m.best_exam_score != null ? ` · THPT ${m.best_exam_score}/10` : ''}</td>
                     <td class="px-3 py-2.5 font-mono ${m.tab_switches_total > 0 ? 'text-rose-500 font-bold' : 'text-theme-muted'}">${m.tab_switches_total || 0}</td>
                   </tr>
                 `).join('')}

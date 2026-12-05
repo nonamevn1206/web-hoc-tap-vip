@@ -6,7 +6,7 @@
 
   const API_BASE = '';
 
-  const VALID_CEFR = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+  const VALID_CEFR = ['PRE-A1', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
   function normalizeCefr(lvl) {
     const v = String(lvl || '').trim().toUpperCase();
     return VALID_CEFR.includes(v) ? v : '';
@@ -59,7 +59,7 @@
 
   async function request(method, path, body = null, isFormData = false) {
     const headers = buildAuthHeaders(isFormData ? {} : { 'Content-Type': 'application/json' });
-    const opts = { method, headers };
+    const opts = { method, headers, credentials: 'same-origin' };
     if (body !== null) {
       opts.body = isFormData ? body : JSON.stringify(body);
     }
@@ -90,15 +90,75 @@
   const OmniAPI = {
     get: (path) => request('GET', path),
     post: (path, body = {}) => request('POST', path, body),
+    put: (path, body = {}) => request('PUT', path, body),
     del: (path) => request('DELETE', path),
     upload: (path, formData) => request('POST', path, formData, true),
     getClientUid,
   };
 
-  /* ---------------- Client RAM Audio Preloader & MediaSession ---------------- */
+  /* ---------------- Unified Media Coordinator + OmniTTS State Machine ---------------- */
   const audioBlobCache = new Map(); // url -> objectUrl
   const MAX_AUDIO_CACHE = 48;
   let currentAudioEl = null;
+  let currentAudioUrl = '';
+  let pendingAudio = null;
+  let ttsToken = 0;
+  let ttsState = 'idle'; // idle | loading | playing | paused | stopped | error
+  let ttsStateListener = null;
+
+  const ZopaMediaController = (() => {
+    const handlers = new Map();
+    return {
+      register(id, stopFn) {
+        if (id && typeof stopFn === 'function') handlers.set(id, stopFn);
+      },
+      unregister(id) {
+        handlers.delete(id);
+      },
+      stopAll(exceptId = '') {
+        handlers.forEach((stopFn, id) => {
+          if (id !== exceptId) {
+            try { stopFn(); } catch (_) {}
+          }
+        });
+        if (exceptId !== 'tts') {
+          try { OmniTTS.stop(false); } catch (_) {}
+        }
+        try {
+          if (typeof window.speechSynthesis !== 'undefined') {
+            window.speechSynthesis.cancel();
+          }
+        } catch (_) {}
+      },
+    };
+  })();
+
+  function normalizeTtsRate(rateParam) {
+    if (rateParam === null || rateParam === undefined || rateParam === '' || rateParam === '0%') return '+0%';
+    if (typeof rateParam === 'number' || /^\d+(?:\.\d+)?$/.test(String(rateParam).trim())) {
+      const f = Number(rateParam);
+      if (Number.isFinite(f) && f >= 0.25 && f <= 2.5) {
+        const pct = Math.max(-60, Math.min(60, Math.round((f - 1.0) * 100)));
+        return pct === 0 ? '+0%' : (pct > 0 ? `+${pct}%` : `${pct}%`);
+      }
+      return '+0%';
+    }
+    const raw = String(rateParam).trim();
+    return /^[+-]?\d{1,2}%$/.test(raw) ? (raw.startsWith('+') || raw.startsWith('-') ? raw : `+${raw}`) : '+0%';
+  }
+
+  function normalizeAccentCode(accent) {
+    const raw = String(accent || 'US').trim().toUpperCase();
+    if (raw === 'VI' || raw === 'VI-VN' || raw === 'VN') return 'VI';
+    if (raw === 'UK' || raw === 'GB' || raw === 'EN-GB') return 'UK';
+    if (raw === 'AU' || raw === 'EN-AU') return 'AU';
+    return 'US';
+  }
+
+  function setTtsState(next, listener = ttsStateListener) {
+    ttsState = next;
+    try { listener?.(next); } catch (_) {}
+  }
 
   function cacheAudioBlob(url, blobUrl) {
     if (audioBlobCache.has(url)) {
@@ -115,24 +175,75 @@
     }
   }
 
-  async function resolveCachedAudioUrl(url) {
+  async function resolveCachedAudioUrl(url, signal) {
     if (!url || !url.startsWith('/api/audio/')) return url;
     if (audioBlobCache.has(url)) {
       const hit = audioBlobCache.get(url);
-      // refresh LRU position
       audioBlobCache.delete(url);
       audioBlobCache.set(url, hit);
       return hit;
     }
-    const res = await fetch(url, { headers: buildAuthHeaders() });
-    if (!res.ok) throw new Error(`Audio HTTP ${res.status}`);
-    const blob = await res.blob();
+    const attemptFetch = async (timeoutMs) => {
+      const controller = new AbortController();
+      const relay = () => controller.abort();
+      signal?.addEventListener('abort', relay, { once: true });
+      if (signal?.aborted) controller.abort();
+      const deadline = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetch(url, { headers: buildAuthHeaders(), signal: controller.signal });
+        if (!res.ok) throw new Error(`Audio HTTP ${res.status}`);
+        const blob = await res.blob();
+        if (!blob || blob.size < 256) throw new Error('Empty audio');
+        return blob;
+      } finally {
+        clearTimeout(deadline);
+        signal?.removeEventListener('abort', relay);
+      }
+    };
+
+    let blob;
+    try {
+      blob = await attemptFetch(9000);
+    } catch (firstErr) {
+      if (signal?.aborted) throw firstErr;
+      blob = await attemptFetch(9000);
+    }
     const objUrl = URL.createObjectURL(blob);
     cacheAudioBlob(url, objUrl);
     return objUrl;
   }
 
-  function updateMediaSession(title, artist = 'Zopalish Neural Voice') {
+  function speakBrowserFallback(text, accent, rateNum = 0.96, onEnd = null, onStateChange = null) {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window) || !text) return false;
+    try {
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(String(text));
+      const normAcc = normalizeAccentCode(accent);
+      const bcp = normAcc === 'UK' ? 'en-GB' : (normAcc === 'AU' ? 'en-AU' : (normAcc === 'VI' ? 'vi-VN' : 'en-US'));
+      utter.lang = bcp;
+      utter.rate = Math.max(0.6, Math.min(1.4, Number(rateNum) || 0.96));
+      const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+      const exactVoice = voices.find((v) => String(v.lang || '').toLowerCase() === bcp.toLowerCase())
+        || voices.find((v) => String(v.lang || '').toLowerCase().startsWith(bcp.slice(0, 2).toLowerCase()));
+      if (exactVoice) utter.voice = exactVoice;
+      utter.onstart = () => setTtsState('playing', onStateChange);
+      utter.onend = () => {
+        setTtsState('ended', onStateChange);
+        onEnd?.();
+      };
+      utter.onerror = () => {
+        setTtsState('error', onStateChange);
+        onEnd?.();
+      };
+      setTtsState('loading', onStateChange);
+      window.speechSynthesis.speak(utter);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function updateMediaSession(title, artist = 'Zopalish Voice') {
     try {
       if (!('mediaSession' in navigator)) return;
       navigator.mediaSession.metadata = new MediaMetadata({
@@ -156,30 +267,47 @@
   }
 
   const OmniTTS = {
-    stop() {
+    getState() {
+      return ttsState;
+    },
+
+    stop(notifyCoordinator = true) {
+      ttsToken += 1;
+      const listener = ttsStateListener;
+      ttsStateListener = null;
+      pendingAudio?.abort();
+      pendingAudio = null;
+      currentAudioUrl = '';
       if (currentAudioEl) {
         try {
           currentAudioEl.pause();
-          currentAudioEl.currentTime = 0;
+          currentAudioEl.removeAttribute('src');
+          currentAudioEl.load?.();
         } catch (_) {}
         currentAudioEl = null;
       }
       try {
+        if (typeof window.speechSynthesis !== 'undefined') {
+          window.speechSynthesis.cancel();
+        }
+      } catch (_) {}
+      try {
         if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'none';
       } catch (_) {}
+      setTtsState('stopped', listener);
+      if (notifyCoordinator) {
+        ZopaMediaController.unregister('tts');
+      }
     },
 
-    speak(text, accent = 'US', rate = 0.96, onEnd = null) {
+    speak(text, accent = 'US', rate = 0.96, onEnd = null, onStateChange = null) {
       if (!text) {
         if (onEnd) setTimeout(onEnd, 300);
         return null;
       }
-      const acc = String(accent || 'US').toUpperCase();
-      const normAcc = (acc === 'VI' || acc === 'VI-VN')
-        ? 'VI'
-        : ((acc === 'UK' || acc === 'EN-GB') ? 'UK' : ((acc === 'AU' || acc === 'EN-AU') ? 'AU' : 'US'));
-      const rateParam = rate < 0.8 ? '-35%' : '+0%';
-      return this.playNeuralTts(String(text), normAcc, rateParam, onEnd, String(text));
+      const normAcc = normalizeAccentCode(accent);
+      const rateParam = typeof rate === 'number' && rate < 0.8 ? '-35%' : normalizeTtsRate(rate);
+      return this.playNeuralTts(String(text), normAcc, rateParam, onEnd, String(text), onStateChange);
     },
 
     async preload(url) {
@@ -188,66 +316,93 @@
       } catch (_) {}
     },
 
-    playUrl(url, fallbackText = '', accent = 'en-US', rate = 0.96, onEnd = null, label = '') {
-      this.stop();
-      updateMediaSession(label || fallbackText || 'Zopalish Audio', `Giọng ${accent}`);
+    playUrl(url, fallbackText = '', accent = 'US', rate = '+0%', onEnd = null, label = '', onStateChange = null) {
+      if (url && url === currentAudioUrl && !onEnd && (ttsState === 'loading' || ttsState === 'playing')) {
+        this.stop();
+        return null;
+      }
+      ZopaMediaController.stopAll('tts');
+      this.stop(false);
+      ZopaMediaController.register('tts', () => this.stop(false));
+      const myToken = ++ttsToken;
+      ttsStateListener = onStateChange;
+
+      updateMediaSession(label || fallbackText || 'Zopalish Audio', `Giọng ${normalizeAccentCode(accent)}`);
       if (url) {
         const audio = new Audio();
         currentAudioEl = audio;
-        let endedFired = false;
-        const fireEnd = () => {
-          if (endedFired) return;
-          endedFired = true;
-          if (onEnd) onEnd();
-        };
-        audio.addEventListener('ended', fireEnd, { once: true });
+        currentAudioUrl = url;
+        const request = new AbortController();
+        pendingAudio = request;
+        setTtsState('loading', onStateChange);
 
-        resolveCachedAudioUrl(url)
+        const handleFailure = () => {
+          if (myToken !== ttsToken || currentAudioEl !== audio) return;
+          if (fallbackText && speakBrowserFallback(fallbackText, accent, typeof rate === 'number' ? rate : 0.96, onEnd, onStateChange)) {
+            return;
+          }
+          setTtsState('error', onStateChange);
+          this.stop(false);
+          toast('Không phát được âm thanh. Bấm để thử lại.', 'error');
+          audio.dispatchEvent(new Event('playback-failed'));
+          onEnd?.();
+        };
+
+        audio.addEventListener('playing', () => {
+          if (myToken !== ttsToken || currentAudioEl !== audio) return;
+          setTtsState('playing', onStateChange);
+        }, { once: true });
+
+        audio.addEventListener('error', handleFailure, { once: true });
+        audio.addEventListener('ended', () => {
+          if (myToken !== ttsToken || currentAudioEl !== audio) return;
+          setTtsState('ended', onStateChange);
+          this.stop(false);
+          onEnd?.();
+        }, { once: true });
+
+        resolveCachedAudioUrl(url, request.signal)
           .then((srcUrl) => {
-            if (currentAudioEl !== audio) return;
+            if (myToken !== ttsToken || currentAudioEl !== audio || request.signal.aborted) return;
             audio.src = srcUrl;
             try {
               if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
             } catch (_) {}
             return audio.play();
           })
-          .catch(() => {
-            if (currentAudioEl !== audio) return;
-            fireEnd();
+          .catch((err) => {
+            if (myToken !== ttsToken || request.signal.aborted) return;
+            handleFailure(err);
           });
         return audio;
       }
-      if (fallbackText) return this.speak(fallbackText, accent, rate, onEnd);
-      if (onEnd) setTimeout(onEnd, 400);
+      if (fallbackText) return this.speak(fallbackText, accent, rate, onEnd, onStateChange);
+      if (onEnd) toast('Thiếu bản ghi âm.', 'warning');
       return null;
     },
 
     playAudio(audioUrl, fallbackText = '', accent = 'en-US') {
-      return this.playUrl(audioUrl, fallbackText, accent, 0.96);
+      return this.playUrl(audioUrl, fallbackText, accent, '+0%');
     },
 
-    playWordAccent(word, accent = 'US', slow = false) {
+    playWordAccent(word, accent = 'US', slow = false, onStateChange = null) {
       if (!word) return null;
       const clean = String(word).trim();
-      const accRaw = String(accent || 'US').toUpperCase();
-      const acc = accRaw === 'UK' ? 'UK' : (accRaw === 'AU' ? 'AU' : 'US');
+      const acc = normalizeAccentCode(accent);
       if (slow) {
-        const ttsUrl = `/api/audio/tts?text=${encodeURIComponent(clean)}&accent=${acc}&rate=-35%`;
-        return this.playUrl(ttsUrl, clean, acc === 'UK' ? 'en-GB' : 'en-US', 0.65, null, clean);
+        const ttsUrl = `/api/audio/tts?text=${encodeURIComponent(clean)}&accent=${acc}&rate=${encodeURIComponent('-35%')}`;
+        return this.playUrl(ttsUrl, clean, acc, '-35%', null, clean, onStateChange);
       }
       const wordUrl = `/api/audio/word/${encodeURIComponent(clean)}?accent=${acc}`;
-      return this.playUrl(wordUrl, clean, acc === 'UK' ? 'en-GB' : 'en-US', 0.96, null, clean);
+      return this.playUrl(wordUrl, clean, acc, '+0%', null, clean, onStateChange);
     },
 
-    playNeuralTts(text, accent = 'US', rateParam = '+0%', onEnd = null, label = '') {
+    playNeuralTts(text, accent = 'US', rateParam = '+0%', onEnd = null, label = '', onStateChange = null) {
       if (!text) return null;
-      const accRaw = String(accent || 'US').toUpperCase();
-      const acc = (accRaw === 'VI' || accRaw === 'VI-VN')
-        ? 'VI'
-        : (accRaw === 'UK' || accRaw === 'EN-GB' ? 'UK' : (accRaw === 'AU' || accRaw === 'EN-AU' ? 'AU' : 'US'));
-      const cleanRate = (rateParam === '0%' || !rateParam) ? '+0%' : String(rateParam);
+      const acc = normalizeAccentCode(accent);
+      const cleanRate = normalizeTtsRate(rateParam);
       const url = `/api/audio/tts?text=${encodeURIComponent(String(text))}&accent=${acc}&rate=${encodeURIComponent(cleanRate)}`;
-      return this.playUrl(url, '', acc, 1.0, onEnd, label || text);
+      return this.playUrl(url, String(text), acc, cleanRate, onEnd, label || text, onStateChange);
     },
   };
 
@@ -442,7 +597,7 @@
       totalLabel = '',
     } = opts;
     const norm = normalizeCefr(activeCefr);
-    const levels = ['', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+    const levels = ['', ...VALID_CEFR];
 
     return `
       <div id="${escapeHtml(id)}" data-glass-cefr-bar="1" class="sticky top-2 z-20 rounded-2xl px-3.5 py-2.5 sm:px-4 sm:py-3 backdrop-blur-2xl bg-[var(--bg-elevated-solid)]/85 border border-[var(--border-glass)] shadow-[0_12px_36px_-14px_rgba(15,17,21,0.16)] flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
@@ -518,6 +673,7 @@
   window.OmniState = OmniState;
   window.OmniAPI = OmniAPI;
   window.OmniTTS = OmniTTS;
+  window.ZopaMediaController = ZopaMediaController;
   window.OmniUI = {
     escapeHtml,
     wrapClickableWords,

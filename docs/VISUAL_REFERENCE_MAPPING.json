@@ -1,0 +1,300 @@
+{
+  "schema_version": "1.1.0",
+  "generated_at": "2026-12-05T03:20:00Z",
+  "verification": "Grounded in live Chromium inspections (docs/AURORA_REFERENCE_INSPECTION.md, docs/REAL_REFERENCE_MAPPING.md) and verified frontend_next/src/ component inventory.",
+  "design_system": {
+    "name": "Soft Aurora Glass & True 3D Zopa Companion",
+    "palette": {
+      "canvas_light": "#F5F7FC",
+      "aurora_lavender": "#DFDAFA",
+      "aurora_sky": "#C9E3FA",
+      "aurora_mint": "#CDEDE0",
+      "aurora_rose": "#F5DCE8",
+      "obsidian_dark": "#07090F",
+      "ink_light": "#202C49",
+      "reading_paper": "#FFFFFF"
+    },
+    "non_negotiable_rule": "Frosted/liquid glass is reserved strictly for navigation chrome, sidebars, top pills, popovers, and companion overlays. All reading passages, exam questions, dictionary definitions, flashcards, and writing editors remain on solid crisp high-contrast paper surfaces (.surface-paper)."
+  },
+  "references": [
+    {
+      "id": "craft-do",
+      "name": "Craft.do",
+      "url": "https://www.craft.do/",
+      "status": "LOADED_HTTP_200",
+      "evidence": "E:/Zopalish_ULTRA/docs/AURORA_REFERENCE_INSPECTION.md",
+      "adopted_patterns": [
+        "Warm Pearl paper canvas paired with pastel lavender/sky/mint aurora glow accents",
+        "Editorial serif display headings contrasted against clean geometric UI sans-serif",
+        "Floating translucent pill navigation and pastel-bordered content cards"
+      ],
+      "mapped_zopalish_components": [
+        "frontend_next/src/index.css",
+        "frontend_next/src/pages/HomePage.tsx",
+        "frontend_next/src/pages/StoryLibraryPage.tsx",
+        "frontend_next/src/components/Layout.tsx"
+      ]
+    },
+    {
+      "id": "raycast",
+      "name": "Raycast",
+      "url": "https://www.raycast.com/",
+      "status": "LOADED_HTTP_200",
+      "evidence": "E:/Zopalish_ULTRA/docs/AURORA_REFERENCE_INSPECTION.md",
+      "adopted_patterns": [
+        "Ctrl+K / Cmd+K centered Command Search Palette with instant keyboard jump",
+        "Deep obsidian dark glass surface (#07090F) with 1px specular top edge sheen",
+        "Searchable high-density control-plane module switcher in Admin Console"
+      ],
+      "mapped_zopalish_components": [
+        "frontend_next/src/components/Layout.tsx",
+        "frontend_next/src/components/SearchModal.tsx",
+        "frontend_next/src/pages/VocabGrammarPage.tsx",
+        "frontend_next/src/pages/AdminConsolePage.tsx"
+      ]
+    },
+    {
+      "id": "finch",
+      "name": "Finch Care",
+      "url": "https://finchcare.com/",
+      "status": "LOADED_HTTP_200",
+      "evidence": "E:/Zopalish_ULTRA/docs/AURORA_REFERENCE_INSPECTION.md",
+      "adopted_patterns": [
+        "Friendly daytime sky palette and zero-shame encouraging companion tone",
+        "Interactive pettable mascot with friendship/XP progression, accessories, and quiet encouragement",
+        "Automatic hiding during serious exam and placement modes"
+      ],
+      "mapped_zopalish_components": [
+        "frontend_next/src/components/ZopaCompanion.tsx",
+        "frontend_next/src/components/ZopaDolphinRig.tsx",
+        "frontend_next/src/pages/ZopaRoomPage.tsx"
+      ]
+    },
+    {
+      "id": "brilliant",
+      "name": "Brilliant.org",
+      "url": "https://brilliant.org/",
+      "status": "LOADED_HTTP_200",
+      "evidence": "E:/Zopalish_ULTRA/docs/AURORA_REFERENCE_INSPECTION.md",
+      "adopted_patterns": [
+        "Focused interactive learning stage without cluttered chrome",
+        "Clear skill track progression and hands-on micro-interactions",
+        "Immediate supportive feedback on answers wired to companion expressions"
+      ],
+      "mapped_zopalish_components": [
+        "frontend_next/src/pages/PreschoolWorldPage.tsx",
+        "frontend_next/src/pages/PronunciationStudioPage.tsx",
+        "frontend_next/src/pages/VocabGrammarPage.tsx",
+        "frontend_next/src/pages/GameWorldPage.tsx",
+        "frontend_next/src/components/PlacementTestStudio.tsx"
+      ]
+    },
+    {
+      "id": "headspace",
+      "name": "Headspace",
+      "url": "https://www.headspace.com/",
+      "status": "LOADED_HTTP_200",
+      "evidence": "E:/Zopalish_ULTRA/docs/AURORA_REFERENCE_INSPECTION.md",
+      "adopted_patterns": [
+        "Rounded approachable typography for learner journeys and age-adaptive tracks",
+        "Calm horizontal pill filter bars and mood/track selector cards",
+        "Gentle pacing and non-punitive feedback for young and anxious learners"
+      ],
+      "mapped_zopalish_components": [
+        "frontend_next/src/pages/HomePage.tsx",
+        "frontend_next/src/pages/PreschoolWorldPage.tsx",
+        "frontend_next/src/pages/ProfileSettingsPage.tsx"
+      ]
+    },
+    {
+      "id": "apple-hig-materials",
+      "name": "Apple HIG — Materials",
+      "url": "https://developer.apple.com/design/human-interface-guidelines/materials",
+      "status": "LOADED_HTTP_200",
+      "evidence": "E:/Zopalish_ULTRA/docs/AURORA_REFERENCE_INSPECTION.md",
+      "adopted_patterns": [
+        "Strict separation between floating frosted glass navigation layer and solid crisp content layer",
+        "Readable contrast preservation on both light pearl and dark obsidian surfaces",
+        "Reduced-transparency / reduced-motion graceful degradation"
+      ],
+      "mapped_zopalish_components": [
+        "frontend_next/src/index.css",
+        "frontend_next/src/components/Layout.tsx",
+        "frontend_next/src/components/LiquidGlassControls.tsx",
+        "frontend_next/src/components/ReadingWritingRoom.tsx"
+      ]
+    },
+    {
+      "id": "apple-hig-visionos",
+      "name": "Apple HIG — Designing for visionOS",
+      "url": "https://developer.apple.com/design/human-interface-guidelines/designing-for-visionos/",
+      "status": "LOADED_HTTP_200",
+      "evidence": "E:/Zopalish_ULTRA/docs/AURORA_REFERENCE_INSPECTION.md",
+      "adopted_patterns": [
+        "Ergonomic depth layering between ambient aurora background, collapsible navigation rail, main paper stage, and floating companion overlay",
+        "Focus ring clarity and calm visual spacing around interactive hit targets"
+      ],
+      "mapped_zopalish_components": [
+        "frontend_next/src/components/AuroraBackground.tsx",
+        "frontend_next/src/components/Layout.tsx",
+        "frontend_next/src/lib/motion.ts"
+      ]
+    },
+    {
+      "id": "busuu",
+      "name": "Busuu",
+      "url": "https://www.busuu.com/",
+      "status": "VERIFIED_IN_REAL_REFERENCE_MAPPING",
+      "evidence": "E:/Zopalish_ULTRA/docs/REAL_REFERENCE_MAPPING.md",
+      "adopted_patterns": [
+        "Expandable learning-path timeline nodes with right-aligned progress bars and Continue Next Lesson CTA",
+        "Sequential K12 unit syllabus (Objectives -> Vocabulary -> Grammar -> Dialogue/Reading/Listening -> Checkup)",
+        "Conversation-first AI tutor turns with inline correction and audio playback"
+      ],
+      "mapped_zopalish_components": [
+        "frontend_next/src/components/Layout.tsx",
+        "frontend_next/src/pages/HomePage.tsx",
+        "frontend_next/src/pages/RoadmapPage.tsx",
+        "frontend_next/src/pages/K12AcademyPage.tsx",
+        "frontend_next/src/pages/WritingAiTutorPage.tsx"
+      ]
+    },
+    {
+      "id": "khan-academy-kids",
+      "name": "Khan Academy Kids",
+      "url": "https://learn.khanacademy.org/khan-academy-kids/",
+      "status": "VERIFIED_IN_REAL_REFERENCE_MAPPING",
+      "evidence": "E:/Zopalish_ULTRA/docs/REAL_REFERENCE_MAPPING.md",
+      "adopted_patterns": [
+        "Warm category banners with large child-friendly touch targets (min-h-[72px])",
+        "Slow 0.65x spoken audio cues, zero timers or competitive pressure",
+        "One focused activity per screen with real verified wildlife photos & authentic non-TTS sounds"
+      ],
+      "mapped_zopalish_components": [
+        "frontend_next/src/pages/PreschoolWorldPage.tsx",
+        "frontend_next/src/components/RealMediaExplorer.tsx",
+        "frontend_next/src/lib/melodyPlayer.ts"
+      ]
+    },
+    {
+      "id": "duolingo-abc",
+      "name": "Duolingo ABC",
+      "url": "https://www.duolingo.com/abc",
+      "status": "VERIFIED_IN_REAL_REFERENCE_MAPPING",
+      "evidence": "E:/Zopalish_ULTRA/docs/REAL_REFERENCE_MAPPING.md",
+      "adopted_patterns": [
+        "Explicit Letter Name vs Phonics Sound separation",
+        "Guided Canvas stroke tracing for 52 uppercase/lowercase letters",
+        "Single-activity 4-step primary progression (Phonics -> Vocab -> Read/Listen -> Practice)"
+      ],
+      "mapped_zopalish_components": [
+        "frontend_next/src/pages/PreschoolWorldPage.tsx",
+        "frontend_next/src/pages/K12AcademyPage.tsx"
+      ]
+    },
+    {
+      "id": "lingq",
+      "name": "LingQ Reader",
+      "url": "https://www.lingq.com/",
+      "status": "VERIFIED_IN_REAL_REFERENCE_MAPPING",
+      "evidence": "E:/Zopalish_ULTRA/docs/REAL_REFERENCE_MAPPING.md",
+      "adopted_patterns": [
+        "Comfortable reading column with click-to-lookup inline word inspector and SRS/notes saving",
+        "Bilingual story narration with page-turn and continuous scroll modes",
+        "Clean reader preferences separated from technical system diagnostics"
+      ],
+      "mapped_zopalish_components": [
+        "frontend_next/src/pages/StoryLibraryPage.tsx",
+        "frontend_next/src/pages/VideoPodcastPage.tsx",
+        "frontend_next/src/pages/ProfileSettingsPage.tsx"
+      ]
+    },
+    {
+      "id": "cambridge-write-and-improve",
+      "name": "Cambridge Write & Improve",
+      "url": "https://writeandimprove.com/",
+      "status": "VERIFIED_IN_REAL_REFERENCE_MAPPING",
+      "evidence": "E:/Zopalish_ULTRA/docs/REAL_REFERENCE_MAPPING.md",
+      "adopted_patterns": [
+        "Template Learning Card (formula, model answer, Vietnamese tip) above stable keyed inputs",
+        "Batch grading with equivalent-answer recognition and Retry Incorrect Only workflow",
+        "Persistent user-isolated Writing Error Journal and Red-Pen feedback"
+      ],
+      "mapped_zopalish_components": [
+        "frontend_next/src/pages/WritingAiTutorPage.tsx"
+      ]
+    },
+    {
+      "id": "elsa-speak",
+      "name": "ELSA Speak",
+      "url": "https://elsaspeak.com/",
+      "status": "VERIFIED_IN_REAL_REFERENCE_MAPPING",
+      "evidence": "E:/Zopalish_ULTRA/docs/REAL_REFERENCE_MAPPING.md",
+      "adopted_patterns": [
+        "Focused single-phoneme and word articulation stage with sagittal mouth/tongue diagram",
+        "UK/US 1.0x and 0.65x reference audio paired with MediaRecorder + WebAudio RMS self-replay",
+        "Honest notice avoiding fabricated phoneme accuracy percentages"
+      ],
+      "mapped_zopalish_components": [
+        "frontend_next/src/pages/PronunciationStudioPage.tsx",
+        "frontend_next/src/components/SpeakingRoom.tsx"
+      ]
+    },
+    {
+      "id": "apple-music",
+      "name": "Apple Music Lyrics",
+      "url": "https://music.apple.com/",
+      "status": "VERIFIED_IN_REAL_REFERENCE_MAPPING",
+      "evidence": "E:/Zopalish_ULTRA/docs/REAL_REFERENCE_MAPPING.md",
+      "adopted_patterns": [
+        "Large synchronized active lyric line with subdued adjacent lines",
+        "Player-clock-driven millisecond lyric synchronization with A-B loop and calibration editor",
+        "Album/vinyl artwork stage with immediate pause/stop on route change"
+      ],
+      "mapped_zopalish_components": [
+        "frontend_next/src/pages/MusicStudioPage.tsx"
+      ]
+    },
+    {
+      "id": "steam-library",
+      "name": "Steam Library",
+      "url": "https://store.steampowered.com/",
+      "status": "VERIFIED_IN_REAL_REFERENCE_MAPPING",
+      "evidence": "E:/Zopalish_ULTRA/docs/REAL_REFERENCE_MAPPING.md",
+      "adopted_patterns": [
+        "Cover-art game shelf browser with CEFR difficulty filters and mode pills",
+        "Dedicated full-stage playable canvas and sandboxed iframe arcade host",
+        "Original Zopalish game metadata and per-user high-score tracking"
+      ],
+      "mapped_zopalish_components": [
+        "frontend_next/src/pages/GameWorldPage.tsx",
+        "frontend_next/src/pages/ArenaPage.tsx",
+        "frontend_next/src/games/WordOdysseyCanvas.tsx",
+        "frontend_next/src/games/TypingRushCanvas.tsx",
+        "frontend_next/src/games/SentenceArchitectGame.tsx",
+        "frontend_next/src/games/MiniGamesHub.tsx",
+        "frontend_next/src/games/SandboxedGameHost.tsx"
+      ]
+    },
+    {
+      "id": "zopa-3d-mascot-room",
+      "name": "Approved Zopa 3D Mascot & Underwater Sanctuary Reference",
+      "url": "local://docs/ZOPA_ANIMATION_REPORT.md",
+      "status": "OWNER_APPROVED_3D_REFERENCE",
+      "evidence": "E:/Zopalish_ULTRA/docs/ZOPA_ANIMATION_REPORT.md",
+      "adopted_patterns": [
+        "True volumetric Three.js WebGL 9-bone SkinnedMesh baby dolphin with rounded turquoise/cyan body, pearlescent belly, peach cheek glow, and blinking sapphire eyes",
+        "9 bone-attached 3D accessories following 360-degree yaw/pitch orbit plus exported binary GLB asset",
+        "60/40 split Zopa Companion Room with 3D aquarium objects (pearl clam shell, coral book shelf, tropical fish school), authentic NOAA/Wikimedia dolphin vocals, and 5s WebM recording"
+      ],
+      "mapped_zopalish_components": [
+        "frontend_next/src/lib/zopa3dModel.ts",
+        "frontend_next/src/components/ZopaDolphinRig.tsx",
+        "frontend_next/src/components/ZopaAquariumWorld.tsx",
+        "frontend_next/src/pages/ZopaRoomPage.tsx",
+        "frontend_next/src/components/ZopaCompanion.tsx",
+        "frontend_next/src/pages/HomePage.tsx"
+      ]
+    }
+  ]
+}

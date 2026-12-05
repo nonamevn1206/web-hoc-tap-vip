@@ -23,8 +23,9 @@
   let podcastsList = [];
   let activePodcast = null;
   let podPlaying = false;
+  let podLoopTurn = false;
   let podTurnIdx = 0;
-  let podRate = '0%';
+  let podRate = '+0%';
   let podShowVi = true;
   let podCefr = window.OmniState?.globalCefr || '';
   let podCefrOverridden = false;
@@ -269,14 +270,38 @@
   }
 
   function cleanGutenbergClient(raw) {
-    return String(raw || '')
-      .replace(/_First Edition_.*?(?=Chapter|THE\s|Once\s|In\s|High\s|It\s|$)/gs, ' ')
+    const src = String(raw || '').trim();
+    const cleaned = src
+      .replace(/_First Edition_[\s\S]{0,280}?(?=Chapter|THE\s|Once\s|In\s|High\s|It\s|\n\n)/i, ' ')
       .replace(/_(?:Second|Third|Fourth)\s+Impression_[^\n.]*/gi, ' ')
       .replace(/\bPage\s+[A-Za-z0-9\s,'\-]{2,45}\s+\d+\b/gi, ' ')
       .replace(/Project Gutenberg(?:'s)?[^\n]{0,120}/gi, ' ')
       .replace(/\*\*\*\s*(?:START|END)\s+OF[^\n]*/gi, ' ')
       .replace(/[ \t]{2,}/g, ' ')
       .trim();
+    return cleaned || src;
+  }
+
+  function renderStorySceneSvg(story, ch) {
+    const cat = String(story?.category || 'Classic').toLowerCase();
+    const palettes = {
+      adventure: ['#0EA5E9', '#E0F2FE', '🧭'],
+      mystery: ['#6366F1', '#EEF2FF', '🕯️'],
+      'science fiction': ['#06B6D4', '#ECFEFF', '🛸'],
+      fables: ['#10B981', '#ECFDF5', '🦊'],
+    };
+    const [fg, bg, icon] = palettes[cat] || ['#8B5CF6', '#F5F3FF', story?.cover_emoji || '📖'];
+    const chLabel = `Chapter ${ch?.chapter || storyChapterIdx + 1}: ${String(ch?.title || story?.title || '').slice(0, 34)}`;
+    return `
+      <svg viewBox="0 0 640 120" xmlns="http://www.w3.org/2000/svg" class="w-full h-24 rounded-2xl border border-[var(--border-glass)]">
+        <rect width="640" height="120" fill="${bg}" rx="12"/>
+        <circle cx="56" cy="60" r="34" fill="${fg}" opacity="0.16"/>
+        <circle cx="584" cy="30" r="48" fill="${fg}" opacity="0.10"/>
+        <text x="56" y="70" text-anchor="middle" font-size="30">${icon}</text>
+        <text x="110" y="52" font-size="15" font-weight="bold" fill="#0F172A" font-family="sans-serif">${escapeHtml(chLabel)}</text>
+        <text x="110" y="76" font-size="11" fill="#475569" font-family="monospace">${escapeHtml(story?.cefr || 'B1')} • ${escapeHtml(story?.category || 'Bilingual Reader')} • Click any word to lookup</text>
+      </svg>
+    `;
   }
 
   function drawStoryReader() {
@@ -290,6 +315,30 @@
     const chapters = parseJsonSafe(activeStory.chapters || activeStory.chapters_json, []);
     const ch = chapters[storyChapterIdx] || chapters[0] || { chapter: 1, title: activeStory.title, en: activeStory.summary_vi || '', vi: '' };
     const cleanEn = cleanGutenbergClient(ch.en || '');
+    const sentences = cleanEn.split(/(?<=[.!?])\s+/).filter(Boolean);
+    const quizWord = (sentences[0] || 'chapter').split(/\s+/).find((w) => w.replace(/[^A-Za-z]/g, '').length >= 5) || 'story';
+    const quizClean = quizWord.replace(/[^A-Za-z]/g, '');
+
+    // Build genuine comprehension quiz (never synthetic unverified_* placeholders)
+    let quizPrompt = 'Từ khóa trọng tâm xuất hiện trong câu mở đầu:';
+    let quizOptions = [];
+    let quizExplanation = `Chính xác! Bạn đã nhận diện đúng từ "${quizClean}". Bấm trực tiếp vào từ để xem IPA & lưu SRS.`;
+    if (ch.quiz && Array.isArray(ch.quiz.options) && ch.quiz.options.length >= 2) {
+      quizPrompt = ch.quiz.question_vi || quizPrompt;
+      const ansIdx = Number(ch.quiz.answer_idx || 0);
+      quizOptions = ch.quiz.options.map((opt, idx) => ({ text: String(opt), ok: idx === ansIdx }));
+      quizExplanation = ch.quiz.explanation_vi || quizExplanation;
+    } else {
+      const fallbackWords = ['morning', 'garden', 'journey', 'library', 'lantern', 'stream']
+        .filter((w) => w.toLowerCase() !== quizClean.toLowerCase())
+        .slice(0, 2);
+      quizOptions = [
+        { text: quizClean, ok: true },
+        { text: fallbackWords[0] || 'notebook', ok: false },
+        { text: fallbackWords[1] || 'harbor', ok: false },
+      ];
+    }
+    quizOptions.sort((a, b) => a.text.localeCompare(b.text));
 
     pane.innerHTML = `
       <div class="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[var(--border-glass)]">
@@ -307,7 +356,7 @@
           <button id="st-toggle-vi" class="px-3 py-1.5 rounded-xl surface-subtle text-xs font-bold ${storyShowVi ? 'text-emerald-400 border-emerald-500/35' : 'text-theme-muted'}">
             ${storyShowVi ? '🇻🇳 Song ngữ: BẬT' : '🇬🇧 Chỉ Tiếng Anh'}
           </button>
-          <button id="st-tts-uk" class="btn-primary-gradient px-3 py-1.5 text-xs whitespace-nowrap">🇬🇧 Nghe đọc</button>
+          <button id="st-tts-uk" class="btn-primary-gradient px-3 py-1.5 text-xs whitespace-nowrap">🇬🇧 Nghe đọc (Sync)</button>
           <button id="st-tts-us" class="px-3 py-1.5 rounded-xl surface-subtle text-xs font-bold whitespace-nowrap">🇺🇸 US</button>
           <button id="st-tts-stop" class="px-2.5 py-1.5 rounded-xl surface-subtle text-xs font-bold text-rose-400">⏹</button>
         </div>
@@ -324,11 +373,12 @@
       ` : ''}
 
       <div class="space-y-4">
+        ${ch.scene_svg ? `<img src="${escapeHtml(ch.scene_svg)}" alt="${escapeHtml(ch.title || activeStory.title)}" class="w-full h-44 sm:h-52 object-cover rounded-2xl border border-[var(--border-glass)] shadow-sm" />` : renderStorySceneSvg(activeStory, ch)}
         <h3 class="text-sm sm:text-base font-extrabold text-indigo-400">
           Chương ${ch.chapter || storyChapterIdx + 1}: ${escapeHtml(ch.title || '')}
         </h3>
-        <div class="p-4 sm:p-5 rounded-2xl surface-subtle font-serif-editorial text-base sm:text-lg leading-relaxed text-theme-primary select-text space-y-3">
-          ${cleanEn.split(/\n+/).map((para) => `<p>${wrapClickableWords(para)}</p>`).join('')}
+        <div id="st-prose-box" class="p-4 sm:p-5 rounded-2xl surface-subtle font-serif-editorial text-base sm:text-lg leading-relaxed text-theme-primary select-text space-y-2">
+          ${sentences.map((s, si) => `<span class="story-sent inline transition-colors duration-200 rounded px-0.5" data-si="${si}">${wrapClickableWords(s)} </span>`).join('')}
         </div>
         ${storyShowVi && ch.vi ? `
           <div class="p-4 rounded-2xl border border-emerald-500/25 bg-emerald-500/5 text-xs sm:text-sm leading-relaxed text-theme-secondary space-y-2">
@@ -336,6 +386,16 @@
             ${String(ch.vi).split(/\n+/).map((para) => `<p>${escapeHtml(para)}</p>`).join('')}
           </div>
         ` : ''}
+        <div class="p-3.5 rounded-2xl bg-[var(--bg-subtle)] border border-[var(--border-glass)] space-y-2 text-xs">
+          <div class="font-bold text-theme-primary">✓ Kiểm tra đọc hiểu nhanh chương ${ch.chapter || storyChapterIdx + 1}</div>
+          <div class="text-theme-secondary">${escapeHtml(quizPrompt)}</div>
+          <div class="flex flex-wrap gap-1.5">
+            ${quizOptions.map((opt) => `
+              <button type="button" class="st-qcheck-btn pill-tab text-xs" data-ok="${opt.ok ? '1' : '0'}">${escapeHtml(opt.text)}</button>
+            `).join('')}
+          </div>
+          <div id="st-qcheck-fb" class="hidden font-semibold"></div>
+        </div>
       </div>
 
       <div class="flex items-center justify-between pt-3 border-t border-[var(--border-glass)]">
@@ -344,6 +404,34 @@
         <button id="st-next-ch" class="px-3.5 py-2 rounded-xl surface-subtle text-xs font-bold" ${storyChapterIdx >= chapters.length - 1 ? 'disabled' : ''}>Chương sau →</button>
       </div>
     `;
+
+    const speakStorySynced = (accent) => {
+      let sIdx = 0;
+      const playNextSent = () => {
+        pane.querySelectorAll('.story-sent').forEach((el) => el.classList.remove('is-speaking', 'bg-indigo-500/15'));
+        if (sIdx >= Math.min(sentences.length, 12)) return;
+        const el = pane.querySelector(`.story-sent[data-si="${sIdx}"]`);
+        if (el) el.classList.add('is-speaking', 'bg-indigo-500/15');
+        window.OmniTTS.playNeuralTts(sentences[sIdx], accent, '0%', () => {
+          sIdx++;
+          playNextSent();
+        }, activeStory.title);
+      };
+      playNextSent();
+    };
+
+    pane.querySelectorAll('.st-qcheck-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const fb = document.getElementById('st-qcheck-fb');
+        if (!fb) return;
+        const ok = btn.dataset.ok === '1';
+        fb.classList.remove('hidden');
+        fb.className = `font-semibold ${ok ? 'text-emerald-600' : 'text-rose-600'}`;
+        fb.textContent = ok
+          ? `✓ ${quizExplanation}`
+          : `✗ Chưa đúng — hãy đọc lại câu mở đầu đoạn tiếng Anh & bản dịch Tiếng Việt ở trên.`;
+      });
+    });
 
     pane.querySelectorAll('.st-ch-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -357,19 +445,18 @@
       storyShowVi = !storyShowVi;
       drawStoryReader();
     });
-    document.getElementById('st-tts-uk')?.addEventListener('click', () => {
-      window.OmniTTS.playNeuralTts(String(ch.en || '').slice(0, 750), 'UK', '0%', null, activeStory.title);
+    document.getElementById('st-tts-uk')?.addEventListener('click', () => speakStorySynced('UK'));
+    document.getElementById('st-tts-us')?.addEventListener('click', () => speakStorySynced('US'));
+    document.getElementById('st-tts-stop')?.addEventListener('click', () => {
+      window.OmniTTS.stop();
+      pane.querySelectorAll('.story-sent').forEach((el) => el.classList.remove('is-speaking', 'bg-indigo-500/15'));
     });
-    document.getElementById('st-tts-us')?.addEventListener('click', () => {
-      window.OmniTTS.playNeuralTts(String(ch.en || '').slice(0, 750), 'US', '0%', null, activeStory.title);
-    });
-    document.getElementById('st-tts-stop')?.addEventListener('click', () => window.OmniTTS.stop());
 
     document.getElementById('st-prev-ch')?.addEventListener('click', () => {
-      if (storyChapterIdx > 0) { storyChapterIdx--; drawStoryReader(); }
+      if (storyChapterIdx > 0) { window.OmniTTS.stop(); storyChapterIdx--; drawStoryReader(); }
     });
     document.getElementById('st-next-ch')?.addEventListener('click', () => {
-      if (storyChapterIdx < chapters.length - 1) { storyChapterIdx++; drawStoryReader(); }
+      if (storyChapterIdx < chapters.length - 1) { window.OmniTTS.stop(); storyChapterIdx++; drawStoryReader(); }
     });
     document.getElementById('st-done-ch')?.addEventListener('click', () => {
       window.OmniVault?.saveProgressLocal?.('story', String(activeStory.id), 1, 100);
@@ -562,15 +649,17 @@
       window.OmniTTS.preload(`/api/audio/tts?text=${encodeURIComponent(nxt.text)}&accent=${nxtAcc}&rate=${encodeURIComponent(podRate)}`);
     }
 
-    window.OmniTTS.playNeuralTts(
+    const audio = window.OmniTTS.playNeuralTts(
       turn.text,
       accent,
       podRate,
       () => {
-        if (podPlaying) playPodcastTurn(turns, idx + 1);
+        if (podPlaying) playPodcastTurn(turns, podLoopTurn ? idx : idx + 1);
       },
       `${activePodcast?.title || 'Podcast'} • ${speaker}`
     );
+    audio?.addEventListener('playback-failed',()=>{podPlaying=false;updatePodcastActiveTurnUi();},{once:true});
+    if(!audio){podPlaying=false;updatePodcastActiveTurnUi();}
   }
 
   function updatePodcastActiveTurnUi() {
@@ -604,8 +693,9 @@
     const turns = parseJsonSafe(activePodcast.transcript || activePodcast.transcript_json, []);
     const vocabs = parseJsonSafe(activePodcast.vocab_highlights || activePodcast.vocab_highlights_json, []);
     const rssAudioUrl = turns.find((t) => t && t.audio_url)?.audio_url || '';
-    const ytId = activePodcast.youtube_id || 'eIho2S0ZahI';
-    const estDur = Number(activePodcast.duration_sec || Math.max(90, turns.length * 18));
+    // No default video: only a matching, reviewed episode may supply an embed.
+    const ytId = activePodcast.media_verified === true && /^[A-Za-z0-9_-]{11}$/.test(activePodcast.youtube_id || '') ? activePodcast.youtube_id : '';
+    const estDur = Number(activePodcast.duration_sec || 0);
 
     pane.innerHTML = `
       <div class="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[var(--border-glass)]">
@@ -623,29 +713,30 @@
             <span>Đọc từng đoạn Neural</span>
           </button>
           <select id="pod-rate-sel" class="studio-input px-2.5 py-1.5 text-xs font-mono">
-            <option value="-15%" ${podRate === '-15%' ? 'selected' : ''}>0.85x Chậm</option>
-            <option value="0%" ${podRate === '0%' ? 'selected' : ''}>1.0x Chuẩn</option>
-            <option value="+15%" ${podRate === '+15%' ? 'selected' : ''}>1.15x Nhanh</option>
+            <option value="-25%" ${podRate === '-25%' ? 'selected' : ''}>0.75x Chậm</option>
+            <option value="+0%" ${podRate === '+0%' ? 'selected' : ''}>1.0x Chuẩn</option>
+            <option value="+25%" ${podRate === '+25%' ? 'selected' : ''}>1.25x Nhanh</option>
           </select>
+          <button id="pod-loop-btn" class="px-3 py-1.5 rounded-xl text-xs font-bold ${podLoopTurn ? 'bg-indigo-600 text-white' : 'surface-subtle'}">🔁 Lặp câu</button>
           <button id="pod-vi-toggle" class="px-3 py-1.5 rounded-xl surface-subtle text-xs font-bold">${podShowVi ? '🇻🇳 Dịch: BẬT' : 'Ẩn dịch'}</button>
         </div>
       </div>
 
-      <div class="rounded-2xl overflow-hidden border border-[var(--border-glass)] bg-black aspect-video shadow-lg">
+      ${ytId ? `<div class="rounded-2xl overflow-hidden border border-[var(--border-glass)] bg-black aspect-video shadow-lg">
         <iframe id="pod-yt-iframe" class="w-full h-full" src="https://www.youtube.com/embed/${encodeURIComponent(ytId)}?rel=0" title="${escapeHtml(activePodcast.title)}" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
-      </div>
+      </div>` : `<p class="text-xs text-theme-muted">Chưa có video khớp tập được xác minh.</p>`}
 
       ${rssAudioUrl ? `
         <div class="p-3.5 rounded-2xl surface-subtle space-y-1.5">
           <div class="text-[11px] font-semibold text-sky-700 flex items-center justify-between">
-            <span>Audio Gốc Từ Nguồn RSS Chính Thức (${escapeHtml(activePodcast.host_a || '')})</span>
+            <span>Audio liên kết từ nguồn (${escapeHtml(activePodcast.host_a || '')})</span>
             <span class="font-mono text-theme-muted">${formatDuration(estDur)}</span>
           </div>
           <audio id="pod-native-audio" controls preload="metadata" class="w-full h-9" src="${escapeHtml(rssAudioUrl)}"></audio>
         </div>
       ` : `
         <div class="p-3 rounded-2xl surface-subtle flex items-center justify-between gap-3 text-xs">
-          <span class="font-semibold text-sky-700">🎙️ Chế độ Video Podcast + Đọc hội thoại Neural TTS đang sẵn sàng</span>
+          <span class="font-semibold text-sky-700">🎙️ Đọc nội dung bằng giọng tổng hợp · Không phải audio gốc</span>
           <span id="pod-tts-progress" class="font-mono text-theme-muted">Đoạn ${podTurnIdx + 1}/${Math.max(1, turns.length)} • ${formatDuration(estDur)}</span>
         </div>
       `}
@@ -659,6 +750,18 @@
           }).join('')}
         </div>
       ` : ''}
+
+      <div class="p-3.5 rounded-2xl bg-[var(--bg-subtle)] border border-[var(--border-glass)] space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs font-bold text-indigo-600">🎧 Shadowing &amp; Dictation Lab (Câu đang chọn #${podTurnIdx + 1})</span>
+          <button type="button" id="pod-dictation-listen" class="pill-tab text-xs">▶ Nghe câu #${podTurnIdx + 1}</button>
+        </div>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input id="pod-dictation-input" type="text" class="studio-input flex-1 px-3 py-2 text-xs" placeholder="Nghe và gõ lại nguyên văn câu tiếng Anh để kiểm tra chính tả..." />
+          <button type="button" id="pod-dictation-check" class="btn-primary-gradient px-4 py-2 text-xs font-bold whitespace-nowrap">Chấm Dictation</button>
+        </div>
+        <div id="pod-dictation-fb" class="hidden text-xs p-2.5 rounded-xl surface-subtle"></div>
+      </div>
 
       <div class="space-y-2.5 max-h-[520px] overflow-y-auto pr-1">
         ${turns.map((t, idx) => {
@@ -680,7 +783,9 @@
       </div>
     `;
 
+    document.getElementById('pod-native-audio')?.addEventListener('play',()=>{stopPodcastPlayback();updatePodcastActiveTurnUi();});
     document.getElementById('pod-play-btn')?.addEventListener('click', () => {
+      document.getElementById('pod-native-audio')?.pause();
       if (podPlaying) {
         stopPodcastPlayback();
         updatePodcastActiveTurnUi();
@@ -692,6 +797,41 @@
 
     document.getElementById('pod-rate-sel')?.addEventListener('change', (e) => {
       podRate = e.target.value;
+      const aud = document.getElementById('pod-native-audio');
+      if (aud) aud.playbackRate = podRate === '-25%' ? 0.75 : podRate === '+25%' ? 1.25 : 1.0;
+    });
+
+    document.getElementById('pod-loop-btn')?.addEventListener('click', () => {
+      podLoopTurn = !podLoopTurn;
+      const b = document.getElementById('pod-loop-btn');
+      if (b) {
+        b.className = `px-3 py-1.5 rounded-xl text-xs font-bold ${podLoopTurn ? 'bg-indigo-600 text-white' : 'surface-subtle'}`;
+      }
+    });
+
+    document.getElementById('pod-dictation-listen')?.addEventListener('click', () => {
+      const t = turns[podTurnIdx] || turns[0];
+      if (!t) return;
+      const acc = t.accent || (String(t.speaker || '').toLowerCase().includes('anna') ? 'UK' : 'US');
+      window.OmniTTS.playNeuralTts(t.text || '', acc, podRate);
+    });
+
+    document.getElementById('pod-dictation-check')?.addEventListener('click', () => {
+      const t = turns[podTurnIdx] || turns[0];
+      const inp = document.getElementById('pod-dictation-input')?.value || '';
+      const fb = document.getElementById('pod-dictation-fb');
+      if (!t || !fb) return;
+      const targetWords = String(t.text || '').toLowerCase().replace(/[^a-z0-9'\s]/g, '').split(/\s+/).filter(Boolean);
+      const userWords = inp.toLowerCase().replace(/[^a-z0-9'\s]/g, '').split(/\s+/).filter(Boolean);
+      let hits = 0;
+      const diffHtml = targetWords.map((tw, wi) => {
+        const match = userWords[wi] === tw || userWords.includes(tw);
+        if (match) hits++;
+        return `<span class="${match ? 'text-emerald-600 font-bold' : 'text-rose-600 underline'}">${escapeHtml(tw)}</span>`;
+      }).join(' ');
+      const pct = Math.round((hits / Math.max(1, targetWords.length)) * 100);
+      fb.classList.remove('hidden');
+      fb.innerHTML = `<div class="font-bold mb-1">Chính xác ${pct}% (${hits}/${targetWords.length} từ):</div><div class="leading-relaxed">${diffHtml}</div>`;
     });
 
     document.getElementById('pod-vi-toggle')?.addEventListener('click', () => {
@@ -702,6 +842,7 @@
     pane.querySelectorAll('.pod-turn-card').forEach((card) => {
       card.addEventListener('click', (e) => {
         if (e.target.closest('.word-clickable')) return;
+        document.getElementById('pod-native-audio')?.pause();
         podPlaying = true;
         playPodcastTurn(turns, Number(card.dataset.ti));
       });

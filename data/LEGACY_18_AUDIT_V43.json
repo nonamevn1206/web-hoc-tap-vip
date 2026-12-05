@@ -1,0 +1,318 @@
+{
+  "generated_at": "2026-12-04T08:12:00.611320+00:00",
+  "audited_count": 18,
+  "verdict_counts": {
+    "quarantine_recommended_superseded": 12,
+    "legitimate_short_stem_format": 1,
+    "quarantine_recommended_low_diversity": 5
+  },
+  "recommended_quarantine_ids": [
+    178,
+    179,
+    180,
+    181,
+    216,
+    217,
+    218,
+    219,
+    220,
+    367,
+    368,
+    369,
+    370,
+    376,
+    377,
+    378,
+    379
+  ],
+  "entries": [
+    {
+      "id": 178,
+      "slug": "aptis-mega-writing-01",
+      "exam_type": "APTIS",
+      "skill": "writing",
+      "title": "APTIS Writing Interactive Pack #1",
+      "question_count": 20,
+      "unique_skeletons": 4,
+      "verdict": "quarantine_recommended_superseded",
+      "reason": "Repetitive legacy boilerplate superseded by verified V4.2/V4.3 authentic suites.",
+      "sample_stems": [
+        "1. In Aptis Speaking Part 2 (Picture Description), start by:",
+        "2. Which filler adds natural flow during Aptis Speaking 45-second turns?",
+        "3. Which opening fits a formal complaint email to a club manager (Aptis Writing Part 4)?"
+      ]
+    },
+    {
+      "id": 179,
+      "slug": "aptis-mega-writing-02",
+      "exam_type": "APTIS",
+      "skill": "writing",
+      "title": "APTIS Writing Interactive Pack #2",
+      "question_count": 20,
+      "unique_skeletons": 4,
+      "verdict": "quarantine_recommended_superseded",
+      "reason": "Repetitive legacy boilerplate superseded by verified V4.2/V4.3 authentic suites.",
+      "sample_stems": [
+        "1. Which filler adds natural flow during Aptis Speaking 45-second turns?",
+        "2. Which opening fits a formal complaint email to a club manager (Aptis Writing Part 4)?",
+        "3. Which closing fits an informal email to a club friend?"
+      ]
+    },
+    {
+      "id": 180,
+      "slug": "aptis-mega-speaking-03",
+      "exam_type": "APTIS",
+      "skill": "speaking",
+      "title": "APTIS Speaking Interactive Pack #3",
+      "question_count": 20,
+      "unique_skeletons": 4,
+      "verdict": "quarantine_recommended_superseded",
+      "reason": "Repetitive legacy boilerplate superseded by verified V4.2/V4.3 authentic suites.",
+      "sample_stems": [
+        "1. Which opening fits a formal complaint email to a club manager (Aptis Writing Part 4)?",
+        "2. Which closing fits an informal email to a club friend?",
+        "3. In Aptis Speaking Part 2 (Picture Description), start by:"
+      ]
+    },
+    {
+      "id": 181,
+      "slug": "aptis-mega-speaking-04",
+      "exam_type": "APTIS",
+      "skill": "speaking",
+      "title": "APTIS Speaking Interactive Pack #4",
+      "question_count": 20,
+      "unique_skeletons": 4,
+      "verdict": "quarantine_recommended_superseded",
+      "reason": "Repetitive legacy boilerplate superseded by verified V4.2/V4.3 authentic suites.",
+      "sample_stems": [
+        "1. Which closing fits an informal email to a club friend?",
+        "2. In Aptis Speaking Part 2 (Picture Description), start by:",
+        "3. Which filler adds natural flow during Aptis Speaking 45-second turns?"
+      ]
+    },
+    {
+      "id": 215,
+      "slug": "ets-2025-part2",
+      "exam_type": "TOEIC",
+      "skill": "Listening",
+      "title": "TOEIC Part 2: Question-Response (Chuẩn 25 Câu)",
+      "question_count": 25,
+      "unique_skeletons": 1,
+      "verdict": "legitimate_short_stem_format",
+      "reason": "ETS Part 2 standardized question-response stem ('Mark your answer') with distinct option groups.",
+      "sample_stems": [
+        "Câu 7 (Part 2 - Hỏi đáp ngắn) — Nghe câu hỏi và chọn (A)/(B)/(C):",
+        "Câu 8 (Part 2 - Hỏi đáp ngắn) — Nghe câu hỏi và chọn (A)/(B)/(C):",
+        "Câu 9 (Part 2 - Hỏi đáp ngắn) — Nghe câu hỏi và chọn (A)/(B)/(C):"
+      ]
+    },
+    {
+      "id": 216,
+      "slug": "ets-2025-part3",
+      "exam_type": "TOEIC",
+      "skill": "Listening",
+      "title": "TOEIC Part 3: Conversations (Chuẩn 39 Câu)",
+      "question_count": 39,
+      "unique_skeletons": 9,
+      "verdict": "quarantine_recommended_low_diversity",
+      "reason": "7 distinct option sets across 39 items; canonical Part stem reused per ETS section rubric.",
+      "sample_stems": [
+        "Câu 32 (Inventory Audit): Why is the man delayed?",
+        "Câu 33 (Inventory Audit): What is the context of this conversation?",
+        "Câu 34 (Inventory Audit): What will likely happen next?"
+      ]
+    },
+    {
+      "id": 217,
+      "slug": "ets-2025-part4",
+      "exam_type": "TOEIC",
+      "skill": "Listening",
+      "title": "TOEIC Part 4: Short Talks (Chuẩn 30 Câu)",
+      "question_count": 30,
+      "unique_skeletons": 6,
+      "verdict": "quarantine_recommended_low_diversity",
+      "reason": "4 distinct option sets across 30 items; canonical Part stem reused per ETS section rubric.",
+      "sample_stems": [
+        "Câu 71 (Airport Announcement): What is the purpose of this announcement?",
+        "Câu 72 (Airport Announcement): Who is the intended audience?",
+        "Câu 73 (Airport Announcement): What detail is explicitly emphasized?"
+      ]
+    },
+    {
+      "id": 218,
+      "slug": "ets-2025-part5",
+      "exam_type": "TOEIC",
+      "skill": "Reading",
+      "title": "TOEIC Part 5: Incomplete Sentences (Chuẩn 30 Câu)",
+      "question_count": 30,
+      "unique_skeletons": 6,
+      "verdict": "quarantine_recommended_low_diversity",
+      "reason": "6 distinct option sets across 30 items; canonical Part stem reused per ETS section rubric.",
+      "sample_stems": [
+        "Câu 101. All reimbursement claims must be submitted _____ thirty days of the business trip.",
+        "Câu 102. The newly installed solar panels will _____ reduce the factory's electricity expenses.",
+        "Câu 103. Ms. Patel was promoted to regional director _____ her outstanding sales record."
+      ]
+    },
+    {
+      "id": 219,
+      "slug": "ets-2025-part6",
+      "exam_type": "TOEIC",
+      "skill": "Reading",
+      "title": "TOEIC Part 6: Text Completion (Chuẩn 16 Câu)",
+      "question_count": 16,
+      "unique_skeletons": 1,
+      "verdict": "quarantine_recommended_low_diversity",
+      "reason": "2 distinct option sets across 16 items; canonical Part stem reused per ETS section rubric.",
+      "sample_stems": [
+        "Câu 131 (Đoạn văn 1 - Ô trống 1): Chọn phương án phù hợp nhất nối mạch văn.",
+        "Câu 132 (Đoạn văn 1 - Ô trống 2): Chọn phương án phù hợp nhất nối mạch văn.",
+        "Câu 133 (Đoạn văn 1 - Ô trống 3): Chọn phương án phù hợp nhất nối mạch văn."
+      ]
+    },
+    {
+      "id": 220,
+      "slug": "ets-2025-part7",
+      "exam_type": "TOEIC",
+      "skill": "Reading",
+      "title": "TOEIC Part 7: Reading Comprehension (Chuẩn 54 Câu)",
+      "question_count": 54,
+      "unique_skeletons": 4,
+      "verdict": "quarantine_recommended_low_diversity",
+      "reason": "4 distinct option sets across 54 items; canonical Part stem reused per ETS section rubric.",
+      "sample_stems": [
+        "Câu 147: During Thursday's inspection, how can urgent deliveries continue?",
+        "Câu 148: What deadline applies to StandardWrap orders?",
+        "Câu 149: What benefit of micro-fulfillment centers is mentioned?"
+      ]
+    },
+    {
+      "id": 367,
+      "slug": "toeic-hf-p12-pack-01",
+      "exam_type": "TOEIC",
+      "skill": "Listening",
+      "title": "TOEIC Part 1 & 2 Visual + Q&A Drill #21 (Workplace)",
+      "question_count": 50,
+      "unique_skeletons": 2,
+      "verdict": "quarantine_recommended_superseded",
+      "reason": "Low intra-row semantic diversity boilerplate pack superseded by V4.2/V4.3 sets.",
+      "sample_stems": [
+        "1. Look at the photo and choose the accurate description:",
+        "2. Look at the photo and choose the accurate description:",
+        "3. Look at the photo and choose the accurate description:"
+      ]
+    },
+    {
+      "id": 368,
+      "slug": "toeic-hf-p12-pack-02",
+      "exam_type": "TOEIC",
+      "skill": "Listening",
+      "title": "TOEIC Part 1 & 2 Visual + Q&A Drill #22 (Travel & Retail)",
+      "question_count": 50,
+      "unique_skeletons": 2,
+      "verdict": "quarantine_recommended_superseded",
+      "reason": "Low intra-row semantic diversity boilerplate pack superseded by V4.2/V4.3 sets.",
+      "sample_stems": [
+        "1. Look at the photo and choose the accurate description:",
+        "2. Look at the photo and choose the accurate description:",
+        "3. Look at the photo and choose the accurate description:"
+      ]
+    },
+    {
+      "id": 369,
+      "slug": "toeic-hf-p56-pack-03",
+      "exam_type": "TOEIC",
+      "skill": "Reading",
+      "title": "TOEIC Part 5 & 6 Business Grammar Sprint #23",
+      "question_count": 50,
+      "unique_skeletons": 10,
+      "verdict": "quarantine_recommended_superseded",
+      "reason": "Low intra-row semantic diversity boilerplate pack superseded by V4.2/V4.3 sets.",
+      "sample_stems": [
+        "1. [TOEIC Part 5] When a passage says 'solely responsible' while the statement says 'one of several causes', t",
+        "2. [TOEIC Part 5] ____ the initial budget constraints, the team delivered the app on time.",
+        "3. [TOEIC Part 5] The manager, along with two engineers, ____ inspecting the site now."
+      ]
+    },
+    {
+      "id": 370,
+      "slug": "toeic-hf-p56-pack-04",
+      "exam_type": "TOEIC",
+      "skill": "Reading",
+      "title": "TOEIC Part 5 & 6 Executive Collocations #24",
+      "question_count": 50,
+      "unique_skeletons": 10,
+      "verdict": "quarantine_recommended_superseded",
+      "reason": "Low intra-row semantic diversity boilerplate pack superseded by V4.2/V4.3 sets.",
+      "sample_stems": [
+        "1. [TOEIC Part 5] Seldom ____ such meticulous empirical evidence in an undergraduate paper.",
+        "2. [TOEIC Part 5] It was only after the audit ____ the discrepancy came to light.",
+        "3. [TOEIC Part 5] The committee insisted that the data ____ independently before publication."
+      ]
+    },
+    {
+      "id": 376,
+      "slug": "toeic-hf-foundation-pack-10",
+      "exam_type": "TOEIC",
+      "skill": "Listening",
+      "title": "TOEIC Foundation Office Listening #30 (A1-A2)",
+      "question_count": 44,
+      "unique_skeletons": 2,
+      "verdict": "quarantine_recommended_superseded",
+      "reason": "Low intra-row semantic diversity boilerplate pack superseded by V4.2/V4.3 sets.",
+      "sample_stems": [
+        "1. Look at the photo and choose the accurate description:",
+        "2. Look at the photo and choose the accurate description:",
+        "3. Look at the photo and choose the accurate description:"
+      ]
+    },
+    {
+      "id": 377,
+      "slug": "aptis-hf-gv-core-02",
+      "exam_type": "APTIS",
+      "skill": "grammar_vocab",
+      "title": "Aptis ESOL Grammar & Vocabulary Core #6 (A2-B1)",
+      "question_count": 50,
+      "unique_skeletons": 10,
+      "verdict": "quarantine_recommended_superseded",
+      "reason": "Low intra-row semantic diversity boilerplate pack superseded by V4.2/V4.3 sets.",
+      "sample_stems": [
+        "1. [Aptis B1] I have lived in Da Nang ____ 2019.",
+        "2. [Aptis B1] This historic bridge ____ built more than 100 years ago.",
+        "3. [Aptis B1] If you ____ regularly, your listening score will improve fast."
+      ]
+    },
+    {
+      "id": 378,
+      "slug": "aptis-hf-gv-adv-03",
+      "exam_type": "APTIS",
+      "skill": "grammar_vocab",
+      "title": "Aptis ESOL Advanced Grammar & Collocations #7 (C1)",
+      "question_count": 50,
+      "unique_skeletons": 10,
+      "verdict": "quarantine_recommended_superseded",
+      "reason": "Low intra-row semantic diversity boilerplate pack superseded by V4.2/V4.3 sets.",
+      "sample_stems": [
+        "1. [Aptis C1] Seldom ____ such meticulous empirical evidence in an undergraduate paper.",
+        "2. [Aptis C1] It was only after the audit ____ the discrepancy came to light.",
+        "3. [Aptis C1] The committee insisted that the data ____ independently before publication."
+      ]
+    },
+    {
+      "id": 379,
+      "slug": "aptis-hf-gv-master-04",
+      "exam_type": "APTIS",
+      "skill": "grammar_vocab",
+      "title": "Aptis ESOL C2 Nuance & Register Mastery #8",
+      "question_count": 50,
+      "unique_skeletons": 10,
+      "verdict": "quarantine_recommended_superseded",
+      "reason": "Low intra-row semantic diversity boilerplate pack superseded by V4.2/V4.3 sets.",
+      "sample_stems": [
+        "1. [Aptis C2] ____ for the swift intervention of paramedics, the outcome could have been fatal.",
+        "2. [Aptis C2] Little ____ that the seemingly trivial footnote would upend decades of consensus.",
+        "3. [Aptis C2] The spokesperson's remarks were ____ enough to appease both factions without committing to polic"
+      ]
+    }
+  ]
+}

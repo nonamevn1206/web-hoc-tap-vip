@@ -28,7 +28,7 @@
 
     container.innerHTML = `
       <div class="glass-card p-8 text-center text-sm text-theme-muted">
-        Đang tải Không gian Học tập Apple Editorial V9.0...
+        Đang tải Zopalish Unified English Studio...
       </div>
     `;
 
@@ -81,7 +81,7 @@
                 <div class="flex flex-wrap items-center gap-2">
                   <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-indigo-500/12 text-indigo-400 border border-indigo-500/25 whitespace-nowrap">
                     <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-                    <span>OmniEnglish V9.0 • Editorial Studio</span>
+                    <span>Zopalish Studio • AI Unified</span>
                   </span>
                   <span id="dash-db-proof-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-bold bg-emerald-500/12 text-emerald-400 border border-emerald-500/25 whitespace-nowrap" title="Dữ liệu SQLite Read-Only đã xác thực">
                     <i data-lucide="database" class="w-3 h-3"></i>

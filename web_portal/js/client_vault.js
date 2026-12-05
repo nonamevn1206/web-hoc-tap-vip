@@ -317,7 +317,7 @@
     try {
       const scopedCefr = localStorage.getItem(scopedKey('zopalish_cefr')) || '';
       if (window.OmniState) {
-        window.OmniState.globalCefr = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'].includes(scopedCefr.toUpperCase())
+        window.OmniState.globalCefr = ['PRE-A1', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'].includes(scopedCefr.toUpperCase())
           ? scopedCefr.toUpperCase()
           : '';
       }
@@ -585,10 +585,12 @@
       if (msg) window.OmniUI?.toast?.(msg, 'error');
     };
     const finishLoginSuccess = async (data, msg) => {
+      window.ZopaMediaController?.stopAll?.();
       await clearLocalUserVault();
       if (data.token) localStorage.setItem(TOKEN_KEY, data.token);
       if (data.user) localStorage.setItem(USER_KEY, JSON.stringify(data.user));
       localStorage.setItem(VAULT_OWNER_KEY, String(data.user?.id || getActiveUserId()));
+      window.dispatchEvent(new CustomEvent('zopalish:user-changed', { detail: { uid: getActiveUserId(), authenticated: true } }));
       updateUserBadge();
       window.OmniRouter?.syncAdminNavVisibility?.();
       await pullFromCloudOnly();
@@ -742,6 +744,7 @@
     });
 
     document.getElementById('auth-logout-btn')?.addEventListener('click', async () => {
+      window.ZopaMediaController?.stopAll?.();
       await clearLocalUserVault();
       localStorage.removeItem(TOKEN_KEY);
       localStorage.removeItem(USER_KEY);
@@ -751,6 +754,7 @@
       if (window.OmniState) {
         window.OmniState.globalCefr = '';
       }
+      window.dispatchEvent(new CustomEvent('zopalish:user-changed', { detail: { uid: getActiveUserId(), authenticated: false } }));
       updateUserBadge();
       window.OmniRouter?.syncAdminNavVisibility?.();
       window.OmniUI?.updateTopbarProfile?.({ streak_days: 1, xp: 0, level: 1, total_minutes: 0 });

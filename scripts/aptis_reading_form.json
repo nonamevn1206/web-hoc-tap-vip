@@ -1,0 +1,362 @@
+{
+  "people": {
+    "Lea": "I volunteer at the seed exchange before work. I like the quiet hour before anyone arrives because I can sort packets without rushing. I'd happily open on Sundays too, but I wouldn't want to be responsible for the money.",
+    "Omar": "I came because my balcony was too small for a whole packet of beans. Sharing lets me try several crops without wasting seeds. I'd like us to print growing instructions in larger letters; last year's labels were hard to read.",
+    "Kim": "I enjoy talking to visitors, especially people who have never planted anything. A short demonstration works much better than a leaflet. I'd rather teach two small groups than speak to a whole room at once.",
+    "Ravi": "For me the most interesting part happens after the exchange. I keep notes on which plants do well in different streets. I'd like visitors to send us pictures in August so we can compare the results."
+  },
+  "paragraphs": [
+    "At the end of a wet November, a neighbourhood library offered a small room for an unusual experiment. Instead of lending books, the volunteers would lend equipment that people needed only occasionally. The following account follows the fictional library through its first year. Its most important decisions concerned ordinary details that nobody had thought worth discussing at the first meeting.",
+    "The first list of possible purchases filled two pages. An electric saw looked impressive, and several volunteers wanted one for their own homes. Before spending anything, the group put an empty notebook beside the book returns box. Readers were invited to describe a job they had left unfinished and explain what they lacked. Most entries mentioned hanging a picture, reaching a high shelf or measuring a window. Almost nobody mentioned cutting timber. The library bought a step ladder, a drill and a tape measure. The saw stayed on the list, but this time there was a reason for its place at the bottom.",
+    "The basement appeared to offer everything the group needed. It had strong shelves, a lock and more floor space than the little room upstairs. A volunteer tried the proposed journey carrying an empty tool case. She could open the heavy fire door or hold the case, but doing both was awkward. Another member pointed out that a neighbour who used a wheelchair could never get down the stairs at all. Rather than spend the whole budget changing the entrance, the group moved its collection to a smaller cupboard on the same level as the street. It immediately became easier to borrow the ladder.",
+    "Even with equipment within reach, some visitors went home empty handed. One woman wanted to put up a curtain rail but worried about pressing the wrong button on the drill. A sheet of instructions did little to reassure her. The volunteer fetched a piece of spare wood and invited her to make a hole where a mistake would not matter. After two attempts she could change the bit herself. Other visitors began asking for the same opportunity. Soon a few minutes with the scrap wood became part of the normal borrowing process, even for people who said they had used a drill before.",
+    "One Saturday a borrower returned a lamp with a cracked handle. He expected an argument about who had caused it. The volunteer could see the crack, but the checkout record only said that the lamp worked. Neither person could establish whether the handle had already been damaged. They agreed to take the lamp out of circulation and discuss the problem at the next meeting. From then on, lender and borrower looked over each item together and marked existing faults on a simple drawing. The exercise took less time than the argument both sides had feared, and the drawings helped volunteers spot changes over time.",
+    "By spring the ladder was rarely available. Extending every loan seemed generous, but it meant that somebody painting a single shelf could keep the ladder for a week while several neighbours waited. Shortening every loan created a different problem for people who could work on a room only at weekends. The volunteers tried asking about the job before offering dates. A borrower with a brief task could take a free afternoon between two longer bookings. Someone needing several mornings could reserve them in advance. The waiting list became shorter even though the library still owned precisely the same number of ladders.",
+    "An offer of twenty donated tools sounded like the answer to the next round of requests. On inspection, the volunteers discovered four nearly identical spanners, a sander with no dust bag and several appliances whose manuals had disappeared years ago. Finding parts and checking the appliances would take more evenings than anybody had available. Accepting everything would also leave no room for items already promised to borrowers. The group thanked the donor and chose only the tools it could maintain. Turning down a present felt uncomfortable, but lending equipment that nobody could look after would have passed the cost on to the next volunteer.",
+    "At the anniversary meeting somebody suggested announcing the total number of loans on a poster. Another volunteer remembered a beginner who had borrowed only once. She had fixed her own cupboard and then helped two neighbours with theirs, using a drill they already owned. None of those later jobs appeared in the records. The group kept its loan figures for planning purchases, but added a question to the returns slip asking what the borrower had managed to do. The replies gave the anniversary poster something more informative than a large number and helped the group decide what to teach next year."
+  ],
+  "questions": [
+    {
+      "id": "read-gap-1",
+      "number": 1,
+      "screen": "1",
+      "question": "Please bring your library ___ so we can check your membership.",
+      "options": [
+        "card",
+        "road",
+        "meal"
+      ],
+      "answer": "card",
+      "explanation_vi": "Thẻ thư viện xác nhận tư cách thành viên.",
+      "item_type": "inline_dropdown"
+    },
+    {
+      "id": "read-gap-2",
+      "number": 1,
+      "screen": "1",
+      "question": "We will meet ___ the front desk at ten.",
+      "options": [
+        "until",
+        "beside",
+        "during"
+      ],
+      "answer": "beside",
+      "explanation_vi": "Beside chỉ vị trí cạnh quầy.",
+      "item_type": "inline_dropdown"
+    },
+    {
+      "id": "read-gap-3",
+      "number": 1,
+      "screen": "1",
+      "question": "The upstairs room is closed, ___ we will work downstairs.",
+      "options": [
+        "but",
+        "if",
+        "so"
+      ],
+      "answer": "so",
+      "explanation_vi": "So nối nguyên nhân với kết quả.",
+      "item_type": "inline_dropdown"
+    },
+    {
+      "id": "read-gap-4",
+      "number": 1,
+      "screen": "1",
+      "question": "You can leave your coat on the hook ___ the door.",
+      "options": [
+        "behind",
+        "through",
+        "along"
+      ],
+      "answer": "behind",
+      "explanation_vi": "Móc áo nằm phía sau cửa.",
+      "item_type": "inline_dropdown"
+    },
+    {
+      "id": "read-gap-5",
+      "number": 1,
+      "screen": "1",
+      "question": "Please reply today so I know how many chairs to ___.",
+      "options": [
+        "invite",
+        "prepare",
+        "attend"
+      ],
+      "answer": "prepare",
+      "explanation_vi": "Prepare chairs nghĩa là chuẩn bị ghế.",
+      "item_type": "inline_dropdown"
+    },
+    {
+      "id": "read-order-1",
+      "number": 2,
+      "screen": "2A",
+      "question": "Put the remaining sentences in order.",
+      "item_type": "reorder",
+      "anchor_sentence": "I found a locked tin under the old desk.",
+      "jumbled_sentences": [
+        "Inside lay a photograph with a phone number on the back.",
+        "When I pulled the drawer open, I found a small brass key.",
+        "I rang that number and the owner agreed to collect the photograph.",
+        "A label on its lid told me to look for a key inside the desk drawer.",
+        "I used it to unlock the tin and lifted the lid."
+      ],
+      "answer": "A label on its lid told me to look for a key inside the desk drawer.|When I pulled the drawer open, I found a small brass key.|I used it to unlock the tin and lifted the lid.|Inside lay a photograph with a phone number on the back.|I rang that number and the owner agreed to collect the photograph.",
+      "explanation_vi": "Nhãn dẫn đến ngăn kéo → tìm chìa → mở hộp → tìm số điện thoại → gọi chủ ảnh."
+    },
+    {
+      "id": "read-order-2",
+      "number": 2,
+      "screen": "2B",
+      "question": "Put the remaining sentences in order.",
+      "item_type": "reorder",
+      "anchor_sentence": "Our first batch of bread came out almost flat.",
+      "jumbled_sentences": [
+        "This time the dough rose high enough to reach the edge of the bowl.",
+        "The comparison revealed that we had forgotten the yeast.",
+        "We divided the risen dough into rolls and baked them for lunch.",
+        "To find out why, we compared our notes with the recipe.",
+        "With that missing ingredient added, we mixed a second batch."
+      ],
+      "answer": "To find out why, we compared our notes with the recipe.|The comparison revealed that we had forgotten the yeast.|With that missing ingredient added, we mixed a second batch.|This time the dough rose high enough to reach the edge of the bowl.|We divided the risen dough into rolls and baked them for lunch.",
+      "explanation_vi": "So sánh công thức → phát hiện thiếu men → thêm men → bột nở → nướng bánh."
+    },
+    {
+      "id": "read-person-1",
+      "number": 3,
+      "screen": "3",
+      "question": "Who values a time when there are no visitors?",
+      "answer": "Lea",
+      "options": [
+        "Lea",
+        "Omar",
+        "Kim",
+        "Ravi"
+      ],
+      "item_type": "opinion_match",
+      "explanation_vi": "I volunteer at the seed exchange before work. I like the quiet hour before anyone arrives because I can sort packets without rushing. I'd happily open on Sundays too, but I wouldn't want to be responsible for the money."
+    },
+    {
+      "id": "read-person-2",
+      "number": 3,
+      "screen": "3",
+      "question": "Who wants feedback later in the growing season?",
+      "answer": "Ravi",
+      "options": [
+        "Lea",
+        "Omar",
+        "Kim",
+        "Ravi"
+      ],
+      "item_type": "opinion_match",
+      "explanation_vi": "For me the most interesting part happens after the exchange. I keep notes on which plants do well in different streets. I'd like visitors to send us pictures in August so we can compare the results."
+    },
+    {
+      "id": "read-person-3",
+      "number": 3,
+      "screen": "3",
+      "question": "Who prefers showing someone a technique in person?",
+      "answer": "Kim",
+      "options": [
+        "Lea",
+        "Omar",
+        "Kim",
+        "Ravi"
+      ],
+      "item_type": "opinion_match",
+      "explanation_vi": "I enjoy talking to visitors, especially people who have never planted anything. A short demonstration works much better than a leaflet. I'd rather teach two small groups than speak to a whole room at once."
+    },
+    {
+      "id": "read-person-4",
+      "number": 3,
+      "screen": "3",
+      "question": "Who suggests changing how written advice looks?",
+      "answer": "Omar",
+      "options": [
+        "Lea",
+        "Omar",
+        "Kim",
+        "Ravi"
+      ],
+      "item_type": "opinion_match",
+      "explanation_vi": "I came because my balcony was too small for a whole packet of beans. Sharing lets me try several crops without wasting seeds. I'd like us to print growing instructions in larger letters; last year's labels were hard to read."
+    },
+    {
+      "id": "read-person-5",
+      "number": 3,
+      "screen": "3",
+      "question": "Who would extend opening days but avoid handling payments?",
+      "answer": "Lea",
+      "options": [
+        "Lea",
+        "Omar",
+        "Kim",
+        "Ravi"
+      ],
+      "item_type": "opinion_match",
+      "explanation_vi": "I volunteer at the seed exchange before work. I like the quiet hour before anyone arrives because I can sort packets without rushing. I'd happily open on Sundays too, but I wouldn't want to be responsible for the money."
+    },
+    {
+      "id": "read-person-6",
+      "number": 3,
+      "screen": "3",
+      "question": "Who is particularly interested in differences between neighbourhoods?",
+      "answer": "Ravi",
+      "options": [
+        "Lea",
+        "Omar",
+        "Kim",
+        "Ravi"
+      ],
+      "item_type": "opinion_match",
+      "explanation_vi": "For me the most interesting part happens after the exchange. I keep notes on which plants do well in different streets. I'd like visitors to send us pictures in August so we can compare the results."
+    },
+    {
+      "id": "read-person-7",
+      "number": 3,
+      "screen": "3",
+      "question": "Who wanted smaller quantities for personal use?",
+      "answer": "Omar",
+      "options": [
+        "Lea",
+        "Omar",
+        "Kim",
+        "Ravi"
+      ],
+      "item_type": "opinion_match",
+      "explanation_vi": "I came because my balcony was too small for a whole packet of beans. Sharing lets me try several crops without wasting seeds. I'd like us to print growing instructions in larger letters; last year's labels were hard to read."
+    },
+    {
+      "id": "read-heading-1",
+      "number": 4,
+      "screen": "4",
+      "question": "Paragraph 1",
+      "answer": "Listening before spending",
+      "options": [
+        "Fitting loans around different jobs",
+        "Raising money through repairs",
+        "A chance to practise safely",
+        "Listening before spending",
+        "Success beyond the checkout desk",
+        "When a gift costs too much",
+        "An accessible home for the collection",
+        "A record both sides can trust"
+      ],
+      "item_type": "heading_match",
+      "explanation_vi": "The notebook changed the purchasing priorities."
+    },
+    {
+      "id": "read-heading-2",
+      "number": 4,
+      "screen": "4",
+      "question": "Paragraph 2",
+      "answer": "An accessible home for the collection",
+      "options": [
+        "Fitting loans around different jobs",
+        "Raising money through repairs",
+        "A chance to practise safely",
+        "Listening before spending",
+        "Success beyond the checkout desk",
+        "When a gift costs too much",
+        "An accessible home for the collection",
+        "A record both sides can trust"
+      ],
+      "item_type": "heading_match",
+      "explanation_vi": "Visitors could reach the street-level cupboard."
+    },
+    {
+      "id": "read-heading-3",
+      "number": 4,
+      "screen": "4",
+      "question": "Paragraph 3",
+      "answer": "A chance to practise safely",
+      "options": [
+        "Fitting loans around different jobs",
+        "Raising money through repairs",
+        "A chance to practise safely",
+        "Listening before spending",
+        "Success beyond the checkout desk",
+        "When a gift costs too much",
+        "An accessible home for the collection",
+        "A record both sides can trust"
+      ],
+      "item_type": "heading_match",
+      "explanation_vi": "Scrap wood allowed harmless mistakes."
+    },
+    {
+      "id": "read-heading-4",
+      "number": 4,
+      "screen": "4",
+      "question": "Paragraph 4",
+      "answer": "A record both sides can trust",
+      "options": [
+        "Fitting loans around different jobs",
+        "Raising money through repairs",
+        "A chance to practise safely",
+        "Listening before spending",
+        "Success beyond the checkout desk",
+        "When a gift costs too much",
+        "An accessible home for the collection",
+        "A record both sides can trust"
+      ],
+      "item_type": "heading_match",
+      "explanation_vi": "Both people marked existing faults together."
+    },
+    {
+      "id": "read-heading-5",
+      "number": 4,
+      "screen": "4",
+      "question": "Paragraph 5",
+      "answer": "Fitting loans around different jobs",
+      "options": [
+        "Fitting loans around different jobs",
+        "Raising money through repairs",
+        "A chance to practise safely",
+        "Listening before spending",
+        "Success beyond the checkout desk",
+        "When a gift costs too much",
+        "An accessible home for the collection",
+        "A record both sides can trust"
+      ],
+      "item_type": "heading_match",
+      "explanation_vi": "Different borrowing times met different needs."
+    },
+    {
+      "id": "read-heading-6",
+      "number": 4,
+      "screen": "4",
+      "question": "Paragraph 6",
+      "answer": "When a gift costs too much",
+      "options": [
+        "Fitting loans around different jobs",
+        "Raising money through repairs",
+        "A chance to practise safely",
+        "Listening before spending",
+        "Success beyond the checkout desk",
+        "When a gift costs too much",
+        "An accessible home for the collection",
+        "A record both sides can trust"
+      ],
+      "item_type": "heading_match",
+      "explanation_vi": "Maintenance and storage limited what the group accepted."
+    },
+    {
+      "id": "read-heading-7",
+      "number": 4,
+      "screen": "4",
+      "question": "Paragraph 7",
+      "answer": "Success beyond the checkout desk",
+      "options": [
+        "Fitting loans around different jobs",
+        "Raising money through repairs",
+        "A chance to practise safely",
+        "Listening before spending",
+        "Success beyond the checkout desk",
+        "When a gift costs too much",
+        "An accessible home for the collection",
+        "A record both sides can trust"
+      ],
+      "item_type": "heading_match",
+      "explanation_vi": "Later repairs were invisible in the lending figures."
+    }
+  ]
+}

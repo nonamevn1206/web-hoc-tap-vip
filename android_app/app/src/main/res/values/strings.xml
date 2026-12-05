@@ -7,7 +7,7 @@
     <string name="retry_button">Thử kết nối lại</string>
     <string name="save_url_button">Lưu URL &amp; Kết nối</string>
     <string name="reset_url_button">Mặc định Cloud (Zopalish)</string>
-    <string name="server_url_hint">https://zopalish.id.vn</string>
+    <string name="server_url_hint">https://zopalish.id.vn/next/</string>
     <string name="debug_server_label">Debug Menu — Tùy chỉnh Server URL</string>
     <string name="choose_file_or_camera">Chọn tệp (.docx, .csv, ảnh) hoặc chụp Camera OCR</string>
     <string name="bg_audio_channel_name">Phát âm thanh nền</string>

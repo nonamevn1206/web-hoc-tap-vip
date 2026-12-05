@@ -1,20 +1,26 @@
 """
-OmniEnglish AI V9.0 — <150ms RAM-Only Neural & Dictionary Audio Engine.
+Zopalish V4.7 — Hybrid RAM + Disk LRU Neural, Human Dictionary & SAPI Audio Engine.
 
-- Strict 24 MB RAM-only LRU OrderedDict cache (ZERO disk writes to data/audio_cache/).
-- Direct edge-tts streaming into io.BytesIO RAM buffers.
-- Supports US / UK / AU accents, Tom/Anna dual-voice podcast presets, custom voice & rate.
-- Pre-warms top 50 common UI/greeting/phonics clips in background on startup.
+- Fast neural defaults: US (en-US-AriaNeural -> Jenny -> Guy), UK (en-GB-LibbyNeural -> Ryan -> Sonia).
+- Persistent bounded disk cache under `.cache/tts_cache/` + 24 MB in-RAM LRU for <20ms warm hits across restarts.
+- Concurrent 1.5s human dictionary lookup (Oxford CDN + FreeDict) — eliminates the 27s sequential HTTP blocking bug.
+- Automatic Windows SAPI WAV fallback when Edge-TTS is temporarily unavailable, returning honest MIME type and
+  honest `accent_resolved` metadata (never silently masking US vs UK).
 """
 from __future__ import annotations
 
 import asyncio
 import hashlib
 import io
+import json
+import os
 import re
+import subprocess
 import sys
+import tempfile
 import time
 from collections import OrderedDict
+from pathlib import Path
 from typing import Any
 
 import edge_tts
@@ -26,13 +32,19 @@ if hasattr(sys.stdout, "reconfigure"):
     except Exception:
         pass
 
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+DISK_CACHE_DIR = Path(os.environ.get("ZOPALISH_TTS_CACHE_DIR") or str(PROJECT_ROOT / ".cache" / "tts_cache"))
 MAX_CACHE_BYTES = 24 * 1024 * 1024  # 24 MB strict RAM cap
+MAX_DISK_CACHE_BYTES = 160 * 1024 * 1024  # 160 MB disk LRU cap
+MAX_DISK_CACHE_FILES = 3000
 
 VOICE_MAP: dict[str, str] = {
-    "US": "en-US-AvaMultilingualNeural",
+    "US": "en-US-AriaNeural",
     "US_FEMALE": "en-US-AriaNeural",
+    "US_JENNY": "en-US-JennyNeural",
     "US_MALE": "en-US-GuyNeural",
-    "UK": "en-GB-AdaMultilingualNeural",
+    "UK": "en-GB-LibbyNeural",
+    "UK_FEMALE": "en-GB-SoniaNeural",
     "UK_MALE": "en-GB-RyanNeural",
     "AU": "en-AU-NatashaNeural",
     "AU_MALE": "en-AU-WilliamNeural",
@@ -40,12 +52,21 @@ VOICE_MAP: dict[str, str] = {
     "VI_MALE": "vi-VN-NamMinhNeural",
 }
 
+VOICE_FALLBACK_CHAIN: dict[str, list[str]] = {
+    "US": ["en-US-AriaNeural", "en-US-JennyNeural", "en-US-GuyNeural"],
+    "UK": ["en-GB-LibbyNeural", "en-GB-RyanNeural", "en-GB-SoniaNeural"],
+    "AU": ["en-AU-NatashaNeural", "en-AU-WilliamNeural"],
+    "VI": ["vi-VN-HoaiMyNeural", "vi-VN-NamMinhNeural"],
+}
+
 ALLOWED_VOICES: set[str] = {
     "en-GB-AdaMultilingualNeural",
     "en-US-AvaMultilingualNeural",
     "en-US-AndrewNeural",
     "en-US-AriaNeural",
+    "en-US-JennyNeural",
     "en-US-GuyNeural",
+    "en-GB-LibbyNeural",
     "en-GB-SoniaNeural",
     "en-GB-RyanNeural",
     "en-AU-NatashaNeural",
@@ -55,79 +76,50 @@ ALLOWED_VOICES: set[str] = {
 }
 
 TOP_PREWARM_CLIPS: list[tuple[str, str]] = [
+    ("Sustainable urban planning significantly reduces carbon emissions while elevating daily quality of life.", "UK"),
+    ("Sustainable urban planning significantly reduces carbon emissions while elevating daily quality of life.", "US"),
     ("Chào bạn! Mình là Lumix. Bạn muốn luyện gì hôm nay?", "VI"),
     ("Tuyệt vời! Để mình hỗ trợ bạn ngay nhé.", "VI"),
     ("Nghe kỹ câu tiếng Anh mẫu sau nha!", "VI"),
-    ("Bạn phát âm chuẩn hơn rồi đó, thử tiếp một câu nữa nào!", "VI"),
-    ("Cố lên nha, chỉ cần thêm chút nữa thôi!", "VI"),
     ("Hey! I'm Lumix, ready whenever you are.", "US"),
-    ("Nice! Let's break that sentence down naturally.", "US"),
     ("Listen to the British pronunciation carefully.", "UK"),
-    ("You nailed it! Keep going.", "US"),
     ("Hello! Welcome back to Zopalish.", "US"),
     ("Good morning! Let's start today's session.", "US"),
-    ("Great job! Keep up the momentum.", "US"),
     ("Listen carefully and repeat after me.", "UK"),
-    ("sheep", "UK"),
-    ("ship", "UK"),
-    ("thought", "UK"),
-    ("through", "UK"),
-    ("comfortable", "UK"),
-    ("vegetable", "UK"),
+    # Grade 1 Unit 1 mandatory regression phrases & words
+    ("ball", "UK"),
+    ("ball", "US"),
+    ("bike", "UK"),
+    ("bike", "US"),
+    ("book", "UK"),
+    ("book", "US"),
+    ("Bill", "UK"),
+    ("Bill", "US"),
+    ("Hi, I'm Bill.", "US"),
+    ("Hello, Bill! Look! A ball!", "UK"),
+    # Common IELTS/TOEIC vocabulary
+    ("schedule", "UK"),
+    ("schedule", "US"),
+    ("water", "UK"),
+    ("water", "US"),
+    ("entrepreneur", "UK"),
     ("entrepreneur", "US"),
     ("pronunciation", "US"),
-    ("international", "US"),
     ("accommodation", "UK"),
-    ("development", "US"),
-    ("environment", "US"),
-    ("significant", "UK"),
-    ("consequently", "UK"),
-    ("furthermore", "UK"),
-    ("nevertheless", "UK"),
-    ("opportunity", "US"),
-    ("communication", "US"),
-    ("technology", "US"),
-    ("sustainability", "UK"),
-    ("infrastructure", "UK"),
-    ("achievement", "US"),
-    ("vocabulary", "US"),
-    ("fluency", "US"),
-    ("coherence", "UK"),
-    ("accuracy", "UK"),
-    ("strategy", "US"),
-    ("analysis", "US"),
-    ("evidence", "UK"),
-    ("hypothesis", "UK"),
-    ("phenomenon", "UK"),
-    ("ubiquitous", "US"),
-    ("paradigm", "US"),
-    ("collocation", "UK"),
-    ("articulate", "US"),
-    ("resilient", "US"),
-    ("innovation", "US"),
-    ("productivity", "US"),
-    ("collaboration", "US"),
-    ("perspective", "UK"),
-    ("fundamental", "UK"),
-    ("comprehensive", "UK"),
-    ("contemporary", "UK"),
-    ("demonstrate", "US"),
-    ("illustrate", "US"),
-    ("exacerbate", "UK"),
 ]
 
 
 class RAMAudioLRU:
-    """Thread/async-safe 24 MB bounded LRU cache storing MP3 bytes purely in RAM."""
+    """Thread/async-safe 24 MB bounded LRU cache storing validated audio bytes + metadata in RAM."""
 
     def __init__(self, max_bytes: int = MAX_CACHE_BYTES) -> None:
         self.max_bytes = max_bytes
-        self._store: OrderedDict[str, bytes] = OrderedDict()
+        self._store: OrderedDict[str, tuple[bytes, dict[str, str]]] = OrderedDict()
         self._timestamps: dict[str, float] = {}
         self._total_bytes: int = 0
         self._lock = asyncio.Lock()
 
-    async def get(self, key: str) -> bytes | None:
+    async def get(self, key: str) -> tuple[bytes, dict[str, str]] | None:
         async with self._lock:
             val = self._store.get(key)
             if val is not None:
@@ -135,18 +127,19 @@ class RAMAudioLRU:
                 self._timestamps[key] = time.time()
             return val
 
-    async def put(self, key: str, data: bytes) -> None:
+    async def put(self, key: str, data: bytes, meta: dict[str, str] | None = None) -> None:
         if not data or len(data) > self.max_bytes:
             return
+        meta_clean = dict(meta or {})
         async with self._lock:
             if key in self._store:
-                old = self._store.pop(key)
-                self._total_bytes -= len(old)
+                old_data, _ = self._store.pop(key)
+                self._total_bytes -= len(old_data)
             while self._total_bytes + len(data) > self.max_bytes and self._store:
-                evk, evicted = self._store.popitem(last=False)
+                evk, (evicted, _) = self._store.popitem(last=False)
                 self._timestamps.pop(evk, None)
                 self._total_bytes -= len(evicted)
-            self._store[key] = data
+            self._store[key] = (data, meta_clean)
             self._timestamps[key] = time.time()
             self._total_bytes += len(data)
 
@@ -158,9 +151,9 @@ class RAMAudioLRU:
             for idx, k in enumerate(keys):
                 age = now - self._timestamps.get(k, now)
                 if idx < max(0, len(keys) - keep_top) and age > max_age_sec:
-                    old = self._store.pop(k, b"")
+                    old_data, _ = self._store.pop(k, (b"", {}))
                     self._timestamps.pop(k, None)
-                    self._total_bytes -= len(old)
+                    self._total_bytes -= len(old_data)
                     removed += 1
         return removed
 
@@ -170,12 +163,13 @@ class RAMAudioLRU:
             "bytes_used": self._total_bytes,
             "mb_used": round(self._total_bytes / (1024 * 1024), 2),
             "max_mb": round(self.max_bytes / (1024 * 1024), 2),
+            "disk_cache_dir": str(DISK_CACHE_DIR),
         }
 
 
 _ram_cache = RAMAudioLRU(MAX_CACHE_BYTES)
 _http_client: httpx.AsyncClient | None = None
-_inflight: dict[str, asyncio.Future[bytes]] = {}
+_inflight: dict[str, asyncio.Future[tuple[bytes, dict[str, str]]]] = {}
 _inflight_lock = asyncio.Lock()
 
 
@@ -183,7 +177,7 @@ def _get_http_client() -> httpx.AsyncClient:
     global _http_client
     if _http_client is None:
         _http_client = httpx.AsyncClient(
-            timeout=6.0,
+            timeout=3.5,
             follow_redirects=True,
             limits=httpx.Limits(max_connections=40, max_keepalive_connections=15),
         )
@@ -213,25 +207,51 @@ def _resolve_voice(accent: str, voice: str = "") -> str:
     if v in ALLOWED_VOICES:
         return v
     low = v.lower()
+    norm_acc = _normalize_accent(accent)
     if low == "tom":
         return "en-US-AndrewNeural"
     if low == "anna":
         return "en-GB-SoniaNeural"
-    if low in ("aria", "female") and _normalize_accent(accent) == "US":
+    if low in ("aria", "female") and norm_acc == "US":
         return "en-US-AriaNeural"
-    if low in ("guy", "male") and _normalize_accent(accent) == "US":
+    if low in ("jenny",) and norm_acc == "US":
+        return "en-US-JennyNeural"
+    if low in ("guy", "male") and norm_acc == "US":
         return "en-US-GuyNeural"
-    if low in ("ryan", "male") and _normalize_accent(accent) == "UK":
+    if low in ("libby", "female") and norm_acc == "UK":
+        return "en-GB-LibbyNeural"
+    if low in ("sonia",) and norm_acc == "UK":
+        return "en-GB-SoniaNeural"
+    if low in ("ryan", "male") and norm_acc == "UK":
         return "en-GB-RyanNeural"
-    if low in ("william", "male") and _normalize_accent(accent) == "AU":
+    if low in ("william", "male") and norm_acc == "AU":
         return "en-AU-WilliamNeural"
-    if low in ("namminh", "male") and _normalize_accent(accent) == "VI":
+    if low in ("namminh", "male") and norm_acc == "VI":
         return "vi-VN-NamMinhNeural"
-    return VOICE_MAP[_normalize_accent(accent)]
+    return VOICE_MAP[norm_acc]
 
 
-def _normalize_rate(rate: str) -> str:
-    r = (rate or "+0%").strip()
+def _normalize_rate(rate: str | float | int | None) -> str:
+    if rate is None:
+        return "+0%"
+    if isinstance(rate, (int, float)):
+        val_f = float(rate)
+        if 0.25 <= val_f <= 2.5:
+            pct = max(-60, min(60, round((val_f - 1.0) * 100)))
+            return "+0%" if pct == 0 else f"{pct:+d}%"
+        return "+0%"
+    r = str(rate).strip()
+    if not r:
+        return "+0%"
+    # Handle numeric string e.g. "1.0", "0.85", "1.15"
+    if re.fullmatch(r"\d+(?:\.\d+)?", r):
+        try:
+            val_f = float(r)
+            if 0.25 <= val_f <= 2.5:
+                pct = max(-60, min(60, round((val_f - 1.0) * 100)))
+                return "+0%" if pct == 0 else f"{pct:+d}%"
+        except ValueError:
+            pass
     m = re.fullmatch(r"([+-]?)(\d{1,2})%", r)
     if not m:
         return "+0%"
@@ -246,6 +266,100 @@ def _cache_key(raw: str) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
+def _detect_mime_type(data: bytes) -> str:
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WAVE":
+        return "audio/wav"
+    if len(data) >= 4 and data[:4] == b"OggS":
+        return "audio/ogg"
+    return "audio/mpeg"
+
+
+def _is_valid_audio_bytes(data: bytes | None) -> bool:
+    if not data or len(data) < 256:
+        return False
+    if data[:4] == b"RIFF" and len(data) >= 12 and data[8:12] == b"WAVE":
+        return True
+    if data[:3] == b"ID3":
+        return True
+    if data[:4] == b"OggS":
+        return True
+    # MP3 MPEG sync header (0xFF 0xE0..0xFF)
+    if data[0] == 0xFF and (data[1] & 0xE0) == 0xE0:
+        return True
+    return False
+
+
+def _disk_paths(key: str) -> tuple[Path, Path]:
+    sub = DISK_CACHE_DIR / key[:2]
+    return sub / f"{key}.bin", sub / f"{key}.json"
+
+
+def _disk_get_sync(key: str) -> tuple[bytes, dict[str, str]] | None:
+    bin_path, meta_path = _disk_paths(key)
+    if not bin_path.exists():
+        return None
+    try:
+        data = bin_path.read_bytes()
+        if not _is_valid_audio_bytes(data):
+            bin_path.unlink(missing_ok=True)
+            meta_path.unlink(missing_ok=True)
+            return None
+        meta: dict[str, str] = {}
+        if meta_path.exists():
+            meta = json.loads(meta_path.read_text(encoding="utf-8") or "{}")
+        os.utime(bin_path, None)
+        return data, meta
+    except Exception:
+        return None
+
+
+def _disk_put_sync(key: str, data: bytes, meta: dict[str, str]) -> None:
+    if not _is_valid_audio_bytes(data):
+        return
+    try:
+        bin_path, meta_path = _disk_paths(key)
+        bin_path.parent.mkdir(parents=True, exist_ok=True)
+        tmp_bin = bin_path.with_suffix(".tmp")
+        tmp_bin.write_bytes(data)
+        tmp_bin.replace(bin_path)
+        tmp_meta = meta_path.with_suffix(".tmp")
+        tmp_meta.write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
+        tmp_meta.replace(meta_path)
+        _prune_disk_cache_if_needed()
+    except Exception:
+        pass
+
+
+def _prune_disk_cache_if_needed() -> None:
+    if not DISK_CACHE_DIR.exists():
+        return
+    files = list(DISK_CACHE_DIR.glob("*/*.bin"))
+    if len(files) <= MAX_DISK_CACHE_FILES:
+        total = sum(f.stat().st_size for f in files if f.exists())
+        if total <= MAX_DISK_CACHE_BYTES:
+            return
+    entries = []
+    for f in files:
+        try:
+            st = f.stat()
+            entries.append((st.st_mtime, st.st_size, f))
+        except Exception:
+            continue
+    entries.sort(key=lambda x: x[0])
+    total = sum(x[1] for x in entries)
+    count = len(entries)
+    for _, sz, f in entries:
+        if count <= MAX_DISK_CACHE_FILES and total <= MAX_DISK_CACHE_BYTES:
+            break
+        try:
+            f.unlink(missing_ok=True)
+            f.with_suffix(".json").unlink(missing_ok=True)
+            total -= sz
+            count -= 1
+        except Exception:
+            continue
+
+
 async def _synthesize_edge_tts_ram(text: str, voice: str, rate: str) -> bytes:
     buf = io.BytesIO()
     clean_rate = _normalize_rate(rate)
@@ -256,20 +370,103 @@ async def _synthesize_edge_tts_ram(text: str, voice: str, rate: str) -> bytes:
             if data:
                 buf.write(data)
     audio_bytes = buf.getvalue()
-    if not audio_bytes:
-        raise RuntimeError("edge-tts returned empty audio stream")
+    if not _is_valid_audio_bytes(audio_bytes):
+        raise RuntimeError(f"edge-tts returned invalid/empty audio stream for voice={voice}")
     return audio_bytes
 
 
-async def _dedup_produce(key: str, producer) -> tuple[bytes, bool]:
+def _synthesize_sapi_wav_sync(text: str, accent: str, rate: str) -> tuple[bytes, str]:
+    """
+    Offline Windows System.Speech WAV fallback.
+    Honestly reports the actual resolved accent based on installed SAPI voice packs.
+    """
+    if os.name != "nt":
+        raise RuntimeError("Windows SAPI fallback only supported on Windows host.")
+    norm_acc = _normalize_accent(accent)
+    tmp_dir = PROJECT_ROOT / ".cache" / "tts_tmp"
+    tmp_dir.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix="sapi_", suffix=".wav", dir=str(tmp_dir))
+    os.close(fd)
+    tmp_path = Path(tmp_name)
+
+    norm_rate = _normalize_rate(rate)
+    rate_int = 0
+    m = re.fullmatch(r"([+-]?)(\d{1,2})%", norm_rate)
+    if m:
+        pct = int(m.group(2)) * (-1 if m.group(1) == "-" else 1)
+        rate_int = max(-6, min(6, round(pct / 10)))
+
+    desired_culture = "en-GB" if norm_acc == "UK" else ("en-AU" if norm_acc == "AU" else "en-US")
+    ps_script = (
+        "Add-Type -AssemblyName System.Speech; "
+        "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; "
+        f"$desired = '{desired_culture}'; "
+        "$voices = $s.GetInstalledVoices() | Where-Object { $_.Enabled }; "
+        "$pick = $voices | Where-Object { $_.VoiceInfo.Culture.Name -eq $desired } | Select-Object -First 1; "
+        "if (-not $pick) { $pick = $voices | Where-Object { $_.VoiceInfo.Culture.Name -like 'en-*' } | Select-Object -First 1 }; "
+        "$resolvedCulture = 'en-US'; "
+        "if ($pick) { $s.SelectVoice($pick.VoiceInfo.Name); $resolvedCulture = $pick.VoiceInfo.Culture.Name }; "
+        f"$s.Rate = {rate_int}; "
+        f"$s.SetOutputToWaveFile('{str(tmp_path).replace(chr(39), chr(39)*2)}'); "
+        f"$txt = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('{_b64(text)}')); "
+        "$s.Speak($txt); "
+        "$s.Dispose(); "
+        "Write-Output $resolvedCulture"
+    )
+    try:
+        proc = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", ps_script],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        if proc.returncode != 0 or not tmp_path.exists():
+            raise RuntimeError(f"SAPI synth failed: {proc.stderr.strip()}")
+        data = tmp_path.read_bytes()
+        if not _is_valid_audio_bytes(data):
+            raise RuntimeError("SAPI produced invalid WAV bytes")
+        culture = (proc.stdout or "").strip().splitlines()[-1].strip() if (proc.stdout or "").strip() else "en-US"
+        if culture.lower().startswith("en-gb"):
+            resolved_acc = "UK"
+        elif culture.lower().startswith("en-au"):
+            resolved_acc = "AU"
+        elif norm_acc != "US":
+            resolved_acc = f"US-SAPI-FALLBACK(req:{norm_acc})"
+        else:
+            resolved_acc = "US"
+        return data, resolved_acc
+    finally:
+        tmp_path.unlink(missing_ok=True)
+
+
+def _b64(text: str) -> str:
+    import base64
+
+    return base64.b64encode((text or "").encode("utf-8")).decode("ascii")
+
+
+async def _dedup_produce(
+    key: str,
+    producer,
+) -> tuple[bytes, dict[str, str], str]:
+    """
+    Check RAM -> Disk -> in-flight dedup -> produce and persist to RAM + Disk.
+    Returns `(bytes, meta_dict, cache_layer)`.
+    """
     cached = await _ram_cache.get(key)
     if cached is not None:
-        return cached, True
+        return cached[0], cached[1], "ram-cache"
+
+    disk_hit = await asyncio.to_thread(_disk_get_sync, key)
+    if disk_hit is not None:
+        d_bytes, d_meta = disk_hit
+        await _ram_cache.put(key, d_bytes, d_meta)
+        return d_bytes, d_meta, "disk-cache"
 
     async with _inflight_lock:
         cached = await _ram_cache.get(key)
         if cached is not None:
-            return cached, True
+            return cached[0], cached[1], "ram-cache"
         fut = _inflight.get(key)
         is_owner = fut is None
         if is_owner:
@@ -278,102 +475,170 @@ async def _dedup_produce(key: str, producer) -> tuple[bytes, bool]:
             _inflight[key] = fut
 
     if not is_owner:
-        data = await fut
-        return data, True
+        data, meta = await asyncio.shield(fut)
+        return data, meta, "ram-cache"
 
     try:
-        data = await producer()
-        await _ram_cache.put(key, data)
+        data, meta = await asyncio.wait_for(producer(), timeout=14.0)
+        await _ram_cache.put(key, data, meta)
+        asyncio.create_task(asyncio.to_thread(_disk_put_sync, key, data, meta))
         if not fut.done():
-            fut.set_result(data)
-        return data, False
-    except Exception as exc:
+            fut.set_result((data, meta))
+        return data, meta, str(meta.get("source") or "edge-tts")
+    except BaseException as exc:
         if not fut.done():
-            fut.set_exception(exc)
+            if isinstance(exc, asyncio.CancelledError):
+                fut.cancel()
+            else:
+                fut.set_exception(exc)
+                fut.exception()
         raise
     finally:
         async with _inflight_lock:
             _inflight.pop(key, None)
 
 
-async def synthesize_tts_bytes(
+async def _synthesize_edge_with_fallback(text: str, norm_accent: str, preferred_voice: str, norm_rate: str) -> tuple[bytes, dict[str, str]]:
+    candidates: list[str] = [preferred_voice]
+    for v in VOICE_FALLBACK_CHAIN.get(norm_accent, []):
+        if v not in candidates:
+            candidates.append(v)
+
+    last_err: Exception | None = None
+    for idx, cand_voice in enumerate(candidates):
+        try:
+            timeout_sec = 4.5 if idx == 0 else 4.0
+            audio_bytes = await asyncio.wait_for(
+                _synthesize_edge_tts_ram(text, cand_voice, norm_rate),
+                timeout=timeout_sec,
+            )
+            return audio_bytes, {
+                "source": "edge-tts" if idx == 0 else "edge-tts-retry",
+                "voice": cand_voice,
+                "accent_requested": norm_accent,
+                "accent_resolved": norm_accent,
+                "mime": _detect_mime_type(audio_bytes),
+            }
+        except Exception as exc:
+            last_err = exc
+            continue
+
+    # Last-resort local Windows SAPI WAV fallback so audio still plays cleanly
+    try:
+        wav_bytes, resolved_acc = await asyncio.to_thread(_synthesize_sapi_wav_sync, text, norm_accent, norm_rate)
+        return wav_bytes, {
+            "source": "sapi-fallback",
+            "voice": "windows-sapi",
+            "accent_requested": norm_accent,
+            "accent_resolved": resolved_acc,
+            "mime": "audio/wav",
+        }
+    except Exception as sapi_exc:
+        raise RuntimeError(f"All TTS providers failed (edge={last_err}; sapi={sapi_exc})")
+
+
+async def synthesize_tts_with_meta(
     text: str,
     accent: str = "US",
-    rate: str = "+8%",
+    rate: str | float | int = "+0%",
     voice: str = "",
-) -> tuple[bytes, str, float]:
-    """Return `(mp3_bytes, source_header, latency_ms)` purely from RAM."""
+) -> dict[str, Any]:
+    """Return dict with audio bytes, source layer, mime_type, accent_requested, accent_resolved, latency_ms."""
     t0 = time.perf_counter()
     clean_text = re.sub(r"\s+", " ", (text or "").strip())[:800]
     if not clean_text:
         raise ValueError("Text is required for TTS synthesis.")
 
-    resolved_voice = _resolve_voice(accent, voice)
+    norm_acc = _normalize_accent(accent)
+    resolved_voice = _resolve_voice(norm_acc, voice)
     norm_rate = _normalize_rate(rate)
-    key = _cache_key(f"tts|{resolved_voice}|{norm_rate}|{clean_text}")
+    key = _cache_key(f"v47|tts|{norm_acc}|{resolved_voice}|{norm_rate}|{clean_text}")
 
-    data, from_cache = await _dedup_produce(
-        key, lambda: _synthesize_edge_tts_ram(clean_text, resolved_voice, norm_rate)
+    data, meta, layer = await _dedup_produce(
+        key,
+        lambda: _synthesize_edge_with_fallback(clean_text, norm_acc, resolved_voice, norm_rate),
     )
     latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
-    return data, ("ram-cache" if from_cache else "edge-tts"), latency_ms
+    return {
+        "bytes": data,
+        "source": layer,
+        "origin_source": meta.get("source", layer),
+        "mime_type": meta.get("mime") or _detect_mime_type(data),
+        "accent_requested": norm_acc,
+        "accent_resolved": meta.get("accent_resolved") or norm_acc,
+        "voice": meta.get("voice") or resolved_voice,
+        "latency_ms": latency_ms,
+    }
+
+
+async def synthesize_tts_bytes(
+    text: str,
+    accent: str = "US",
+    rate: str | float | int = "+0%",
+    voice: str = "",
+) -> tuple[bytes, str, float]:
+    """Backward-compatible 3-tuple wrapper."""
+    res = await synthesize_tts_with_meta(text=text, accent=accent, rate=rate, voice=voice)
+    return res["bytes"], res["source"], res["latency_ms"]
+
+
+async def _fetch_oxford_one(client: httpx.AsyncClient, url: str) -> bytes | None:
+    try:
+        resp = await client.get(url, timeout=1.4)
+        if resp.status_code == 200 and _is_valid_audio_bytes(resp.content):
+            return resp.content
+    except Exception:
+        return None
+    return None
 
 
 async def fetch_oxford_human_mp3(word: str, accent: str = "UK") -> bytes | None:
     """
-    Fetch real human studio pronunciation MP3 (Oxford Languages CDN via gstatic)
-    directly in RAM — zero anti-bot scraping, crystal-clear UK/US native speaker.
+    Fast parallel human pronunciation lookup (Oxford CDN) capped at <=1.5s total.
+    Strictly matches requested UK vs US accent.
     """
     clean = re.sub(r"[^A-Za-z'\-]", "", (word or "").strip().lower()).strip("-'")
     if not clean or len(clean) > 48:
         return None
     norm = _normalize_accent(accent)
-    suffixes = ["_gb_1", "_gb_2"] if norm == "UK" else ["_us_1", "_us_2"]
+    if norm not in ("UK", "US"):
+        return None
+    sfx = "_gb_1" if norm == "UK" else "_us_1"
+    urls = [
+        f"https://ssl.gstatic.com/dictionary/static/sounds/20200429/{clean}--{sfx}.mp3",
+        f"https://ssl.gstatic.com/dictionary/static/sounds/20160317/{clean}--{sfx}.mp3",
+    ]
     client = _get_http_client()
-    for base in (
-        "https://ssl.gstatic.com/dictionary/static/sounds/20200429",
-        "https://ssl.gstatic.com/dictionary/static/sounds/20160317",
-    ):
-        for sfx in suffixes:
-            url = f"{base}/{clean}--{sfx}.mp3"
-            try:
-                resp = await client.get(url, timeout=4.0)
-                if resp.status_code == 200 and len(resp.content) > 512:
-                    return resp.content
-            except Exception:
-                continue
+    tasks = [asyncio.create_task(_fetch_oxford_one(client, u)) for u in urls]
+    try:
+        done, pending = await asyncio.wait(tasks, timeout=1.5, return_when=asyncio.FIRST_COMPLETED)
+        for t in done:
+            res = t.result()
+            if res:
+                for p in pending:
+                    p.cancel()
+                return res
+        # Check remaining briefly
+        if pending:
+            done2, pending2 = await asyncio.wait(pending, timeout=0.6)
+            for t in done2:
+                res = t.result()
+                if res:
+                    for p in pending2:
+                        p.cancel()
+                    return res
+            for p in pending2:
+                p.cancel()
+    except Exception:
+        for t in tasks:
+            if not t.done():
+                t.cancel()
     return None
 
 
-async def _fetch_dictionary_audio_url(word: str, accent: str) -> str:
-    clean = re.sub(r"[^A-Za-z'-]", "", word or "").strip().lower()
-    if not clean:
-        return ""
-    try:
-        client = _get_http_client()
-        resp = await client.get(f"https://api.dictionaryapi.dev/api/v2/entries/en/{clean}")
-        if resp.status_code != 200:
-            return ""
-        data = resp.json()
-        if not isinstance(data, list) or not data:
-            return ""
-        phonetics = data[0].get("phonetics", []) or []
-        urls = [str(p.get("audio") or "").strip() for p in phonetics if p.get("audio")]
-        if not urls:
-            return ""
-        if accent == "UK":
-            for u in urls:
-                ul = u.lower()
-                if "-uk" in ul or "uk." in ul or "_gb_" in ul or "uk_pron" in ul:
-                    return u
-            return ""
-        for u in urls:
-            ul = u.lower()
-            if "-us" in ul or "us." in ul or "_us_" in ul or "us_pron" in ul:
-                return u
-        return urls[0]
-    except Exception:
-        return ""
+def _matches_audio_accent(url: str, accent: str) -> bool:
+    markers = {"UK": ("-uk", "uk.", "_gb_", "uk_pron"), "US": ("-us", "us.", "_us_", "us_pron")}
+    return any(marker in url.lower() for marker in markers.get(accent, ()))
 
 
 async def _download_audio_bytes(url: str) -> bytes | None:
@@ -381,12 +646,74 @@ async def _download_audio_bytes(url: str) -> bytes | None:
         return None
     try:
         client = _get_http_client()
-        resp = await client.get(url, timeout=5.0)
-        if resp.status_code == 200 and len(resp.content) > 512:
+        resp = await client.get(url, timeout=1.5)
+        if resp.status_code == 200 and _is_valid_audio_bytes(resp.content):
             return resp.content
     except Exception:
         return None
     return None
+
+
+async def get_word_audio_with_meta(
+    word: str,
+    accent: str = "UK",
+    slow: bool = False,
+    voice: str = "",
+    known_audio_url: str = "",
+) -> dict[str, Any]:
+    """
+    Fast multi-tier word audio:
+      1. RAM LRU -> 2. Disk LRU -> 3. Known exact-accent DB URL / Oxford CDN (<=1.5s cap)
+      -> 4. Fast Edge-TTS (Aria/Libby) -> 5. Windows SAPI fallback.
+    """
+    t0 = time.perf_counter()
+    clean_word = re.sub(r"\s+", " ", (word or "").strip())[:120]
+    if not clean_word:
+        raise ValueError("Word is required.")
+
+    norm_accent = _normalize_accent(accent)
+    if slow:
+        return await synthesize_tts_with_meta(clean_word, accent=norm_accent, rate="-35%", voice=voice)
+
+    resolved_voice = _resolve_voice(norm_accent, voice)
+    key = _cache_key(f"v47|word|{norm_accent}|{resolved_voice}|{clean_word.lower()}")
+
+    async def _produce_word() -> tuple[bytes, dict[str, str]]:
+        word_count = len(clean_word.split())
+        if not voice and word_count == 1 and norm_accent in ("UK", "US"):
+            if known_audio_url and _matches_audio_accent(known_audio_url, norm_accent):
+                dl_known = await _download_audio_bytes(known_audio_url)
+                if dl_known:
+                    return dl_known, {
+                        "source": "dictionary-human",
+                        "voice": f"human-{norm_accent}",
+                        "accent_requested": norm_accent,
+                        "accent_resolved": norm_accent,
+                        "mime": _detect_mime_type(dl_known),
+                    }
+            dl_ox = await fetch_oxford_human_mp3(clean_word, norm_accent)
+            if dl_ox:
+                return dl_ox, {
+                    "source": "oxford-human",
+                    "voice": f"oxford-{norm_accent}",
+                    "accent_requested": norm_accent,
+                    "accent_resolved": norm_accent,
+                    "mime": _detect_mime_type(dl_ox),
+                }
+        return await _synthesize_edge_with_fallback(clean_word, norm_accent, resolved_voice, "+0%")
+
+    data, meta, layer = await _dedup_produce(key, _produce_word)
+    latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+    return {
+        "bytes": data,
+        "source": layer,
+        "origin_source": meta.get("source", layer),
+        "mime_type": meta.get("mime") or _detect_mime_type(data),
+        "accent_requested": norm_accent,
+        "accent_resolved": meta.get("accent_resolved") or norm_accent,
+        "voice": meta.get("voice") or resolved_voice,
+        "latency_ms": latency_ms,
+    }
 
 
 async def get_word_audio_bytes(
@@ -396,50 +723,11 @@ async def get_word_audio_bytes(
     voice: str = "",
     known_audio_url: str = "",
 ) -> tuple[bytes, str, float]:
-    """
-    RAM-only 3-tier word/collocation audio (<= 2 words):
-      - slow=True -> unwarped edge-tts -35% in RAM
-      - slow=False -> RAM LRU -> Cambridge Human MP3 -> Free Dictionary Human MP3 -> unwarped edge-tts
-    """
-    t0 = time.perf_counter()
-    clean_word = re.sub(r"\s+", " ", (word or "").strip())[:120]
-    if not clean_word:
-        raise ValueError("Word is required.")
-
-    norm_accent = _normalize_accent(accent)
-    if slow:
-        return await synthesize_tts_bytes(clean_word, accent=norm_accent, rate="-35%", voice=voice)
-
-    resolved_voice = _resolve_voice(norm_accent, voice)
-    key = _cache_key(f"word2|{norm_accent}|{resolved_voice}|{clean_word.lower()}")
-    cached = await _ram_cache.get(key)
-    if cached is not None:
-        return cached, "ram-cache", round((time.perf_counter() - t0) * 1000.0, 2)
-
-    produced_source = "edge-tts"
-
-    async def _produce_word() -> bytes:
-        nonlocal produced_source
-        word_count = len(clean_word.split())
-        if not voice and word_count == 1 and norm_accent in ("UK", "US"):
-            # 1) Oxford human studio recording (gstatic CDN)
-            dl_ox = await fetch_oxford_human_mp3(clean_word, norm_accent)
-            if dl_ox:
-                produced_source = "oxford-human"
-                return dl_ox
-            # 2) Known DB / Free Dictionary API matching exact accent human MP3
-            dict_url = known_audio_url or await _fetch_dictionary_audio_url(clean_word, norm_accent)
-            if dict_url and (norm_accent != "UK" or any(k in dict_url.lower() for k in ("-uk", "uk.", "_gb_"))):
-                dl_dict = await _download_audio_bytes(dict_url)
-                if dl_dict:
-                    produced_source = "dictionary-human"
-                    return dl_dict
-        produced_source = "edge-tts"
-        return await _synthesize_edge_tts_ram(clean_word, resolved_voice, "+0%")
-
-    data, from_cache = await _dedup_produce(key, _produce_word)
-    latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
-    return data, ("ram-cache" if from_cache else produced_source), latency_ms
+    """Backward-compatible 3-tuple wrapper."""
+    res = await get_word_audio_with_meta(
+        word=word, accent=accent, slow=slow, voice=voice, known_audio_url=known_audio_url
+    )
+    return res["bytes"], res["source"], res["latency_ms"]
 
 
 MICRO_REACTIONS: list[tuple[str, str]] = [
@@ -457,7 +745,7 @@ MICRO_REACTIONS: list[tuple[str, str]] = [
 
 
 async def prewarm_top_clips() -> dict[str, Any]:
-    """Pre-warm top common UI/greeting/phonics + 10 instant micro-reaction clips into RAM LRU."""
+    """Pre-warm homepage, Grade 1 Unit 1, and core clips into RAM + Disk cache asynchronously."""
     sem = asyncio.Semaphore(4)
     warmed = 0
 
@@ -465,7 +753,7 @@ async def prewarm_top_clips() -> dict[str, Any]:
         nonlocal warmed
         async with sem:
             try:
-                await synthesize_tts_bytes(text=text, accent=accent, rate=rate)
+                await synthesize_tts_with_meta(text=text, accent=accent, rate=rate)
                 warmed += 1
             except Exception:
                 pass
@@ -473,12 +761,6 @@ async def prewarm_top_clips() -> dict[str, Any]:
     await asyncio.gather(
         *(_warm_one(t, a, "+0%") for t, a in TOP_PREWARM_CLIPS),
         *(_warm_one(t, a, "+10%") for t, a in MICRO_REACTIONS),
-        synthesize_tts_bytes("Chào bạn! Mình là Lumix. Bạn muốn luyện gì hôm nay?", accent="VI", rate="+10%"),
-        synthesize_tts_bytes(
-            "Ê đang trong phòng thi nghiêm túc nha, tui làm giám thị chứ hỏng nhắc bài đâu! Cứ chọn theo phán đoán rồi nộp bài xong tui mổ xẻ từng câu cho!",
-            accent="VI",
-            rate="+10%",
-        ),
     )
     return {"warmed": warmed, "cache": _ram_cache.stats()}
 

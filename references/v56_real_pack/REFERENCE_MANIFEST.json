@@ -1,0 +1,222 @@
+[
+  {
+    "id": "01",
+    "module": "Trang chủ / lộ trình",
+    "reference": "Busuu",
+    "source": "https://www.busuu.com/en/course/learn-english-online",
+    "design": "Teen/adult; course timeline, next lesson, real progress; no giant decorative banner.",
+    "image_url": "https://images.prismic.io/papora/aJ4K2aTt2nPbaVHO_Lessonbusuu-2.png?auto=format%2Ccompress",
+    "image_source": "https://www.papora.com/learn-english/busuu/",
+    "local_image": null,
+    "status": "reference only; no production reuse rights implied"
+  },
+  {
+    "id": "02",
+    "module": "Mầm non",
+    "reference": "Khan Academy Kids",
+    "source": "https://www.khanacademy.org/kids",
+    "design": "Ages 2–8; illustrated activity world, spoken instructions, large touch targets and no competitive pressure.",
+    "image_url": "https://mednoter.com/media/files/2022/2022-07-02-khan-academy-kids-library.jpeg",
+    "image_source": "https://mednoter.com/teach-kid.html",
+    "local_image": null,
+    "status": "reference only; no production reuse rights implied"
+  },
+  {
+    "id": "03",
+    "module": "Tiểu học",
+    "reference": "Duolingo ABC",
+    "source": "https://abc.duolingo.com/",
+    "design": "Early literacy; one activity per screen, phonics, characters, tracing, picture matching; adapt to Vietnamese curriculum.",
+    "image_url": null,
+    "image_source": null,
+    "local_image": null,
+    "status": "reference only; no production reuse rights implied"
+  },
+  {
+    "id": "04",
+    "module": "THCS / THPT / K12",
+    "reference": "Busuu course lessons",
+    "source": "https://help.busuu.com/hc/en-us/articles/19367617005970-Mastering-language-skills-through-speaking-practice",
+    "design": "Unit sequence, skill-specific activities, age-appropriate text and media; use verified Vietnamese grade objectives.",
+    "image_url": null,
+    "image_source": null,
+    "local_image": null,
+    "status": "reference only; no production reuse rights implied"
+  },
+  {
+    "id": "05",
+    "module": "Từ vựng / SRS / OCR",
+    "reference": "Quizlet",
+    "source": "https://quizlet.com/features/flashcards",
+    "design": "Flashcards, study sets, learn/test; retain OCR, IPA, bilingual senses and personal SRS.",
+    "image_url": null,
+    "image_source": null,
+    "local_image": null,
+    "status": "reference only; no production reuse rights implied"
+  },
+  {
+    "id": "06",
+    "module": "IPA / phát âm",
+    "reference": "ELSA Speak",
+    "source": "https://apps.apple.com/vn/app/elsa-speak-english-learning/id1083804886",
+    "design": "Focused pronunciation exercise, actual record/playback and phoneme feedback only if supported.",
+    "image_url": "https://i.digitalnomad.press/images/917fee81-8a58-4f4f-bcef-af88308eb928.webp",
+    "image_source": "https://digitalnomad.press/zh-tw/article/230",
+    "local_image": null,
+    "status": "reference only; no production reuse rights implied"
+  },
+  {
+    "id": "07",
+    "module": "Writing / viết lại câu",
+    "reference": "Cambridge Write & Improve",
+    "source": "https://writeandimprove.com/",
+    "design": "Writing workspace, inline feedback, revisions; add template drills, sentence transformation and error journal.",
+    "image_url": "https://wandi-6402.kxcdn.com/elit-assets/img/splash-screen-2-9dca00f1e202450f275f7f2b735d043f.jpg",
+    "image_source": "https://writeandimprove.com/",
+    "local_image": null,
+    "status": "reference only; no production reuse rights implied"
+  },
+  {
+    "id": "08",
+    "module": "IELTS",
+    "reference": "IDP familiarisation",
+    "source": "https://ielts.idp.com/about/ielts-familiarisation-tests",
+    "design": "Official task-specific layout, timers, split reading and writing; separate Academic and GT.",
+    "image_url": null,
+    "image_source": null,
+    "local_image": null,
+    "status": "reference only; no production reuse rights implied"
+  },
+  {
+    "id": "09",
+    "module": "TOEIC",
+    "reference": "ETS sample tests",
+    "source": "https://www.ets.org/toeic/test-takers/prepare.html",
+    "design": "Official format reference, not a license to republish. Part 1 photo + four spoken statements; Part 2 no photo + three responses.",
+    "image_url": null,
+    "image_source": null,
+    "local_image": null,
+    "status": "reference only; no production reuse rights implied"
+  },
+  {
+    "id": "10",
+    "module": "Aptis",
+    "reference": "British Council demo",
+    "source": "https://www.britishcouncil.org/exam/english/aptis/prepare-general",
+    "design": "Use component-specific demo and correct timing/recording transitions.",
+    "image_url": null,
+    "image_source": null,
+    "local_image": null,
+    "status": "reference only; no production reuse rights implied"
+  },
+  {
+    "id": "11",
+    "module": "Cambridge",
+    "reference": "Cambridge digital sample",
+    "source": "https://www.cambridgeenglish.org/exams-and-tests/qualifications/key/preparation/",
+    "design": "Age-appropriate exam workflow; distinguish school variants and paper/digital versions.",
+    "image_url": null,
+    "image_source": null,
+    "local_image": null,
+    "status": "reference only; no production reuse rights implied"
+  },
+  {
+    "id": "12",
+    "module": "Music / karaoke",
+    "reference": "Apple Music lyrics",
+    "source": "https://support.apple.com/ja-jp/guide/music/musf438ffc97/mac",
+    "design": "Large active lyric, quiet adjacent lines, actual playback clock. Add learning modes, timing editor separately.",
+    "image_url": "https://help.apple.com/assets/6902616E8C61C3085D0B000B/6902616EE1DF2705A9027691/ja_JP/bacce3ce23f6055ed03b2d39022bad18.png",
+    "image_source": "https://support.apple.com/ja-jp/guide/music/musf438ffc97/mac",
+    "local_image": null,
+    "status": "reference only; no production reuse rights implied"
+  },
+  {
+    "id": "13",
+    "module": "Video / Dictation / Shadowing",
+    "reference": "eJOY",
+    "source": "https://ejoy-english.com/dictation/vi",
+    "design": "Actual video + sentence practice, transcript and bilingual subtitles; retain legacy controls and keyboard shortcuts.",
+    "image_url": null,
+    "image_source": null,
+    "local_image": null,
+    "status": "reference only; no production reuse rights implied"
+  },
+  {
+    "id": "14",
+    "module": "Truyện / Podcast",
+    "reference": "LingQ Reader",
+    "source": "https://www.lingq.com/en/press/assets/",
+    "design": "Comfortable text, inline word lookup, narration and sentence sync; add correct scene illustrations and real translations.",
+    "image_url": "https://static.lingq.com/static/img/press-assets/desktop-reader.jpg",
+    "image_source": "https://www.lingq.com/en/press/assets/",
+    "local_image": null,
+    "status": "reference only; no production reuse rights implied"
+  },
+  {
+    "id": "15",
+    "module": "Game Hub",
+    "reference": "Steam Library",
+    "source": "https://store.steampowered.com/",
+    "design": "Distinct game cover art, browse and play; use only own game metadata, not Steam branding or external artwork.",
+    "image_url": null,
+    "image_source": null,
+    "local_image": null,
+    "status": "reference only; no production reuse rights implied"
+  },
+  {
+    "id": "16",
+    "module": "Typing gameplay",
+    "reference": "ZType (PhobosLab)",
+    "source": "https://phoboslab.org/games",
+    "design": "Actual typing-driven arcade combat; visual reference only unless separate permission. Candidate import: TypeBlaster MIT code, audit assets. ",
+    "image_url": null,
+    "image_source": null,
+    "local_image": null,
+    "status": "reference only; no production reuse rights implied"
+  },
+  {
+    "id": "17",
+    "module": "RPG / mô phỏng / puzzle",
+    "reference": "GDevelop examples",
+    "source": "https://gdevelop.io/game-example",
+    "design": "Import a playable template with verified license, rather than draw static background; RPGJS is an alternative for RPG only if justified.",
+    "image_url": null,
+    "image_source": null,
+    "local_image": null,
+    "status": "reference only; no production reuse rights implied"
+  },
+  {
+    "id": "18",
+    "module": "AI Tutor / hội thoại",
+    "reference": "Busuu Conversations",
+    "source": "https://help.busuu.com/hc/en-us/articles/21862192336402-What-are-Busuu-Conversations-and-how-can-they-help-me-learn-a-language",
+    "design": "Conversation-first, actionable feedback, honest rubric fallback, private history.",
+    "image_url": null,
+    "image_source": null,
+    "local_image": null,
+    "status": "reference only; no production reuse rights implied"
+  },
+  {
+    "id": "19",
+    "module": "Knowledge & ESP / lớp học",
+    "reference": "Khan Academy",
+    "source": "https://www.khanacademy.org/",
+    "design": "Topic/unit structure, explanation, practice, mastery and progress; age-aware content and Vietnamese telecom/engineering needs.",
+    "image_url": null,
+    "image_source": null,
+    "local_image": null,
+    "status": "reference only; no production reuse rights implied"
+  },
+  {
+    "id": "20",
+    "module": "Sổ tay / cài đặt",
+    "reference": "LingQ reader settings",
+    "source": "https://forum.lingq.com/t/reader-settings/2622096",
+    "design": "Simple learner controls, private notebooks and settings; advanced provider settings separate.",
+    "image_url": null,
+    "image_source": null,
+    "local_image": null,
+    "status": "reference only; no production reuse rights implied"
+  }
+]

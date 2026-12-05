@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600" width="400" height="600">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.4" y2="1">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="50%" stop-color="#1e1b4b"/>
+      <stop offset="100%" stop-color="#090d16"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="42%" r="46%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="crate" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#b45309"/>
+    </linearGradient>
+    <linearGradient id="pedestal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#34d399"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="600" fill="url(#bg)"/>
+  <circle cx="200" cy="240" r="190" fill="url(#glow)"/>
+  <!-- Dungeon stone floor grid -->
+  <g stroke="#334155" stroke-width="1.5" opacity="0.45">
+    <line x1="40" y1="120" x2="360" y2="120"/>
+    <line x1="40" y1="180" x2="360" y2="180"/>
+    <line x1="40" y1="240" x2="360" y2="240"/>
+    <line x1="40" y1="300" x2="360" y2="300"/>
+    <line x1="40" y1="360" x2="360" y2="360"/>
+    <line x1="100" y1="90" x2="100" y2="390"/>
+    <line x1="160" y1="90" x2="160" y2="390"/>
+    <line x1="240" y1="90" x2="240" y2="390"/>
+    <line x1="300" y1="90" x2="300" y2="390"/>
+  </g>
+  <!-- Unlocked Dungeon Arch -->
+  <path d="M145 145 L145 85 A55 55 0 0 1 255 85 L255 145 Z" fill="#064e3b" stroke="#34d399" stroke-width="4"/>
+  <circle cx="200" cy="108" r="22" fill="#34d399" opacity="0.3"/>
+  <text x="200" y="114" font-family="ui-monospace, monospace" font-size="13" font-weight="bold" fill="#a7f3d0" text-anchor="middle">GATE</text>
+  <!-- Grammar Pedestal -->
+  <rect x="225" y="255" width="90" height="90" rx="14" fill="#065f46" stroke="url(#pedestal)" stroke-width="4"/>
+  <text x="270" y="295" font-family="ui-monospace, monospace" font-size="14" font-weight="bold" fill="#6ee7b7" text-anchor="middle">NOUN</text>
+  <text x="270" y="318" font-family="system-ui, sans-serif" font-size="11" fill="#a7f3d0" text-anchor="middle">Pedestal</text>
+  <!-- Word Crate -->
+  <rect x="85" y="210" width="102" height="102" rx="16" fill="url(#crate)" stroke="#fde68a" stroke-width="3.5"/>
+  <line x1="95" y1="220" x2="177" y2="302" stroke="#78350f" stroke-width="3" opacity="0.45"/>
+  <line x1="177" y1="220" x2="95" y2="302" stroke="#78350f" stroke-width="3" opacity="0.45"/>
+  <rect x="97" y="242" width="78" height="36" rx="8" fill="#1e293b"/>
+  <text x="136" y="264" font-family="system-ui, sans-serif" font-size="15" font-weight="bold" fill="#fef3c7" text-anchor="middle">bridge</text>
+  <text x="136" y="296" font-family="ui-monospace, monospace" font-size="11" font-weight="bold" fill="#fef3c7" text-anchor="middle">NOUN</text>
+  <!-- Hero Explorer -->
+  <circle cx="200" cy="365" r="26" fill="#38bdf8" stroke="#e0f2fe" stroke-width="4"/>
+  <circle cx="192" cy="360" r="3.5" fill="#0f172a"/>
+  <circle cx="208" cy="360" r="3.5" fill="#0f172a"/>
+  <path d="M192 372 Q200 379 208 372" stroke="#0f172a" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <!-- Title Banner -->
+  <rect x="28" y="435" width="344" height="132" rx="18" fill="#0f172a" fill-opacity="0.92" stroke="#38bdf8" stroke-opacity="0.5" stroke-width="2"/>
+  <text x="200" y="478" font-family="system-ui, sans-serif" font-size="27" font-weight="900" fill="#f8fafc" text-anchor="middle">WORD SOKOBAN</text>
+  <text x="200" y="508" font-family="ui-monospace, monospace" font-size="13" font-weight="bold" fill="#38bdf8" text-anchor="middle">GRAMMAR DUNGEON PUZZLE</text>
+  <text x="200" y="540" font-family="system-ui, sans-serif" font-size="12" fill="#94a3b8" text-anchor="middle">Push Word Crates • Unlock POS Gates</text>
+</svg>

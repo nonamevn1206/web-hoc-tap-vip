@@ -28,16 +28,51 @@
   let vinylModeActive = false;
   let syncTimer = null;
   let syncOffsetSec = 0;
+  let abRepeatA = null;
+  let abRepeatB = null;
   let gapChecked = false;
   let shadowRec = null;
   let shadowActiveIdx = -1;
   let fallbackTriedIds = new Set();
+  let ytEmbedBlockedIds = new Set();
   let neuralKaraokeActive = false;
+  let neuralKaraokePlaying = false;
+  let neuralBaseSec = 0;
+  let neuralStartWallMs = 0;
+  let lastAbSeekMs = 0;
+  let trackLoadSeq = 0;
+  let ytApiCallbacks = [];
+  let ytApiHooked = false;
 
   const GENRES = ['ALL', 'Pop', 'Ballad', 'Rock', 'R&B', 'Indie', 'EDM', 'Acoustic', 'Soul', 'Classic Rock', 'Movie OST'];
 
-  function stopPlayback() {
+  function syncPlayerModeButton() {
+    const btn = document.getElementById('music-vinyl-switch-btn');
+    if (!btn) return;
+    const ytBlocked = Boolean(activeTrack?.youtube_id && ytEmbedBlockedIds.has(String(activeTrack.youtube_id)));
+    if (vinylModeActive) {
+      if (ytBlocked) {
+        btn.textContent = '💿 Đĩa Than (YT chặn nhúng)';
+        btn.title = 'Video YouTube này bị chủ sở hữu chặn nhúng — đang phát bằng Đĩa Than Liquid Vinyl';
+        btn.dataset.playerMode = 'vinyl-locked';
+      } else {
+        btn.textContent = '🎬 Video YouTube';
+        btn.title = 'Chuyển sang chế độ Video YouTube';
+        btn.dataset.playerMode = 'vinyl';
+      }
+    } else {
+      btn.textContent = '💿 Đĩa Than';
+      btn.title = 'Chuyển sang chế độ Đĩa Than (Liquid Vinyl)';
+      btn.dataset.playerMode = 'youtube';
+    }
+  }
+
+  function teardownPlayers() {
+    trackLoadSeq += 1;
     neuralKaraokeActive = false;
+    neuralKaraokePlaying = false;
+    neuralBaseSec = 0;
+    neuralStartWallMs = 0;
     vinylModeActive = false;
     window.OmniMascot?.setMusicBeat?.(false);
     window.OmniTTS?.stop?.();
@@ -50,17 +85,89 @@
       vinylVizRaf = null;
     }
     if (vinylAudio) {
-      try { vinylAudio.pause(); vinylAudio.src = ''; } catch (_) {}
+      try {
+        vinylAudio.pause();
+        vinylAudio.removeAttribute('src');
+        vinylAudio.load();
+      } catch (_) {}
       vinylAudio = null;
     }
-    if (ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
-      try { ytPlayer.pauseVideo(); } catch (_) {}
+    vinylAnalyser = null;
+    if (ytPlayer) {
+      try { ytPlayer.stopVideo?.(); } catch (_) {}
+      try { ytPlayer.destroy?.(); } catch (_) {}
+      ytPlayer = null;
+    }
+    const slot = document.getElementById('music-yt-slot');
+    if (slot) {
+      slot.querySelectorAll('iframe, audio, video').forEach((el) => {
+        try { el.pause?.(); } catch (_) {}
+        try { el.src = ''; } catch (_) {}
+      });
     }
     if (shadowRec) {
       try { shadowRec.stop(); } catch (_) {}
       shadowRec = null;
     }
     loopLineIdx = -1;
+    activeLineIdx = -1;
+  }
+
+  function stopPlayback(hardTeardown = false) {
+    if (hardTeardown === true) {
+      teardownPlayers();
+      syncPlayerModeButton();
+      return;
+    }
+    window.OmniMascot?.setMusicBeat?.(false);
+    window.OmniTTS?.stop?.();
+    if (syncTimer) {
+      clearInterval(syncTimer);
+      syncTimer = null;
+    }
+    if (shadowRec) {
+      try { shadowRec.stop(); } catch (_) {}
+      shadowRec = null;
+    }
+    loopLineIdx = -1;
+    activeLineIdx = -1;
+
+    if (vinylModeActive && vinylAudio) {
+      try {
+        vinylAudio.pause();
+        vinylAudio.currentTime = 0;
+      } catch (_) {}
+      const playBtn = document.getElementById('music-vinyl-play-btn');
+      const disc = document.getElementById('music-vinyl-disc');
+      const curEl = document.getElementById('music-vinyl-cur');
+      const seekEl = document.getElementById('music-vinyl-seek');
+      if (playBtn) playBtn.textContent = '▶';
+      disc?.classList.remove('vinyl-spinning');
+      if (curEl) curEl.textContent = '00:00';
+      if (seekEl) seekEl.value = '0';
+    } else if (neuralKaraokeActive) {
+      neuralKaraokePlaying = false;
+      neuralBaseSec = 0;
+      neuralStartWallMs = 0;
+      const nBtn = document.getElementById('music-neural-play-btn');
+      const nCur = document.getElementById('music-neural-cur');
+      if (nBtn) nBtn.textContent = '▶ Phát Karaoke Đọc Chuẩn';
+      if (nCur) nCur.textContent = '00:00';
+    } else if (ytPlayer) {
+      try {
+        ytPlayer.seekTo?.(0, true);
+        ytPlayer.pauseVideo?.();
+        ytPlayer.stopVideo?.();
+      } catch (_) {}
+    }
+
+    highlightLyricLine(-1, 0);
+    if (activeMode === 'karaoke') {
+      document.querySelectorAll('.music-loop-btn').forEach((b) => {
+        b.classList.remove('bg-carbon', 'text-white');
+        b.classList.add('surface-subtle', 'text-theme-muted');
+      });
+    }
   }
 
   function ensureYtApiReady(cb) {
@@ -68,59 +175,95 @@
       cb();
       return;
     }
+    ytApiCallbacks = [cb];
     if (!document.getElementById('yt-iframe-api-script')) {
       const s = document.createElement('script');
       s.id = 'yt-iframe-api-script';
       s.src = 'https://www.youtube.com/iframe_api';
       document.head.appendChild(s);
     }
-    const prev = window.onYouTubeIframeAPIReady;
-    window.onYouTubeIframeAPIReady = () => {
-      if (typeof prev === 'function') {
-        try { prev(); } catch (_) {}
-      }
-      cb();
-    };
-    setTimeout(() => {
-      if (window.YT && window.YT.Player) cb();
-    }, 900);
+    if (!ytApiHooked) {
+      ytApiHooked = true;
+      const prev = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => {
+        if (typeof prev === 'function') {
+          try { prev(); } catch (_) {}
+        }
+        const pending = ytApiCallbacks.slice();
+        ytApiCallbacks = [];
+        pending.forEach((fn) => { try { fn(); } catch (_) {} });
+      };
+    }
   }
 
   function activateNeuralKaraokeFallback(slot) {
     if (!activeTrack || !slot) return;
     neuralKaraokeActive = true;
+    neuralKaraokePlaying = false;
+    neuralBaseSec = 0;
+    neuralStartWallMs = 0;
     const lyrics = activeTrack.lyrics || [];
     slot.innerHTML = `
       <div class="w-full h-full flex flex-col items-center justify-center p-5 text-center bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white space-y-3">
         <div class="text-xs font-mono uppercase tracking-wider text-sky-300">Chế độ Audio Karaoke Thông Minh</div>
         <div class="text-base font-bold">${escapeHtml(activeTrack.title)} — ${escapeHtml(activeTrack.artist)}</div>
+        <div id="music-neural-cur" class="text-xs font-mono text-white/75">00:00</div>
         <button id="music-neural-play-btn" class="px-4 py-2 rounded-full bg-white text-carbon text-xs font-semibold hover:bg-white/90">▶ Phát Karaoke Đọc Chuẩn</button>
       </div>
     `;
     const playSeq = (idx) => {
-      if (!neuralKaraokeActive || idx >= lyrics.length) return;
+      if (!neuralKaraokeActive || !neuralKaraokePlaying || idx >= lyrics.length) {
+        neuralKaraokePlaying = false;
+        const btn = document.getElementById('music-neural-play-btn');
+        if (btn) btn.textContent = '▶ Phát Karaoke Đọc Chuẩn';
+        return;
+      }
       activeLineIdx = idx;
-      highlightLyricLine(idx);
+      neuralBaseSec = Math.max(0, Number(lyrics[idx]?.start || 0) - syncOffsetSec);
+      neuralStartWallMs = Date.now();
+      highlightLyricLine(idx, neuralBaseSec + syncOffsetSec);
       window.OmniTTS.playNeuralTts(lyrics[idx].en, 'US', '+0%', () => {
-        if (neuralKaraokeActive) playSeq(idx + 1);
+        if (neuralKaraokeActive && neuralKaraokePlaying) playSeq(idx + 1);
       }, lyrics[idx].en);
     };
-    document.getElementById('music-neural-play-btn')?.addEventListener('click', () => playSeq(Math.max(0, activeLineIdx)));
+    slot._playNeuralSeq = playSeq;
+    document.getElementById('music-neural-play-btn')?.addEventListener('click', () => {
+      const btn = document.getElementById('music-neural-play-btn');
+      if (neuralKaraokePlaying) {
+        neuralBaseSec = Math.max(0, getActivePlaybackTime() - syncOffsetSec);
+        neuralKaraokePlaying = false;
+        window.OmniTTS?.stop?.();
+        if (btn) btn.textContent = '▶ Tiếp tục Karaoke';
+      } else {
+        neuralKaraokePlaying = true;
+        if (btn) btn.textContent = '❚❚ Tạm dừng';
+        startLyricSync();
+        playSeq(Math.max(0, activeLineIdx));
+      }
+    });
+    syncPlayerModeButton();
   }
 
   async function activateVinylAudioPlayer(slot) {
     if (!activeTrack || !slot) return;
-    stopPlayback();
+    window.ZopaMediaController?.stopAll?.('music');
+    stopPlayback(true);
+    window.ZopaMediaController?.register?.('music', () => stopPlayback(false));
+    const seq = trackLoadSeq;
     vinylModeActive = true;
+    syncPlayerModeButton();
     const ytId = activeTrack.youtube_id || '';
     const q = `yt_id=${encodeURIComponent(ytId)}&title=${encodeURIComponent(activeTrack.title || '')}&artist=${encodeURIComponent(activeTrack.artist || '')}`;
     let artwork = ytId ? `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg` : '';
     let hasStream = false;
     try {
       const m = await window.OmniAPI.get(`/api/music/meta?${q}`);
+      if (seq !== trackLoadSeq || !vinylModeActive || !slot.isConnected) return;
       if (m.artwork) artwork = m.artwork;
       hasStream = Boolean(m.has_audio);
-    } catch (_) {}
+    } catch (_) {
+      if (seq !== trackLoadSeq || !vinylModeActive) return;
+    }
 
     if (!hasStream) {
       activateNeuralKaraokeFallback(slot);
@@ -139,7 +282,7 @@
             <div class="text-sm font-bold truncate">${escapeHtml(activeTrack.title)}</div>
             <div class="text-xs text-white/70 truncate">${escapeHtml(activeTrack.artist)}</div>
           </div>
-          <button id="music-vinyl-play-btn" class="w-11 h-11 rounded-full bg-white text-carbon font-bold text-sm flex items-center justify-center shadow-lg hover:scale-105 transition shrink-0">▶</button>
+          <button type="button" id="music-vinyl-play-btn" class="w-11 h-11 rounded-full bg-white text-carbon font-bold text-sm flex items-center justify-center shadow-lg hover:scale-105 transition shrink-0">▶</button>
         </div>
         <canvas id="music-vinyl-viz" class="w-full h-14 rounded-xl bg-black/25 z-10"></canvas>
         <div class="flex items-center gap-2 text-[11px] font-mono z-10">
@@ -154,6 +297,8 @@
     audio.crossOrigin = 'anonymous';
     audio.preload = 'metadata';
     vinylAudio = audio;
+    const speedSel = document.getElementById('music-speed-sel');
+    if (speedSel) audio.playbackRate = Number(speedSel.value || 1);
 
     const disc = document.getElementById('music-vinyl-disc');
     const playBtn = document.getElementById('music-vinyl-play-btn');
@@ -202,8 +347,13 @@
     drawViz();
 
     const togglePlay = () => {
+      if (!vinylAudio || !vinylModeActive) {
+        activateVinylAudioPlayer(slot);
+        return;
+      }
       setupViz();
       if (audio.paused) {
+        if (!syncTimer) startLyricSync();
         audio.play().catch(() => activateNeuralKaraokeFallback(slot));
       } else {
         audio.pause();
@@ -211,6 +361,7 @@
     };
     playBtn?.addEventListener('click', togglePlay);
     audio.addEventListener('play', () => {
+      if (!syncTimer) startLyricSync();
       if (playBtn) playBtn.textContent = '❚❚';
       disc?.classList.add('vinyl-spinning');
       window.OmniMascot?.setMusicBeat?.(true);
@@ -232,6 +383,7 @@
     seekEl?.addEventListener('input', () => {
       const dur = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : (activeTrack.duration_sec || 200);
       audio.currentTime = (Number(seekEl.value) / 100) * dur;
+      if (!syncTimer) startLyricSync();
     });
     startLyricSync();
     audio.play().catch(() => {});
@@ -239,21 +391,27 @@
 
   async function handleMusicEmbedError(slot, failedId) {
     if (!activeTrack) return;
-    toast('YouTube chặn nhúng — chuyển sang Đĩa Than Liquid Vinyl!', 'info');
+    if (failedId) ytEmbedBlockedIds.add(String(failedId));
+    toast('YouTube chặn nhúng — tự động chuyển sang Đĩa Than Liquid Vinyl!', 'info');
     await activateVinylAudioPlayer(slot);
   }
 
   function mountPlayer(youtubeId, resetFallback = true) {
     const slot = document.getElementById('music-yt-slot');
     if (!slot || !youtubeId) return;
-    stopPlayback();
+    window.ZopaMediaController?.stopAll?.('music');
+    stopPlayback(true);
+    window.ZopaMediaController?.register?.('music', () => stopPlayback(false));
+    vinylModeActive = false;
+    syncPlayerModeButton();
+    const seq = trackLoadSeq;
     if (resetFallback) fallbackTriedIds = new Set([youtubeId]);
 
     const mountId = `music-yt-frame-${Date.now()}`;
     slot.innerHTML = `<div id="${mountId}" class="w-full h-full"></div>`;
 
     const initNow = () => {
-      if (!document.getElementById(mountId)) return;
+      if (seq !== trackLoadSeq || !document.getElementById(mountId)) return;
       try {
         ytPlayer = new window.YT.Player(mountId, {
           videoId: youtubeId,
@@ -261,10 +419,17 @@
           height: '100%',
           playerVars: { rel: 0, modestbranding: 1, playsinline: 1, enablejsapi: 1 },
           events: {
-            onReady: () => startLyricSync(),
+            onReady: () => {
+              const speedSel = document.getElementById('music-speed-sel');
+              if (speedSel) {
+                try { ytPlayer.setPlaybackRate?.(Number(speedSel.value || 1)); } catch (_) {}
+              }
+              startLyricSync();
+            },
             onStateChange: (e) => {
               const st = Number(e?.data);
               window.OmniMascot?.setMusicBeat?.(st === 1);
+              if (st === 1 && !syncTimer) startLyricSync();
             },
             onError: (e) => {
               const code = Number(e?.data);
@@ -284,30 +449,79 @@
   }
 
   function getActivePlaybackTime() {
-    if (vinylModeActive && vinylAudio) return Number(vinylAudio.currentTime || 0) + syncOffsetSec;
+    if (vinylModeActive && vinylAudio) return Math.max(0, Number(vinylAudio.currentTime || 0) + syncOffsetSec);
+    if (neuralKaraokeActive) {
+      if (neuralKaraokePlaying) return Math.max(0, neuralBaseSec + (Date.now() - neuralStartWallMs) / 1000 + syncOffsetSec);
+      return Math.max(0, neuralBaseSec + syncOffsetSec);
+    }
     if (ytPlayer && typeof ytPlayer.getCurrentTime === 'function') {
-      try { return Number(ytPlayer.getCurrentTime() || 0) + syncOffsetSec; } catch (_) {}
+      try { return Math.max(0, Number(ytPlayer.getCurrentTime() || 0) + syncOffsetSec); } catch (_) {}
     }
     return 0;
+  }
+
+  function isActivePlayerPlaying() {
+    if (vinylModeActive && vinylAudio) return !vinylAudio.paused && !vinylAudio.ended;
+    if (neuralKaraokeActive) return neuralKaraokePlaying;
+    if (ytPlayer && typeof ytPlayer.getPlayerState === 'function') {
+      try { return Number(ytPlayer.getPlayerState()) === 1; } catch (_) { return false; }
+    }
+    return false;
+  }
+
+  function seekPlayerToSec(seekTarget) {
+    const target = Math.max(0, Number(seekTarget || 0));
+    if (vinylModeActive && vinylAudio) {
+      vinylAudio.currentTime = target;
+      return true;
+    }
+    if (neuralKaraokeActive) {
+      const lyrics = activeTrack?.lyrics || [];
+      let nearIdx = 0;
+      for (let i = 0; i < lyrics.length; i += 1) {
+        if (target + syncOffsetSec >= Number(lyrics[i].start || 0) - 0.35) nearIdx = i;
+      }
+      const slot = document.getElementById('music-yt-slot');
+      neuralBaseSec = target;
+      neuralStartWallMs = Date.now();
+      if (neuralKaraokePlaying && slot?._playNeuralSeq) {
+        window.OmniTTS?.stop?.();
+        slot._playNeuralSeq(nearIdx);
+      }
+      return true;
+    }
+    if (ytPlayer && typeof ytPlayer.seekTo === 'function') {
+      try { ytPlayer.seekTo(target, true); return true; } catch (_) {}
+    }
+    return false;
   }
 
   function startLyricSync() {
     if (syncTimer) clearInterval(syncTimer);
     syncTimer = setInterval(() => {
       if (!activeTrack) return;
-      if (!vinylModeActive && (!ytPlayer || typeof ytPlayer.getCurrentTime !== 'function')) return;
+      if (!vinylModeActive && !neuralKaraokeActive && (!ytPlayer || typeof ytPlayer.getCurrentTime !== 'function')) return;
       const t = getActivePlaybackTime();
+      if (neuralKaraokeActive) {
+        const nCur = document.getElementById('music-neural-cur');
+        if (nCur) nCur.textContent = formatDuration(t);
+      }
 
       const lyrics = activeTrack.lyrics || [];
       if (!lyrics.length) return;
 
-      if (loopLineIdx >= 0 && lyrics[loopLineIdx]) {
+      const nowMs = Date.now();
+      if (abRepeatA !== null && abRepeatB !== null && abRepeatB > abRepeatA + 0.5) {
+        if ((t >= abRepeatB || t < abRepeatA - 0.5) && nowMs - lastAbSeekMs > 450) {
+          lastAbSeekMs = nowMs;
+          seekPlayerToSec(Math.max(0, abRepeatA - syncOffsetSec));
+        }
+      } else if (loopLineIdx >= 0 && lyrics[loopLineIdx]) {
         const curStart = Number(lyrics[loopLineIdx].start || 0);
         const nextStart = lyrics[loopLineIdx + 1] ? Number(lyrics[loopLineIdx + 1].start || curStart + 18) : curStart + 18;
-        if (t >= nextStart - 0.35) {
-          const seekTarget = Math.max(0, curStart - syncOffsetSec - 0.3);
-          if (vinylModeActive && vinylAudio) vinylAudio.currentTime = seekTarget;
-          else try { ytPlayer.seekTo(seekTarget, true); } catch (_) {}
+        if (t >= nextStart - 0.35 && nowMs - lastAbSeekMs > 450) {
+          lastAbSeekMs = nowMs;
+          seekPlayerToSec(Math.max(0, curStart - syncOffsetSec - 0.3));
         }
       }
 
@@ -317,17 +531,51 @@
       }
       if (foundIdx !== activeLineIdx) {
         activeLineIdx = foundIdx;
-        highlightLyricLine(foundIdx);
+        highlightLyricLine(foundIdx, t);
+      } else if (foundIdx < 0) {
+        highlightLyricLine(-1, t);
       }
     }, 90);
   }
 
-  function highlightLyricLine(idx) {
+  function renderSpotlightContent(idx, currentSec = null) {
+    const lyrics = activeTrack?.lyrics || [];
+    const activeLn = idx >= 0 ? lyrics[idx] : null;
+    if (activeLn) {
+      return {
+        en: activeLn.en || activeTrack?.title || '',
+        vi: activeLn.vi || '',
+      };
+    }
+    const firstStart = Number(lyrics[0]?.start || 0);
+    const t = Number(currentSec ?? getActivePlaybackTime());
+    if (lyrics.length && firstStart > 0 && t > 0.2 && t < firstStart) {
+      const remain = Math.max(1, Math.ceil(firstStart - t));
+      return {
+        en: `♪ Intro · Vào lời sau ${remain}s (${formatDuration(t)} / ${formatDuration(firstStart)})`,
+        vi: `Sắp hát (${formatDuration(firstStart)}): "${lyrics[0].en || ''}"`,
+      };
+    }
+    return {
+      en: activeTrack ? `♪ ${activeTrack.title} — Sẵn sàng Karaoke` : 'Bấm ▶ để bắt đầu hát Karaoke',
+      vi: firstStart > 0
+        ? `Nhấn ▶ để phát · Câu đầu tiên bắt đầu lúc ${formatDuration(firstStart)} (hoặc chạm vào một câu bên dưới)`
+        : 'Chọn một câu bên dưới để nhảy tới đoạn tương ứng.',
+    };
+  }
+
+  function highlightLyricLine(idx, currentSec = null) {
+    const spotEn = document.getElementById('music-spotlight-en');
+    const spotVi = document.getElementById('music-spotlight-vi');
+    const spot = renderSpotlightContent(idx, currentSec);
+    if (spotEn) spotEn.textContent = spot.en;
+    if (spotVi) spotVi.textContent = spot.vi;
     document.querySelectorAll('.music-lyric-row').forEach((el) => {
-      const isAct = Number(el.dataset.idx) === idx;
-      el.classList.toggle('bg-blue-500/10', isAct);
-      el.classList.toggle('border-blue-500/40', isAct);
-      el.classList.toggle('shadow-sm', isAct);
+      const isAct = idx >= 0 && Number(el.dataset.idx) === idx;
+      el.classList.toggle('bg-indigo-500/15', isAct);
+      el.classList.toggle('border-indigo-500', isAct);
+      el.classList.toggle('shadow-md', isAct);
+      el.classList.toggle('scale-[1.01]', isAct);
       if (isAct) {
         el.id = 'music-active-line';
         el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -342,13 +590,25 @@
     const item = lyrics[idx];
     if (!item) return;
     activeLineIdx = idx;
-    highlightLyricLine(idx);
+    highlightLyricLine(idx, Number(item.start || 0));
     const seekTarget = Math.max(0, Number(item.start || 0) - syncOffsetSec);
     if (vinylModeActive && vinylAudio) {
+      if (!syncTimer) startLyricSync();
       vinylAudio.currentTime = seekTarget;
       vinylAudio.play().catch(() => {});
+    } else if (neuralKaraokeActive) {
+      neuralBaseSec = seekTarget;
+      neuralStartWallMs = Date.now();
+      neuralKaraokePlaying = true;
+      const nBtn = document.getElementById('music-neural-play-btn');
+      if (nBtn) nBtn.textContent = '❚❚ Tạm dừng';
+      const slot = document.getElementById('music-yt-slot');
+      if (!syncTimer) startLyricSync();
+      window.OmniTTS?.stop?.();
+      slot?._playNeuralSeq?.(idx);
     } else if (ytPlayer && typeof ytPlayer.seekTo === 'function') {
       try {
+        if (!syncTimer) startLyricSync();
         ytPlayer.seekTo(seekTarget, true);
         ytPlayer.playVideo?.();
       } catch (_) {}
@@ -395,6 +655,10 @@
         </div>
       `;
 
+      body.querySelectorAll('.music-lyric-row').forEach((row) => row.addEventListener('click', (e) => {
+        if (e.target.closest('.word-token, .music-tts-slow-btn, .music-loop-btn, .music-seek-btn, button, a, input')) return;
+        seekToLine(Number(row.dataset.idx));
+      }));
       body.querySelectorAll('.music-seek-btn').forEach((b) => b.addEventListener('click', (e) => {
         e.stopPropagation();
         seekToLine(Number(b.dataset.idx));
@@ -423,12 +687,15 @@
           <div class="space-y-2.5 max-h-[380px] overflow-y-auto pr-1">
             ${lyrics.map((ln, idx) => {
               const target = buildGapTarget(ln);
-              const re = target ? new RegExp(`\\b(${target})\\b`, 'i') : null;
-              const safeHtml = re
-                ? escapeHtml(ln.en).replace(re, `<input type="text" data-answer="${escapeHtml(target)}" placeholder="..." class="music-gap-inp inline-block w-28 mx-1 px-2 py-0.5 rounded-lg bg-[var(--bg-elevated-solid)] border border-[var(--border-strong)] font-mono text-xs text-center text-theme-primary focus:outline-none focus:border-blue-500" />`)
-                : escapeHtml(ln.en);
+              const safeTarget = target ? target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : '';
+              const re = safeTarget ? new RegExp(`\\b(${safeTarget})\\b`, 'i') : null;
+              const rawEn = String(ln.en || '');
+              const m = re ? rawEn.match(re) : null;
+              const safeHtml = m
+                ? `${escapeHtml(rawEn.slice(0, m.index))}<input type="text" data-answer="${escapeHtml(target)}" placeholder="..." class="music-gap-inp inline-block w-28 mx-1 px-2 py-0.5 rounded-lg bg-[var(--bg-elevated-solid)] border border-[var(--border-strong)] font-mono text-xs text-center text-theme-primary focus:outline-none focus:border-blue-500" />${escapeHtml(rawEn.slice(m.index + m[0].length))}`
+                : escapeHtml(rawEn);
               return `
-                <div class="music-lyric-row p-3.5 rounded-2xl surface-subtle border border-[var(--border-glass)]" data-idx="${idx}">
+                <div class="music-lyric-row p-3.5 rounded-2xl surface-subtle border border-[var(--border-glass)] cursor-pointer" data-idx="${idx}">
                   <div class="flex items-center gap-2 mb-1.5">
                     <button class="music-seek-btn font-mono text-[11px] px-2 py-0.5 rounded-full bg-[var(--bg-elevated-solid)] hairline-border text-blue-600" data-idx="${idx}">▶ ${formatDuration(ln.start)}</button>
                     <span class="text-[11px] text-theme-muted">${escapeHtml(ln.vi || '')}</span>
@@ -441,7 +708,14 @@
         </div>
       `;
 
-      body.querySelectorAll('.music-seek-btn').forEach((b) => b.addEventListener('click', () => seekToLine(Number(b.dataset.idx))));
+      body.querySelectorAll('.music-lyric-row').forEach((row) => row.addEventListener('click', (e) => {
+        if (e.target.closest('.music-gap-inp, .music-seek-btn, .word-token, button, input, a')) return;
+        seekToLine(Number(row.dataset.idx));
+      }));
+      body.querySelectorAll('.music-seek-btn').forEach((b) => b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        seekToLine(Number(b.dataset.idx));
+      }));
       document.getElementById('music-gap-check-btn')?.addEventListener('click', () => {
         const inputs = [...body.querySelectorAll('.music-gap-inp')];
         if (!inputs.length) return;
@@ -470,7 +744,7 @@
           <div class="text-xs text-theme-muted">Chọn một câu bất kỳ, nghe giọng mẫu rồi nhấn Mic hát/nhại theo (Shadowing):</div>
           <div class="space-y-2.5 max-h-[380px] overflow-y-auto pr-1">
             ${lyrics.map((ln, idx) => `
-              <div class="music-lyric-row p-3.5 rounded-2xl surface-subtle border border-[var(--border-glass)] space-y-2" data-idx="${idx}">
+              <div class="music-lyric-row p-3.5 rounded-2xl surface-subtle border border-[var(--border-glass)] space-y-2 cursor-pointer" data-idx="${idx}">
                 <div class="flex items-start justify-between gap-3">
                   <div class="text-sm font-semibold text-theme-primary leading-relaxed">${wrapClickableWords(ln.en)}</div>
                   <div class="flex items-center gap-1.5 shrink-0">
@@ -485,12 +759,18 @@
         </div>
       `;
 
-      body.querySelectorAll('.music-shadow-ref').forEach((b) => b.addEventListener('click', () => {
+      body.querySelectorAll('.music-lyric-row').forEach((row) => row.addEventListener('click', (e) => {
+        if (e.target.closest('.word-token, .music-shadow-ref, .music-shadow-mic, button, a, input')) return;
+        seekToLine(Number(row.dataset.idx));
+      }));
+      body.querySelectorAll('.music-shadow-ref').forEach((b) => b.addEventListener('click', (e) => {
+        e.stopPropagation();
         const ln = lyrics[Number(b.dataset.idx)];
         if (ln) window.OmniTTS.playNeuralTts(ln.en, 'US', '+0%', null, ln.en);
       }));
 
-      body.querySelectorAll('.music-shadow-mic').forEach((b) => b.addEventListener('click', () => {
+      body.querySelectorAll('.music-shadow-mic').forEach((b) => b.addEventListener('click', (e) => {
+        e.stopPropagation();
         const idx = Number(b.dataset.idx);
         const ln = lyrics[idx];
         if (!ln) return;
@@ -512,8 +792,14 @@
         rec.lang = 'en-US';
         rec.interimResults = false;
         let transcript = '';
-        rec.onresult = (e) => {
-          transcript = e.results?.[0]?.[0]?.transcript || '';
+        rec.onresult = (ev) => {
+          transcript = ev.results?.[0]?.[0]?.transcript || '';
+        };
+        rec.onerror = (ev) => {
+          shadowRec = null;
+          shadowActiveIdx = -1;
+          renderLyricsModeBody();
+          toast(ev?.error === 'not-allowed' ? 'Trình duyệt chưa cấp quyền micro.' : 'Không thu được giọng hát, hãy thử lại.', 'warning');
         };
         rec.onend = () => {
           shadowRec = null;
@@ -533,7 +819,11 @@
           }
         };
         shadowRec = rec;
-        try { rec.start(); } catch (_) {}
+        try { rec.start(); } catch (_) {
+          shadowRec = null;
+          shadowActiveIdx = -1;
+          renderLyricsModeBody();
+        }
       }));
     }
     renderLucide();
@@ -555,12 +845,27 @@
             <h3 class="text-lg sm:text-xl font-bold text-theme-primary mt-1 truncate">${escapeHtml(activeTrack.title)}</h3>
           </div>
           <div class="flex items-center gap-1.5">
-            <button type="button" id="music-vinyl-switch-btn" class="px-3 py-1.5 rounded-full surface-subtle hairline-border text-xs font-semibold text-theme-primary hover:border-carbon">💿 Đĩa Than Vinyl</button>
+            <button type="button" id="music-vinyl-switch-btn" class="px-3 py-1.5 rounded-full surface-subtle hairline-border text-xs font-semibold text-theme-primary hover:border-carbon">💿 Đĩa Than</button>
+            <button type="button" id="music-stop-btn" class="px-3 py-1.5 rounded-full bg-rose-500/12 border border-rose-500/30 text-rose-700 text-xs font-bold hover:bg-rose-500/20">⏹ Dừng hẳn</button>
             <select id="music-speed-sel" class="studio-input px-2.5 py-1.5 text-xs font-mono">
               <option value="0.75">0.75x Chậm</option>
               <option value="0.9">0.90x Vừa</option>
               <option value="1" selected>1.00x Chuẩn</option>
+              <option value="1.25">1.25x Nhanh</option>
             </select>
+          </div>
+        </div>
+
+        <div class="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-indigo-950 via-slate-900 to-fuchsia-950 text-white border border-white/10 space-y-1.5 shadow-lg">
+          <div class="flex items-center justify-between gap-2 text-[10px] font-mono uppercase tracking-wider text-sky-300">
+            <span>🎤 KARAOKE STAGE · LINE-SYNCED LYRICS</span>
+            <span id="music-ab-status">${abRepeatA !== null ? `A=${formatDuration(abRepeatA)}${abRepeatB !== null ? ` · B=${formatDuration(abRepeatB)}` : ' → đặt B'}` : 'A-B: Tắt'}</span>
+          </div>
+          <div id="music-spotlight-en" class="text-xl sm:text-2xl font-extrabold tracking-tight leading-snug">
+            ${escapeHtml(renderSpotlightContent(activeLineIdx, 0).en)}
+          </div>
+          <div id="music-spotlight-vi" class="text-xs sm:text-sm text-white/75">
+            ${escapeHtml(renderSpotlightContent(activeLineIdx, 0).vi)}
           </div>
         </div>
 
@@ -568,6 +873,11 @@
           <div class="lg:col-span-5 space-y-3">
             <div class="relative z-0 aspect-video w-full rounded-2xl overflow-hidden bg-black border border-[var(--border-glass)] shadow-md">
               <div id="music-yt-slot" class="w-full h-full"></div>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-mono">
+              <button type="button" id="music-ab-set-a" class="px-2.5 py-1 rounded-lg surface-subtle hairline-border hover:border-indigo-500 font-bold">🔁 Đặt A</button>
+              <button type="button" id="music-ab-set-b" class="px-2.5 py-1 rounded-lg surface-subtle hairline-border hover:border-indigo-500 font-bold">🔁 Đặt B</button>
+              <button type="button" id="music-ab-clear" class="px-2.5 py-1 rounded-lg surface-subtle hairline-border hover:border-rose-500">✕ Xóa A–B</button>
             </div>
             <div class="liquid-pill-group flex-wrap gap-1">
               <button class="music-mode-tab liquid-pill-btn px-3 py-1.5 rounded-full text-xs font-semibold ${activeMode === 'karaoke' ? 'is-active' : 'text-theme-muted'}" data-mode="karaoke">🎧 Chill &amp; Karaoke</button>
@@ -596,7 +906,16 @@
 
     document.getElementById('music-vinyl-switch-btn')?.addEventListener('click', () => {
       const slot = document.getElementById('music-yt-slot');
-      if (slot) activateVinylAudioPlayer(slot);
+      if (!slot || !activeTrack) return;
+      if (vinylModeActive) {
+        if (activeTrack.youtube_id && ytEmbedBlockedIds.has(String(activeTrack.youtube_id))) {
+          toast('Video YouTube của bài hát này bị chặn nhúng bản quyền — đang phát bằng Đĩa Than Liquid Vinyl!', 'info');
+          return;
+        }
+        mountPlayer(activeTrack.youtube_id, false);
+      } else {
+        activateVinylAudioPlayer(slot);
+      }
     });
     document.getElementById('music-speed-sel')?.addEventListener('change', (e) => {
       const r = Number(e.target.value || 1);
@@ -606,10 +925,55 @@
       }
     });
 
+    document.getElementById('music-stop-btn')?.addEventListener('click', () => {
+      stopPlayback(false);
+      toast('Đã dừng phát nhạc và đưa bộ đếm về 00:00.', 'info');
+    });
+    const updateAbBadge = () => {
+      const abEl = document.getElementById('music-ab-status');
+      if (abEl) abEl.textContent = abRepeatA !== null ? `A=${formatDuration(abRepeatA)}${abRepeatB !== null ? ` · B=${formatDuration(abRepeatB)}` : ' → đặt B'}` : 'A-B: Tắt';
+    };
+    document.getElementById('music-ab-set-a')?.addEventListener('click', () => {
+      const nowT = getActivePlaybackTime();
+      if (nowT <= 0.05 && !isActivePlayerPlaying()) {
+        toast('Hãy bấm Phát nhạc (▶) trước khi đặt điểm A (đang ở 00:00).', 'info');
+        return;
+      }
+      abRepeatA = Math.max(0, nowT);
+      if (abRepeatB !== null && abRepeatB <= abRepeatA + 0.5) abRepeatB = null;
+      updateAbBadge();
+      toast(`Đã đặt điểm A tại ${formatDuration(abRepeatA)}.`, 'success');
+    });
+    document.getElementById('music-ab-set-b')?.addEventListener('click', () => {
+      const nowT = getActivePlaybackTime();
+      if (nowT <= 0.05 && !isActivePlayerPlaying()) {
+        toast('Hãy bấm Phát nhạc (▶) trước khi đặt điểm B (đang ở 00:00).', 'info');
+        return;
+      }
+      if (abRepeatA === null) abRepeatA = Math.max(0, nowT - 4);
+      if (nowT <= abRepeatA + 0.5) {
+        toast('Điểm B phải sau điểm A ít nhất 0.5 giây.', 'warning');
+        return;
+      }
+      abRepeatB = nowT;
+      updateAbBadge();
+      toast(`Đã bật lặp A–B: ${formatDuration(abRepeatA)} → ${formatDuration(abRepeatB)}`, 'success');
+    });
+    document.getElementById('music-ab-clear')?.addEventListener('click', () => {
+      abRepeatA = null;
+      abRepeatB = null;
+      updateAbBadge();
+      toast('Đã xóa vùng lặp A–B.', 'info');
+    });
+
     const updateSyncUi = (delta) => {
-      syncOffsetSec = delta === null ? 0 : Math.round((syncOffsetSec + delta) * 10) / 10;
+      syncOffsetSec = delta === null ? 0 : Math.max(-2.0, Math.min(2.0, Math.round((syncOffsetSec + delta) * 10) / 10));
       const el = document.getElementById('music-sync-offset-val');
       if (el) el.textContent = `${syncOffsetSec >= 0 ? '+' : ''}${syncOffsetSec.toFixed(1)}s`;
+      try {
+        const k = window.OmniVault?.scopedKey?.(`music_offset_${activeTrack.id}`) || `music_offset_${activeTrack.id}`;
+        localStorage.setItem(k, String(syncOffsetSec));
+      } catch (_) {}
     };
     document.getElementById('music-sync-minus')?.addEventListener('click', () => updateSyncUi(-0.5));
     document.getElementById('music-sync-plus')?.addEventListener('click', () => updateSyncUi(0.5));
@@ -634,7 +998,15 @@
       const res = await window.OmniAPI.get(`/api/music/tracks/${trackId}`);
       if (res && res.track) {
         activeTrack = res.track;
-        syncOffsetSec = Number(res.track.sync_offset_sec || 0);
+        abRepeatA = null;
+        abRepeatB = null;
+        let savedOffset = null;
+        try {
+          const k = window.OmniVault?.scopedKey?.(`music_offset_${activeTrack.id}`) || `music_offset_${activeTrack.id}`;
+          const rawOff = localStorage.getItem(k);
+          if (rawOff !== null) savedOffset = Number(rawOff);
+        } catch (_) {}
+        syncOffsetSec = Number.isFinite(savedOffset) ? savedOffset : Number(res.track.sync_offset_sec || 0);
         activeLineIdx = -1;
         loopLineIdx = -1;
         renderActivePlayerSection();

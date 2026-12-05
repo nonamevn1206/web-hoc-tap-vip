@@ -1,0 +1,554 @@
+/* ==========================================================================
+   Zopalish Master V4.7 — Architectural Shell, Editorial Bento & Module Framing
+   Layered atop studio.css to transform navigation, typography, spacing & states.
+   ========================================================================== */
+
+:root {
+  --v47-radius-lg: 22px;
+  --v47-radius-md: 14px;
+  --v47-rail-w: 266px;
+}
+
+/* 1. Architectural Command Sidebar + Collapsible Groups */
+.studio-sidebar {
+  width: var(--v47-rail-w);
+  background: var(--bg-sidebar);
+  border-right: 1px solid var(--border-glass);
+  backdrop-filter: blur(18px);
+}
+
+.v47-nav-group-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 8px 10px 4px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  cursor: pointer;
+  border-radius: 8px;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.v47-nav-group-btn:hover {
+  color: var(--text-primary);
+  background: var(--bg-hover);
+}
+
+.v47-nav-group-btn .v47-chevron {
+  transition: transform 0.2s ease;
+}
+
+.v47-nav-group.is-collapsed .v47-nav-group-btn .v47-chevron {
+  transform: rotate(-90deg);
+}
+
+.v47-nav-group.is-collapsed .v47-nav-items {
+  display: none;
+}
+
+.v47-nav-items {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 6px;
+}
+
+#sidebar .nav-item {
+  position: relative;
+  border-radius: 12px;
+  padding: 8px 11px;
+  font-size: 13px;
+  font-weight: 600;
+  transition: background-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
+}
+
+#sidebar .nav-item.active {
+  background: linear-gradient(90deg, rgba(79, 70, 229, 0.14), rgba(14, 165, 233, 0.06));
+  color: var(--accent-indigo);
+  font-weight: 700;
+}
+
+#sidebar .nav-item.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 3px;
+  border-radius: 99px;
+  background: var(--accent-indigo);
+}
+
+/* Hide legacy floating pill when V4.7 active rail handles active indicator cleanly */
+#sidebar-active-pill {
+  display: none !important;
+}
+
+/* 2. Top Utility Bar & Breadcrumb */
+.studio-topbar {
+  background: var(--bg-topbar);
+  backdrop-filter: blur(18px);
+  border-bottom: 1px solid var(--border-glass);
+  z-index: 35;
+}
+
+.v47-crumb-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(79, 70, 229, 0.08);
+  border: 1px solid rgba(79, 70, 229, 0.2);
+  color: var(--accent-indigo);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+/* 3. Editorial Bento Hero Grid */
+.v47-hero-bento {
+  display: grid;
+  grid-template-columns: minmax(0, 1.28fr) minmax(0, 0.92fr);
+  gap: 20px;
+  align-items: stretch;
+}
+
+@media (max-width: 1024px) {
+  .v47-hero-bento {
+    grid-template-columns: 1fr;
+  }
+}
+
+.v47-hero-editorial-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--v47-radius-lg);
+  background:
+    radial-gradient(circle at 92% 12%, rgba(79, 70, 229, 0.11), transparent 44%),
+    radial-gradient(circle at 12% 88%, rgba(14, 165, 233, 0.09), transparent 42%),
+    var(--bg-elevated-solid);
+  border: 1px solid var(--border-glass);
+  box-shadow: var(--shadow-card);
+}
+
+.v47-display-serif {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 600;
+  color: var(--accent-indigo);
+}
+
+.v47-stat-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--border-glass);
+}
+
+.v47-stat-cell strong {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.v47-stat-cell span {
+  display: block;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* 4. Distinct Module Workspace Framing */
+#ws-k12 .luxury-card {
+  border-radius: var(--v47-radius-lg);
+  border: 1px solid rgba(245, 158, 11, 0.24);
+}
+
+#ws-exams .glass-card,
+#ws-exams .luxury-card {
+  border-radius: var(--v47-radius-md);
+}
+
+#ws-music .luxury-card,
+#ws-music .glass-card {
+  border-radius: var(--v47-radius-lg);
+}
+
+.v47-step-card {
+  border-radius: var(--v47-radius-md);
+  background: var(--bg-elevated-solid);
+  border: 1px solid var(--border-glass);
+  box-shadow: 0 2px 10px -4px rgba(15, 17, 21, 0.06);
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.v47-step-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent-indigo);
+  box-shadow: 0 12px 24px -10px rgba(79, 70, 229, 0.2);
+}
+
+/* 5. Print Support for K12 Topic Resources Worksheets */
+@media print {
+  #sidebar, #topbar, #mobile-bottom-nav, #zopalish-footer, button {
+    display: none !important;
+  }
+  #app-stage {
+    padding: 0 !important;
+    max-width: 100% !important;
+  }
+}
+
+/* ==========================================================================
+   6. V5.2 Visual Reference Pack Polish
+   - Compact TOEIC Listening Sticky Bar & Strict/Practice Segmented Switch
+   - Clean A/B/C/D Option Tiles & Photo Prompt Framing
+   - Elevated Music Karaoke Vinyl & Spotlight Stage
+   - Crisp Workspace Cards & Accessibility Guards
+   ========================================================================== */
+
+/* 6A. Compact TOEIC Listening Sticky Header Bar */
+.v52-toeic-sticky-bar {
+  position: sticky;
+  top: 0;
+  z-index: 25;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--bg-topbar);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 8px 24px -12px rgba(15, 17, 21, 0.16);
+}
+
+.v52-toeic-sticky-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.v52-toeic-progress-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-glass);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.v52-toeic-audio-compact {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* 6B. Strict / Practice Segmented Switch */
+.v52-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-glass);
+}
+
+.v52-mode-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text-muted);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.v52-mode-pill:hover {
+  color: var(--text-primary);
+}
+
+.v52-mode-pill.is-active,
+.v52-mode-pill[aria-pressed="true"] {
+  background: var(--bg-elevated-solid);
+  color: var(--text-primary);
+  box-shadow: 0 2px 8px -2px rgba(15, 17, 21, 0.16), 0 0 0 1px var(--border-glass);
+}
+
+.v52-mode-pill.is-strict.is-active,
+.v52-mode-pill.is-strict[aria-pressed="true"] {
+  color: var(--accent-rose);
+}
+
+.v52-mode-pill.is-practice.is-active,
+.v52-mode-pill.is-practice[aria-pressed="true"] {
+  color: var(--accent-emerald);
+}
+
+.v52-listening-helper-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(79, 70, 229, 0.07);
+  border: 1px solid rgba(79, 70, 229, 0.22);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+html.skin-dark-aurora .v52-listening-helper-note {
+  background: rgba(99, 102, 241, 0.14);
+  border-color: rgba(99, 102, 241, 0.34);
+}
+
+/* 6C. Part 1 / Part 2 Headers, Photo Frame & Clean A/B/C/D Option Tiles */
+.v52-part-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-glass);
+}
+
+.v52-part-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(79, 70, 229, 0.12);
+  color: var(--accent-indigo);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.v52-photo-frame {
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--border-glass);
+  background: var(--bg-subtle);
+  padding: 8px;
+}
+
+.v52-photo-img {
+  display: block;
+  width: 100%;
+  max-height: 260px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+
+.v52-option-grid {
+  display: grid;
+  gap: 8px;
+}
+
+.v52-option-tile {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 13px;
+  border-radius: 12px;
+  border: 1px solid var(--border-glass);
+  background: var(--bg-elevated-solid);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
+}
+
+.v52-option-tile:hover {
+  border-color: var(--border-accent);
+  background: var(--bg-hover);
+}
+
+.v52-option-tile:has(input:checked),
+.v52-option-tile.is-selected {
+  border-color: var(--accent-indigo);
+  background: rgba(79, 70, 229, 0.08);
+  color: var(--text-primary);
+  box-shadow: 0 6px 16px -8px rgba(79, 70, 229, 0.35);
+}
+
+.v52-option-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-strong);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--text-primary);
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.v52-option-tile:has(input:checked) .v52-option-badge,
+.v52-option-tile.is-selected .v52-option-badge {
+  background: var(--accent-indigo);
+  border-color: var(--accent-indigo);
+  color: #FFFFFF;
+}
+
+html.skin-exam-contrast .v52-option-tile:has(input:checked),
+html.skin-exam-contrast .v52-option-tile.is-selected {
+  background: #EFF6FF;
+  border-color: #0B3D91;
+}
+
+html.skin-exam-contrast .v52-option-tile:has(input:checked) .v52-option-badge,
+html.skin-exam-contrast .v52-option-tile.is-selected .v52-option-badge {
+  background: #0B3D91;
+  border-color: #0B3D91;
+}
+
+/* 6D. Elevated Music Karaoke Vinyl & Spotlight Stage */
+.v52-karaoke-stage,
+#music-player-stage > .glass-card {
+  border-radius: 22px;
+  border: 1px solid var(--border-glass);
+  box-shadow: var(--shadow-card);
+}
+
+.v52-spotlight-card {
+  position: relative;
+  overflow: hidden;
+  padding: 18px 22px;
+  border-radius: 20px;
+  background:
+    radial-gradient(circle at 88% 18%, rgba(217, 70, 239, 0.22), transparent 46%),
+    radial-gradient(circle at 14% 82%, rgba(56, 189, 248, 0.18), transparent 46%),
+    linear-gradient(135deg, #0b1024 0%, #171a3a 52%, #291238 100%);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 20px 44px -18px rgba(15, 23, 42, 0.55);
+}
+
+.v52-spotlight-intro {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: #BAE6FD;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.v52-vinyl-deck {
+  position: relative;
+  border-radius: 18px;
+  background: radial-gradient(circle at 24% 20%, rgba(99, 102, 241, 0.42), rgba(11, 14, 23, 0.97) 74%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.v52-vinyl-disc,
+#music-vinyl-disc {
+  box-shadow:
+    inset 0 0 0 3px rgba(255, 255, 255, 0.14),
+    inset 0 0 0 8px rgba(15, 23, 42, 0.55),
+    0 12px 28px -8px rgba(0, 0, 0, 0.6);
+  transition: transform 0.25s ease;
+}
+
+.v52-vinyl-disc.is-spinning {
+  animation: vinylSpin 9s linear infinite;
+}
+
+.v52-ab-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-glass);
+}
+
+.v52-lyric-row,
+#music-mode-body .music-lyric-row {
+  border-radius: 16px;
+  transition: transform 0.16s ease, border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.v52-lyric-row:hover,
+#music-mode-body .music-lyric-row:hover {
+  border-color: var(--border-accent);
+  background: var(--bg-hover);
+  transform: translateY(-1px);
+}
+
+/* 6E. Crisp Workspace Cards Across All Modules */
+.v52-card {
+  border-radius: 18px;
+  background: var(--bg-elevated-solid);
+  border: 1px solid var(--border-glass);
+  box-shadow: var(--shadow-card);
+}
+
+.v52-card-interactive {
+  border-radius: 18px;
+  background: var(--bg-elevated-solid);
+  border: 1px solid var(--border-glass);
+  box-shadow: var(--shadow-card);
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.v52-card-interactive:hover {
+  transform: translateY(-2px);
+  border-color: var(--border-accent);
+  box-shadow: 0 14px 28px -12px rgba(79, 70, 229, 0.2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v52-option-tile,
+  .v52-mode-pill,
+  .v52-lyric-row,
+  #music-mode-body .music-lyric-row,
+  .v52-card-interactive,
+  .v52-vinyl-disc.is-spinning {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}

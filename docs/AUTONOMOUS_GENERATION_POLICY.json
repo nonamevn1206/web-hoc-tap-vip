@@ -1,0 +1,13 @@
+{
+  "policy_version": "2.1.0",
+  "generated_at": "2026-12-05T05:59:30.678848+00:00",
+  "local_zero_cost_first": true,
+  "external_llm_calls_in_pipeline": 0,
+  "gdrive_authorized": false,
+  "rules": [
+    "All exam generation defaults to local deterministic DB/RAG grounding (zero paid API cost).",
+    "authorized_import mode requires verified provenance + explicit open/authorized license.",
+    "source_grounded_mock & personalized_practice are never labeled as Official exams.",
+    "SHA-256 answer-independent stem hashing + Jaccard <0.75 enforced before publishing."
+  ]
+}

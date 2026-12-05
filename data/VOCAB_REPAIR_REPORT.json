@@ -1,0 +1,82 @@
+{
+  "generated_at": "2026-12-04T08:14:20.282724+00:00",
+  "source": {
+    "anhviet": {
+      "name": "OVDP TudienAnhViet (anhviet.txt)",
+      "license": "GPL-3.0",
+      "sha256": "f024e65f24994a4913f5d93b4d2cc4f8b094eb3770d6df0963df05cc0f652155",
+      "unique_headwords": 103586,
+      "raw_entries": 108846
+    },
+    "curated_batch_02_headwords": 161
+  },
+  "total_vocab": 261470,
+  "initial_missing_or_invalid": 160363,
+  "total_repaired_in_overlay": 57088,
+  "verified_repairs": 52553,
+  "machine_or_prefix_drafts": 4535,
+  "flagged_non_lexical": 33,
+  "flags_by_reason": {
+    "non_lexical_or_code": 7,
+    "proper_noun_or_abbrev": 26
+  },
+  "remaining_missing": 103275,
+  "overall_coverage_pct": 60.5,
+  "a1_to_c1_coverage_pct": 84.65,
+  "verification_tier_breakdown": {
+    "morphological_lemma_auto": 51921,
+    "morphological_draft": 4535,
+    "open_dict_auto": 543,
+    "human_curated": 89
+  },
+  "v43_batch_updates": {
+    "flagged_proper_or_abbrev": 26,
+    "v43_open_or_lemma": 1154,
+    "curated_batch_02": 52
+  },
+  "cefr_coverage": {
+    "A1": {
+      "total": 11291,
+      "original_ok": 5704,
+      "overlay_repaired": 3686,
+      "effective_ok": 9390,
+      "coverage_pct": 83.16
+    },
+    "A2": {
+      "total": 17953,
+      "original_ok": 8686,
+      "overlay_repaired": 6561,
+      "effective_ok": 15247,
+      "coverage_pct": 84.93
+    },
+    "B1": {
+      "total": 20874,
+      "original_ok": 10371,
+      "overlay_repaired": 7674,
+      "effective_ok": 18045,
+      "coverage_pct": 86.45
+    },
+    "B2": {
+      "total": 29671,
+      "original_ok": 15858,
+      "overlay_repaired": 9781,
+      "effective_ok": 25639,
+      "coverage_pct": 86.41
+    },
+    "C1": {
+      "total": 9013,
+      "original_ok": 4099,
+      "overlay_repaired": 2748,
+      "effective_ok": 6847,
+      "coverage_pct": 75.97
+    },
+    "C2": {
+      "total": 172668,
+      "original_ok": 56389,
+      "overlay_repaired": 26638,
+      "effective_ok": 83027,
+      "coverage_pct": 48.08
+    }
+  },
+  "overlay_integrity": "ok"
+}

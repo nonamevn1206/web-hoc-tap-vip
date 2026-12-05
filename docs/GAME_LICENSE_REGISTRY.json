@@ -1,0 +1,160 @@
+{
+  "schema_version": "1.0.0",
+  "project": "Zopalish ULTRA V5.6",
+  "generated_at": "2026-12-04",
+  "sandbox_policy": {
+    "host_component": "frontend_next/src/games/SandboxedGameHost.tsx",
+    "iframe_sandbox": "allow-scripts",
+    "opaque_origin": true,
+    "cookies_and_storage_isolated": true,
+    "postmessage_validation": "event.source === iframeRef.current?.contentWindow && msg.source === 'zopalish-game'"
+  },
+  "imported_oss_games": [
+    {
+      "id": "typeblaster",
+      "display_name": "TypeBlaster (English Vocab Edition)",
+      "upstream_repo": "https://github.com/lijoraj-p-r/TypeBlaster",
+      "commit_sha": "aee1e70d818715000464ae47d8c47ec42b7c0a39",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2025 Lijoraj.p.r",
+      "target_dir": "frontend_next/public/games/typeblaster",
+      "vendored_files": [
+        "LICENSE",
+        "README.md",
+        "main.js",
+        "style.css",
+        "index.html",
+        "zopalish-adapter.js",
+        "cover.svg"
+      ],
+      "excluded_unverified_assets": [
+        {
+          "path": "assets/bgTheme.mp3",
+          "size_bytes": 25709937,
+          "reason": "Unverified third-party MP3 audio excluded; replaced by procedural WebAudio synth in zopalish-adapter.js"
+        },
+        {
+          "path": "assets/ClickSound.wav",
+          "size_bytes": 184244,
+          "reason": "Unverified WAV SFX excluded; replaced by procedural WebAudio synth"
+        },
+        {
+          "path": "assets/explotionSound.wav",
+          "size_bytes": 3539330,
+          "reason": "Unverified WAV SFX excluded; replaced by procedural WebAudio synth"
+        },
+        {
+          "path": "AboutDev.html / AboutDev.css / favicon_io / Meteroid.html",
+          "reason": "Unnecessary external links and verification tags omitted"
+        }
+      ],
+      "zopalish_adaptations": [
+        "CEFR A1-C2 vocabulary pack injection via ZOPA_INIT_PACK and ZOPA_SET_CEFR",
+        "Live target Vietnamese meaning, IPA, and part-of-speech dock",
+        "Procedural WebAudio SFX (laser, hit, error, explosion, wave, click)",
+        "Optional mobile touch QWERTY keyboard strip",
+        "Top 48px safe HUD padding and target dock separation"
+      ]
+    },
+    {
+      "id": "blob_knight",
+      "display_name": "Blob Knight: English Quest RPG",
+      "upstream_repo": "https://github.com/zixygit/blob-knight",
+      "commit_sha": "afeb859970d8b339ae6134483b4e4877a076def3",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2026 zixygit",
+      "target_dir": "frontend_next/public/games/blob-knight",
+      "vendored_files": [
+        "LICENSE",
+        "README.md",
+        "index.html",
+        "css/style.css",
+        "js/config.js",
+        "js/sfx.js",
+        "js/world.js",
+        "js/entities.js",
+        "js/weapons.js",
+        "js/render.js",
+        "js/game.js",
+        "js/meta.js",
+        "zopalish-rpg-adapter.js",
+        "cover.svg"
+      ],
+      "excluded_unverified_assets": [
+        {
+          "path": "js/steam.js",
+          "size_bytes": 1270,
+          "reason": "Steamworks desktop bridge omitted; replaced with safe no-op STEAM stub inside zopalish-rpg-adapter.js"
+        },
+        {
+          "path": "src-tauri/ / tests/ / dist/ / assets/README.txt",
+          "reason": "Desktop wrapper, test suites, and build artifacts omitted; runtime uses 100% procedural Canvas & WebAudio SFX"
+        }
+      ],
+      "zopalish_adaptations": [
+        "Gate Seal English challenges between dungeon depths (+45 Gold, +15 HP, +1 ATK reward)",
+        "Secret Vault Seal challenges (+40 Gold & +1 Potion reward)",
+        "Campfire Merchant Scholar Scroll quiz (-25% shop discount + 35g reward)",
+        "Strict postMessage telemetry (ZOPA_EVENT_RUN, ZOPA_EVENT_WORD) for server-authoritative XP and game_saves"
+      ]
+    }
+  ],
+  "zopalish_original_modules": [
+    {
+      "id": "odyssey",
+      "display_name": "Word Odyssey RPG",
+      "component": "frontend_next/src/games/WordOdysseyCanvas.tsx",
+      "cover_asset": "/assets/v53-art/game_word_odyssey.jpg",
+      "license": "Zopalish Studio Original"
+    },
+    {
+      "id": "typing_rush",
+      "display_name": "Typing Rush Classic",
+      "component": "frontend_next/src/games/TypingRushCanvas.tsx",
+      "cover_asset": "/assets/v53-art/game_typing_rush.jpg",
+      "license": "Zopalish Studio Original"
+    },
+    {
+      "id": "sentence_builder",
+      "display_name": "Sentence Architect",
+      "component": "frontend_next/src/games/SentenceArchitectGame.tsx",
+      "cover_asset": "/assets/v53-art/game_sentence_architect.jpg",
+      "license": "Zopalish Studio Original"
+    },
+    {
+      "id": "little_explorers",
+      "display_name": "Little Explorers Lab",
+      "component": "frontend_next/src/games/MiniGamesHub.tsx",
+      "cover_asset": "/assets/v53-art/game_little_explorers.jpg",
+      "license": "Zopalish Studio Original"
+    },
+    {
+      "id": "spelling_kingdom",
+      "display_name": "Spelling Kingdom Forge",
+      "component": "frontend_next/src/games/MiniGamesHub.tsx",
+      "cover_asset": "/assets/v53-art/game_spelling_kingdom.jpg",
+      "license": "Zopalish Studio Original"
+    },
+    {
+      "id": "english_life",
+      "display_name": "English Life Simulator",
+      "component": "frontend_next/src/games/MiniGamesHub.tsx",
+      "cover_asset": "/assets/v53-art/game_english_life.jpg",
+      "license": "Zopalish Studio Original"
+    },
+    {
+      "id": "listening_adventure",
+      "display_name": "Listening Sonar Quest",
+      "component": "frontend_next/src/games/MiniGamesHub.tsx",
+      "cover_asset": "/assets/v53-art/game_arena.jpg",
+      "license": "Zopalish Studio Original"
+    },
+    {
+      "id": "arena",
+      "display_name": "1v1 Vocab Arena",
+      "component": "frontend_next/src/pages/ArenaPage.tsx",
+      "cover_asset": "/assets/v53-art/game_arena.jpg",
+      "license": "Zopalish Studio Original"
+    }
+  ]
+}

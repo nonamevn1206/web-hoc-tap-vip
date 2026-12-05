@@ -1,0 +1,392 @@
+[
+  {
+    "part": 1,
+    "clips": [
+      [
+        [
+          "David",
+          "Hello, it's the cycle shop. Your new light is here. We usually close at six, but tonight we're staying open until seven. Tomorrow we close at five for a staff meeting."
+        ]
+      ]
+    ],
+    "items": [
+      [
+        "When does the shop close tonight?",
+        "Five o'clock|Six o'clock|Seven o'clock",
+        2,
+        "Tonight's extended closing time is seven."
+      ]
+    ]
+  },
+  {
+    "part": 1,
+    "clips": [
+      [
+        [
+          "Zira",
+          "Passengers for Brookfield, please stay where you are. The train on platform three is going to the coast. Your train will leave from platform two as shown on your ticket."
+        ]
+      ]
+    ],
+    "items": [
+      [
+        "Which platform should Brookfield passengers use?",
+        "Platform two|Platform three|Platform four",
+        0,
+        "The coastal service uses three; Brookfield uses two."
+      ]
+    ]
+  },
+  {
+    "part": 1,
+    "clips": [
+      [
+        [
+          "David",
+          "I found the red folder you wanted. It wasn't in your backpack or on the shelf. You had put it underneath the printer. I'll leave it exactly there."
+        ]
+      ]
+    ],
+    "items": [
+      [
+        "Where is the folder now?",
+        "Inside a backpack|Under the printer|On a shelf",
+        1,
+        "The speaker leaves it where it was found."
+      ]
+    ]
+  },
+  {
+    "part": 1,
+    "clips": [
+      [
+        [
+          "Zira",
+          "Thanks for ordering lunch. The soup comes with bread, so no need to buy rolls. We already have fruit. Could you pick up some cheese on your way back?"
+        ]
+      ]
+    ],
+    "items": [
+      [
+        "What should the listener buy?",
+        "Bread|Fruit|Cheese",
+        2,
+        "Bread and fruit are already available."
+      ]
+    ]
+  },
+  {
+    "part": 1,
+    "clips": [
+      [
+        [
+          "David",
+          "My guitar lesson was on Fridays last term. I work then now. Wednesday was full, so the teacher found me a place in the Thursday group."
+        ]
+      ]
+    ],
+    "items": [
+      [
+        "What day is the new lesson?",
+        "Wednesday|Thursday|Friday",
+        1,
+        "Only the Thursday group had a place."
+      ]
+    ]
+  },
+  {
+    "part": 1,
+    "clips": [
+      [
+        [
+          "Zira",
+          "For the pottery workshop, please bring something to protect your clothes. We'll lend you tools and give everyone enough clay. An old shirt would be perfect."
+        ]
+      ]
+    ],
+    "items": [
+      [
+        "What should participants bring?",
+        "An old shirt|Some clay|A set of tools",
+        0,
+        "The workshop supplies tools and clay."
+      ]
+    ]
+  },
+  {
+    "part": 1,
+    "clips": [
+      [
+        [
+          "David",
+          "You can get into the hall by the side gate. The main door is being painted. Please don't try the kitchen entrance because the cooks are carrying hot dishes through it."
+        ]
+      ]
+    ],
+    "items": [
+      [
+        "Where should guests enter?",
+        "The kitchen|The main door|The side gate",
+        2,
+        "The side gate is the entrance available to guests."
+      ]
+    ]
+  },
+  {
+    "part": 1,
+    "clips": [
+      [
+        [
+          "Zira",
+          "The swimming course costs thirty pounds for adults. Children pay half that. If you're only coming to watch, there's no charge at all."
+        ]
+      ]
+    ],
+    "items": [
+      [
+        "How much does a child taking the course pay?",
+        "Nothing|Fifteen pounds|Thirty pounds",
+        1,
+        "Half of thirty pounds is fifteen pounds."
+      ]
+    ]
+  },
+  {
+    "part": 1,
+    "clips": [
+      [
+        [
+          "David",
+          "I know we planned to walk to the match. With this heavy rain, let's take the bus there. My sister can drive us home afterwards."
+        ]
+      ]
+    ],
+    "items": [
+      [
+        "How will they get to the match?",
+        "By car|On foot|By bus",
+        2,
+        "The lift is for the return journey."
+      ]
+    ]
+  },
+  {
+    "part": 1,
+    "clips": [
+      [
+        [
+          "Zira",
+          "Could you put the boxes in the smallest office? The larger one is for interviews and the meeting room needs to stay empty until the new table arrives."
+        ]
+      ]
+    ],
+    "items": [
+      [
+        "Which room should hold the boxes?",
+        "The smallest office|The larger office|The meeting room",
+        0,
+        "The other rooms are needed for different purposes."
+      ]
+    ]
+  },
+  {
+    "part": 1,
+    "clips": [
+      [
+        [
+          "David",
+          "I'm calling about the picnic. Nobody has to bring a plate; we've got plenty. We do need one more blanket for people to sit on. I've already packed the drinks."
+        ]
+      ]
+    ],
+    "items": [
+      [
+        "What is still needed?",
+        "A plate|A blanket|Some drinks",
+        1,
+        "There are already plates and drinks."
+      ]
+    ]
+  },
+  {
+    "part": 1,
+    "clips": [
+      [
+        [
+          "Zira",
+          "This is a reminder about your appointment. It's still at half past nine. Please arrive fifteen minutes earlier to fill in a form. The building opens at eight."
+        ]
+      ]
+    ],
+    "items": [
+      [
+        "When should the listener arrive?",
+        "Eight o'clock|Half past nine|Quarter past nine",
+        2,
+        "Fifteen minutes before 9:30 is 9:15."
+      ]
+    ]
+  },
+  {
+    "part": 2,
+    "clips": [
+      [
+        [
+          "David",
+          "I started helping at the Saturday market when I moved flats. I already had a job and didn't need another reference. What I missed was knowing who lived on my street. Now I can walk home and say hello to familiar faces."
+        ]
+      ],
+      [
+        [
+          "Zira",
+          "At work I translate letters, but the languages at the market are new to me. I'm taking evening classes in one of them. Talking with stallholders gives me a reason to try out what I learned the night before."
+        ]
+      ],
+      [
+        [
+          "David",
+          "People assume I'm here because I like fresh air. Actually I usually help indoors with the accounts. I'm a retired bookkeeper and I missed having a good reason to balance a set of figures."
+        ]
+      ],
+      [
+        [
+          "Zira",
+          "My grandfather took me to the market to mend clocks with him when I was little. Years later I still love taking a clock apart. I joined so that other children could enjoy the same discovery."
+        ]
+      ]
+    ],
+    "items": [
+      [
+        "Why did Speaker 1 volunteer?",
+        "To practise a language|To share a childhood interest|To meet neighbours|To gain work experience|To spend time outdoors|To use a professional skill",
+        2,
+        "He wanted to get to know people on his street."
+      ],
+      [
+        "Why did Speaker 2 volunteer?",
+        "To practise a language|To share a childhood interest|To meet neighbours|To gain work experience|To spend time outdoors|To use a professional skill",
+        0,
+        "She uses the market to practise her evening lessons."
+      ],
+      [
+        "Why did Speaker 3 volunteer?",
+        "To practise a language|To share a childhood interest|To meet neighbours|To gain work experience|To spend time outdoors|To use a professional skill",
+        5,
+        "He applies his bookkeeping skills."
+      ],
+      [
+        "Why did Speaker 4 volunteer?",
+        "To practise a language|To share a childhood interest|To meet neighbours|To gain work experience|To spend time outdoors|To use a professional skill",
+        1,
+        "She wants children to share her early love of clocks."
+      ]
+    ]
+  },
+  {
+    "part": 3,
+    "clips": [
+      [
+        [
+          "David",
+          "I enjoyed the walking tour, but I wish the guide had handed out the map before we started. I spent the first few streets trying to work out where we were."
+        ],
+        [
+          "Zira",
+          "I actually liked finding my own way at first. What bothered me was the size of the group. At the back I couldn't hear when the guide turned away."
+        ],
+        [
+          "David",
+          "That happened to me too. Two smaller groups would solve it. Would you cut the half hour at the station to make time?"
+        ],
+        [
+          "Zira",
+          "Absolutely not. Hearing the old ticket clerk talk about his first day was the best bit."
+        ],
+        [
+          "David",
+          "I'd keep him too. I'd save time by skipping the gift shop."
+        ],
+        [
+          "Zira",
+          "I wanted to stay there longer. I'd offer an evening version instead, for people who work on Saturdays."
+        ]
+      ]
+    ],
+    "items": [
+      [
+        "Maps should be given out earlier.",
+        "Man|Woman|Both",
+        0,
+        "Only the man wanted a map at the start."
+      ],
+      [
+        "There were too many people in the group.",
+        "Man|Woman|Both",
+        2,
+        "Both listeners had difficulty hearing and the man endorsed smaller groups."
+      ],
+      [
+        "The station interview should stay.",
+        "Man|Woman|Both",
+        2,
+        "Both explicitly wanted to keep the ticket clerk."
+      ],
+      [
+        "A different time would make the tour more accessible.",
+        "Man|Woman|Both",
+        1,
+        "The woman suggested an evening version."
+      ]
+    ]
+  },
+  {
+    "part": 4,
+    "clips": [
+      [
+        [
+          "Zira",
+          "When the little theatre asked me to design a programme for children, I pictured a row of seats and a very short play. We tried it. Afterwards the children remembered the squeaky door better than the story. At first that felt rather disappointing. Then one boy asked how we made the noise. Instead of explaining, we gave him the handle and let him try. Soon a group was inventing an entire house using sounds alone. That afternoon changed my plans. Now the actors deliberately leave part of a scene unfinished and hand the next decision to the audience. It can be uncomfortable for a trained actor to wait through a silence. Still, if we rush to fill it, the children learn that their ideas aren't really needed. What I value is the moment a child realises the story can turn because of something they did."
+        ]
+      ]
+    ],
+    "items": [
+      [
+        "How did the designer's view of the squeaky door change?",
+        "It became a starting point for participation.|It proved that children disliked stories.|It suggested the theatre needed better equipment.",
+        0,
+        "The child's question led to the group making a sound story."
+      ],
+      [
+        "Why does the designer ask actors to wait?",
+        "To give them a rest between scenes.|To let children influence what happens.|To help children memorise the script.",
+        1,
+        "Waiting leaves the next decision to the children."
+      ]
+    ]
+  },
+  {
+    "part": 4,
+    "clips": [
+      [
+        [
+          "David",
+          "People sometimes ask why I still take a paper notebook when I sketch a street. They imagine I'm suspicious of digital tools. In fact, I use a tablet every evening to organise the day's work. What a notebook does is slow down my first look. If I draw a doorway, I have to decide where its shadow ends; a quick photograph lets me put that decision off. Of course, a drawing can leave things out. When a shopkeeper told me I had missed the little ramp outside her shop, I went back and made a second sketch. The pair says more about the street than the tidiest single picture I could produce. For an exhibition I would keep them side by side. Visitors might then ask who gets to notice what, rather than simply guessing which version took longer."
+        ]
+      ]
+    ],
+    "items": [
+      [
+        "What does the speaker value about drawing on paper?",
+        "It makes evening editing unnecessary.|It records every detail automatically.|It requires close observation on the spot.",
+        2,
+        "He has to decide where a shadow ends as he draws."
+      ],
+      [
+        "Why would he exhibit both sketches?",
+        "To show how another person's perspective changed his view.|To demonstrate the speed of his technique.|To prove one drawing is entirely accurate.",
+        0,
+        "The shopkeeper pointed out an overlooked feature."
+      ]
+    ]
+  }
+]

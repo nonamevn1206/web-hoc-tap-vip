@@ -23,32 +23,41 @@
     battle: 'ws-battle',
     classroom: 'ws-classroom',
     pricing: 'ws-pricing',
+    'writing-academy': 'ws-writing-academy',
+    knowledge: 'ws-knowledge',
     admin: 'ws-admin',
   };
 
   function normalizeRoute(view, subArg = null) {
     const raw = String(view || 'dashboard').trim().toLowerCase();
-    if (['dashboard', 'home', 'overview'].includes(raw)) return { route: 'dashboard', subArg };
-    if (raw === 'k12' || raw === 'preschool' || raw === 'kids') return { route: 'k12', subArg };
+    if (['dashboard', 'home', 'overview', 'roadmap'].includes(raw)) {
+      return { route: 'dashboard', subArg: raw === 'roadmap' ? 'roadmap' : subArg };
+    }
+    if (raw === 'preschool' || raw === 'kids') return { route: 'k12', subArg: 'preschool' };
+    if (raw === 'k12') return { route: 'k12', subArg };
     if (raw === 'ai-clinic' || raw === 'ai-upgrade') return { route: 'ai-clinic', subArg };
     if (raw === 'youtube' || raw === 'video') return { route: 'youtube', subArg };
     if (raw === 'ipa' || raw === 'phonics') return { route: 'ipa', subArg };
     if (raw === 'music' || raw === 'songs' || raw === 'karaoke') return { route: 'music', subArg };
-    if (['exams', 'ielts', 'toeic', 'aptis', 'school'].includes(raw)) {
-      return { route: 'exams', subArg: ['ielts', 'toeic', 'aptis', 'school'].includes(raw) ? raw.toUpperCase() : subArg };
+    if (['exams', 'ielts', 'toeic', 'aptis', 'cambridge', 'school'].includes(raw)) {
+      return { route: 'exams', subArg: ['ielts', 'toeic', 'aptis', 'cambridge', 'school'].includes(raw) ? raw.toUpperCase() : subArg };
     }
+    if (['writing-academy', 'writing', 'transformations', 'sentence-transformation'].includes(raw)) {
+      return { route: 'writing-academy', subArg: ['transformations', 'sentence-transformation'].includes(raw) ? 'transformations' : subArg };
+    }
+    if (['knowledge', 'esp'].includes(raw)) return { route: 'knowledge', subArg };
     if (['study-guides', 'guides', 'grammar', 'tracks'].includes(raw)) {
       return { route: 'study-guides', subArg: ['grammar', 'tracks'].includes(raw) ? raw : subArg };
     }
     if (raw === 'stories' || raw === 'immersion') return { route: 'stories', subArg };
     if (raw === 'podcasts' || raw === 'podcast') return { route: 'podcasts', subArg };
     if (raw === 'vocab' || raw === 'vocabulary' || raw === 'srs') return { route: 'vocab', subArg };
-    if (['games', 'game', 'arcade', 'play'].includes(raw)) return { route: 'battle', subArg: 'games' };
+    if (['games', 'game', 'game-world', 'arcade', 'play'].includes(raw)) return { route: 'games', subArg: subArg || 'world' };
     if (raw === 'battle' || raw === 'arena' || raw === '1v1') return { route: 'battle', subArg };
     if (['classroom', 'social', 'lms', 'analytics'].includes(raw)) {
       return { route: 'classroom', subArg: raw === 'analytics' ? 'analytics' : subArg };
     }
-    if (raw === 'pricing' || raw === 'membership' || raw === 'plans') return { route: 'pricing', subArg };
+    if (raw === 'pricing' || raw === 'membership' || raw === 'plans') return { route: window.MONETIZATION_ENABLED ? 'pricing' : 'dashboard', subArg };
     if (raw === 'admin') return { route: 'admin', subArg };
     return { route: 'dashboard', subArg };
   }
@@ -109,6 +118,7 @@
     }
     if (nextRoute !== 'games' && nextRoute !== 'battle') {
       window.OmniGames?.cleanup?.();
+      window.OmniGameWorld?.cleanup?.();
     }
   }
 
@@ -142,11 +152,37 @@
       sec.classList.toggle('hidden', !isMatch);
     });
 
-    const activeNavKey = (route === 'exams' && ['IELTS', 'TOEIC', 'APTIS'].includes(String(resolvedArg || '').toUpperCase()))
+    const ROUTE_LABELS = {
+      dashboard: 'Trang chủ Studio',
+      k12: resolvedArg === 'preschool' ? 'Thế giới Mầm non' : 'K12 Academy (1–12)',
+      'ai-clinic': 'Gia sư AI Tutor',
+      youtube: 'Video Studio',
+      ipa: 'Phòng Phát âm IPA',
+      music: 'Music & Karaoke Studio',
+      exams: resolvedArg ? `Khảo thí · ${String(resolvedArg)}` : 'Trung tâm Khảo thí',
+      'study-guides': 'Đề cương & Tài liệu',
+      stories: 'Thư viện Truyện Tranh',
+      podcasts: 'Podcast Studio',
+      vocab: 'Từ vựng & Ngữ pháp',
+      games: 'Zopalish Game World',
+      battle: 'Đấu trường Arena 1v1',
+      classroom: 'Sổ tay, Lớp & Thành tích',
+      'writing-academy': 'Writing Academy',
+      knowledge: 'Knowledge & ESP',
+      admin: 'Quản trị Admin',
+    };
+    const crumb = document.getElementById('topbar-crumb');
+    if (crumb) crumb.textContent = ROUTE_LABELS[route] || 'Zopalish Studio';
+
+    const activeNavKey = (route === 'exams' && ['IELTS', 'TOEIC', 'APTIS', 'CAMBRIDGE'].includes(String(resolvedArg || '').toUpperCase()))
       ? String(resolvedArg).toLowerCase()
-      : route;
+      : (route === 'k12' && resolvedArg === 'preschool' ? 'preschool' : (route === 'dashboard' && resolvedArg === 'roadmap' ? 'roadmap' : route));
     document.querySelectorAll('.nav-item').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.view === activeNavKey);
+      const isAct = btn.dataset.view === activeNavKey;
+      btn.classList.toggle('active', isAct);
+      if (isAct) {
+        btn.closest('.v47-nav-group')?.classList.remove('is-collapsed');
+      }
     });
     syncAdminNavVisibility();
     syncSidebarActivePill();
@@ -174,6 +210,9 @@
     try {
       if (route === 'dashboard') {
         await window.OmniEditorial?.hydrateHubDashboard?.();
+        if (resolvedArg === 'roadmap') {
+          document.getElementById('cefr-roadmap-hub')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
       } else if (route === 'k12') {
         await window.OmniModulesV12?.renderK12View?.(resolvedArg);
       } else if (route === 'ai-clinic') {
@@ -181,7 +220,6 @@
       } else if (route === 'youtube') {
         await window.OmniYouTube?.renderYouTubeStudio?.();
       } else if (route === 'ipa') {
-        await window.OmniEditorial?.loadIpaConsole?.();
         await window.OmniIpaLab?.renderIpaLab?.();
       } else if (route === 'music') {
         await window.OmniMusic?.renderMusicStudio?.();
@@ -200,13 +238,21 @@
       } else if (route === 'vocab') {
         await window.OmniVocab?.renderVocabView?.();
       } else if (route === 'games') {
-        await window.OmniGames?.renderGamesHub?.();
+        if (window.OmniGameWorld?.renderGameWorld) {
+          await window.OmniGameWorld.renderGameWorld();
+        } else {
+          await window.OmniGames?.renderGamesHub?.();
+        }
       } else if (route === 'battle') {
         await window.OmniSocialLMS?.renderBattleOnly?.(resolvedArg || null);
       } else if (route === 'classroom') {
         await window.OmniSocialLMS?.renderClassroomOnly?.(resolvedArg || null);
       } else if (route === 'pricing') {
         await window.OmniModulesV12?.renderPricingView?.();
+      } else if (route === 'writing-academy') {
+        await window.OmniUltra?.renderWritingAcademyView?.(resolvedArg || null);
+      } else if (route === 'knowledge') {
+        await window.OmniUltra?.renderKnowledgeView?.();
       } else if (route === 'admin') {
         await window.OmniModulesV12?.renderAdminView?.();
       }

@@ -1,0 +1,2200 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
+import {
+  Activity,
+  ArrowLeft,
+  AudioWaveform,
+  Award,
+  Baby,
+  Bell,
+  BookMarked,
+  BookOpen,
+  Bot,
+  CalendarDays,
+  CheckCheck,
+  ChevronDown,
+  ChevronRight,
+  Compass,
+  EyeOff,
+  FileText,
+  Gamepad2,
+  GraduationCap,
+  Headphones,
+  Home,
+  LayoutGrid,
+  Maximize2,
+  Menu,
+  Mic,
+  Minimize2,
+  Moon,
+  Music,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PenTool,
+  PlayCircle,
+  Search,
+  Settings,
+  Shield,
+  ShieldCheck,
+  Sparkles,
+  Sun,
+  Swords,
+  Target,
+  Trophy,
+  User,
+  Volume2,
+  X,
+} from 'lucide-react';
+import { apiGet } from '../lib/api';
+import { ReadingScrollBar, RouteTransitionWrapper, ZOPA_MOTION_TOKENS } from '../lib/motion';
+import type { DashboardData, NavRouteId, PreferredAccent, ThemeMode, UserProfile } from '../types';
+import { AuroraBackground } from './AuroraBackground';
+import { NowPlayingBar } from './NowPlayingBar';
+import { ZopalishLogo } from './ZopalishLogo';
+
+export type ShellRouteId =
+  | NavRouteId
+  | 'companion'
+  | 'ai-tutor'
+  | 'vocab'
+  | 'grammar'
+  | 'srs'
+  | 'podcast'
+  | 'exams';
+
+export type AgeProfile = 'preschool' | 'primary' | 'secondary' | 'adult';
+export type FontScale = 'small' | 'normal' | 'large';
+
+export const AGE_PROFILE_STORAGE_KEY = 'zopa_next_age_profile';
+export const REDUCED_MOTION_STORAGE_KEY = 'zopa_next_reduced_motion';
+export const FONT_SCALE_STORAGE_KEY = 'zopa_next_font_scale';
+export const SIDEBAR_COLLAPSED_STORAGE_KEY = 'zopa_sidebar_collapsed_v1';
+export const DISTRACTION_FREE_STORAGE_KEY = 'zopa_distraction_free_v1';
+
+const PREF_EVENT = 'zopa:preferences-changed';
+const SUBNAV_EVENT = 'zopa:subnav';
+
+export const AGE_PROFILE_META: Record<
+  AgeProfile,
+  { id: AgeProfile; label: string; shortLabel: string; ages: string; desc: string }
+> = {
+  preschool: {
+    id: 'preschool',
+    label: 'Mầm non (2–6 tuổi)',
+    shortLabel: 'Mầm non',
+    ages: '2–6 tuổi',
+    desc: 'Nút chạm lớn, âm chậm 0.65x, không áp lực điểm số',
+  },
+  primary: {
+    id: 'primary',
+    label: 'Tiểu học (Lớp 1–5)',
+    shortLabel: 'Tiểu học',
+    ages: '6–10 tuổi',
+    desc: 'Từng hoạt động tập trung, phonics & ghép hình minh họa',
+  },
+  secondary: {
+    id: 'secondary',
+    label: 'THCS & THPT (Lớp 6–12)',
+    shortLabel: 'THCS–THPT',
+    ages: '11–18 tuổi',
+    desc: 'Giáo trình Global Success, ngữ pháp & bài tập chuẩn',
+  },
+  adult: {
+    id: 'adult',
+    label: 'Đại học & Luyện thi',
+    shortLabel: 'Đại học & Luyện thi',
+    ages: '18+ / Pro',
+    desc: 'IELTS, TOEIC, Aptis, Writing Academy, ESP & SRS chuyên sâu',
+  },
+};
+
+export function getStoredAgeProfile(): AgeProfile {
+  try {
+    const raw = localStorage.getItem(AGE_PROFILE_STORAGE_KEY);
+    if (raw === 'preschool' || raw === 'primary' || raw === 'secondary' || raw === 'adult') {
+      return raw;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return 'adult';
+}
+
+export function setStoredAgeProfile(next: AgeProfile): void {
+  try {
+    localStorage.setItem(AGE_PROFILE_STORAGE_KEY, next);
+  } catch {
+    // ignore
+  }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(PREF_EVENT, { detail: { ageProfile: next } }));
+  }
+}
+
+export function getOsPrefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false;
+  }
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+export function getStoredReducedMotion(): boolean {
+  try {
+    const raw = localStorage.getItem(REDUCED_MOTION_STORAGE_KEY);
+    if (raw === 'true') return true;
+    if (raw === 'false') return false;
+  } catch {
+    // ignore
+  }
+  return false;
+}
+
+export function setStoredReducedMotion(next: boolean): void {
+  try {
+    localStorage.setItem(REDUCED_MOTION_STORAGE_KEY, next ? 'true' : 'false');
+  } catch {
+    // ignore
+  }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(PREF_EVENT, { detail: { reducedMotion: next } }));
+  }
+}
+
+export function getStoredFontScale(): FontScale {
+  try {
+    const raw = localStorage.getItem(FONT_SCALE_STORAGE_KEY);
+    if (raw === 'small' || raw === 'normal' || raw === 'large') return raw;
+  } catch {
+    // ignore
+  }
+  return 'normal';
+}
+
+export function setStoredFontScale(next: FontScale): void {
+  try {
+    localStorage.setItem(FONT_SCALE_STORAGE_KEY, next);
+  } catch {
+    // ignore
+  }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(PREF_EVENT, { detail: { fontScale: next } }));
+  }
+}
+
+function getStoredBooleanFlag(key: string, fallback = false): boolean {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw === 'true') return true;
+    if (raw === 'false') return false;
+  } catch {
+    // ignore
+  }
+  return fallback;
+}
+
+function setStoredBooleanFlag(key: string, value: boolean): void {
+  try {
+    localStorage.setItem(key, value ? 'true' : 'false');
+  } catch {
+    // ignore
+  }
+}
+
+export function notifySubnav(detail: {
+  id?: string;
+  route?: string;
+  hashQuery?: string;
+  subTab?: string;
+  hash?: string;
+}): void {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new CustomEvent(SUBNAV_EVENT, { detail }));
+}
+
+export interface LearnerPreferencesContextValue {
+  ageProfile: AgeProfile;
+  setAgeProfile: (next: AgeProfile) => void;
+  reducedMotion: boolean;
+  effectiveReducedMotion: boolean;
+  osPrefersReduced: boolean;
+  setReducedMotion: (next: boolean) => void;
+  fontScale: FontScale;
+  setFontScale: (next: FontScale) => void;
+  accent: PreferredAccent;
+}
+
+const LearnerPreferencesContext = createContext<LearnerPreferencesContextValue>({
+  ageProfile: 'adult',
+  setAgeProfile: setStoredAgeProfile,
+  reducedMotion: false,
+  effectiveReducedMotion: false,
+  osPrefersReduced: false,
+  setReducedMotion: setStoredReducedMotion,
+  fontScale: 'normal',
+  setFontScale: setStoredFontScale,
+  accent: 'UK',
+});
+
+export function useLearnerPreferences(): LearnerPreferencesContextValue {
+  return useContext(LearnerPreferencesContext);
+}
+
+export function useAgeProfile(): [AgeProfile, (next: AgeProfile) => void] {
+  const { ageProfile, setAgeProfile } = useContext(LearnerPreferencesContext);
+  return [ageProfile, setAgeProfile];
+}
+
+export interface NavItemConfig {
+  id: string;
+  route: ShellRouteId;
+  hashQuery?: string;
+  label: string;
+  shortLabel: string;
+  desc?: string;
+  icon: React.ComponentType<{ className?: string }>;
+  accentClass: string;
+  subTab?: string;
+  anchorId?: string;
+  keywords?: string[];
+}
+
+export interface NavGroupConfig {
+  id: string;
+  title: string;
+  shortTitle: string;
+  icon: React.ComponentType<{ className?: string }>;
+  defaultItemId: string;
+  adminOnly?: boolean;
+  items: NavItemConfig[];
+}
+
+/**
+ * 9 Vietnamese Learner Navigation Groups (plus Admin when isAdmin === true).
+ * All routes match exact NavRouteId values in types.ts & App.tsx.
+ */
+export const NAV_GROUPS: NavGroupConfig[] = [
+  {
+    id: 'home',
+    title: 'Trang chủ',
+    shortTitle: 'Trang chủ',
+    icon: Home,
+    defaultItemId: 'home-continue',
+    items: [
+      {
+        id: 'home-continue',
+        route: 'home',
+        label: 'Trang chủ',
+        shortLabel: 'Trang chủ',
+        desc: 'Tổng quan tiến độ, mục tiêu hôm nay & tiếp tục học',
+        icon: Home,
+        accentClass: 'text-indigo-600 dark:text-indigo-400',
+        keywords: ['trang chu', 'tiep tuc', 'dashboard', 'home'],
+      },
+    ],
+  },
+  {
+    id: 'roadmap-tracks',
+    title: 'Lộ trình học tập',
+    shortTitle: 'Lộ trình',
+    icon: Compass,
+    defaultItemId: 'track-k12',
+    items: [
+      {
+        id: 'track-preschool',
+        route: 'preschool',
+        label: 'Mầm non',
+        shortLabel: 'Mầm non',
+        desc: '52 chữ cái, âm vị chậm 0.65x & tập tô nét',
+        icon: Baby,
+        accentClass: 'text-teal-600 dark:text-teal-400',
+        keywords: ['mam non', 'preschool', 'chu cai', 'phonics'],
+      },
+      {
+        id: 'track-k12',
+        route: 'k12',
+        label: 'Tiểu học – THCS – THPT',
+        shortLabel: 'Tiểu học–THPT',
+        desc: 'Giáo trình lớp 1–12 & Global Success theo Unit',
+        icon: GraduationCap,
+        accentClass: 'text-sky-600 dark:text-sky-400',
+        keywords: ['tieu hoc', 'thcs', 'thpt', 'k12', 'global success'],
+      },
+      {
+        id: 'track-esp',
+        route: 'writing',
+        hashQuery: 'tab=esp',
+        subTab: 'esp',
+        label: 'Đại học & Chuyên ngành',
+        shortLabel: 'ĐH & Chuyên ngành',
+        desc: 'Tiếng Anh chuyên ngành, học thuật & ESP',
+        icon: BookOpen,
+        accentClass: 'text-blue-600 dark:text-blue-400',
+        keywords: ['dai hoc', 'esp', 'chuyen nganh', 'tri thuc'],
+      },
+      {
+        id: 'me-roadmap',
+        route: 'roadmap',
+        label: 'Lộ trình 30 ngày',
+        shortLabel: 'Lộ trình 30 ngày',
+        desc: 'Kế hoạch học tập cá nhân từng ngày',
+        icon: CalendarDays,
+        accentClass: 'text-indigo-600 dark:text-indigo-400',
+        keywords: ['lo trinh', 'roadmap', '30 ngay'],
+      },
+      {
+        id: 'me-placement',
+        route: 'roadmap',
+        hashQuery: 'tab=placement',
+        subTab: 'placement',
+        label: 'Kiểm tra trình độ',
+        shortLabel: 'Kiểm tra đầu vào',
+        desc: 'Đánh giá nhanh 10 câu hoặc 4 kỹ năng CEFR A1–C2',
+        icon: Target,
+        accentClass: 'text-rose-600 dark:text-rose-400',
+        keywords: ['kiem tra trinh do', 'placement', 'cefr', 'dau vao'],
+      },
+    ],
+  },
+  {
+    id: 'academy',
+    title: 'Học viện tiếng Anh',
+    shortTitle: 'Học viện',
+    icon: GraduationCap,
+    defaultItemId: 'prac-vocab',
+    items: [
+      {
+        id: 'prac-vocab',
+        route: 'vocab_grammar',
+        hashQuery: 'tab=dict',
+        subTab: 'dict',
+        label: 'Từ điển & Từ vựng',
+        shortLabel: 'Từ điển',
+        desc: 'Tra cứu 261.000+ từ, IPA UK/US, OCR & ví dụ',
+        icon: BookOpen,
+        accentClass: 'text-emerald-600 dark:text-emerald-400',
+        keywords: ['tu dien', 'tu vung', 'vocab', 'dictionary', 'ocr'],
+      },
+      {
+        id: 'prac-ipa',
+        route: 'pronunciation',
+        label: 'Phát âm IPA',
+        shortLabel: 'Phát âm IPA',
+        desc: '44 âm IPA, mô phỏng khẩu hình & ghi âm đối chiếu',
+        icon: AudioWaveform,
+        accentClass: 'text-cyan-600 dark:text-cyan-400',
+        keywords: ['phat am', 'ipa', 'pronunciation'],
+      },
+      {
+        id: 'prac-grammar',
+        route: 'vocab_grammar',
+        hashQuery: 'tab=grammar',
+        subTab: 'grammar',
+        label: 'Ngữ pháp',
+        shortLabel: 'Ngữ pháp',
+        desc: '60 chuyên đề cấu trúc A1–C2 kèm bài tập',
+        icon: FileText,
+        accentClass: 'text-sky-600 dark:text-sky-400',
+        keywords: ['ngu phap', 'grammar'],
+      },
+      {
+        id: 'prac-writing',
+        route: 'writing',
+        hashQuery: 'tab=academy',
+        subTab: 'academy',
+        label: 'Học viện Viết',
+        shortLabel: 'Học viện Viết',
+        desc: 'Luyện viết câu học thuật, viết lại câu & sổ lỗi sai',
+        icon: PenTool,
+        accentClass: 'text-indigo-600 dark:text-indigo-400',
+        keywords: ['hoc vien viet', 'writing', 'viet lai cau', 'transform'],
+      },
+    ],
+  },
+  {
+    id: 'practice',
+    title: 'Phòng luyện tập',
+    shortTitle: 'Luyện tập',
+    icon: Target,
+    defaultItemId: 'prac-srs',
+    items: [
+      {
+        id: 'prac-srs',
+        route: 'vocab_grammar',
+        hashQuery: 'tab=srs',
+        subTab: 'srs',
+        label: 'Ôn tập SRS',
+        shortLabel: 'Ôn tập SRS',
+        desc: 'Thẻ ghi nhớ giãn cách thông minh SM-2',
+        icon: Sparkles,
+        accentClass: 'text-emerald-600 dark:text-emerald-400',
+        keywords: ['srs', 'flashcard', 'on tap'],
+      },
+      {
+        id: 'prac-dictation',
+        route: 'video',
+        hashQuery: 'mode=dictation',
+        subTab: 'dictation',
+        label: 'Chép chính tả',
+        shortLabel: 'Chép chính tả',
+        desc: 'Nghe từng đoạn video và chép chính tả kiểm tra lỗi',
+        icon: Headphones,
+        accentClass: 'text-amber-600 dark:text-amber-400',
+        keywords: ['chep chinh ta', 'dictation', 'nghe chep'],
+      },
+      {
+        id: 'prac-shadowing',
+        route: 'video',
+        hashQuery: 'mode=shadowing',
+        subTab: 'shadowing',
+        label: 'Luyện nói Shadowing',
+        shortLabel: 'Shadowing',
+        desc: 'Nhại giọng theo video bản ngữ & tự đối chiếu',
+        icon: Mic,
+        accentClass: 'text-rose-600 dark:text-rose-400',
+        keywords: ['shadowing', 'luyen noi', 'nhai giong'],
+      },
+    ],
+  },
+  {
+    id: 'library',
+    title: 'Thư viện',
+    shortTitle: 'Thư viện',
+    icon: BookOpen,
+    defaultItemId: 'lib-stories',
+    items: [
+      {
+        id: 'lib-stories',
+        route: 'stories',
+        label: 'Truyện song ngữ',
+        shortLabel: 'Truyện song ngữ',
+        desc: 'Truyện tranh & sách dài kỳ tra từ tức thì',
+        icon: BookOpen,
+        accentClass: 'text-violet-600 dark:text-violet-400',
+        keywords: ['truyen song ngu', 'stories', 'sach'],
+      },
+      {
+        id: 'lib-music',
+        route: 'music',
+        label: 'Nhạc & Karaoke',
+        shortLabel: 'Nhạc & Karaoke',
+        desc: 'Học qua lời bài hát đồng bộ từng dòng',
+        icon: Music,
+        accentClass: 'text-fuchsia-600 dark:text-fuchsia-400',
+        keywords: ['nhac', 'karaoke', 'music', 'bai hat'],
+      },
+      {
+        id: 'lib-video',
+        route: 'video',
+        hashQuery: 'mode=watch',
+        subTab: 'watch',
+        label: 'Video & Link Import',
+        shortLabel: 'Video & Import',
+        desc: '2.950+ video phụ đề song ngữ & nhập link YouTube',
+        icon: PlayCircle,
+        accentClass: 'text-rose-600 dark:text-rose-400',
+        keywords: ['video', 'youtube', 'import', 'link'],
+      },
+      {
+        id: 'lib-podcast',
+        route: 'podcasts',
+        label: 'Podcast',
+        shortLabel: 'Podcast',
+        desc: 'Nghe hội thoại tự nhiên đa chủ đề kèm transcript',
+        icon: Headphones,
+        accentClass: 'text-sky-600 dark:text-sky-400',
+        keywords: ['podcast', 'audio', 'nghe'],
+      },
+    ],
+  },
+  {
+    id: 'exams',
+    title: 'Trung tâm khảo thí',
+    shortTitle: 'Khảo thí',
+    icon: Award,
+    defaultItemId: 'exam-ielts',
+    items: [
+      {
+        id: 'exam-ielts',
+        route: 'ielts',
+        label: 'IELTS',
+        shortLabel: 'IELTS',
+        desc: 'Đề thi Academic & General Training chuẩn máy tính',
+        icon: Award,
+        accentClass: 'text-blue-600 dark:text-blue-400',
+        keywords: ['ielts', 'academic', 'general'],
+      },
+      {
+        id: 'exam-toeic',
+        route: 'toeic',
+        label: 'TOEIC',
+        shortLabel: 'TOEIC',
+        desc: 'Listening, Reading, Speaking & Writing chuẩn ETS',
+        icon: Award,
+        accentClass: 'text-emerald-600 dark:text-emerald-400',
+        keywords: ['toeic', 'ets'],
+      },
+      {
+        id: 'exam-aptis',
+        route: 'aptis',
+        label: 'Aptis ESOL',
+        shortLabel: 'Aptis ESOL',
+        desc: 'Core Grammar & Vocabulary 2 phần + 4 kỹ năng chuẩn',
+        icon: Shield,
+        accentClass: 'text-violet-600 dark:text-violet-400',
+        keywords: ['aptis', 'esol', 'british council'],
+      },
+      {
+        id: 'exam-cambridge',
+        route: 'cambridge',
+        label: 'Cambridge',
+        shortLabel: 'Cambridge',
+        desc: 'Starters, Movers, Flyers, A2 Key & B1 Preliminary',
+        icon: Award,
+        accentClass: 'text-rose-600 dark:text-rose-400',
+        keywords: ['cambridge', 'ket', 'pet', 'starters', 'movers', 'flyers'],
+      },
+    ],
+  },
+  {
+    id: 'games',
+    title: 'Thế giới trò chơi',
+    shortTitle: 'Trò chơi',
+    icon: Gamepad2,
+    defaultItemId: 'game-world',
+    items: [
+      {
+        id: 'game-world',
+        route: 'games',
+        label: 'Game World',
+        shortLabel: 'Game World',
+        desc: 'Word Sokoban, Typing, Odyssey RPG & English Life',
+        icon: Gamepad2,
+        accentClass: 'text-emerald-600 dark:text-emerald-400',
+        keywords: ['game', 'tro choi', 'odyssey', 'sokoban', 'typing'],
+      },
+      {
+        id: 'game-arena',
+        route: 'arena',
+        label: 'Đấu trường Arena',
+        shortLabel: 'Arena',
+        desc: 'Thi đấu phản xạ từ vựng trực tuyến & AI Bot',
+        icon: Swords,
+        accentClass: 'text-rose-600 dark:text-rose-400',
+        keywords: ['arena', 'dau truong', 'battle'],
+      },
+    ],
+  },
+  {
+    id: 'ai-tutor',
+    title: 'AI Tutor',
+    shortTitle: 'AI Tutor',
+    icon: Bot,
+    defaultItemId: 'me-ai-tutor',
+    items: [
+      {
+        id: 'me-ai-tutor',
+        route: 'ai_tutor',
+        subTab: 'redpen',
+        label: 'Gia sư AI',
+        shortLabel: 'Gia sư AI',
+        desc: 'Chấm bài Red-Pen, hội thoại & sửa lỗi theo tiêu chí',
+        icon: Bot,
+        accentClass: 'text-violet-600 dark:text-violet-400',
+        keywords: ['gia su ai', 'ai tutor', 'redpen', 'hoi thoai'],
+      },
+      {
+        id: 'home-zopa',
+        route: 'companion',
+        label: 'Phòng Zopa',
+        shortLabel: 'Phòng Zopa',
+        desc: 'Không gian riêng & tương tác cùng cá heo Zopa',
+        icon: Sparkles,
+        accentClass: 'text-teal-600 dark:text-teal-400',
+        keywords: ['zopa', 'phong zopa', 'ca heo', 'companion'],
+      },
+    ],
+  },
+  {
+    id: 'personal',
+    title: 'Không gian cá nhân',
+    shortTitle: 'Cá nhân',
+    icon: User,
+    defaultItemId: 'me-settings',
+    items: [
+      {
+        id: 'me-settings',
+        route: 'settings',
+        subTab: 'settings',
+        label: 'Hồ sơ & Cài đặt',
+        shortLabel: 'Hồ sơ & Cài đặt',
+        desc: 'Tài khoản, trình độ mục tiêu & tùy chọn giao diện',
+        icon: Settings,
+        accentClass: 'text-slate-600 dark:text-slate-300',
+        keywords: ['ho so', 'cai dat', 'profile', 'settings'],
+      },
+      {
+        id: 'me-notebook',
+        route: 'notebook',
+        subTab: 'notebook',
+        label: 'Sổ tay & Lỗi sai',
+        shortLabel: 'Sổ tay',
+        desc: 'Từ vựng đã lưu & ghi chú cá nhân',
+        icon: BookMarked,
+        accentClass: 'text-amber-600 dark:text-amber-400',
+        keywords: ['so tay', 'notebook', 'ghi chu'],
+      },
+      {
+        id: 'me-achievements',
+        route: 'achievements',
+        subTab: 'achievements',
+        label: 'Thành tựu',
+        shortLabel: 'Thành tựu',
+        desc: 'Huy hiệu, chuỗi ngày học & tiến độ cá nhân',
+        icon: Trophy,
+        accentClass: 'text-indigo-600 dark:text-indigo-400',
+        keywords: ['thanh tuu', 'huy hieu', 'achievements'],
+      },
+    ],
+  },
+];
+
+export const ALL_NAV_ITEMS: NavItemConfig[] = NAV_GROUPS.flatMap((g) => g.items);
+
+export const ADMIN_NAV_ITEM: NavItemConfig = {
+  id: 'admin',
+  route: 'admin',
+  label: 'Quản trị hệ thống',
+  shortLabel: 'Quản trị',
+  desc: 'Bảng điều khiển hệ thống dành riêng cho quản trị viên',
+  icon: ShieldCheck,
+  accentClass: 'text-rose-600 dark:text-rose-400',
+  keywords: ['quan tri', 'admin', 'he thong'],
+};
+
+function isRawGuestName(name?: string | null): boolean {
+  const s = (name || '').trim();
+  if (!s) return true;
+  return /^(user_)?g_[a-z0-9_-]+$/i.test(s) || /^guest_[a-z0-9_-]+$/i.test(s);
+}
+
+function normalizeRouteKey(route: string): string {
+  const r = (route || 'home').toLowerCase();
+  if (r === 'vocab' || r === 'grammar' || r === 'srs') return 'vocab_grammar';
+  if (r === 'podcast') return 'podcasts';
+  if (r === 'exams') return 'ielts';
+  if (r === 'ai-tutor') return 'ai_tutor';
+  if (r === 'profile') return 'settings';
+  return r;
+}
+
+function resolveNavItemId(route: string, hashString: string, currentActiveId: string): string {
+  const norm = normalizeRouteKey(route);
+  if (norm === 'admin') return 'admin';
+  if (norm === 'ielts') return 'exam-ielts';
+  if (norm === 'toeic') return 'exam-toeic';
+  if (norm === 'aptis') return 'exam-aptis';
+  if (norm === 'cambridge') return 'exam-cambridge';
+  if (norm === 'ai_tutor') return 'me-ai-tutor';
+  if (norm === 'companion') return 'home-zopa';
+  if (norm === 'preschool') return 'track-preschool';
+  if (norm === 'k12') return 'track-k12';
+  if (norm === 'roadmap') return 'me-roadmap';
+  if (norm === 'pronunciation') return 'prac-ipa';
+  if (norm === 'stories') return 'lib-stories';
+  if (norm === 'music') return 'lib-music';
+  if (norm === 'podcasts') return 'lib-podcast';
+  if (norm === 'games') return 'game-world';
+  if (norm === 'arena') return 'game-arena';
+  if (norm === 'notebook') return 'me-notebook';
+  if (norm === 'achievements') return 'me-achievements';
+  if (norm === 'settings') return 'me-settings';
+  if (norm === 'home') return 'home-continue';
+
+  const rawHash = (hashString || '').replace(/^#\/?/, '').toLowerCase();
+  const [hashBase, hashQs] = rawHash.split('?');
+  const params = new URLSearchParams(hashQs || '');
+  const tabParam = (params.get('tab') || '').toLowerCase();
+  const modeParam = (params.get('mode') || '').toLowerCase();
+
+  if (norm === 'vocab_grammar') {
+    if (tabParam === 'srs' || hashBase === 'srs') return 'prac-srs';
+    if (tabParam === 'grammar' || hashBase === 'grammar') return 'prac-grammar';
+    if (tabParam === 'dict') return 'prac-vocab';
+    if (['prac-vocab', 'prac-grammar', 'prac-srs'].includes(currentActiveId)) {
+      return currentActiveId;
+    }
+    return 'prac-vocab';
+  }
+
+  if (norm === 'writing') {
+    if (tabParam === 'esp' || hashBase === 'esp') return 'track-esp';
+    if (tabParam === 'academy' || hashBase === 'writing' || hashBase === 'writing-academy') {
+      return 'prac-writing';
+    }
+    if (['track-esp', 'prac-writing'].includes(currentActiveId)) {
+      return currentActiveId;
+    }
+    return 'prac-writing';
+  }
+
+  if (norm === 'video') {
+    if (modeParam === 'dictation' || hashBase === 'dictation') return 'prac-dictation';
+    if (modeParam === 'shadowing' || hashBase === 'shadowing') return 'prac-shadowing';
+    if (modeParam === 'watch') return 'lib-video';
+    if (['prac-dictation', 'prac-shadowing', 'lib-video'].includes(currentActiveId)) {
+      return currentActiveId;
+    }
+    return 'lib-video';
+  }
+
+  const fallback = ALL_NAV_ITEMS.find((i) => normalizeRouteKey(i.route) === norm);
+  return fallback?.id || 'home-continue';
+}
+
+function findGroupForItem(itemId: string, route: string): NavGroupConfig {
+  const byId = NAV_GROUPS.find((g) => g.items.some((it) => it.id === itemId));
+  if (byId) return byId;
+  const norm = normalizeRouteKey(route);
+  const byRoute = NAV_GROUPS.find((g) => g.items.some((it) => normalizeRouteKey(it.route) === norm));
+  return byRoute || NAV_GROUPS[0];
+}
+
+const FOCUS_RING =
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900';
+
+interface NotificationEntry {
+  id: string;
+  title: string;
+  desc: string;
+  badge: string;
+  itemId: string;
+  anchorId?: string;
+  tone: 'indigo' | 'emerald' | 'amber' | 'teal';
+}
+
+interface LayoutProps {
+  activeRoute: ShellRouteId;
+  onNavigate: (route: any, hashQuery?: string) => void;
+  theme: ThemeMode;
+  onToggleTheme: () => void;
+  accent: PreferredAccent;
+  onToggleAccent: () => void;
+  onOpenSearch: () => void;
+  user: UserProfile | null;
+  children: React.ReactNode;
+}
+
+export const Layout: React.FC<LayoutProps> = ({
+  activeRoute,
+  onNavigate,
+  theme,
+  onToggleTheme,
+  accent,
+  onToggleAccent,
+  onOpenSearch,
+  user,
+  children,
+}) => {
+  const [sidebarCollapsed, setSidebarCollapsedState] = useState<boolean>(() =>
+    getStoredBooleanFlag(SIDEBAR_COLLAPSED_STORAGE_KEY, false)
+  );
+  const [distractionFree, setDistractionFreeState] = useState<boolean>(() =>
+    getStoredBooleanFlag(DISTRACTION_FREE_STORAGE_KEY, false)
+  );
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(() => {
+    const initialId = resolveNavItemId(
+      activeRoute,
+      typeof window !== 'undefined' ? window.location.hash : '',
+      ''
+    );
+    const activeGrp = findGroupForItem(initialId, activeRoute);
+    return {
+      home: true,
+      'roadmap-tracks': true,
+      academy: true,
+      [activeGrp.id]: true,
+    };
+  });
+  const [compactFlyoutGroupId, setCompactFlyoutGroupId] = useState<string | null>(null);
+  const [ageMenuOpen, setAgeMenuOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifSeen, setNotifSeen] = useState(false);
+  const [dashSummary, setDashSummary] = useState<DashboardData | null>(null);
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
+
+  const [ageProfile, setAgeProfileState] = useState<AgeProfile>(() => getStoredAgeProfile());
+  const [reducedMotion, setReducedMotionState] = useState<boolean>(() => getStoredReducedMotion());
+  const [osPrefersReduced, setOsPrefersReduced] = useState<boolean>(() =>
+    getOsPrefersReducedMotion()
+  );
+  const [fontScale, setFontScaleState] = useState<FontScale>(() => getStoredFontScale());
+  const [fetchedUser, setFetchedUser] = useState<UserProfile | null>(null);
+  const [activeNavId, setActiveNavId] = useState<string>(() =>
+    resolveNavItemId(activeRoute, typeof window !== 'undefined' ? window.location.hash : '', '')
+  );
+  const [historyStack, setHistoryStack] = useState<
+    Array<{ route: ShellRouteId; hashQuery?: string; label: string }>
+  >([]);
+  const [strictExam, setStrictExam] = useState<boolean>(() => {
+    if (typeof document === 'undefined') return false;
+    return document.documentElement.dataset.strictExam === 'true';
+  });
+
+  const flyoutTimerRef = useRef<number | null>(null);
+  const sidebarRef = useRef<HTMLElement | null>(null);
+  const ageDropdownRef = useRef<HTMLDivElement | null>(null);
+  const notifDropdownRef = useRef<HTMLDivElement | null>(null);
+  const mobileCloseBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    apiGet<{ user?: UserProfile; is_guest?: boolean }>('/api/auth/me')
+      .then((res) => {
+        if (!alive || !res?.user) return;
+        setFetchedUser({ ...res.user, is_guest: Boolean(res.is_guest) });
+      })
+      .catch(() => {
+        // Keep existing state when offline
+      });
+
+    apiGet<DashboardData>('/api/dashboard')
+      .then((res) => {
+        if (!alive || !res) return;
+        setDashSummary(res);
+      })
+      .catch(() => {
+        // Optional notification summary
+      });
+
+    return () => {
+      alive = false;
+    };
+  }, [user?.id, user?.role]);
+
+  const refreshNotifications = useCallback(() => {
+    apiGet<DashboardData>('/api/dashboard')
+      .then((res) => {
+        if (res) setDashSummary(res);
+      })
+      .catch(() => {
+        // ignore offline errors
+      });
+  }, []);
+
+  const currentUser = user ?? fetchedUser;
+  const isAdmin = Boolean(currentUser && !currentUser.is_guest && currentUser.role === 'admin');
+
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(REDUCED_MOTION_STORAGE_KEY) === null) {
+        localStorage.setItem(REDUCED_MOTION_STORAGE_KEY, 'false');
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onChange = () => setOsPrefersReduced(mq.matches);
+    onChange();
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', onChange);
+      return () => mq.removeEventListener('change', onChange);
+    }
+    mq.addListener(onChange);
+    return () => mq.removeListener(onChange);
+  }, []);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const syncStrict = () => setStrictExam(document.documentElement.dataset.strictExam === 'true');
+    syncStrict();
+    const obs = new MutationObserver(syncStrict);
+    obs.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-strict-exam'],
+    });
+    return () => obs.disconnect();
+  }, []);
+
+  const effectiveReducedMotion = reducedMotion || osPrefersReduced;
+
+  const setSidebarCollapsed = useCallback((next: boolean) => {
+    setSidebarCollapsedState(next);
+    setStoredBooleanFlag(SIDEBAR_COLLAPSED_STORAGE_KEY, next);
+    setCompactFlyoutGroupId(null);
+  }, []);
+
+  const setDistractionFree = useCallback((next: boolean) => {
+    setDistractionFreeState(next);
+    setStoredBooleanFlag(DISTRACTION_FREE_STORAGE_KEY, next);
+    setCompactFlyoutGroupId(null);
+  }, []);
+
+  const setAgeProfile = useCallback((next: AgeProfile) => {
+    setAgeProfileState(next);
+    setStoredAgeProfile(next);
+  }, []);
+
+  const setReducedMotion = useCallback((next: boolean) => {
+    setReducedMotionState(next);
+    setStoredReducedMotion(next);
+  }, []);
+
+  const setFontScale = useCallback((next: FontScale) => {
+    setFontScaleState(next);
+    setStoredFontScale(next);
+  }, []);
+
+  useEffect(() => {
+    const onPrefEvent = (ev: Event) => {
+      const detail = (ev as CustomEvent).detail || {};
+      if (detail.ageProfile) setAgeProfileState(detail.ageProfile);
+      if (typeof detail.reducedMotion === 'boolean') setReducedMotionState(detail.reducedMotion);
+      if (detail.fontScale) setFontScaleState(detail.fontScale);
+    };
+    window.addEventListener(PREF_EVENT, onPrefEvent);
+    return () => window.removeEventListener(PREF_EVENT, onPrefEvent);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('zopa-reduced-motion', effectiveReducedMotion);
+    document.documentElement.dataset.reducedMotion = effectiveReducedMotion ? 'true' : 'false';
+    document.documentElement.dataset.motionMode = effectiveReducedMotion ? 'reduced' : 'full';
+    document.documentElement.dataset.osReducedMotion = osPrefersReduced ? 'true' : 'false';
+  }, [effectiveReducedMotion, osPrefersReduced]);
+
+  useEffect(() => {
+    const px = fontScale === 'small' ? '15px' : fontScale === 'large' ? '18px' : '16px';
+    document.documentElement.style.fontSize = px;
+    document.documentElement.dataset.fontScale = fontScale;
+  }, [fontScale]);
+
+  useEffect(() => {
+    document.documentElement.dataset.ageProfile = ageProfile;
+  }, [ageProfile]);
+
+  useEffect(() => {
+    document.documentElement.dataset.distractionFree = distractionFree ? 'true' : 'false';
+  }, [distractionFree]);
+
+  // Sync activeNavId & auto-expand active accordion group on route/hash change
+  useEffect(() => {
+    const syncFromHash = () => {
+      const hash = typeof window !== 'undefined' ? window.location.hash : '';
+      setActiveNavId((prev) => {
+        const nextId = resolveNavItemId(activeRoute, hash, prev);
+        const grp = findGroupForItem(nextId, activeRoute);
+        setExpandedGroups((ex) => (ex[grp.id] ? ex : { ...ex, [grp.id]: true }));
+        return nextId;
+      });
+    };
+    syncFromHash();
+    window.addEventListener('hashchange', syncFromHash);
+    return () => window.removeEventListener('hashchange', syncFromHash);
+  }, [activeRoute]);
+
+  // Keyboard shortcut Ctrl+\ / Cmd+\ for Distraction-Free toggle + Escape/outside-click handlers
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === '\\' && !strictExam) {
+        const target = e.target as HTMLElement | null;
+        const tag = target?.tagName?.toUpperCase();
+        if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT' && !target?.isContentEditable) {
+          e.preventDefault();
+          setDistractionFree(!distractionFree);
+        }
+        return;
+      }
+
+      if (e.key === 'Escape') {
+        setCompactFlyoutGroupId(null);
+        setAgeMenuOpen(false);
+        setNotifOpen(false);
+        setMobileSheetOpen(false);
+      }
+    };
+
+    const onPointerDown = (e: MouseEvent) => {
+      const target = e.target as Node | null;
+      if (sidebarRef.current && target && !sidebarRef.current.contains(target)) {
+        setCompactFlyoutGroupId(null);
+      }
+      if (ageDropdownRef.current && target && !ageDropdownRef.current.contains(target)) {
+        setAgeMenuOpen(false);
+      }
+      if (notifDropdownRef.current && target && !notifDropdownRef.current.contains(target)) {
+        setNotifOpen(false);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('mousedown', onPointerDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('mousedown', onPointerDown);
+    };
+  }, [distractionFree, setDistractionFree, strictExam]);
+
+  useEffect(() => {
+    if (mobileSheetOpen) {
+      const t = window.setTimeout(() => mobileCloseBtnRef.current?.focus(), 30);
+      return () => window.clearTimeout(t);
+    }
+  }, [mobileSheetOpen]);
+
+  const activeItem: NavItemConfig = useMemo(() => {
+    if (normalizeRouteKey(activeRoute) === 'admin') return ADMIN_NAV_ITEM;
+    const byId = ALL_NAV_ITEMS.find((i) => i.id === activeNavId);
+    if (byId && normalizeRouteKey(byId.route) === normalizeRouteKey(activeRoute)) {
+      return byId;
+    }
+    const resolvedId = resolveNavItemId(
+      activeRoute,
+      typeof window !== 'undefined' ? window.location.hash : '',
+      activeNavId
+    );
+    return (
+      ALL_NAV_ITEMS.find((i) => i.id === resolvedId) ||
+      ALL_NAV_ITEMS.find((i) => normalizeRouteKey(i.route) === normalizeRouteKey(activeRoute)) ||
+      ALL_NAV_ITEMS[0]
+    );
+  }, [activeNavId, activeRoute]);
+
+  const activeGroup = useMemo(
+    () => findGroupForItem(activeItem.id, activeRoute),
+    [activeItem.id, activeRoute]
+  );
+
+  const handleSelectItem = useCallback(
+    (item: NavItemConfig, pushHistory = true) => {
+      if (item.id === 'admin' && !isAdmin) return;
+
+      if (pushHistory && (item.route !== activeRoute || item.id !== activeItem.id)) {
+        setHistoryStack((prev) => [
+          ...prev.slice(-9),
+          { route: activeRoute, label: activeItem.shortLabel },
+        ]);
+      }
+
+      setActiveNavId(item.id);
+      const grp = findGroupForItem(item.id, item.route);
+      setExpandedGroups((prev) => ({ ...prev, [grp.id]: true }));
+      setCompactFlyoutGroupId(null);
+      setNotifOpen(false);
+      setMobileSheetOpen(false);
+
+      onNavigate(item.route, item.hashQuery);
+
+      notifySubnav({
+        id: item.id,
+        route: item.route,
+        hashQuery: item.hashQuery,
+        subTab: item.subTab,
+      });
+
+      if (item.anchorId && typeof window !== 'undefined') {
+        window.setTimeout(() => {
+          const el = document.getElementById(item.anchorId!);
+          if (el) {
+            el.scrollIntoView({
+              behavior: effectiveReducedMotion ? 'auto' : 'smooth',
+              block: 'start',
+            });
+          }
+        }, 90);
+      }
+    },
+    [activeItem.id, activeItem.shortLabel, activeRoute, effectiveReducedMotion, isAdmin, onNavigate]
+  );
+
+  const handleBack = useCallback(() => {
+    if (historyStack.length > 0) {
+      const prevEntry = historyStack[historyStack.length - 1];
+      setHistoryStack((prev) => prev.slice(0, -1));
+      onNavigate(prevEntry.route, prevEntry.hashQuery);
+      return;
+    }
+    if (normalizeRouteKey(activeRoute) !== 'home') {
+      onNavigate('home');
+    }
+  }, [activeRoute, historyStack, onNavigate]);
+
+  const toggleGroupAccordion = useCallback((groupId: string) => {
+    setExpandedGroups((prev) => ({ ...prev, [groupId]: !prev[groupId] }));
+  }, []);
+
+  const cancelFlyoutClose = () => {
+    if (flyoutTimerRef.current !== null) {
+      window.clearTimeout(flyoutTimerRef.current);
+      flyoutTimerRef.current = null;
+    }
+  };
+
+  const scheduleFlyoutClose = () => {
+    cancelFlyoutClose();
+    flyoutTimerRef.current = window.setTimeout(() => {
+      setCompactFlyoutGroupId(null);
+    }, 150);
+  };
+
+  const notifications = useMemo<NotificationEntry[]>(() => {
+    const items: NotificationEntry[] = [];
+    const srsDue = dashSummary?.srs_summary?.due_count ?? 0;
+    const quests = dashSummary?.daily_quests ?? [];
+    const questsDone = dashSummary?.quests_completed ?? quests.filter((q) => q.done).length;
+    const questsLeft = Math.max(0, quests.length - questsDone);
+    const streakDays = dashSummary?.profile?.streak_days ?? currentUser?.streak_days ?? 0;
+    const xp = dashSummary?.profile?.xp ?? currentUser?.xp ?? 0;
+    const resumeDay = dashSummary?.quick_resume?.roadmap_day;
+
+    if (srsDue > 0) {
+      items.push({
+        id: 'notif-srs',
+        title: `${srsDue} thẻ SRS đang chờ ôn tập`,
+        desc: 'Ôn nhanh vài phút để giữ trí nhớ dài hạn SM-2.',
+        badge: 'SRS',
+        itemId: 'prac-srs',
+        tone: 'emerald',
+      });
+    } else {
+      items.push({
+        id: 'notif-srs-clear',
+        title: 'Thẻ SRS hôm nay đã gọn gàng',
+        desc: 'Bạn có thể thêm từ mới từ Từ điển hoặc Truyện song ngữ.',
+        badge: 'SRS',
+        itemId: 'prac-srs',
+        tone: 'emerald',
+      });
+    }
+
+    if (quests.length > 0 && questsLeft > 0) {
+      items.push({
+        id: 'notif-quests',
+        title: `Còn ${questsLeft}/${quests.length} mục tiêu nhẹ hôm nay`,
+        desc: 'Hoàn thành từng bước ngắn để nhận thêm XP.',
+        badge: 'Hôm nay',
+        itemId: 'home-continue',
+        anchorId: 'zopa-daily-goals',
+        tone: 'indigo',
+      });
+    }
+
+    if (resumeDay) {
+      items.push({
+        id: 'notif-roadmap',
+        title: `Lộ trình Ngày ${resumeDay.day_number}: ${resumeDay.title_vi}`,
+        desc: `Trọng tâm ${resumeDay.focus_skill || 'tổng hợp'} (${resumeDay.cefr || 'CEFR'}).`,
+        badge: 'Lộ trình',
+        itemId: 'me-roadmap',
+        tone: 'teal',
+      });
+    }
+
+    items.push({
+      id: 'notif-streak',
+      title: streakDays > 0 ? `Chuỗi học ${streakDays} ngày · ${xp} XP` : `Khởi động chuỗi học · ${xp} XP`,
+      desc: 'Duy trì nhịp học nhẹ nhàng mỗi ngày cùng Zopa.',
+      badge: 'Nhịp độ',
+      itemId: 'me-achievements',
+      tone: 'amber',
+    });
+
+    return items;
+  }, [currentUser?.streak_days, currentUser?.xp, dashSummary]);
+
+  const activeNotifCount = useMemo(() => {
+    if (notifSeen) return 0;
+    const srsDue = dashSummary?.srs_summary?.due_count ?? 0;
+    const quests = dashSummary?.daily_quests ?? [];
+    const questsDone = dashSummary?.quests_completed ?? quests.filter((q) => q.done).length;
+    const remaining = Math.max(0, quests.length - questsDone);
+    return (srsDue > 0 ? 1 : 0) + (remaining > 0 ? 1 : 0);
+  }, [dashSummary?.daily_quests, dashSummary?.quests_completed, dashSummary?.srs_summary?.due_count, notifSeen]);
+
+  const isOnHome = normalizeRouteKey(activeRoute) === 'home';
+  const showDesktopSidebar = !strictExam && !distractionFree;
+  const displayUserName =
+    currentUser && !currentUser.is_guest && !isRawGuestName(currentUser.display_name || currentUser.username)
+      ? currentUser.display_name || currentUser.username
+      : 'Hồ sơ';
+
+  const motionTitle = effectiveReducedMotion
+    ? osPrefersReduced && !reducedMotion
+      ? 'Đang giảm chuyển động theo cài đặt hệ điều hành'
+      : 'Đang giảm chuyển động — bấm để bật đầy đủ'
+    : 'Chuyển động đầy đủ đang bật — bấm để giảm chuyển động';
+
+  return (
+    <LearnerPreferencesContext.Provider
+      value={{
+        ageProfile,
+        setAgeProfile,
+        reducedMotion,
+        effectiveReducedMotion,
+        osPrefersReduced,
+        setReducedMotion,
+        fontScale,
+        setFontScale,
+        accent,
+      }}
+    >
+      <MotionConfig reducedMotion={effectiveReducedMotion ? 'always' : 'user'}>
+        <div className="relative flex min-h-screen w-full overflow-x-clip text-[#202C49] dark:text-slate-100">
+          <AuroraBackground />
+
+          {/* Desktop Collapsible Left Sidebar (lg+ >= 1024px) */}
+          {showDesktopSidebar && (
+            <aside
+              ref={sidebarRef}
+              aria-label="Thanh điều hướng học tập"
+              data-sidebar-collapsed={sidebarCollapsed ? 'true' : 'false'}
+              className={`aurora-glass-sidebar sticky top-0 z-30 hidden h-screen shrink-0 flex-col lg:flex ${
+                effectiveReducedMotion ? '' : 'transition-[width] duration-200 ease-out'
+              } ${sidebarCollapsed ? 'w-[76px]' : 'w-[256px]'}`}
+            >
+              {/* Sidebar Brand & Collapse Control */}
+              <div
+                className={`flex h-14 shrink-0 items-center border-b border-slate-200/60 dark:border-slate-700/60 ${
+                  sidebarCollapsed ? 'justify-center px-2' : 'justify-between px-3.5'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => handleSelectItem(NAV_GROUPS[0].items[0], false)}
+                  className={`flex min-w-0 items-center gap-2.5 rounded-xl py-1 text-left zopa-btn-press ${FOCUS_RING}`}
+                  title="Zopalish — Trang chủ"
+                >
+                  <ZopalishLogo
+                    variant={sidebarCollapsed ? 'icon' : 'primary'}
+                    size={32}
+                    subtitle={sidebarCollapsed ? undefined : 'English Studio'}
+                  />
+                </button>
+
+                {!sidebarCollapsed && (
+                  <button
+                    type="button"
+                    onClick={() => setSidebarCollapsed(true)}
+                    title="Thu gọn thanh bên"
+                    aria-label="Thu gọn thanh bên"
+                    className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[#52607D] transition-colors hover:bg-white/80 hover:text-[#202C49] dark:text-slate-300 dark:hover:bg-slate-800/80 dark:hover:text-white ${FOCUS_RING}`}
+                  >
+                    <PanelLeftClose className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+
+              {/* Sidebar Navigation Groups (9 Vietnamese Learner Groups + Admin if isAdmin) */}
+              <nav
+                aria-label="9 nhóm học tập"
+                className={`zopa-scrollbar flex-1 space-y-1.5 py-3 ${
+                  sidebarCollapsed ? 'overflow-visible px-2' : 'overflow-y-auto px-2.5'
+                }`}
+              >
+                {NAV_GROUPS.map((group) => {
+                  const GroupIcon = group.icon;
+                  const isActiveGroup = activeRoute !== 'admin' && activeGroup.id === group.id;
+                  const isExpanded = Boolean(expandedGroups[group.id]);
+                  const isFlyoutOpen = compactFlyoutGroupId === group.id;
+                  const singleItem = group.items.length === 1 ? group.items[0] : null;
+
+                  if (sidebarCollapsed) {
+                    return (
+                      <div
+                        key={group.id}
+                        className="relative flex justify-center"
+                        onMouseEnter={() => {
+                          cancelFlyoutClose();
+                          setCompactFlyoutGroupId(group.id);
+                        }}
+                        onMouseLeave={scheduleFlyoutClose}
+                      >
+                        <button
+                          type="button"
+                          data-sidebar-group={group.id}
+                          aria-label={group.title}
+                          aria-expanded={singleItem ? undefined : isFlyoutOpen}
+                          title={group.title}
+                          onClick={() => {
+                            if (singleItem) {
+                              handleSelectItem(singleItem);
+                            } else {
+                              setCompactFlyoutGroupId((prev) =>
+                                prev === group.id ? null : group.id
+                              );
+                            }
+                          }}
+                          className={`relative flex h-11 w-11 items-center justify-center rounded-2xl border transition-colors zopa-btn-press ${FOCUS_RING} ${
+                            isActiveGroup
+                              ? 'border-transparent text-indigo-700 dark:text-white'
+                              : 'border-transparent text-[#52607D] hover:border-white/80 hover:bg-white/75 hover:text-[#202C49] dark:text-slate-300 dark:hover:border-sky-400/30 dark:hover:bg-sky-500/10 dark:hover:text-white'
+                          }`}
+                        >
+                          {isActiveGroup &&
+                            (effectiveReducedMotion ? (
+                              <span
+                                aria-hidden="true"
+                                data-liquid-pill="sidebar-active-liquid-pill"
+                                className="liquid-glass-pill pointer-events-none absolute inset-0 rounded-2xl border border-indigo-300/80 bg-white/95 shadow-sm dark:border-sky-300/35 dark:bg-gradient-to-b dark:from-[#38BDF8]/25 dark:to-[#8B5CF6]/20"
+                              />
+                            ) : (
+                              <motion.span
+                                layoutId="sidebar-active-liquid-pill"
+                                aria-hidden="true"
+                                data-liquid-pill="sidebar-active-liquid-pill"
+                                transition={ZOPA_MOTION_TOKENS.spring.liquidPill}
+                                className="liquid-glass-pill pointer-events-none absolute inset-0 rounded-2xl border border-indigo-300/80 bg-white/95 shadow-sm dark:border-sky-300/35 dark:bg-gradient-to-b dark:from-[#38BDF8]/25 dark:to-[#8B5CF6]/20"
+                              />
+                            ))}
+                          <span className="relative z-10 flex items-center justify-center">
+                            <GroupIcon className="h-4.5 w-4.5" />
+                          </span>
+                        </button>
+
+                        {/* Compact Mode Hover / Click Flyout */}
+                        {isFlyoutOpen && (
+                          <div
+                            onMouseEnter={cancelFlyoutClose}
+                            onMouseLeave={scheduleFlyoutClose}
+                            role="menu"
+                            aria-label={group.title}
+                            className="aurora-glass-popover absolute left-full top-0 z-50 ml-2.5 w-64 rounded-2xl p-2"
+                          >
+                            <div className="mb-1.5 flex items-center justify-between border-b border-slate-200/70 px-2 py-1.5 dark:border-slate-700/70">
+                              <span className="text-xs font-extrabold text-[#202C49] dark:text-white">
+                                {group.title}
+                              </span>
+                              <span className="text-[10px] font-semibold text-[#52607D] dark:text-slate-400">
+                                {group.items.length} mục
+                              </span>
+                            </div>
+                            <div className="space-y-1">
+                              {group.items.map((item) => {
+                                const ItemIcon = item.icon;
+                                const isCurrent = activeItem.id === item.id;
+                                return (
+                                  <button
+                                    key={item.id}
+                                    type="button"
+                                    role="menuitem"
+                                    data-nav-id={item.id}
+                                    onClick={() => handleSelectItem(item)}
+                                    className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors ${FOCUS_RING} ${
+                                      isCurrent
+                                        ? 'bg-indigo-500/12 text-indigo-800 dark:bg-indigo-500/25 dark:text-white'
+                                        : 'text-[#202C49] hover:bg-white/80 dark:text-slate-200 dark:hover:bg-slate-800/80'
+                                    }`}
+                                  >
+                                    <ItemIcon className={`h-4 w-4 shrink-0 ${item.accentClass}`} />
+                                    <div className="min-w-0 flex-1">
+                                      <p className="truncate text-xs font-bold">{item.label}</p>
+                                      {item.desc && (
+                                        <p className="truncate text-[10px] text-[#52607D] dark:text-slate-400">
+                                          {item.desc}
+                                        </p>
+                                      )}
+                                    </div>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  }
+
+                  // Expanded Mode (256px) Collapsible Accordion Groups
+                  if (singleItem) {
+                    const isCurrent = activeRoute !== 'admin' && activeItem.id === singleItem.id;
+                    return (
+                      <button
+                        key={group.id}
+                        type="button"
+                        data-sidebar-group={group.id}
+                        data-nav-id={singleItem.id}
+                        onClick={() => handleSelectItem(singleItem)}
+                        className={`relative flex w-full items-center gap-2.5 rounded-2xl border px-3 py-2.5 text-left text-xs font-extrabold transition-colors zopa-btn-press ${FOCUS_RING} ${
+                          isCurrent
+                            ? 'border-transparent text-indigo-800 dark:text-white'
+                            : 'border-transparent text-[#202C49] hover:bg-white/70 dark:text-slate-200 dark:hover:bg-sky-500/10'
+                        }`}
+                      >
+                        {isCurrent &&
+                          (effectiveReducedMotion ? (
+                            <span
+                              aria-hidden="true"
+                              data-liquid-pill="sidebar-active-liquid-pill"
+                              className="liquid-glass-pill pointer-events-none absolute inset-0 rounded-2xl border border-indigo-300/80 bg-white/95 shadow-sm dark:border-sky-300/35 dark:bg-gradient-to-b dark:from-[#38BDF8]/25 dark:to-[#8B5CF6]/20"
+                            />
+                          ) : (
+                            <motion.span
+                              layoutId="sidebar-active-liquid-pill"
+                              aria-hidden="true"
+                              data-liquid-pill="sidebar-active-liquid-pill"
+                              transition={ZOPA_MOTION_TOKENS.spring.liquidPill}
+                              className="liquid-glass-pill pointer-events-none absolute inset-0 rounded-2xl border border-indigo-300/80 bg-white/95 shadow-sm dark:border-sky-300/35 dark:bg-gradient-to-b dark:from-[#38BDF8]/25 dark:to-[#8B5CF6]/20"
+                            />
+                          ))}
+                        <GroupIcon
+                          className={`relative z-10 h-4 w-4 shrink-0 ${
+                            isCurrent ? 'text-indigo-600 dark:text-sky-300' : 'text-[#52607D] dark:text-slate-400'
+                          }`}
+                        />
+                        <span className="relative z-10 truncate">{group.title}</span>
+                      </button>
+                    );
+                  }
+
+                  return (
+                    <div key={group.id} className="space-y-1">
+                      <button
+                        type="button"
+                        data-sidebar-group={group.id}
+                        aria-expanded={isExpanded}
+                        onClick={() => toggleGroupAccordion(group.id)}
+                        className={`relative flex w-full items-center justify-between gap-2 rounded-2xl px-3 py-2 text-left text-xs font-extrabold transition-colors ${FOCUS_RING} ${
+                          isActiveGroup
+                            ? 'bg-white/65 text-indigo-800 dark:bg-sky-500/15 dark:text-sky-200'
+                            : 'text-[#52607D] hover:bg-white/55 hover:text-[#202C49] dark:text-slate-300 dark:hover:bg-sky-500/10 dark:hover:text-white'
+                        }`}
+                      >
+                        {isActiveGroup &&
+                          !isExpanded &&
+                          (effectiveReducedMotion ? (
+                            <span
+                              aria-hidden="true"
+                              data-liquid-pill="sidebar-active-liquid-pill"
+                              className="liquid-glass-pill pointer-events-none absolute inset-0 rounded-2xl border border-indigo-300/70 bg-white/90 shadow-sm dark:border-sky-300/30 dark:bg-gradient-to-b dark:from-[#38BDF8]/20 dark:to-[#8B5CF6]/15"
+                            />
+                          ) : (
+                            <motion.span
+                              layoutId="sidebar-active-liquid-pill"
+                              aria-hidden="true"
+                              data-liquid-pill="sidebar-active-liquid-pill"
+                              transition={ZOPA_MOTION_TOKENS.spring.liquidPill}
+                              className="liquid-glass-pill pointer-events-none absolute inset-0 rounded-2xl border border-indigo-300/70 bg-white/90 shadow-sm dark:border-sky-300/30 dark:bg-gradient-to-b dark:from-[#38BDF8]/20 dark:to-[#8B5CF6]/15"
+                            />
+                          ))}
+                        <span className="relative z-10 flex min-w-0 items-center gap-2.5">
+                          <GroupIcon className="h-4 w-4 shrink-0 opacity-85" />
+                          <span className="truncate">{group.title}</span>
+                        </span>
+                        <ChevronDown
+                          className={`relative z-10 h-3.5 w-3.5 shrink-0 opacity-65 transition-transform duration-150 ${
+                            isExpanded ? 'rotate-180' : ''
+                          }`}
+                        />
+                      </button>
+
+                      {isExpanded && (
+                        <div className="ml-3 space-y-0.5 border-l border-slate-200/80 pl-2.5 dark:border-sky-400/20">
+                          {group.items.map((item) => {
+                            const ItemIcon = item.icon;
+                            const isCurrent = activeRoute !== 'admin' && activeItem.id === item.id;
+                            return (
+                              <button
+                                key={item.id}
+                                type="button"
+                                data-nav-id={item.id}
+                                onClick={() => handleSelectItem(item)}
+                                title={item.desc || item.label}
+                                className={`relative flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-xs font-semibold transition-colors zopa-btn-press ${FOCUS_RING} ${
+                                  isCurrent
+                                    ? 'font-bold text-indigo-800 dark:text-white'
+                                    : 'text-[#52607D] hover:bg-white/70 hover:text-[#202C49] dark:text-slate-300 dark:hover:bg-sky-500/10 dark:hover:text-white'
+                                }`}
+                              >
+                                {isCurrent &&
+                                  (effectiveReducedMotion ? (
+                                    <span
+                                      aria-hidden="true"
+                                      data-liquid-pill="sidebar-active-liquid-pill"
+                                      className="liquid-glass-pill pointer-events-none absolute inset-0 rounded-xl border border-indigo-200/85 bg-white shadow-sm dark:border-sky-300/35 dark:bg-gradient-to-b dark:from-[#38BDF8]/25 dark:to-[#8B5CF6]/20"
+                                    />
+                                  ) : (
+                                    <motion.span
+                                      layoutId="sidebar-active-liquid-pill"
+                                      aria-hidden="true"
+                                      data-liquid-pill="sidebar-active-liquid-pill"
+                                      transition={ZOPA_MOTION_TOKENS.spring.liquidPill}
+                                      className="liquid-glass-pill pointer-events-none absolute inset-0 rounded-xl border border-indigo-200/85 bg-white shadow-sm dark:border-sky-300/35 dark:bg-gradient-to-b dark:from-[#38BDF8]/25 dark:to-[#8B5CF6]/20"
+                                    />
+                                  ))}
+                                <ItemIcon className={`relative z-10 h-3.5 w-3.5 shrink-0 ${item.accentClass}`} />
+                                <span className="relative z-10 truncate">{item.label}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+
+                {/* Admin Group rendered ONLY when isAdmin === true */}
+                {isAdmin && (
+                  <div className="pt-2">
+                    <button
+                      type="button"
+                      data-nav-id="admin"
+                      onClick={() => handleSelectItem(ADMIN_NAV_ITEM)}
+                      title={ADMIN_NAV_ITEM.label}
+                      className={`relative flex w-full items-center rounded-2xl border text-xs font-extrabold transition-colors zopa-btn-press ${FOCUS_RING} ${
+                        sidebarCollapsed ? 'h-11 justify-center px-0' : 'gap-2.5 px-3 py-2.5'
+                      } ${
+                        activeRoute === 'admin'
+                          ? 'border-rose-400 text-white shadow-sm'
+                          : 'border-rose-300/70 bg-rose-50/80 text-rose-700 hover:bg-rose-100 dark:border-rose-500/40 dark:bg-rose-950/60 dark:text-rose-200'
+                      }`}
+                    >
+                      {activeRoute === 'admin' &&
+                        (effectiveReducedMotion ? (
+                          <span
+                            aria-hidden="true"
+                            data-liquid-pill="sidebar-active-liquid-pill"
+                            className="pointer-events-none absolute inset-0 rounded-2xl bg-rose-500 shadow-sm"
+                          />
+                        ) : (
+                          <motion.span
+                            layoutId="sidebar-active-liquid-pill"
+                            aria-hidden="true"
+                            data-liquid-pill="sidebar-active-liquid-pill"
+                            transition={ZOPA_MOTION_TOKENS.spring.liquidPill}
+                            className="pointer-events-none absolute inset-0 rounded-2xl bg-rose-500 shadow-sm"
+                          />
+                        ))}
+                      <ShieldCheck className="relative z-10 h-4 w-4 shrink-0" />
+                      {!sidebarCollapsed && <span className="relative z-10 truncate">{ADMIN_NAV_ITEM.label}</span>}
+                    </button>
+                  </div>
+                )}
+              </nav>
+
+              {/* Sidebar Footer: Expand button in compact mode or quick age indicator in expanded mode */}
+              <div className="shrink-0 border-t border-slate-200/60 p-2.5 dark:border-slate-700/60">
+                {sidebarCollapsed ? (
+                  <button
+                    type="button"
+                    onClick={() => setSidebarCollapsed(false)}
+                    title="Mở rộng thanh bên"
+                    aria-label="Mở rộng thanh bên"
+                    className={`mx-auto flex h-10 w-10 items-center justify-center rounded-xl text-[#52607D] transition-colors hover:bg-white/80 hover:text-[#202C49] dark:text-slate-300 dark:hover:bg-slate-800/80 dark:hover:text-white ${FOCUS_RING}`}
+                  >
+                    <PanelLeftOpen className="h-4 w-4" />
+                  </button>
+                ) : (
+                  <div className="flex items-center justify-between gap-2 rounded-xl bg-white/60 px-2.5 py-2 text-[11px] dark:bg-slate-800/60">
+                    <span className="truncate font-bold text-[#202C49] dark:text-slate-200">
+                      {AGE_PROFILE_META[ageProfile].shortLabel}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setDistractionFree(true)}
+                      title="Bật chế độ tập trung (Ctrl+\)"
+                      className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-1.5 py-0.5 font-semibold text-indigo-700 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-indigo-950/60 ${FOCUS_RING}`}
+                    >
+                      <EyeOff className="h-3 w-3" />
+                      <span>Tập trung</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            </aside>
+          )}
+
+          {/* Main Content Shell */}
+          <div className="flex min-w-0 flex-1 flex-col">
+            {/* Compact Non-Duplicated Top Bar (Zero duplicate sidebar links) */}
+            {!strictExam && (
+              <header className="sticky top-0 z-40 px-3 pt-2.5 sm:px-5 lg:px-6">
+                <div className="mx-auto max-w-[1440px]">
+                  <div className="aurora-glass-pill flex h-14 items-center justify-between gap-2 px-2.5 sm:px-3.5">
+                    {/* Left: Sidebar/Drawer Toggle + Contextual Back & Breadcrumb */}
+                    <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
+                      {/* Desktop Sidebar Collapse / Restore Toggle */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (distractionFree) {
+                            setDistractionFree(false);
+                          } else {
+                            setSidebarCollapsed(!sidebarCollapsed);
+                          }
+                        }}
+                        title={
+                          distractionFree
+                            ? 'Hiện thanh điều hướng bên trái'
+                            : sidebarCollapsed
+                              ? 'Mở rộng thanh điều hướng'
+                              : 'Thu gọn thanh điều hướng'
+                        }
+                        aria-label="Chuyển đổi thanh điều hướng bên trái"
+                        className={`hidden h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-200/80 bg-white/75 text-[#202C49] transition-colors hover:border-indigo-300 hover:bg-white lg:inline-flex dark:border-slate-700/70 dark:bg-slate-800/75 dark:text-slate-200 zopa-btn-press ${FOCUS_RING}`}
+                      >
+                        {distractionFree || sidebarCollapsed ? (
+                          <PanelLeftOpen className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+                        ) : (
+                          <PanelLeftClose className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+                        )}
+                      </button>
+
+                      {/* Mobile Drawer Button (< lg) */}
+                      <button
+                        type="button"
+                        onClick={() => setMobileSheetOpen(true)}
+                        aria-label="Mở danh mục học tập"
+                        className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-200/80 bg-white/80 text-[#202C49] transition-colors hover:border-indigo-300 lg:hidden dark:border-slate-700/70 dark:bg-slate-800/80 dark:text-slate-200 zopa-btn-press ${FOCUS_RING}`}
+                      >
+                        <Menu className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+                      </button>
+
+                      {/* Contextual Back Button */}
+                      {(!isOnHome || historyStack.length > 0) && (
+                        <button
+                          type="button"
+                          onClick={handleBack}
+                          aria-label="Quay lại"
+                          className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-slate-200/80 bg-white/80 px-2 sm:px-2.5 text-xs font-bold text-[#202C49] transition-colors hover:border-indigo-300 hover:bg-white dark:border-slate-700/70 dark:bg-slate-800/80 dark:text-slate-200 zopa-btn-press ${FOCUS_RING}`}
+                        >
+                          <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
+                          <span className="hidden sm:inline">Quay lại</span>
+                        </button>
+                      )}
+
+                      {/* Contextual Breadcrumb: Group › Current Page */}
+                      <nav
+                        aria-label="Đường dẫn trang hiện tại"
+                        className="flex min-w-0 items-center gap-1 text-xs"
+                      >
+                        {activeRoute === 'admin' ? (
+                          <span className="truncate rounded-full bg-rose-500/12 px-2.5 py-1 font-extrabold text-rose-700 dark:bg-rose-500/20 dark:text-rose-200">
+                            Quản trị hệ thống
+                          </span>
+                        ) : (
+                          <>
+                            <span className="hidden truncate font-semibold text-[#52607D] md:inline dark:text-slate-400">
+                              {activeGroup.title}
+                            </span>
+                            {activeGroup.id !== 'home' && (
+                              <ChevronRight className="hidden h-3.5 w-3.5 shrink-0 text-slate-400 md:inline" />
+                            )}
+                            {activeGroup.id !== 'home' ? (
+                              <span
+                                aria-current="page"
+                                className="truncate rounded-full bg-white/85 px-2.5 py-1 font-extrabold text-[#202C49] shadow-sm ring-1 ring-slate-200/70 dark:bg-slate-800/85 dark:text-white dark:ring-slate-700"
+                              >
+                                {activeItem.label}
+                              </span>
+                            ) : (
+                              <span
+                                aria-current="page"
+                                className="truncate rounded-full bg-white/85 px-2.5 py-1 font-extrabold text-[#202C49] shadow-sm ring-1 ring-slate-200/70 md:hidden dark:bg-slate-800/85 dark:text-white dark:ring-slate-700"
+                              >
+                                {activeItem.label}
+                              </span>
+                            )}
+                          </>
+                        )}
+                      </nav>
+                    </div>
+
+                    {/* Right: Search, Distraction-Free, Notifications, Motion, Accent, Theme, Age Profile, User */}
+                    <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+                      {/* Global Search Trigger (Ctrl+K / Cmd+K) */}
+                      <button
+                        type="button"
+                        onClick={onOpenSearch}
+                        className={`inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-200/80 bg-white/75 px-2 sm:px-2.5 text-xs font-medium text-[#52607D] transition-colors hover:border-indigo-300 hover:bg-white hover:text-[#202C49] dark:border-slate-700/70 dark:bg-slate-800/75 dark:text-slate-300 dark:hover:border-indigo-500 dark:hover:text-white zopa-btn-press ${FOCUS_RING}`}
+                        aria-label="Mở bảng lệnh & tìm kiếm nhanh"
+                        title="Tìm kiếm & lệnh nhanh (Ctrl+K)"
+                      >
+                        <Search className="h-3.5 w-3.5 shrink-0 text-indigo-500" />
+                        <span className="hidden xl:inline">Tìm nhanh</span>
+                        <kbd className="hidden rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-500 md:inline dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300">
+                          ⌘K
+                        </kbd>
+                      </button>
+
+                      {/* Distraction-Free Workspace Toggle */}
+                      <button
+                        type="button"
+                        onClick={() => setDistractionFree(!distractionFree)}
+                        aria-pressed={distractionFree}
+                        title={
+                          distractionFree
+                            ? 'Thoát chế độ tập trung (Ctrl+\\)'
+                            : 'Chế độ tập trung — ẩn thanh bên (Ctrl+\\)'
+                        }
+                        aria-label="Bật hoặc tắt chế độ tập trung"
+                        className={`hidden h-8 items-center gap-1 rounded-full border px-2 text-xs font-bold transition-colors lg:inline-flex zopa-btn-press ${FOCUS_RING} ${
+                          distractionFree
+                            ? 'border-indigo-400 bg-indigo-600 text-white shadow-sm'
+                            : 'border-slate-200/80 bg-white/75 text-[#52607D] hover:border-indigo-300 hover:bg-white hover:text-[#202C49] dark:border-slate-700/70 dark:bg-slate-800/75 dark:text-slate-300 dark:hover:text-white'
+                        }`}
+                      >
+                        {distractionFree ? (
+                          <Minimize2 className="h-3.5 w-3.5" />
+                        ) : (
+                          <Maximize2 className="h-3.5 w-3.5" />
+                        )}
+                        <span className="hidden 2xl:inline">
+                          {distractionFree ? 'Thoát tập trung' : 'Tập trung'}
+                        </span>
+                      </button>
+
+                      {/* Interactive Notifications Popover */}
+                      <div ref={notifDropdownRef} className="relative">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = !notifOpen;
+                            setNotifOpen(next);
+                            if (next) refreshNotifications();
+                          }}
+                          aria-expanded={notifOpen}
+                          aria-label="Thông báo & nhắc học tập"
+                          title="Nhắc học tập & SRS"
+                          className={`relative inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200/80 bg-white/75 text-[#202C49] transition-colors hover:border-indigo-300 hover:bg-white dark:border-slate-700/70 dark:bg-slate-800/75 dark:text-slate-200 dark:hover:border-indigo-500 zopa-btn-press ${FOCUS_RING}`}
+                        >
+                          <Bell className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+                          {activeNotifCount > 0 && (
+                            <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 font-mono text-[9px] font-extrabold text-white shadow-sm">
+                              {activeNotifCount}
+                            </span>
+                          )}
+                        </button>
+
+                        {notifOpen && (
+                          <div
+                            role="dialog"
+                            aria-label="Thông báo học tập"
+                            className="aurora-glass-popover fixed right-3 top-16 z-50 w-[min(92vw,340px)] rounded-2xl p-3 sm:absolute sm:right-0 sm:top-full sm:mt-2"
+                          >
+                            <div className="mb-2 flex items-center justify-between border-b border-slate-200/70 pb-2 dark:border-slate-700/70">
+                              <span className="text-xs font-extrabold text-[#202C49] dark:text-white">
+                                Nhắc nhở học tập
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setNotifSeen(true)}
+                                className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-semibold text-indigo-600 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-indigo-950/60 ${FOCUS_RING}`}
+                              >
+                                <CheckCheck className="h-3.5 w-3.5" />
+                                <span>Đã xem</span>
+                              </button>
+                            </div>
+
+                            <div className="space-y-1.5">
+                              {notifications.map((n) => {
+                                const targetItem =
+                                  ALL_NAV_ITEMS.find((it) => it.id === n.itemId) ||
+                                  ALL_NAV_ITEMS[0];
+                                const badgeTone =
+                                  n.tone === 'emerald'
+                                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                    : n.tone === 'amber'
+                                      ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                      : n.tone === 'teal'
+                                        ? 'bg-teal-500/15 text-teal-700 dark:text-teal-300'
+                                        : 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300';
+                                return (
+                                  <button
+                                    key={n.id}
+                                    type="button"
+                                    onClick={() => {
+                                      setNotifSeen(true);
+                                      handleSelectItem({
+                                        ...targetItem,
+                                        anchorId: n.anchorId ?? targetItem.anchorId,
+                                      });
+                                    }}
+                                    className={`flex w-full flex-col gap-1 rounded-xl border border-transparent bg-white/65 p-2.5 text-left transition-colors hover:border-indigo-200 hover:bg-white dark:bg-slate-800/60 dark:hover:border-indigo-500/40 dark:hover:bg-slate-800 ${FOCUS_RING}`}
+                                  >
+                                    <div className="flex items-center justify-between gap-2">
+                                      <span className="truncate text-xs font-bold text-[#202C49] dark:text-white">
+                                        {n.title}
+                                      </span>
+                                      <span
+                                        className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-extrabold ${badgeTone}`}
+                                      >
+                                        {n.badge}
+                                      </span>
+                                    </div>
+                                    <p className="text-[11px] leading-snug text-[#52607D] dark:text-slate-400">
+                                      {n.desc}
+                                    </p>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Motion Toggle */}
+                      <button
+                        type="button"
+                        onClick={() => setReducedMotion(!reducedMotion)}
+                        title={motionTitle}
+                        aria-label={motionTitle}
+                        aria-pressed={effectiveReducedMotion}
+                        className={`hidden h-8 w-8 items-center justify-center rounded-full border text-[11px] font-bold transition-colors sm:inline-flex zopa-btn-press ${FOCUS_RING} ${
+                          effectiveReducedMotion
+                            ? 'border-amber-400/70 bg-amber-50/90 text-amber-800 dark:border-amber-500/50 dark:bg-amber-950/60 dark:text-amber-200'
+                            : 'border-slate-200/80 bg-white/75 text-[#202C49] hover:border-indigo-300 dark:border-slate-700/70 dark:bg-slate-800/75 dark:text-slate-200'
+                        }`}
+                      >
+                        <Activity className="h-3.5 w-3.5 text-indigo-500 dark:text-indigo-400" />
+                      </button>
+
+                      {/* Accent Switcher */}
+                      <button
+                        type="button"
+                        onClick={onToggleAccent}
+                        title="Đổi giọng phát âm ưu tiên (UK / US)"
+                        aria-label={`Giọng phát âm ${accent}`}
+                        className={`inline-flex h-8 items-center gap-1 rounded-full border border-slate-200/80 bg-white/75 px-2 sm:px-2.5 font-mono text-xs font-bold text-[#202C49] transition-colors hover:border-indigo-300 hover:bg-white dark:border-slate-700/70 dark:bg-slate-800/75 dark:text-slate-200 dark:hover:border-indigo-500 zopa-btn-press ${FOCUS_RING}`}
+                      >
+                        <Volume2 className="h-3.5 w-3.5 text-indigo-500" />
+                        <span>{accent}</span>
+                      </button>
+
+                      {/* Theme Toggle */}
+                      <button
+                        type="button"
+                        onClick={onToggleTheme}
+                        title={theme === 'dark' ? 'Chuyển giao diện Sáng' : 'Chuyển giao diện Tối'}
+                        className={`inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200/80 bg-white/75 text-[#202C49] transition-colors hover:border-indigo-300 hover:bg-white dark:border-slate-700/70 dark:bg-slate-800/75 dark:text-amber-300 dark:hover:border-indigo-500 zopa-btn-press ${FOCUS_RING}`}
+                        aria-label="Đổi giao diện Sáng / Tối"
+                      >
+                        {theme === 'dark' ? (
+                          <Sun className="h-4 w-4" />
+                        ) : (
+                          <Moon className="h-4 w-4" />
+                        )}
+                      </button>
+
+                      {/* Age-Profile Quick Switcher */}
+                      <div ref={ageDropdownRef} className="relative hidden md:block">
+                        <button
+                          type="button"
+                          onClick={() => setAgeMenuOpen((v) => !v)}
+                          aria-expanded={ageMenuOpen}
+                          className={`inline-flex h-8 items-center gap-1 rounded-full border border-indigo-200/70 bg-white/75 px-2.5 text-[11px] font-bold text-indigo-700 transition-colors hover:bg-white dark:border-indigo-500/30 dark:bg-slate-800/75 dark:text-indigo-200 ${FOCUS_RING}`}
+                          title="Đổi hồ sơ độ tuổi"
+                        >
+                          <span className="max-w-[110px] truncate">
+                            {AGE_PROFILE_META[ageProfile].shortLabel}
+                          </span>
+                          <ChevronDown className="h-3 w-3 shrink-0 opacity-70" />
+                        </button>
+
+                        {ageMenuOpen && (
+                          <div className="aurora-glass-popover absolute right-0 top-full z-50 mt-2 w-64 rounded-2xl p-2">
+                            <p className="px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                              Hồ sơ độ tuổi
+                            </p>
+                            <div className="mt-1 space-y-1">
+                              {(Object.keys(AGE_PROFILE_META) as AgeProfile[]).map((k) => {
+                                const meta = AGE_PROFILE_META[k];
+                                const active = ageProfile === k;
+                                return (
+                                  <button
+                                    key={k}
+                                    type="button"
+                                    onClick={() => {
+                                      setAgeProfile(k);
+                                      setAgeMenuOpen(false);
+                                    }}
+                                    className={`flex w-full flex-col rounded-xl px-2.5 py-2 text-left transition-colors ${FOCUS_RING} ${
+                                      active
+                                        ? 'bg-indigo-500/12 text-indigo-800 dark:bg-indigo-400/20 dark:text-indigo-200'
+                                        : 'hover:bg-slate-100/80 dark:hover:bg-slate-800/70'
+                                    }`}
+                                  >
+                                    <span className="text-xs font-bold">{meta.label}</span>
+                                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                                      {meta.desc}
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* User Profile Button */}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleSelectItem(
+                            ALL_NAV_ITEMS.find((i) => i.id === 'me-settings') || ALL_NAV_ITEMS[0]
+                          )
+                        }
+                        aria-label="Hồ sơ & Cài đặt"
+                        className={`inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-200/80 bg-white/85 p-1 sm:pr-2.5 text-xs font-semibold text-[#202C49] shadow-sm transition-colors hover:border-indigo-300 dark:border-slate-700/70 dark:bg-slate-800/85 dark:text-slate-200 zopa-btn-press ${FOCUS_RING}`}
+                      >
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-[11px] font-bold text-white">
+                          {displayUserName !== 'Hồ sơ' ? (
+                            displayUserName.slice(0, 1).toUpperCase()
+                          ) : (
+                            <User className="h-3.5 w-3.5" />
+                          )}
+                        </span>
+                        <span className="hidden max-w-[84px] truncate sm:inline">
+                          {displayUserName}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="mt-1 overflow-hidden rounded-full px-3">
+                    <ReadingScrollBar />
+                  </div>
+                </div>
+              </header>
+            )}
+
+            {/* Main Viewport */}
+            <main className="mx-auto w-full max-w-[1440px] min-w-0 flex-1 px-3 pb-28 pt-4 sm:px-5 lg:px-6 lg:pb-14 lg:pt-5">
+              <RouteTransitionWrapper routeKey={activeRoute}>{children}</RouteTransitionWrapper>
+            </main>
+          </div>
+
+          <NowPlayingBar strictExam={strictExam} />
+
+          {/* Compact Restore Pill in Distraction-Free Mode (Desktop lg+) */}
+          {distractionFree && !strictExam && (
+            <button
+              type="button"
+              onClick={() => setDistractionFree(false)}
+              className={`aurora-glass-pill fixed bottom-5 left-5 z-40 hidden items-center gap-2 px-3.5 py-2 text-xs font-extrabold text-[#202C49] transition-colors hover:border-indigo-300 dark:text-white lg:inline-flex zopa-btn-press ${FOCUS_RING}`}
+              title="Khôi phục thanh điều hướng bên trái (Ctrl+\)"
+            >
+              <PanelLeftOpen className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+              <span>Hiện thanh bên</span>
+              <kbd className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+                Ctrl+\
+              </kbd>
+            </button>
+          )}
+
+          {/* Mobile Bottom Liquid Glass Bar (<1024px) */}
+          {!strictExam && (
+            <nav
+              aria-label="Thanh điều hướng nhanh di động"
+              className="fixed inset-x-3 bottom-3 z-40 lg:hidden"
+            >
+              <div className="aurora-glass-pill mx-auto flex max-w-md items-center justify-around px-2 py-1.5">
+                {(() => {
+                  const mobileActiveId = mobileSheetOpen
+                    ? 'mob-more'
+                    : isOnHome
+                      ? 'mob-home'
+                      : activeGroup.id === 'roadmap-tracks'
+                        ? 'mob-tracks'
+                        : activeGroup.id === 'academy'
+                          ? 'mob-academy'
+                          : activeGroup.id === 'exams'
+                            ? 'mob-exams'
+                            : 'mob-more';
+                  const mobileTabs = [
+                    {
+                      id: 'mob-home',
+                      label: 'Trang chủ',
+                      icon: Home,
+                      action: () => handleSelectItem(NAV_GROUPS[0].items[0]),
+                    },
+                    {
+                      id: 'mob-tracks',
+                      label: 'Lộ trình',
+                      icon: Compass,
+                      action: () => handleSelectItem(NAV_GROUPS[1].items[1]),
+                    },
+                    {
+                      id: 'mob-academy',
+                      label: 'Học viện',
+                      icon: GraduationCap,
+                      action: () => handleSelectItem(NAV_GROUPS[2].items[0]),
+                    },
+                    {
+                      id: 'mob-exams',
+                      label: 'Khảo thí',
+                      icon: Award,
+                      action: () => handleSelectItem(NAV_GROUPS[5].items[0]),
+                    },
+                    {
+                      id: 'mob-more',
+                      label: 'Danh mục',
+                      icon: LayoutGrid,
+                      action: () => setMobileSheetOpen(true),
+                    },
+                  ];
+                  return mobileTabs.map((tab) => {
+                    const Icon = tab.icon;
+                    const active = tab.id === mobileActiveId;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={tab.action}
+                        className={`relative flex flex-1 flex-col items-center gap-0.5 rounded-full py-1 text-[10px] font-bold transition-colors zopa-btn-press ${FOCUS_RING} ${
+                          active
+                            ? 'text-indigo-700 dark:text-white'
+                            : 'text-[#52607D] dark:text-slate-300'
+                        }`}
+                      >
+                        {active &&
+                          (effectiveReducedMotion ? (
+                            <span
+                              aria-hidden="true"
+                              data-liquid-pill="mobile-dock-liquid-pill"
+                              className="liquid-glass-pill pointer-events-none absolute inset-0 rounded-full border border-indigo-200/80 bg-white/90 shadow-sm dark:border-sky-300/35 dark:bg-gradient-to-b dark:from-[#38BDF8]/25 dark:to-[#8B5CF6]/20"
+                            />
+                          ) : (
+                            <motion.span
+                              layoutId="mobile-dock-liquid-pill"
+                              aria-hidden="true"
+                              data-liquid-pill="mobile-dock-liquid-pill"
+                              transition={ZOPA_MOTION_TOKENS.spring.liquidPill}
+                              className="liquid-glass-pill pointer-events-none absolute inset-0 rounded-full border border-indigo-200/80 bg-white/90 shadow-sm dark:border-sky-300/35 dark:bg-gradient-to-b dark:from-[#38BDF8]/25 dark:to-[#8B5CF6]/20"
+                            />
+                          ))}
+                        <Icon className="relative z-10 h-4 w-4" />
+                        <span className="relative z-10 truncate">{tab.label}</span>
+                      </button>
+                    );
+                  });
+                })()}
+              </div>
+            </nav>
+          )}
+
+          {/* Mobile Full 9-Group Liquid Glass Sheet Drawer */}
+          <AnimatePresence>
+            {mobileSheetOpen && !strictExam && (
+              <div
+                className="fixed inset-0 z-50 flex items-end justify-center lg:hidden"
+                role="dialog"
+                aria-modal="true"
+                aria-label="Toàn bộ 9 nhóm học tập"
+              >
+                <div
+                  className="fixed inset-0 bg-slate-950/45 backdrop-blur-sm"
+                  onClick={() => setMobileSheetOpen(false)}
+                />
+                <motion.div
+                  initial={effectiveReducedMotion ? false : { y: 24, opacity: 0 }}
+                  animate={{ y: 0, opacity: 1 }}
+                  exit={effectiveReducedMotion ? { opacity: 0 } : { y: 20, opacity: 0 }}
+                  transition={{ duration: 0.18, ease: ZOPA_MOTION_TOKENS.ease.outQuart }}
+                  className="aurora-glass-popover relative z-10 flex max-h-[86vh] w-full flex-col rounded-t-3xl p-4"
+                >
+                  <div className="mb-3 flex items-center justify-between border-b border-slate-200/70 pb-3 dark:border-slate-700/70">
+                    <div className="flex items-center gap-2">
+                      <ZopalishLogo variant="icon" size={24} />
+                      <span className="text-sm font-extrabold text-[#202C49] dark:text-white">
+                        Danh mục học tập
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMobileSheetOpen(false);
+                          onOpenSearch();
+                        }}
+                        className={`inline-flex items-center gap-1 rounded-full border border-slate-200/80 bg-white/80 px-2.5 py-1 text-xs font-bold text-[#202C49] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 ${FOCUS_RING}`}
+                      >
+                        <Search className="h-3.5 w-3.5 text-indigo-500" />
+                        <span>Tìm nhanh</span>
+                      </button>
+                      <button
+                        ref={mobileCloseBtnRef}
+                        type="button"
+                        onClick={() => setMobileSheetOpen(false)}
+                        aria-label="Đóng danh mục"
+                        className={`rounded-full p-1.5 text-slate-500 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 ${FOCUS_RING}`}
+                      >
+                        <X className="h-5 w-5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Age Profile Switcher inside Mobile Sheet */}
+                  <div className="mb-3">
+                    <label
+                      htmlFor="zopa-mobile-age-select"
+                      className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[#52607D] dark:text-slate-400"
+                    >
+                      Hồ sơ độ tuổi
+                    </label>
+                    <select
+                      id="zopa-mobile-age-select"
+                      value={ageProfile}
+                      onChange={(e) => setAgeProfile(e.target.value as AgeProfile)}
+                      className={`w-full rounded-xl border border-slate-200/80 bg-white/90 px-3 py-2 text-xs font-bold text-[#202C49] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 ${FOCUS_RING}`}
+                    >
+                      {(Object.keys(AGE_PROFILE_META) as AgeProfile[]).map((k) => (
+                        <option key={k} value={k}>
+                          {AGE_PROFILE_META[k].label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="zopa-scrollbar flex-1 space-y-4 overflow-y-auto pr-1">
+                    {NAV_GROUPS.map((group) => (
+                      <div key={group.id} className="space-y-1.5">
+                        <p className="px-1 text-[11px] font-extrabold uppercase tracking-wider text-[#52607D] dark:text-slate-400">
+                          {group.title}
+                        </p>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {group.items.map((item) => {
+                            const Icon = item.icon;
+                            const isCurrent = activeItem.id === item.id;
+                            return (
+                              <button
+                                key={item.id}
+                                type="button"
+                                onClick={() => handleSelectItem(item)}
+                                className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-left text-xs font-bold transition-colors ${FOCUS_RING} ${
+                                  isCurrent
+                                    ? 'border-indigo-300 bg-indigo-50/90 text-indigo-800 dark:border-indigo-500/50 dark:bg-indigo-500/20 dark:text-indigo-200'
+                                    : 'border-slate-200/70 bg-white/75 text-[#202C49] dark:border-slate-700/70 dark:bg-slate-800/75 dark:text-slate-200'
+                                }`}
+                              >
+                                <Icon className={`h-4 w-4 shrink-0 ${item.accentClass}`} />
+                                <span className="truncate">{item.shortLabel}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
+
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => handleSelectItem(ADMIN_NAV_ITEM)}
+                        className={`flex w-full items-center justify-center gap-2 rounded-xl border border-rose-300 bg-rose-50 px-3 py-2.5 text-xs font-extrabold text-rose-700 dark:border-rose-500/40 dark:bg-rose-950/60 dark:text-rose-200 ${FOCUS_RING}`}
+                      >
+                        <ShieldCheck className="h-4 w-4" />
+                        <span>{ADMIN_NAV_ITEM.label}</span>
+                      </button>
+                    )}
+                  </div>
+                </motion.div>
+              </div>
+            )}
+          </AnimatePresence>
+        </div>
+      </MotionConfig>
+    </LearnerPreferencesContext.Provider>
+  );
+};
