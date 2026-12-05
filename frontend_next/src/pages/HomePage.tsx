@@ -13,11 +13,15 @@ import {
   Headphones,
   Heart,
   Layers,
+  LogIn,
   PenTool,
   Play,
   Sparkles,
+  UserCheck,
+  UserPlus,
   Volume2,
 } from 'lucide-react';
+import type { AuthModalMode } from '../components/AuthModal';
 import {
   AGE_PROFILE_META,
   useAgeProfile,
@@ -42,11 +46,14 @@ import {
   SplitRevealHeading,
   WordStagger,
 } from '../lib/motion';
-import type { DashboardData, UserProfile } from '../types';
+import type { AuthState, DashboardData, UserProfile } from '../types';
 
 interface HomePageProps {
   onNavigate: (route: any, hashQuery?: string) => void;
   user: UserProfile | null;
+  authState?: AuthState;
+  onOpenAuth?: (mode?: AuthModalMode) => void;
+  onEnterGuest?: () => void;
 }
 
 interface CompanionState {
@@ -161,7 +168,13 @@ function buildSevenDayPills(heatmap?: DashboardData['heatmap']) {
   return pills;
 }
 
-export const HomePage: React.FC<HomePageProps> = ({ onNavigate, user }) => {
+export const HomePage: React.FC<HomePageProps> = ({
+  onNavigate,
+  user,
+  authState,
+  onOpenAuth,
+  onEnterGuest,
+}) => {
   const [ageProfile, setAgeProfile] = useAgeProfile();
   const { effectiveReducedMotion } = useLearnerPreferences();
   const [data, setData] = useState<DashboardData | null>(null);
@@ -790,6 +803,70 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, user }) => {
 
   return (
     <div className="space-y-6">
+      {(authState === 'SIGNED_OUT' || authState === 'GUEST') && (
+        <div
+          data-testid="home-auth-banner"
+          className="liquid-glass-card flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5"
+        >
+          <div className="flex items-center gap-2.5 text-xs sm:text-sm">
+            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-500/15 text-indigo-600 dark:text-sky-300">
+              <UserCheck className="h-4 w-4" />
+            </span>
+            {authState === 'SIGNED_OUT' ? (
+              <div>
+                <p className="font-extrabold text-[#1A2642] dark:text-white">
+                  Chào mừng đến Zopalish — Bạn chưa đăng nhập
+                </p>
+                <p className="text-[11px] text-[#505F7D] dark:text-slate-300">
+                  Đăng nhập để đồng bộ lộ trình, SRS và ghi chú cá nhân, hoặc trải nghiệm thử ngay không cần tài khoản.
+                </p>
+              </div>
+            ) : (
+              <div>
+                <p className="font-extrabold text-amber-800 dark:text-amber-200">
+                  Khách — Chưa đăng nhập
+                </p>
+                <p className="text-[11px] text-[#505F7D] dark:text-slate-300">
+                  Tiến độ học thử đang lưu tạm trên trình duyệt này. Đăng nhập hoặc tạo tài khoản để đồng bộ lâu dài.
+                </p>
+              </div>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {onOpenAuth && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onOpenAuth('login')}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:brightness-110"
+                >
+                  <LogIn className="h-3.5 w-3.5" />
+                  <span>Đăng nhập</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenAuth('register')}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white/90 px-3 py-2 text-xs font-bold text-slate-700 hover:border-indigo-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                >
+                  <UserPlus className="h-3.5 w-3.5 text-indigo-500" />
+                  <span>Đăng ký</span>
+                </button>
+              </>
+            )}
+            {authState === 'SIGNED_OUT' && onEnterGuest && (
+              <button
+                type="button"
+                onClick={onEnterGuest}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-teal-300/70 bg-teal-50/85 px-3 py-2 text-xs font-bold text-teal-800 hover:bg-teal-100 dark:border-teal-600/40 dark:bg-teal-950/60 dark:text-teal-200"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>Học thử không cần tài khoản</span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Unified Deep-Ocean / Pearl Liquid Glass Hero + Age Track Switcher */}
       <LiquidGlassCard sheen className="relative overflow-hidden p-5 sm:p-7">
         <div

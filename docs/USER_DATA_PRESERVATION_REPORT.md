@@ -1,14 +1,14 @@
 # User Data Preservation & Isolation Report
 
-- **Generated (UTC)**: `2026-12-05T06:03:57.919300+00:00`
+- **Generated (UTC)**: `2026-12-05T07:39:20.018833+00:00`
 - **Overall Result**: `PASS`
 
 ## Cryptographic Byte/Hash Preservation Across Cleanup & Restart
 
 | User | Tables Seeded (`counts`) | SHA-256 Before Cleanup | SHA-256 After Cleanup & DB Restart | Match |
 |---|---|---|---|---|
-| User A (`u_alice`) | `{"users": 1, "user_progress": 2, "exam_attempts": 1, "exam_sessions": 1, "user_notes": 1, "srs_cards": 1, "game_saves": 1, "app_settings": 1}` | `2db6431dd5df9efe82c9cbb1e5ac7a2fe72d51bf141be6ee172a6c5e7ced395e` | `2db6431dd5df9efe82c9cbb1e5ac7a2fe72d51bf141be6ee172a6c5e7ced395e` | `True` |
-| User B (`u_bob`) | `{"users": 1, "user_progress": 2, "exam_attempts": 1, "exam_sessions": 1, "user_notes": 1, "srs_cards": 1, "game_saves": 1, "app_settings": 1}` | `d37b4e4c995e44085effac95c5636fbe8b4336e7f4c01bf3ac6cac0b392e8649` | `d37b4e4c995e44085effac95c5636fbe8b4336e7f4c01bf3ac6cac0b392e8649` | `True` |
+| User A (`u_alice`) | `{"users": 1, "user_progress": 2, "exam_attempts": 1, "exam_sessions": 1, "user_notes": 1, "srs_cards": 1, "game_saves": 1, "app_settings": 1}` | `a14b0fff2b909f28727ac0b8d37d65f6620a87bfdae67fbbcf376730efb6839f` | `a14b0fff2b909f28727ac0b8d37d65f6620a87bfdae67fbbcf376730efb6839f` | `True` |
+| User B (`u_bob`) | `{"users": 1, "user_progress": 2, "exam_attempts": 1, "exam_sessions": 1, "user_notes": 1, "srs_cards": 1, "game_saves": 1, "app_settings": 1}` | `29c5dbcb1269bc240fd2944511a76a18c0e68057652aa4dca93fd8e3761f553a` | `29c5dbcb1269bc240fd2944511a76a18c0e68057652aa4dca93fd8e3761f553a` | `True` |
 
 ## RBAC & Cross-User Isolation Verification
 

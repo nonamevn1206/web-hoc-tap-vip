@@ -1064,18 +1064,58 @@ async def get_knowledge_inbox(
     }
 
 
+@router.get("/api/admin/knowledge/drive-status")
+async def get_knowledge_drive_status(
+    _admin: dict[str, Any] = Depends(require_admin_strict),
+) -> dict[str, Any]:
+    from backend.storage_provider import GoogleDriveStorageProvider
+
+    drv = GoogleDriveStorageProvider()
+    return {
+        "status": "ok",
+        **drv.health_status(),
+    }
+
+
 @router.post("/api/admin/knowledge/sync-now")
 async def sync_knowledge_now(
     _admin: dict[str, Any] = Depends(require_admin_strict),
 ) -> dict[str, Any]:
+    from backend.storage_provider import GoogleDriveStorageProvider
+
     eng = get_knowledge_engine()
     recovered = eng.recover_expired_leases()
+    drv = GoogleDriveStorageProvider()
+    drv_health = drv.health_status()
+    ingested_from_drive = 0
+    drive_error = None
+    if drv_health.get("gdrive_authorized"):
+        try:
+            remote_files = drv.list_files("databases")
+            for rf in remote_files[:10]:
+                name = str(rf.get("name") or "")
+                if any(name.lower().endswith(ext) for ext in SUPPORTED_FORMATS):
+                    import tempfile
+                    with tempfile.TemporaryDirectory() as td:
+                        local_dl = drv.get_file("databases", name, Path(td) / name)
+                        eng.ingest_bytes(filename=name, raw_bytes=local_dl.read_bytes(), auto_publish=True)
+                        ingested_from_drive += 1
+        except Exception as exc:
+            drive_error = str(exc)
+
     return {
         "status": "ok",
         "synced_at": _now_iso(),
-        "gdrive_authorized": is_gdrive_authorized(),
-        "gdrive_sync_status": "skipped_gdrive_unauthorized" if not is_gdrive_authorized() else "ready",
+        "gdrive_authorized": bool(drv_health.get("gdrive_authorized")),
+        "gdrive_sync_status": (
+            f"synced_{ingested_from_drive}"
+            if drv_health.get("gdrive_authorized") and not drive_error
+            else ("drive_error" if drive_error else "skipped_server_drive_env_required")
+        ),
+        "drive_error": drive_error,
+        "missing_server_env_vars": drv_health.get("missing_server_env_vars", []),
         "recovered_expired_jobs": recovered,
+        "ingested_from_drive": ingested_from_drive,
         "intelligence": eng.get_intelligence_summary(),
         "gaps_count": eng.analyze_gaps()["total_gaps"],
     }

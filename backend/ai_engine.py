@@ -12,6 +12,7 @@ OmniEnglish AI V12 — Cloud-Independent Multi-Provider Examiner Engine + 261k V
 """
 from __future__ import annotations
 
+import asyncio
 import base64
 import copy
 import hashlib
@@ -1272,27 +1273,68 @@ def _detect_image_mime(image_bytes: bytes, filename: str) -> str:
 
 
 def _extract_printable_english_from_bytes(image_bytes: bytes, filename: str) -> str:
+    """Only accept UTF-8 plain-text uploads directly; never scrape ASCII junk from compressed binary images."""
     raw = io.BytesIO(image_bytes).read()
-    is_binary_img = raw.startswith((b"\x89PNG", b"\xff\xd8\xff", b"GIF8", b"RIFF"))
+    is_binary_img = raw.startswith((b"\x89PNG", b"\xff\xd8\xff", b"GIF8", b"RIFF", b"BM", b"II*\x00", b"MM\x00*"))
     if is_binary_img:
-        text_chunks = re.findall(rb"(?:tEXt|iTXt|zTXt)([A-Za-z0-9 ,.;:'\"?!\-\n]{6,200})", raw)
-        if not text_chunks:
-            return ""
-        raw = b" ".join(text_chunks)
+        return ""
+    ext = os.path.splitext(filename or "")[1].lower()
+    if ext not in {".txt", ".md", ".csv", ".json", ".srt", ".vtt"}:
+        return ""
+    try:
+        return raw.decode("utf-8", errors="ignore").strip()[:8000]
+    except Exception:
+        return ""
 
-    chunks = re.findall(rb"[A-Za-z][A-Za-z0-9 ,.;:'\"?!\-]{4,160}", raw)
-    noise = {"ihdr", "idat", "idatx", "iend", "jfif", "exif", "adobe", "http", "https", "xmlns", "srgb", "gama", "phys", "iccp", "text", "itxt"}
-    kept: list[str] = []
-    for c in chunks:
-        s = c.decode("ascii", errors="ignore").strip()
-        words = re.findall(r"[A-Za-z]{3,}", s)
-        if len(words) < 2 or any(w.lower() in noise for w in words):
-            continue
-        if any(re.search(r"[aeiouyAEIOUY]", w) for w in words):
-            kept.append(s)
-        if len(kept) >= 20:
-            break
-    return " ".join(kept)
+
+def _run_local_tesseract_cli(image_bytes: bytes, lang: str = "eng+vie") -> tuple[str, str]:
+    """Run system `tesseract` CLI cleanly on RAM image bytes without storing permanent user images."""
+    import shutil
+    import subprocess
+    import tempfile
+
+    tess_exe = shutil.which("tesseract")
+    if not tess_exe:
+        return "", "tesseract_unavailable"
+    tmp_path = ""
+    try:
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".img") as tf:
+            tf.write(image_bytes)
+            tmp_path = tf.name
+        proc = subprocess.run(
+            [tess_exe, tmp_path, "stdout", "-l", lang, "--psm", "6"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=25,
+            check=False,
+        )
+        txt = (proc.stdout or "").strip()
+        if proc.returncode == 0 and txt:
+            return txt, f"tesseract_cli_{lang}"
+        if lang != "eng":
+            proc_en = subprocess.run(
+                [tess_exe, tmp_path, "stdout", "-l", "eng", "--psm", "6"],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=25,
+                check=False,
+            )
+            txt_en = (proc_en.stdout or "").strip()
+            if proc_en.returncode == 0 and txt_en:
+                return txt_en, "tesseract_cli_eng"
+        return "", "tesseract_no_text"
+    except Exception:
+        return "", "tesseract_error"
+    finally:
+        if tmp_path and os.path.exists(tmp_path):
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
 
 
 async def ocr_extract_bytes(
@@ -1317,38 +1359,48 @@ async def ocr_extract_bytes(
     mime = _detect_image_mime(image_bytes, filename)
     b64 = base64.b64encode(io.BytesIO(image_bytes).getvalue()).decode("ascii")
     extracted_text = ""
-    ocr_mode = "offline_ram_fallback"
+    ocr_mode = "tesseract_unavailable"
 
-    ocr_space_key = os.environ.get("OCR_SPACE_API_KEY", "").strip()
-    if ocr_space_key:
-        try:
-            async with httpx.AsyncClient(timeout=15.0) as client:
-                resp = await client.post(
-                    "https://api.ocr.space/parse/image",
-                    headers={"apikey": ocr_space_key},
-                    data={"base64Image": f"data:{mime};base64,{b64}", "language": "eng"},
-                )
-                if resp.status_code == 200:
-                    parsed_res = resp.json().get("ParsedResults") or []
-                    if parsed_res:
-                        extracted_text = str(parsed_res[0].get("ParsedText") or "").strip()
-                        if extracted_text:
-                            ocr_mode = "ocr_space"
-        except Exception:
-            pass
+    extracted_text, cli_mode = await asyncio.to_thread(_run_local_tesseract_cli, image_bytes, "eng+vie")
+    if extracted_text:
+        ocr_mode = cli_mode
+    else:
+        ocr_mode = cli_mode
 
     if not extracted_text:
-        extracted_text = _extract_printable_english_from_bytes(image_bytes, filename)
+        ocr_space_key = os.environ.get("OCR_SPACE_API_KEY", "").strip()
+        if ocr_space_key:
+            try:
+                async with httpx.AsyncClient(timeout=15.0) as client:
+                    resp = await client.post(
+                        "https://api.ocr.space/parse/image",
+                        headers={"apikey": ocr_space_key},
+                        data={"base64Image": f"data:{mime};base64,{b64}", "language": "eng"},
+                    )
+                    if resp.status_code == 200:
+                        parsed_res = resp.json().get("ParsedResults") or []
+                        if parsed_res:
+                            extracted_text = str(parsed_res[0].get("ParsedText") or "").strip()
+                            if extracted_text:
+                                ocr_mode = "ocr_space"
+            except Exception:
+                pass
 
-    raw_tokens = re.findall(r"[A-Za-z][A-Za-z'\-]{2,24}", extracted_text)
+    if not extracted_text:
+        plain = _extract_printable_english_from_bytes(image_bytes, filename)
+        if plain:
+            extracted_text = plain
+            ocr_mode = "plain_text"
+
+    raw_tokens = re.findall(r"[A-Za-z][A-Za-z'\-]{1,24}", extracted_text)
     seen: set[str] = set()
     tokens: list[str] = []
     for tok in raw_tokens:
         low = tok.lower().strip("-'")
-        if len(low) >= 3 and low not in seen:
+        if len(low) >= 2 and low not in seen:
             seen.add(low)
             tokens.append(low)
-        if len(tokens) >= 60:
+        if len(tokens) >= 80:
             break
 
     matched_vocab: list[dict[str, Any]] = []
@@ -1356,9 +1408,9 @@ async def ocr_extract_bytes(
         matched_vocab = vocab_matcher(tokens)
 
     notice_vi = (
-        f"Đã nhận diện {len(tokens)} từ tiếng Anh từ RAM ({ocr_mode})."
+        f"Đã nhận diện {len(tokens)} từ tiếng Anh ({ocr_mode})."
         if tokens
-        else "Ảnh đã được đọc an toàn trên RAM (Tesseract.js trên trình duyệt sẽ trích xuất chữ in từ ảnh)."
+        else "Chưa trích xuất được văn bản từ server fallback — trình duyệt dùng Tesseract.js WebAssembly để nhận diện ảnh trực tiếp."
     )
 
     return {

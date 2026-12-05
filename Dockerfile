@@ -11,7 +11,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    ffmpeg ca-certificates curl \
+    ffmpeg tesseract-ocr tesseract-ocr-eng tesseract-ocr-vie ca-certificates curl \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt ./

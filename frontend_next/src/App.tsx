@@ -1,16 +1,17 @@
 import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Sparkles } from 'lucide-react';
+import { AuthModal, type AuthModalMode } from './components/AuthModal';
 import { Layout } from './components/Layout';
 import { SearchModal } from './components/SearchModal';
 import { ZopaCompanion } from './components/ZopaCompanion';
-import { apiGet } from './lib/api';
+import { apiGet, apiPost, clearAuthSession, setAuthSession, subscribeUnauthorized } from './lib/api';
 import { zopaAudio } from './lib/audio';
 import { RouteTransitionWrapper } from './lib/motion';
 import { zopaBus } from './lib/zopaBus';
 import { HomePage } from './pages/HomePage';
 import { ProfileSettingsPage } from './pages/ProfileSettingsPage';
 import { RoadmapPage } from './pages/RoadmapPage';
-import type { NavRouteId, PreferredAccent, ThemeMode, UserProfile } from './types';
+import type { AuthState, NavRouteId, PreferredAccent, ThemeMode, UserProfile } from './types';
 
 function lazyPage<P extends object>(
   loader: () => Promise<Record<string, unknown>>,
@@ -153,13 +154,44 @@ export const App: React.FC = () => {
   });
   const [searchOpen, setSearchOpen] = useState(false);
   const [user, setUser] = useState<UserProfile | null>(null);
+  const [authState, setAuthState] = useState<AuthState>('SIGNED_OUT');
+  const [googleOAuthEnabled, setGoogleOAuthEnabled] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalMode, setAuthModalMode] = useState<AuthModalMode>('login');
+  const [guestMigrationPrompt, setGuestMigrationPrompt] = useState(false);
+  const [migratingGuest, setMigratingGuest] = useState(false);
 
   const loadUser = useCallback(() => {
-    apiGet<{ user: UserProfile; is_guest?: boolean }>('/api/auth/me')
+    apiGet<{
+      auth_state?: AuthState;
+      user: UserProfile | null;
+      is_guest?: boolean;
+      google_oauth_enabled?: boolean;
+    }>('/api/auth/me')
       .then((res) => {
-        if (res?.user) {
-          setUser({ ...res.user, is_guest: Boolean(res.is_guest) });
+        if (typeof res?.google_oauth_enabled === 'boolean') {
+          setGoogleOAuthEnabled(res.google_oauth_enabled);
         }
+        const resolvedState: AuthState =
+          res?.auth_state ||
+          (!res?.user
+            ? 'SIGNED_OUT'
+            : res.is_guest
+              ? 'GUEST'
+              : res.user.role === 'admin'
+                ? 'ADMIN'
+                : 'AUTHENTICATED_USER');
+        setAuthState(resolvedState);
+        if (resolvedState === 'SIGNED_OUT' || !res?.user) {
+          setUser(null);
+          clearAuthSession();
+          return;
+        }
+        setUser({
+          ...res.user,
+          is_guest: resolvedState === 'GUEST',
+          auth_state: resolvedState,
+        });
       })
       .catch(() => {
         // Keep current user state if offline
@@ -167,8 +199,103 @@ export const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const searchParams = new URLSearchParams(window.location.search || '');
+        const oauthToken = searchParams.get('oauth_token');
+        if (oauthToken) {
+          setAuthSession(oauthToken, undefined, true);
+          searchParams.delete('oauth_token');
+          const qs = searchParams.toString();
+          const cleanUrl = window.location.pathname + (qs ? `?${qs}` : '') + (window.location.hash || '');
+          window.history.replaceState({}, '', cleanUrl);
+        }
+      } catch {
+        // ignore URL parse error
+      }
+    }
     loadUser();
   }, [loadUser]);
+
+  useEffect(() => {
+    return subscribeUnauthorized(() => {
+      setUser(null);
+      setAuthState('SIGNED_OUT');
+    });
+  }, []);
+
+  const openAuthModal = useCallback((mode: AuthModalMode = 'login') => {
+    setAuthModalMode(mode);
+    setAuthModalOpen(true);
+  }, []);
+
+  const handleLogout = useCallback(async () => {
+    try {
+      await apiPost('/api/auth/logout', {});
+    } catch {
+      // Clear local session even if server unreachable
+    }
+    clearAuthSession();
+    setUser(null);
+    setAuthState('SIGNED_OUT');
+    setGuestMigrationPrompt(false);
+    window.dispatchEvent(new CustomEvent('zopa:auth-changed', { detail: { authState: 'SIGNED_OUT' } }));
+  }, []);
+
+  const handleEnterGuest = useCallback(async () => {
+    clearAuthSession();
+    try {
+      const res = await apiPost<{ user: UserProfile; auth_state?: AuthState }>('/api/auth/guest', {});
+      setUser({
+        ...res.user,
+        is_guest: true,
+        display_name: 'Khách — Chưa đăng nhập',
+        username: '',
+        auth_state: 'GUEST',
+      });
+      setAuthState('GUEST');
+      setAuthModalOpen(false);
+      window.dispatchEvent(new CustomEvent('zopa:auth-changed', { detail: { authState: 'GUEST' } }));
+    } catch {
+      // Fallback to /api/auth/me check
+      loadUser();
+    }
+  }, [loadUser]);
+
+  const handleAuthSuccess = useCallback(
+    (payload: {
+      user: UserProfile;
+      authState: AuthState;
+      hasGuestProgress?: boolean;
+      message?: string;
+    }) => {
+      setUser(payload.user);
+      setAuthState(payload.authState);
+      setAuthModalOpen(false);
+      if (payload.hasGuestProgress && payload.authState !== 'GUEST') {
+        setGuestMigrationPrompt(true);
+      }
+      loadUser();
+      window.dispatchEvent(
+        new CustomEvent('zopa:auth-changed', { detail: { authState: payload.authState } })
+      );
+    },
+    [loadUser]
+  );
+
+  const handleMigrateGuestProgress = useCallback(async () => {
+    if (migratingGuest) return;
+    setMigratingGuest(true);
+    try {
+      await apiPost('/api/auth/migrate-guest', { mode: 'merge' });
+      setGuestMigrationPrompt(false);
+      loadUser();
+    } catch {
+      setGuestMigrationPrompt(false);
+    } finally {
+      setMigratingGuest(false);
+    }
+  }, [loadUser, migratingGuest]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
@@ -246,7 +373,15 @@ export const App: React.FC = () => {
   const renderPage = () => {
     switch (route) {
       case 'home':
-        return <HomePage onNavigate={navigate} user={user} />;
+        return (
+          <HomePage
+            onNavigate={navigate}
+            user={user}
+            authState={authState}
+            onOpenAuth={openAuthModal}
+            onEnterGuest={handleEnterGuest}
+          />
+        );
       case 'roadmap':
         return <RoadmapPage onNavigate={navigate} onProfileRefresh={loadUser} />;
       case 'preschool':
@@ -288,11 +423,16 @@ export const App: React.FC = () => {
           <ProfileSettingsPage
             initialTab="notebook"
             user={user}
+            authState={authState}
+            googleOAuthEnabled={googleOAuthEnabled}
             theme={theme}
             onToggleTheme={toggleTheme}
             accent={accent}
             onToggleAccent={toggleAccent}
             onAuthChanged={loadUser}
+            onLogout={handleLogout}
+            onEnterGuest={handleEnterGuest}
+            onAuthSuccess={handleAuthSuccess}
           />
         );
       case 'achievements':
@@ -300,11 +440,16 @@ export const App: React.FC = () => {
           <ProfileSettingsPage
             initialTab="achievements"
             user={user}
+            authState={authState}
+            googleOAuthEnabled={googleOAuthEnabled}
             theme={theme}
             onToggleTheme={toggleTheme}
             accent={accent}
             onToggleAccent={toggleAccent}
             onAuthChanged={loadUser}
+            onLogout={handleLogout}
+            onEnterGuest={handleEnterGuest}
+            onAuthSuccess={handleAuthSuccess}
           />
         );
       case 'settings':
@@ -312,17 +457,30 @@ export const App: React.FC = () => {
           <ProfileSettingsPage
             initialTab="settings"
             user={user}
+            authState={authState}
+            googleOAuthEnabled={googleOAuthEnabled}
             theme={theme}
             onToggleTheme={toggleTheme}
             accent={accent}
             onToggleAccent={toggleAccent}
             onAuthChanged={loadUser}
+            onLogout={handleLogout}
+            onEnterGuest={handleEnterGuest}
+            onAuthSuccess={handleAuthSuccess}
           />
         );
       case 'admin':
         return <AdminConsolePage user={user} />;
       default:
-        return <HomePage onNavigate={navigate} user={user} />;
+        return (
+          <HomePage
+            onNavigate={navigate}
+            user={user}
+            authState={authState}
+            onOpenAuth={openAuthModal}
+            onEnterGuest={handleEnterGuest}
+          />
+        );
     }
   };
 
@@ -337,7 +495,39 @@ export const App: React.FC = () => {
         onToggleAccent={toggleAccent}
         onOpenSearch={() => setSearchOpen(true)}
         user={user}
+        authState={authState}
+        onOpenAuth={openAuthModal}
+        onLogout={handleLogout}
+        onEnterGuest={handleEnterGuest}
       >
+        {guestMigrationPrompt && authState !== 'SIGNED_OUT' && authState !== 'GUEST' && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-200 bg-indigo-50/90 px-4 py-3 text-xs shadow-sm backdrop-blur-md dark:border-indigo-700/60 dark:bg-indigo-950/70">
+            <div className="flex items-center gap-2 font-semibold text-indigo-900 dark:text-indigo-100">
+              <Sparkles className="h-4 w-4 text-indigo-600 dark:text-indigo-300" />
+              <span>
+                Phát hiện dữ liệu học thử trên trình duyệt này. Bạn có muốn gộp vào tài khoản hiện tại không?
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={migratingGuest}
+                onClick={handleMigrateGuestProgress}
+                className="rounded-xl bg-indigo-600 px-3 py-1.5 font-bold text-white hover:bg-indigo-700 disabled:opacity-60"
+              >
+                {migratingGuest ? 'Đang gộp...' : 'Đồng bộ từ chế độ Khách'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setGuestMigrationPrompt(false)}
+                className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300"
+              >
+                Giữ nguyên
+              </button>
+            </div>
+          </div>
+        )}
+
         <Suspense
           fallback={
             <div className="flex items-center justify-center gap-2 py-20 text-sm text-slate-500 dark:text-slate-400">
@@ -355,6 +545,16 @@ export const App: React.FC = () => {
           preferredAccent={accent}
         />
       </Layout>
+      <AuthModal
+        open={authModalOpen}
+        initialMode={authModalMode}
+        googleOAuthEnabled={googleOAuthEnabled}
+        hasActiveUser={Boolean(user && authState !== 'SIGNED_OUT')}
+        isGuest={authState === 'GUEST'}
+        onAuthSuccess={handleAuthSuccess}
+        onContinueAsGuest={handleEnterGuest}
+        onClose={() => setAuthModalOpen(false)}
+      />
       <ZopaCompanion />
     </div>
   );

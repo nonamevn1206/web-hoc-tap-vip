@@ -289,6 +289,26 @@ SQLITE_SCHEMA_STATEMENTS: list[str] = [
         PRIMARY KEY (user_id, game_id)
     )
     """,
+    """
+    CREATE TABLE IF NOT EXISTS revoked_tokens (
+        jti TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL DEFAULT '',
+        expires_at INTEGER NOT NULL DEFAULT 0,
+        revoked_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS auth_sessions (
+        session_id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        token_jti TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        expires_at INTEGER NOT NULL DEFAULT 0,
+        revoked INTEGER NOT NULL DEFAULT 0
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS idx_revoked_tokens_exp ON revoked_tokens(expires_at)",
+    "CREATE INDEX IF NOT EXISTS idx_auth_sessions_user ON auth_sessions(user_id, revoked)",
     "CREATE INDEX IF NOT EXISTS idx_srs_user_due ON srs_cards(user_id, next_review_date)",
     "CREATE INDEX IF NOT EXISTS idx_game_saves_user ON game_saves(user_id, updated_at DESC)",
     "CREATE INDEX IF NOT EXISTS idx_prog_user_kind ON user_progress(user_id, kind)",
@@ -824,15 +844,21 @@ class CloudUserDB:
             return row
 
         today = date.today().isoformat()
-        uname = "guest" if uid == "guest" else f"user_{uid[:16]}"
-        disp = "Khách trải nghiệm" if uid == "guest" else uname
+        is_guest_uid = uid == "guest" or uid.startswith("g_")
+        if uid == "guest":
+            uname = "guest"
+        elif is_guest_uid:
+            uname = f"guest_{uid[2:14]}"
+        else:
+            uname = f"user_{uid[:16]}_{abs(hash(uid)) % 10000}"
+        disp = "Khách — Chưa đăng nhập" if is_guest_uid else uname
         await self.execute(
             """
             INSERT INTO users(id, username, email, password_hash, display_name, cefr_level, target_exam, streak_days, xp, level, last_study_date)
             VALUES (?, ?, '', '', ?, '', 'IELTS', 1, 0, 1, ?)
             ON CONFLICT(id) DO NOTHING
             """,
-            (uid, uname if uid == "guest" else f"{uname}_{abs(hash(uid)) % 10000}", disp, today),
+            (uid, uname, disp, today),
         )
         # Seed default deck for user
         await self.execute(

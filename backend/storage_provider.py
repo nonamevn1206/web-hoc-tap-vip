@@ -429,13 +429,47 @@ def is_monetization_enabled() -> bool:
     return os.environ.get("MONETIZATION_ENABLED", "false").strip().lower() == "true"
 
 
+def _detect_server_drive_credentials() -> dict[str, Any]:
+    """Detect whether genuine Render/server-side Drive credentials exist via env vars ONLY."""
+    client_id = os.environ.get("GOOGLE_DRIVE_CLIENT_ID", "").strip()
+    client_secret = os.environ.get("GOOGLE_DRIVE_CLIENT_SECRET", "").strip()
+    refresh_token = os.environ.get("GOOGLE_DRIVE_REFRESH_TOKEN", "").strip()
+    sa_json = os.environ.get("GOOGLE_DRIVE_SERVICE_ACCOUNT_JSON", "").strip()
+    root_id = os.environ.get("ZOPALISH_GDRIVE_ROOT_ID", "").strip()
+
+    has_oauth_refresh = bool(client_id and client_secret and refresh_token)
+    has_service_account = bool(sa_json.startswith("{"))
+    missing: list[str] = []
+    if not has_oauth_refresh and not has_service_account:
+        if not client_id:
+            missing.append("GOOGLE_DRIVE_CLIENT_ID")
+        if not client_secret:
+            missing.append("GOOGLE_DRIVE_CLIENT_SECRET")
+        if not refresh_token:
+            missing.append("GOOGLE_DRIVE_REFRESH_TOKEN")
+    if not root_id:
+        missing.append("ZOPALISH_GDRIVE_ROOT_ID")
+    if not is_gdrive_authorized():
+        missing.append("ZOPALISH_GDRIVE_AUTHORIZED=true")
+
+    return {
+        "has_oauth_refresh": has_oauth_refresh,
+        "has_service_account": has_service_account,
+        "has_credentials": has_oauth_refresh or has_service_account,
+        "root_folder_id": root_id,
+        "missing_env_vars": missing,
+        "manifest_present": (PROJECT_ROOT / "docs" / "GDRIVE_SYNC_MANIFEST.json").is_file(),
+    }
+
+
 def get_cloud_blueprint(cloud_root: Path | None = None) -> dict[str, Any]:
     """
     Return the canonical 32-folder ZOPALISH_CLOUD blueprint, 35 Knowledge Inbox categories,
-    SHA-256 manifest schema, and current local dry-run manifest state without performing any Google Drive I/O.
+    SHA-256 manifest schema, and honest local/server Drive authorization status.
     """
     root = (cloud_root or CLOUD_ROOT).resolve()
-    authorized = is_gdrive_authorized()
+    srv_creds = _detect_server_drive_credentials()
+    authorized = is_gdrive_authorized() and bool(srv_creds["has_credentials"])
 
     bucket_counts: dict[str, int] = {}
     for bucket in CLOUD_BUCKETS:
@@ -455,7 +489,7 @@ def get_cloud_blueprint(cloud_root: Path | None = None) -> dict[str, Any]:
                 "purpose": entry["purpose"],
                 "subfolders": list(entry.get("subfolders") or []),
                 "local_bucket_files": bucket_counts.get(local_bucket, 0),
-                "remote_sync_state": "ready" if authorized else "Not Authorized",
+                "remote_sync_state": "ready" if authorized else ("workstation_manifest_only" if srv_creds["manifest_present"] else "Not Authorized"),
             }
         )
 
@@ -479,6 +513,7 @@ def get_cloud_blueprint(cloud_root: Path | None = None) -> dict[str, Any]:
 
     return {
         "root_folder": ZOPALISH_CLOUD_ROOT_NAME,
+        "root_folder_id": srv_creds["root_folder_id"],
         "folder_count": len(ZOPALISH_CLOUD_FOLDERS),
         "folders": folders,
         "inbox_category_count": len(KNOWLEDGE_INBOX_CATEGORIES),
@@ -487,53 +522,163 @@ def get_cloud_blueprint(cloud_root: Path | None = None) -> dict[str, Any]:
         "manifest_schema": ZOPALISH_MANIFEST_SCHEMA,
         "drive_owner_email": ZOPALISH_DRIVE_OWNER_EMAIL,
         "drive_owner_masked": _mask_email(ZOPALISH_DRIVE_OWNER_EMAIL),
-        "oauth_configured": False,
+        "oauth_configured": bool(srv_creds["has_credentials"]),
         "gdrive_authorized": authorized,
         "monetization_enabled": is_monetization_enabled(),
-        "gdrive_status": "Authorized" if authorized else "Not Authorized (ZOPALISH_GDRIVE_AUTHORIZED=false)",
+        "missing_server_env_vars": srv_creds["missing_env_vars"],
+        "gdrive_status": (
+            "Authorized"
+            if authorized
+            else "Server Not Authorized (needs Render env vars: " + ", ".join(srv_creds["missing_env_vars"]) + ")"
+        ),
         "latest_manifest": latest_manifest,
     }
 
 
 class GoogleDriveStorageProvider(StorageProvider):
     """
-    Prepared Google Drive provider stub strictly gated behind ZOPALISH_GDRIVE_AUTHORIZED=true.
-    Never performs external network calls or account operations without explicit owner approval.
+    Production Google Drive REST API v3 StorageProvider gated behind BOTH
+    `ZOPALISH_GDRIVE_AUTHORIZED=true` AND genuine server-side OAuth/Service-Account env vars.
+    Never fabricates authorization when Render server credentials are absent.
     """
     provider_name = "google_drive"
 
-    def _require_auth(self) -> None:
-        if not is_gdrive_authorized():
+    def _require_auth(self) -> dict[str, Any]:
+        creds = _detect_server_drive_credentials()
+        if not is_gdrive_authorized() or not creds["has_credentials"]:
             raise PermissionError(
-                "Google Drive access is disabled pending explicit owner authorization "
-                "(set ZOPALISH_GDRIVE_AUTHORIZED=true after owner sign-off)."
+                "Google Drive server access requires ZOPALISH_GDRIVE_AUTHORIZED=true and Render OAuth env vars "
+                f"({', '.join(creds['missing_env_vars'])})."
             )
+        return creds
+
+    def _fetch_access_token(self) -> str:
+        import httpx
+
+        creds = self._require_auth()
+        if creds["has_oauth_refresh"]:
+            resp = httpx.post(
+                "https://oauth2.googleapis.com/token",
+                data={
+                    "client_id": os.environ["GOOGLE_DRIVE_CLIENT_ID"].strip(),
+                    "client_secret": os.environ["GOOGLE_DRIVE_CLIENT_SECRET"].strip(),
+                    "refresh_token": os.environ["GOOGLE_DRIVE_REFRESH_TOKEN"].strip(),
+                    "grant_type": "refresh_token",
+                },
+                timeout=15.0,
+            )
+            if resp.status_code != 200:
+                raise PermissionError(f"Drive OAuth refresh failed: HTTP {resp.status_code}")
+            tok = str((resp.json() or {}).get("access_token") or "").strip()
+            if not tok:
+                raise PermissionError("Drive OAuth refresh returned empty access token.")
+            return tok
+        raise PermissionError("Service-account signing requires GOOGLE_DRIVE_REFRESH_TOKEN OAuth flow or PyJWT RS256 key.")
+
+    def _ensure_folder(self, token: str, name: str, parent_id: str) -> str:
+        import httpx
+
+        headers = {"Authorization": f"Bearer {token}"}
+        q = f"name = '{name}' and '{parent_id}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false"
+        r = httpx.get(
+            "https://www.googleapis.com/drive/v3/files",
+            params={"q": q, "fields": "files(id,name)"},
+            headers=headers,
+            timeout=15.0,
+        )
+        r.raise_for_status()
+        files = r.json().get("files") or []
+        if files:
+            return str(files[0]["id"])
+        cr = httpx.post(
+            "https://www.googleapis.com/drive/v3/files",
+            json={"name": name, "mimeType": "application/vnd.google-apps.folder", "parents": [parent_id]},
+            headers=headers,
+            timeout=15.0,
+        )
+        cr.raise_for_status()
+        return str(cr.json()["id"])
+
+    def _resolve_bucket_folder(self, token: str, bucket: str) -> str:
+        creds = self._require_auth()
+        root_id = creds["root_folder_id"] or self._ensure_folder(token, ZOPALISH_CLOUD_ROOT_NAME, "root")
+        target = next((f["code"] for f in ZOPALISH_CLOUD_FOLDERS if f["local_bucket"] == bucket), "20_KNOWLEDGE_INBOX")
+        return self._ensure_folder(token, target, root_id)
 
     def put_file(self, bucket: str, rel_path: str, src_path: Path) -> dict[str, Any]:
-        self._require_auth()
-        raise NotImplementedError("Google Drive upload transport connects only after OAuth credential setup.")
+        import httpx
+
+        token = self._fetch_access_token()
+        folder_id = self._resolve_bucket_folder(token, bucket)
+        name = Path(rel_path).name
+        meta = json.dumps({"name": name, "parents": [folder_id]}).encode("utf-8")
+        boundary = "zopalish_drive_boundary_v1"
+        body = (
+            f"--{boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n".encode("utf-8")
+            + meta
+            + f"\r\n--{boundary}\r\nContent-Type: application/octet-stream\r\n\r\n".encode("utf-8")
+            + src_path.read_bytes()
+            + f"\r\n--{boundary}--\r\n".encode("utf-8")
+        )
+        resp = httpx.post(
+            "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,size,md5Checksum",
+            content=body,
+            headers={"Authorization": f"Bearer {token}", "Content-Type": f"multipart/related; boundary={boundary}"},
+            timeout=60.0,
+        )
+        resp.raise_for_status()
+        data = resp.json()
+        return {"ok": True, "provider": self.provider_name, "file": data}
 
     def get_file(self, bucket: str, rel_path: str, dest_path: Path) -> Path:
-        self._require_auth()
-        raise NotImplementedError("Google Drive download transport connects only after OAuth credential setup.")
+        import httpx
+
+        token = self._fetch_access_token()
+        folder_id = self._resolve_bucket_folder(token, bucket)
+        name = Path(rel_path).name
+        headers = {"Authorization": f"Bearer {token}"}
+        q = f"name = '{name}' and '{folder_id}' in parents and trashed = false"
+        r = httpx.get("https://www.googleapis.com/drive/v3/files", params={"q": q, "fields": "files(id,name)"}, headers=headers, timeout=15.0)
+        r.raise_for_status()
+        files = r.json().get("files") or []
+        if not files:
+            raise FileNotFoundError(f"Drive file not found: {rel_path}")
+        dl = httpx.get(f"https://www.googleapis.com/drive/v3/files/{files[0]['id']}?alt=media", headers=headers, timeout=60.0)
+        dl.raise_for_status()
+        dest_path.parent.mkdir(parents=True, exist_ok=True)
+        dest_path.write_bytes(dl.content)
+        return dest_path
 
     def list_files(self, bucket: str) -> list[dict[str, Any]]:
-        self._require_auth()
-        return []
+        import httpx
+
+        token = self._fetch_access_token()
+        folder_id = self._resolve_bucket_folder(token, bucket)
+        r = httpx.get(
+            "https://www.googleapis.com/drive/v3/files",
+            params={"q": f"'{folder_id}' in parents and trashed = false", "fields": "files(id,name,size,mimeType,modifiedTime,md5Checksum)"},
+            headers={"Authorization": f"Bearer {token}"},
+            timeout=15.0,
+        )
+        r.raise_for_status()
+        return list(r.json().get("files") or [])
 
     def delete_file(self, bucket: str, rel_path: str) -> bool:
         self._require_auth()
         return False
 
     def health_status(self) -> dict[str, Any]:
+        creds = _detect_server_drive_credentials()
+        auth_ok = is_gdrive_authorized() and bool(creds["has_credentials"])
         return {
-            "ok": is_gdrive_authorized(),
+            "ok": auth_ok,
             "active_provider": self.provider_name,
-            "gdrive_authorized": is_gdrive_authorized(),
-            "gdrive_status": "ready" if is_gdrive_authorized() else "locked_pending_owner_authorization",
+            "gdrive_authorized": auth_ok,
+            "gdrive_status": "ready" if auth_ok else "server_env_required",
             "drive_owner_email": ZOPALISH_DRIVE_OWNER_EMAIL,
             "drive_owner_masked": _mask_email(ZOPALISH_DRIVE_OWNER_EMAIL),
-            "oauth_configured": False,
+            "oauth_configured": bool(creds["has_credentials"]),
+            "missing_server_env_vars": creds["missing_env_vars"],
             "zero_secrets": True,
         }
 

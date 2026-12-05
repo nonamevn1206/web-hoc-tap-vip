@@ -1,35 +1,65 @@
 const TOKEN_KEY = 'omni_jwt_token';
 const USER_KEY = 'omni_auth_user';
+const REMEMBER_KEY = 'omni_auth_remember';
+
+let sessionEpoch = 1;
+const unauthorizedListeners = new Set<() => void>();
+
+export function getSessionEpoch(): number {
+  return sessionEpoch;
+}
+
+export function bumpSessionEpoch(): number {
+  sessionEpoch += 1;
+  return sessionEpoch;
+}
+
+export function subscribeUnauthorized(cb: () => void): () => void {
+  unauthorizedListeners.add(cb);
+  return () => unauthorizedListeners.delete(cb);
+}
 
 export function getAuthToken(): string {
   try {
-    return localStorage.getItem(TOKEN_KEY) || '';
+    return localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY) || '';
   } catch {
     return '';
   }
 }
 
-export function setAuthSession(token: string, user?: unknown): void {
+export function setAuthSession(token: string, user?: unknown, remember = true): void {
   try {
+    localStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(USER_KEY);
+    sessionStorage.removeItem(USER_KEY);
     if (token) {
-      localStorage.setItem(TOKEN_KEY, token);
-    } else {
-      localStorage.removeItem(TOKEN_KEY);
-    }
-    if (user !== undefined) {
+      const store = remember ? localStorage : sessionStorage;
+      store.setItem(TOKEN_KEY, token);
+      localStorage.setItem(REMEMBER_KEY, remember ? '1' : '0');
       if (user) {
-        localStorage.setItem(USER_KEY, JSON.stringify(user));
-      } else {
-        localStorage.removeItem(USER_KEY);
+        store.setItem(USER_KEY, JSON.stringify(user));
       }
+    } else if (user) {
+      sessionStorage.setItem(USER_KEY, JSON.stringify(user));
     }
   } catch {
     // Ignore storage quota / private mode failures
   }
+  bumpSessionEpoch();
 }
 
 export function clearAuthSession(): void {
-  setAuthSession('', null);
+  try {
+    localStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(USER_KEY);
+    sessionStorage.removeItem(USER_KEY);
+    localStorage.removeItem(REMEMBER_KEY);
+  } catch {
+    // ignore
+  }
+  bumpSessionEpoch();
 }
 
 function buildHeaders(hasBody: boolean, extra?: HeadersInit): Headers {
@@ -94,6 +124,17 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
       const msg = err instanceof Error ? err.message : 'Network request failed';
       throw new Error(`Không thể kết nối máy chủ (${msg}).`);
     }
+  }
+
+  if (res.status === 401 && getAuthToken() && !path.startsWith('/api/auth/login') && !path.startsWith('/api/auth/change-password')) {
+    clearAuthSession();
+    unauthorizedListeners.forEach((cb) => {
+      try {
+        cb();
+      } catch {
+        // ignore listener failure
+      }
+    });
   }
 
   if (!res.ok) {

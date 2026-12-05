@@ -19,12 +19,12 @@ import {
   Search,
   Sparkles,
   Trash2,
-  Upload,
   Volume2,
   X,
   Zap,
 } from 'lucide-react';
 import { useLearnerPreferences } from '../components/Layout';
+import { OcrScannerWorkspace } from '../components/OcrScannerWorkspace';
 import { apiDelete, apiGet, apiPost } from '../lib/api';
 import { zopaAudio } from '../lib/audio';
 import { usePrefersReducedMotion } from '../lib/motion';
@@ -277,15 +277,6 @@ export const VocabGrammarPage: React.FC = () => {
   const [testAnswers, setTestAnswers] = useState<Record<number, string>>({});
   const [testSubmitted, setTestSubmitted] = useState(false);
 
-  // OCR state
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const [camActive, setCamActive] = useState(false);
-  const [ocrText, setOcrText] = useState('');
-  const [ocrMatches, setOcrMatches] = useState<VocabEntry[]>([]);
-  const [ocrNotice, setOcrNotice] = useState('');
-  const [ocrLoading, setOcrLoading] = useState(false);
-
   // Grammar state
   const [grammarCefr, setGrammarCefr] = useState('');
   const [grammarQ, setGrammarQ] = useState('');
@@ -344,9 +335,6 @@ export const VocabGrammarPage: React.FC = () => {
     void loadStatsAndDecks();
     return () => {
       zopaAudio.stopAll();
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach((t) => t.stop());
-      }
     };
   }, [loadStatsAndDecks]);
 
@@ -629,30 +617,6 @@ export const VocabGrammarPage: React.FC = () => {
       if (noteOverride?.trim()) setCustomNoteText('');
     } catch (err) {
       setNoteFeedback(err instanceof Error ? err.message : 'Không thể lưu vào Sổ tay.');
-    }
-  };
-
-  const scanImageOrText = async (file?: Blob, filename = 'scan.jpg', extractedText = '') => {
-    setOcrLoading(true);
-    setOcrNotice('');
-    try {
-      const fd = new FormData();
-      if (file) fd.append('file', file, filename);
-      if (extractedText.trim()) fd.append('extracted_text', extractedText.trim());
-      const res = await apiPost<{
-        matched_vocab?: VocabEntry[];
-        extracted_text?: string;
-        notice_vi?: string;
-      }>('/api/ocr/scan', fd);
-      setOcrMatches(Array.isArray(res?.matched_vocab) ? res.matched_vocab : []);
-      if (res?.extracted_text) setOcrText(res.extracted_text);
-      setOcrNotice(
-        res?.notice_vi || `Tìm thấy ${(res?.matched_vocab || []).length} từ vựng khớp DB.`
-      );
-    } catch (err) {
-      setOcrNotice(err instanceof Error ? err.message : 'Lỗi quét OCR.');
-    } finally {
-      setOcrLoading(false);
     }
   };
 
@@ -1505,139 +1469,12 @@ export const VocabGrammarPage: React.FC = () => {
 
       {/* TAB 3: OCR SCANNER */}
       {tab === 'ocr' && (
-        <section className="zopa-card space-y-4 p-5">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div className="space-y-3 rounded-2xl bg-slate-50 p-4 dark:bg-slate-800/70">
-              <div className="flex items-center justify-between text-xs font-bold">
-                <span>Chụp từ Camera</span>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    try {
-                      const s = await navigator.mediaDevices.getUserMedia({
-                        video: { facingMode: 'environment' },
-                      });
-                      streamRef.current = s;
-                      if (videoRef.current) videoRef.current.srcObject = s;
-                      setCamActive(true);
-                    } catch (err) {
-                      setOcrNotice(err instanceof Error ? err.message : 'Không mở được camera');
-                    }
-                  }}
-                  className={`text-indigo-600 hover:underline dark:text-indigo-400 ${FOCUS_RING}`}
-                >
-                  {camActive ? 'Camera đang bật' : 'Bật Camera'}
-                </button>
-              </div>
-              <video
-                ref={videoRef}
-                autoPlay
-                playsInline
-                muted
-                className="aspect-video w-full rounded-xl bg-slate-900 object-cover"
-              />
-              <button
-                type="button"
-                disabled={!camActive || ocrLoading}
-                onClick={() => {
-                  const v = videoRef.current;
-                  if (!v || !v.videoWidth) return;
-                  const c = document.createElement('canvas');
-                  c.width = v.videoWidth;
-                  c.height = v.videoHeight;
-                  c.getContext('2d')?.drawImage(v, 0, 0);
-                  c.toBlob(
-                    (blob) => {
-                      if (blob) void scanImageOrText(blob, 'camera_snap.jpg');
-                    },
-                    'image/jpeg',
-                    0.9
-                  );
-                }}
-                className={`w-full rounded-xl bg-indigo-600 py-2 text-xs font-bold text-white disabled:opacity-50 ${FOCUS_RING}`}
-              >
-                Chụp &amp; Quét OCR
-              </button>
-            </div>
-
-            <div className="flex flex-col justify-between space-y-3 rounded-2xl bg-slate-50 p-4 dark:bg-slate-800/70">
-              <div className="space-y-2">
-                <div className="flex items-center gap-1.5 text-xs font-bold">
-                  <Upload className="h-3.5 w-3.5" />
-                  Tải ảnh trang sách hoặc dán đoạn văn tiếng Anh
-                </div>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) void scanImageOrText(f, f.name);
-                  }}
-                  className="w-full text-xs"
-                />
-                <textarea
-                  rows={4}
-                  value={ocrText}
-                  onChange={(e) => setOcrText(e.target.value)}
-                  placeholder="Hoặc dán văn bản tiếng Anh cần tách từ vựng..."
-                  className="w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs dark:border-slate-700 dark:bg-slate-900"
-                />
-              </div>
-              <button
-                type="button"
-                disabled={ocrLoading || !ocrText.trim()}
-                onClick={() => void scanImageOrText(undefined, 'text_extract.txt', ocrText)}
-                className={`w-full rounded-xl bg-emerald-600 py-2 text-xs font-bold text-white disabled:opacity-50 ${FOCUS_RING}`}
-              >
-                <Sparkles className="mr-1 inline h-3.5 w-3.5" />
-                {ocrLoading ? 'Đang tách từ...' : 'Tách từ & Đối chiếu 261k+ từ'}
-              </button>
-            </div>
-          </div>
-
-          {ocrNotice && (
-            <div className="rounded-xl bg-indigo-500/10 p-3 text-xs font-semibold text-indigo-700 dark:text-indigo-300">
-              {ocrNotice}
-            </div>
-          )}
-
-          {ocrMatches.length > 0 && (
-            <div className="flex flex-wrap gap-2">
-              {ocrMatches.map((m, i) => (
-                <div
-                  key={`${m.word}_${i}`}
-                  className="inline-flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1.5 text-xs dark:bg-slate-800"
-                >
-                  <button
-                    type="button"
-                    onClick={() => void openWordDetail(m)}
-                    className={`font-bold hover:text-indigo-600 ${FOCUS_RING}`}
-                  >
-                    {m.word}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void zopaAudio.playWord(m.word, accent, 1.0)}
-                    aria-label={`Nghe ${m.word}`}
-                    className={`rounded p-0.5 text-slate-500 hover:text-indigo-600 ${FOCUS_RING}`}
-                  >
-                    <Volume2 className="h-3 w-3" />
-                  </button>
-                  {m.meaning_vi && (
-                    <span className="text-emerald-600 dark:text-emerald-300">{m.meaning_vi}</span>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => void addWordToSrs(m.word)}
-                    className="font-bold text-indigo-600 dark:text-indigo-400"
-                  >
-                    {addedWords[m.word.toLowerCase()] ? '✓' : '+SRS'}
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
+        <OcrScannerWorkspace
+          accent={accent}
+          addedWords={addedWords}
+          onAddWord={addWordToSrs}
+          onOpenWord={(entry) => void openWordDetail(entry)}
+        />
       )}
 
       {/* TAB 4: 60 GRAMMAR LESSONS */}

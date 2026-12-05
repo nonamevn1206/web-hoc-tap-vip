@@ -106,7 +106,13 @@ def _fallback_resolve_jwt_secret() -> str:
 
 
 def _resolve_caller_uid(request: Request) -> str:
-    """Delegate strictly to `backend.server.resolve_user_id` with identical fallback."""
+    """Delegate strictly to `backend.server.resolve_user_id` with invalid-token rejection."""
+    if getattr(getattr(request, "state", None), "token_invalid", False):
+        raise HTTPException(
+            status_code=401,
+            detail="Authentication token is invalid or has been revoked.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     srv = sys.modules.get("backend.server")
     if srv is not None and hasattr(srv, "resolve_user_id"):
         return str(srv.resolve_user_id(request))

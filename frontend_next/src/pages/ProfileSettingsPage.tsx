@@ -32,6 +32,8 @@ import {
   Wifi,
   WifiOff,
 } from 'lucide-react';
+import { KeyRound } from 'lucide-react';
+import { AuthPanel } from '../components/AuthModal';
 import {
   AGE_PROFILE_META,
   useLearnerPreferences,
@@ -44,7 +46,6 @@ import {
   apiPost,
   apiPut,
   clearAuthSession,
-  setAuthSession,
 } from '../lib/api';
 import { usePrefersReducedMotion } from '../lib/motion';
 import {
@@ -86,6 +87,7 @@ import {
   type SyncBatchResponse,
 } from '../lib/offlineSync';
 import type {
+  AuthState,
   DashboardData,
   NoteItem,
   PreferredAccent,
@@ -118,11 +120,21 @@ export type ProfileTab = 'notebook' | 'achievements' | 'settings';
 interface ProfileSettingsPageProps {
   initialTab: ProfileTab;
   user: UserProfile | null;
+  authState?: AuthState;
+  googleOAuthEnabled?: boolean;
   theme: ThemeMode;
   onToggleTheme: () => void;
   accent: PreferredAccent;
   onToggleAccent: () => void;
   onAuthChanged: () => void;
+  onLogout?: () => Promise<void> | void;
+  onEnterGuest?: () => Promise<void> | void;
+  onAuthSuccess?: (payload: {
+    user: UserProfile;
+    authState: AuthState;
+    hasGuestProgress?: boolean;
+    message?: string;
+  }) => void;
 }
 
 interface JournalSummaryItem {
@@ -160,11 +172,16 @@ const DAILY_GOAL_OPTIONS = ['10', '15', '20', '30', '45', '60'];
 export const ProfileSettingsPage: React.FC<ProfileSettingsPageProps> = ({
   initialTab,
   user,
+  authState,
+  googleOAuthEnabled = false,
   theme,
   onToggleTheme,
   accent,
   onToggleAccent,
   onAuthChanged,
+  onLogout,
+  onEnterGuest,
+  onAuthSuccess,
 }) => {
   const {
     ageProfile,
@@ -181,14 +198,9 @@ export const ProfileSettingsPage: React.FC<ProfileSettingsPageProps> = ({
 
   const [tab, setTab] = useState<ProfileTab>(initialTab);
 
-  // Auth form state
-  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
-  const [username, setUsername] = useState('');
-  const [email, setEmail] = useState('');
-  const [displayName, setDisplayName] = useState('');
-  const [password, setPassword] = useState('');
-  const [authMsg, setAuthMsg] = useState<string | null>(null);
-  const [authBusy, setAuthBusy] = useState(false);
+  // Account panel toggles
+  const [accountActionMode, setAccountActionMode] = useState<'none' | 'switch' | 'change_password'>('none');
+  const [accountStatusMsg, setAccountStatusMsg] = useState<string | null>(null);
 
   // Notebook & Error Journal summary state
   const [notes, setNotes] = useState<NoteItem[]>([]);
@@ -357,46 +369,20 @@ export const ProfileSettingsPage: React.FC<ProfileSettingsPageProps> = ({
     }
   }, [tab, user?.id]);
 
-  const handleAuthSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setAuthBusy(true);
-    setAuthMsg(null);
-    try {
-      if (authMode === 'login') {
-        const res = await apiPost<{ token: string; user: UserProfile }>(
-          '/api/auth/login',
-          { username, password }
-        );
-        setAuthSession(res.token, res.user);
-        setAuthMsg('Đăng nhập thành công!');
-      } else {
-        const res = await apiPost<{ token: string; user: UserProfile }>(
-          '/api/auth/register',
-          {
-            username,
-            email,
-            password,
-            display_name: displayName || username,
-            cefr_level: '',
-            target_exam: 'IELTS',
-          }
-        );
-        setAuthSession(res.token, res.user);
-        setAuthMsg('Đăng ký tài khoản thành công!');
+  const handleLogout = async () => {
+    setAccountActionMode('none');
+    if (onLogout) {
+      await onLogout();
+    } else {
+      try {
+        await apiPost('/api/auth/logout', {});
+      } catch {
+        // ignore network errors during logout
       }
-      setPassword('');
+      clearAuthSession();
       onAuthChanged();
-    } catch (err) {
-      setAuthMsg(err instanceof Error ? err.message : 'Xác thực thất bại.');
-    } finally {
-      setAuthBusy(false);
     }
-  };
-
-  const handleLogout = () => {
-    clearAuthSession();
-    setAuthMsg('Đã đăng xuất về chế độ Khách.');
-    onAuthChanged();
+    setAccountStatusMsg('Đã đăng xuất an toàn.');
   };
 
   const handleAddNote = async (e: React.FormEvent) => {
@@ -1317,14 +1303,31 @@ export const ProfileSettingsPage: React.FC<ProfileSettingsPageProps> = ({
             {/* Account Box + Zopa Companion Settings */}
             <div className="space-y-6 lg:col-span-5">
               <div className="zopa-card p-5 sm:p-6">
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="h-5 w-5 text-indigo-500" />
-                <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
-                  Tài khoản đồng bộ
-                </h2>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="h-5 w-5 text-indigo-500" />
+                  <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
+                    {user && !user.is_guest && authState !== 'SIGNED_OUT' && authState !== 'GUEST'
+                      ? 'Tài khoản đã đồng bộ'
+                      : authState === 'GUEST' || user?.is_guest
+                        ? 'Khách — Chưa đăng nhập'
+                        : 'Đăng nhập & Đồng bộ'}
+                  </h2>
+                </div>
+                {user && !user.is_guest && authState !== 'SIGNED_OUT' && authState !== 'GUEST' && (
+                  <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                    Đang đồng bộ
+                  </span>
+                )}
               </div>
 
-              {user && !user.is_guest ? (
+              {accountStatusMsg && (
+                <p className="mt-3 rounded-xl border border-indigo-200 bg-indigo-50/80 px-3 py-2 text-xs font-semibold text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-200">
+                  {accountStatusMsg}
+                </p>
+              )}
+
+              {user && !user.is_guest && authState !== 'SIGNED_OUT' && authState !== 'GUEST' ? (
                 <div className="mt-4 space-y-4">
                   <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 dark:border-emerald-900 dark:bg-emerald-950/30">
                     <p className="text-sm font-extrabold text-slate-900 dark:text-white">
@@ -1340,117 +1343,90 @@ export const ProfileSettingsPage: React.FC<ProfileSettingsPageProps> = ({
                     </p>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={handleLogout}
-                    className={`inline-flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-300 ${FOCUS_RING}`}
-                  >
-                    <LogOut className="h-4 w-4" />
-                    <span>Đăng xuất</span>
-                  </button>
-                </div>
-              ) : (
-                <div className="mt-4">
-                  <div className="mb-4 flex gap-1 rounded-2xl border border-slate-200/80 bg-slate-100/80 p-1 dark:border-slate-700/80 dark:bg-slate-800/75">
+                  <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
-                      onClick={() => setAuthMode('login')}
-                      className={`relative flex-1 rounded-xl py-2 text-xs font-bold transition-colors ${FOCUS_RING} ${
-                        authMode === 'login'
-                          ? 'text-white'
-                          : 'text-slate-600 dark:text-slate-300'
-                      }`}
+                      onClick={() =>
+                        setAccountActionMode((m) => (m === 'change_password' ? 'none' : 'change_password'))
+                      }
+                      className={`inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 ${FOCUS_RING}`}
                     >
-                      {authMode === 'login' && (
-                        <LiquidTabPill
-                          layoutId="settings-auth-liquid-pill"
-                          reducedMotion={motionReduced}
-                          className="pointer-events-none absolute inset-0 rounded-xl bg-indigo-600 shadow-sm"
-                        />
-                      )}
-                      <span className="relative z-10">
-                        <LogIn className="mr-1 inline h-3.5 w-3.5" />
-                        Đăng nhập
-                      </span>
+                      <KeyRound className="h-3.5 w-3.5 text-indigo-500" />
+                      <span>Đổi mật khẩu</span>
                     </button>
                     <button
                       type="button"
-                      onClick={() => setAuthMode('register')}
-                      className={`relative flex-1 rounded-xl py-2 text-xs font-bold transition-colors ${FOCUS_RING} ${
-                        authMode === 'register'
-                          ? 'text-white'
-                          : 'text-slate-600 dark:text-slate-300'
-                      }`}
+                      onClick={() =>
+                        setAccountActionMode((m) => (m === 'switch' ? 'none' : 'switch'))
+                      }
+                      className={`inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-200 ${FOCUS_RING}`}
                     >
-                      {authMode === 'register' && (
-                        <LiquidTabPill
-                          layoutId="settings-auth-liquid-pill"
-                          reducedMotion={motionReduced}
-                          className="pointer-events-none absolute inset-0 rounded-xl bg-indigo-600 shadow-sm"
-                        />
-                      )}
-                      <span className="relative z-10">
-                        <UserPlus className="mr-1 inline h-3.5 w-3.5" />
-                        Đăng ký
-                      </span>
+                      <LogIn className="h-3.5 w-3.5" />
+                      <span>Chuyển tài khoản</span>
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="profile-logout-btn"
+                      onClick={() => void handleLogout()}
+                      className={`inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-300 ${FOCUS_RING}`}
+                    >
+                      <LogOut className="h-3.5 w-3.5" />
+                      <span>Đăng xuất</span>
                     </button>
                   </div>
 
-                  <form onSubmit={handleAuthSubmit} className="space-y-3">
-                    <input
-                      type="text"
-                      required
-                      value={username}
-                      onChange={(e) => setUsername(e.target.value)}
-                      placeholder={
-                        authMode === 'login'
-                          ? 'Tên đăng nhập hoặc email'
-                          : 'Tên đăng nhập (vd: minhanh99)'
-                      }
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
-                    />
-                    {authMode === 'register' && (
-                      <>
-                        <input
-                          type="email"
-                          value={email}
-                          onChange={(e) => setEmail(e.target.value)}
-                          placeholder="Email (tùy chọn)"
-                          className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
-                        />
-                        <input
-                          type="text"
-                          value={displayName}
-                          onChange={(e) => setDisplayName(e.target.value)}
-                          placeholder="Tên hiển thị"
-                          className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
-                        />
-                      </>
-                    )}
-                    <input
-                      type="password"
-                      required
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Mật khẩu"
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
-                    />
-
-                    {authMsg && (
-                      <p className="text-xs font-semibold text-indigo-600 dark:text-indigo-400">
-                        {authMsg}
+                  {accountActionMode !== 'none' && (
+                    <div className="rounded-2xl border border-slate-200/80 bg-white/75 p-4 dark:border-slate-700/80 dark:bg-slate-900/60">
+                      <AuthPanel
+                        compact
+                        initialMode={accountActionMode === 'change_password' ? 'change_password' : 'login'}
+                        googleOAuthEnabled={googleOAuthEnabled}
+                        hasActiveUser
+                        isGuest={false}
+                        onAuthSuccess={(payload) => {
+                          setAccountActionMode('none');
+                          setAccountStatusMsg(payload.message || 'Cập nhật phiên đăng nhập thành công!');
+                          if (onAuthSuccess) onAuthSuccess(payload);
+                          else onAuthChanged();
+                        }}
+                        onContinueAsGuest={() => {
+                          setAccountActionMode('none');
+                          if (onEnterGuest) void onEnterGuest();
+                          else onAuthChanged();
+                        }}
+                      />
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="mt-4 space-y-4">
+                  {(authState === 'GUEST' || user?.is_guest) && (
+                    <div className="rounded-xl border border-amber-200/80 bg-amber-50/75 p-3.5 text-xs dark:border-amber-700/60 dark:bg-amber-950/40">
+                      <p className="font-extrabold text-amber-900 dark:text-amber-200">
+                        Bạn đang dùng chế độ Khách — Chưa đăng nhập
                       </p>
-                    )}
+                      <p className="mt-1 text-amber-800/90 dark:text-amber-300/90">
+                        Chế độ này không đồng bộ đa thiết bị. Đăng nhập hoặc tạo tài khoản bên dưới để lưu vĩnh viễn lộ trình, SRS và ghi chú.
+                      </p>
+                    </div>
+                  )}
 
-                    <button
-                      type="submit"
-                      disabled={authBusy}
-                      className={`inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-700 disabled:opacity-60 ${FOCUS_RING}`}
-                    >
-                      {authBusy && <Loader2 className="h-4 w-4 animate-spin" />}
-                      <span>{authMode === 'login' ? 'Đăng nhập ngay' : 'Tạo tài khoản'}</span>
-                    </button>
-                  </form>
+                  <AuthPanel
+                    compact
+                    initialMode="login"
+                    googleOAuthEnabled={googleOAuthEnabled}
+                    hasActiveUser={Boolean(user)}
+                    isGuest={Boolean(authState === 'GUEST' || user?.is_guest)}
+                    onAuthSuccess={(payload) => {
+                      setAccountStatusMsg(payload.message || 'Đăng nhập thành công!');
+                      if (onAuthSuccess) onAuthSuccess(payload);
+                      else onAuthChanged();
+                    }}
+                    onContinueAsGuest={() => {
+                      if (onEnterGuest) void onEnterGuest();
+                      else onAuthChanged();
+                    }}
+                  />
                 </div>
               )}
               </div>
