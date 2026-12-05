@@ -299,8 +299,6 @@ def _scan_disposable_tmp(
         for entry in entries:
             if time.monotonic() > deadline or len(candidates) >= max_files:
                 break
-            if _is_inside_protected_root(entry):
-                continue
             name = entry.name
             is_prefixed = _is_allowlisted_disposable_name(name)
             is_conv_buf = (
@@ -308,6 +306,8 @@ def _scan_disposable_tmp(
                 or (root == CACHE_TMP_DIR and name.lower().endswith(CONVERSION_BUFFER_SUFFIXES))
             )
             if not is_conv_buf:
+                continue
+            if _is_inside_protected_root(entry):
                 continue
 
             try:

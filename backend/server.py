@@ -113,7 +113,7 @@ JWT_ALGO = "HS256"
 GUEST_COOKIE_NAME = "zopa_sid"
 AUTH_COOKIE_NAME = "zopa_auth"
 LOGGED_OUT_COOKIE_NAME = "zopa_logged_out"
-RELEASE_TAG = "UNIFIED-ROOT-AUTH-OCR-20261205"
+RELEASE_TAG = "UNIFIED-ROOT-AUTH-OCR-ARCADE-20261205"
 
 _REVOKED_JTI_RAM: dict[str, int] = {}
 _LOGIN_FAIL_BUCKETS: dict[str, list[float]] = {}
@@ -1526,7 +1526,7 @@ async def health_check() -> dict[str, Any]:
     return {
         "status": "ok",
         "service": "zopalish",
-        "version": "15.1.0-root",
+        "version": "15.2.0-arcade",
         "build_id": BUILD_ID,
         "release_tag": RELEASE_TAG,
         "cloud_backend": cloud_db.backend,
@@ -1552,7 +1552,7 @@ async def get_system_storage_status(request: Request) -> dict[str, Any]:
 async def get_api_version() -> dict[str, Any]:
     return {
         "service": "zopalish",
-        "version": "15.1.0-root",
+        "version": "15.2.0-arcade",
         "build_id": BUILD_ID,
         "release_tag": RELEASE_TAG,
         "monetization_enabled": MONETIZATION_ENABLED,
@@ -1577,7 +1577,7 @@ async def readiness_check() -> dict[str, Any]:
     layers_info = await asyncio.to_thread(db_registry.inspect_db_layers, False)
     return {
         "status": "ready" if layers_info["ready"] else "degraded",
-        "version": "15.1.0-root",
+        "version": "15.2.0-arcade",
         "cloud_backend": cloud_db.backend,
         "monetization_enabled": MONETIZATION_ENABLED,
         **layers_info,
@@ -8168,6 +8168,34 @@ _GAME_MODES_META: list[dict[str, str]] = [
         "icon": "🔊",
         "xp_rate": "12 XP / câu + Combo x4",
     },
+    {
+        "id": "arcade_memory",
+        "title": "Arcade Memory Match — Lật Thẻ Song Ngữ 3D",
+        "subtitle": "Ghép cặp từ vựng Anh – Việt với hiệu ứng lật 3D & thưởng Sao/Gem.",
+        "icon": "💎",
+        "xp_rate": "10 XP / cặp + Combo x4",
+    },
+    {
+        "id": "arcade_sentence",
+        "title": "Arcade Sentence Builder — Xếp Thẻ Thành Câu",
+        "subtitle": "Lắp thẻ từ tiếng Anh chuẩn xác theo nghĩa Việt & nghe phát âm.",
+        "icon": "🧩",
+        "xp_rate": "10 XP / câu + Combo x4",
+    },
+    {
+        "id": "arcade_spelling",
+        "title": "Arcade Spelling Quest — Thử Thách Chính Tả",
+        "subtitle": "Ghép chữ cái hoặc gõ trực tiếp theo nghĩa Việt & phiên âm IPA.",
+        "icon": "⭐",
+        "xp_rate": "10 XP / từ + Combo x4",
+    },
+    {
+        "id": "arcade_listening",
+        "title": "Arcade Listening Lab — Phòng Nghe Arcade",
+        "subtitle": "Nghe phát âm chuẩn UK/US & chế độ 0.7x để bắt đúng từ vựng.",
+        "icon": "🎧",
+        "xp_rate": "10 XP / câu + Combo x4",
+    },
 ]
 
 
@@ -8325,12 +8353,16 @@ async def get_games_catalog() -> dict[str, Any]:
         total_items = vocab_pool + k12_vocab_pool + sentences_pool + collocations_pool + spelling_pool
         pool_map = {
             "vocab_blitz": vocab_pool,
+            "arcade_memory": vocab_pool,
             "ipa_forge": spelling_pool or vocab_pool,
             "spelling_forge": spelling_pool or vocab_pool,
+            "arcade_spelling": spelling_pool or vocab_pool,
             "sentence_architect": sentences_pool or k12_vocab_pool,
             "sentence_builder": sentences_pool or k12_vocab_pool,
+            "arcade_sentence": sentences_pool or k12_vocab_pool,
             "echo_listening": spelling_pool or vocab_pool,
             "listening_blitz": spelling_pool or vocab_pool,
+            "arcade_listening": spelling_pool or vocab_pool,
             "collocation_hunter": collocations_pool or k12_vocab_pool,
         }
         modes = [{**m, "pool_count": pool_map.get(m["id"], vocab_pool)} for m in _GAME_MODES_META]
@@ -8399,8 +8431,22 @@ async def get_games_round(
                 })
             return items
 
-        if norm_mode in ("ipa_forge", "spelling_forge", "echo_listening", "listening_blitz"):
-            is_forge = norm_mode in ("ipa_forge", "spelling_forge")
+        if norm_mode == "arcade_memory":
+            pool = _game_fetch_vocab_pool(conn, norm_cefr, max(count * 3, 24))
+            items: list[dict[str, Any]] = []
+            for r in pool[:count]:
+                items.append({
+                    "id": r["id"],
+                    "word": str(r["word"] or "").strip(),
+                    "meaning_vi": str(r.get("meaning_vi") or "").strip(),
+                    "ipa": str(r.get("ipa_us") or r.get("ipa_uk") or "").strip(),
+                    "cefr": str(r.get("cefr") or "A1").strip(),
+                    "example": str(r.get("example") or "").strip(),
+                })
+            return items
+
+        if norm_mode in ("ipa_forge", "spelling_forge", "arcade_spelling", "echo_listening", "listening_blitz", "arcade_listening"):
+            is_forge = norm_mode in ("ipa_forge", "spelling_forge", "arcade_spelling")
             items = []
             seen_w: set[str] = set()
             if _ro_table_exists(conn, "game_spelling_traps"):
@@ -8505,7 +8551,7 @@ async def get_games_round(
                         break
             return items
 
-        if norm_mode in ("sentence_architect", "sentence_builder"):
+        if norm_mode in ("sentence_architect", "sentence_builder", "arcade_sentence"):
             items = []
             seen_s: set[str] = set()
             # V5.0 Priority 1: Verified pure-English sentences from ultra_curriculum.sqlite
@@ -9707,6 +9753,10 @@ if (NEXT_DIST_DIR / "index.html").is_file():
     web_zopa_dir = WEB_DIR / "assets" / "zopa"
     if dist_zopa_dir.is_dir() and not web_zopa_dir.is_dir():
         app.mount("/assets/zopa", StaticFiles(directory=str(dist_zopa_dir)), name="zopalish_dist_zopa")
+
+    dist_arcade_dir = NEXT_DIST_DIR / "assets" / "arcade"
+    if dist_arcade_dir.is_dir():
+        app.mount("/assets/arcade", StaticFiles(directory=str(dist_arcade_dir)), name="zopalish_dist_arcade")
 
 if WEB_DIR.exists():
     if not (NEXT_DIST_DIR / "index.html").is_file():

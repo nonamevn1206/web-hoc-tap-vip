@@ -1,8 +1,8 @@
 # Zopalish — System & Cloud Deployment Report
 
-- **Audited Date (UTC):** `2026-12-05T06:47:50Z`
+- **Audited Date (UTC):** `2026-12-05T07:53:00Z`
 - **Repository Root:** `E:\Zopalish_ULTRA`
-- **Deployment Mode:** Live Cloud Production Released on `https://zopalish.id.vn/` (GitHub Pushed + Render Docker `15.0.0-unified` + Turso Production Connected; Google Drive awaiting Owner OAuth sign-in)
+- **Deployment Mode:** Live Cloud Production Released on `https://zopalish.id.vn/` (GitHub Pushed + Render Docker `15.1.0-root` + Turso Production Connected; Google Drive Render server-side sync awaiting Render env vars)
 - **Primary Backend API:** [`backend/admin_console_routes.py`](file:///E:/Zopalish_ULTRA/backend/admin_console_routes.py), [`backend/sync_queue_routes.py`](file:///E:/Zopalish_ULTRA/backend/sync_queue_routes.py), [`backend/knowledge_engine.py`](file:///E:/Zopalish_ULTRA/backend/knowledge_engine.py), [`backend/exam_blueprint_engine.py`](file:///E:/Zopalish_ULTRA/backend/exam_blueprint_engine.py), [`backend/offline_pack_engine.py`](file:///E:/Zopalish_ULTRA/backend/offline_pack_engine.py)
 - **Cloud Storage Layer:** [`backend/storage_provider.py`](file:///E:/Zopalish_ULTRA/backend/storage_provider.py)
 - **Admin Control Plane UI:** [`frontend_next/src/pages/AdminConsolePage.tsx`](file:///E:/Zopalish_ULTRA/frontend_next/src/pages/AdminConsolePage.tsx) (`Zopalish Control Plane` + `Kho Tri Thức AI (Knowledge Engine)`)
@@ -27,8 +27,8 @@ Observed directly from `git` in `E:\Zopalish_ULTRA`:
 | **Fetch Remote (`origin`)** | `https://github.com/nonamevn1206/web-hoc-tap-vip.git` |
 | **Push Remote (`origin`)** | `https://github.com/nonamevn1206/web-hoc-tap-vip.git` (restored & pushed) |
 | **Current Branch** | `release/soft-aurora-zopa` |
-| **Release Branch SHA** | `fdff8ccb5335a7b59e59204a1e78c0b28bec7347` — `Release: Zopalish Unified Master (Liquid Glass, True 3D Zopa, Media Forensics, Knowledge Engine, Offline Sync & Auto Storage Care)` |
-| **Production `main` Merge SHA** | `9aad768d53e0f853ca89f97c63b6b48d331554df` (`5211493..9aad768`, no `--force`; rollback commit `52114936ff03b672434a0cb885eadaacc569bfc6` preserved) |
+| **Release Branch SHA** | `9e7210fb608cd79385271c8adb389543658c22ef` — `Release: Root domain serving, Auth/Logout/JWT-revocation repair, Tesseract OCR workspace & Drive REST sync` |
+| **Production `main` Merge SHA** | `f55402e3f1da63d38d0f43fdecdb53985d435a73` (`9aad768..f55402e`, no `--force`; rollback commit `52114936ff03b672434a0cb885eadaacc569bfc6` preserved) |
 | **Staged & Pushed Size** | `2,024` files (`417.99 MB`, largest file `95.81 MB` `data/omni_english.db`; `data/vocab_vi_overlay.sqlite.gz` = `33.13 MB`; `0` files `>= 98 MB`, `0` secrets/PII across `347` scanned files) |
 
 > [!NOTE]
@@ -46,13 +46,13 @@ Observed from [`render.yaml`](file:///E:/Zopalish_ULTRA/render.yaml), [`Dockerfi
 | **Runtime / Plan / Region** | `docker` / `free` / `singapore` |
 | **Health Check Path** | `/health/ready` |
 | **Container Port** | `8080` (`uvicorn backend.server:app --host 0.0.0.0 --port ${PORT:-8080} --proxy-headers --forwarded-allow-ips='*'`) |
-| **Base Image & OS Packages** | `python:3.12-slim` + `ffmpeg`, `ca-certificates`, `curl` |
+| **Base Image & OS Packages** | `python:3.12-slim` + `ffmpeg`, `tesseract-ocr`, `tesseract-ocr-eng`, `tesseract-ocr-vie`, `ca-certificates`, `curl` |
 | **`MONETIZATION_ENABLED`** | `"false"` (enforced in both `render.yaml` and `Dockerfile`) |
 | **`ZOPALISH_GDRIVE_AUTHORIZED`** | `"false"` (enforced in both `render.yaml` and `Dockerfile`) |
 | **`ZOPALISH_STORAGE_PROVIDER`** | `local` (in both `render.yaml` and `Dockerfile`) |
 | **`HOST_PLATFORM`** | `render` (in `render.yaml` and `Dockerfile`; `local` in workstation runtime) |
 | **Secret Env Placeholders (`sync: false` / `generateValue: true`)** | `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `DATABASE_URL`, `JWT_SECRET` (`generateValue: true`), `GOOGLE_CLIENT_ID`, `GROQ_API_KEY` |
-| **Live Render Deploy State** | **`LIVE ON https://zopalish.id.vn/`** — `/health` returns `200 OK` (`version: "15.0.0-unified"`, `build_id: "LIQUID-GLASS-RELEASE-20261205-r1"`, `cloud_backend: "turso"`, `monetization_enabled: false`); `/health/ready` returns `200 OK` (`ready: true`, `6` layers); verified with local `:8089`/`:8090` stopped |
+| **Live Render Deploy State** | **`LIVE ON https://zopalish.id.vn/`** — `/health` returns `200 OK` (`version: "15.1.0-root"`, `build_id: "LIQUID-GLASS-RELEASE-20261205-r1"`, `release_tag: "UNIFIED-ROOT-AUTH-OCR-20261205"`, `cloud_backend: "turso"`, `monetization_enabled: false`); `/health/ready` returns `200 OK` (`ready: true`); root `/` returns `200` and `/next/*` returns `302` redirect to `/`; verified with local `:8088`/`:8089`/`:8090` stopped |
 
 ---
 
@@ -70,7 +70,7 @@ Observed from [`render.yaml`](file:///E:/Zopalish_ULTRA/render.yaml), [`Dockerfi
 - **Offline Packs & Unified Master E2E (`scripts/test_unified_master_e2e.py`):**
   - `GET /api/offline/packs` returned `17` packs with SHA-256 verification (`pack_01_preschool_phonics` SHA-256 matched; `youtube_embeds_online_only: true`).
   - `POST /api/offline/assemble-exam` returned `offline_assembled: true`, `is_official_exam: false`, `assembled_questions: 5`, and valid 64-char `sha256`.
-  - Rebuilt Android APK (`android_app/Zopalish-Android.apk`): `7,037,252` bytes, SHA-256 `CB67417560D8ECA07770C1C938FC5B2C65DC2DED73B3228D377DA54EA5F7D020` (physical device test `NOT RUN`).
+  - Rebuilt Android APK (`android_app/Zopalish-Android.apk` targeting `https://zopalish.id.vn/`): `7,037,244` bytes, SHA-256 `972719f77d3600f8479ac1459197b3545e7881494c921b0fd9536a8f2b3a0992` (physical device test `NOT RUN`).
 - **Exam Bank Integrity (`docs/EXAM_BANK_INTEGRITY_REPORT.md`):** `1,378` raw rows across 3 SQLite DBs -> `499` active verified (`481` visible via `/api/exams`), `879` quarantined.
 
 ---

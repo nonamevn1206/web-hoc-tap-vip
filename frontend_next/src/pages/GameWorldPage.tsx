@@ -8,6 +8,7 @@ import {
   Hammer,
   Headphones,
   Keyboard,
+  Layers,
   Maximize2,
   MessageSquare,
   Minimize2,
@@ -40,11 +41,13 @@ import {
 import { SentenceArchitectGame } from '../games/SentenceArchitectGame';
 import { TypingRushCanvas } from '../games/TypingRushCanvas';
 import { WordOdysseyCanvas, type OdysseyQuest } from '../games/WordOdysseyCanvas';
+import { ZopalishArcadeQuest, type ArcadeGameMode } from '../games/ZopalishArcadeQuest';
 import type { PreferredAccent } from '../types';
 
 type ActiveGameId =
   | 'hub'
   | OssGameId
+  | ArcadeGameMode
   | 'odyssey'
   | 'typing_rush'
   | 'sentence_builder'
@@ -93,6 +96,7 @@ interface GameCatalogItem {
   isExternalRoute?: boolean;
   isLegacyPrototype?: boolean;
   sourceLabel?: string;
+  badgeSvg?: string;
 }
 
 const ALL_CEFR_LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
@@ -129,6 +133,82 @@ const CATEGORIES: Array<{ id: LibraryCategory; label: string }> = [
 ];
 
 const GAME_CATALOG: GameCatalogItem[] = [
+  {
+    id: 'arcade_memory',
+    title: 'Arcade Memory Match 3D',
+    subtitle: 'Bilingual 3D Flip Cards • Combo & SRS Sync',
+    categories: ['PUZZLE', 'CHILDREN'],
+    categoryLabel: 'Arcade • Puzzle',
+    skills: ['Vocabulary', 'Listening'],
+    desc: 'Lật cặp thẻ Anh – Việt 3D phát sáng, nghe phát âm chuẩn khi ghép đúng, nhận Sao/Đá quý và lưu trực tiếp vào thẻ SRS.',
+    art: '/assets/v53-art/game_word_odyssey.jpg',
+    badgeSvg: '/assets/arcade/gem.svg',
+    cefrLevels: ['A1', 'A2', 'B1', 'B2'],
+    cefrLabel: 'A1–B2',
+    ageGroups: ['Preschool', 'Primary', 'Teen', 'Adult'],
+    ageLabel: 'Mọi lứa tuổi',
+    ctaStyle: 'bg-teal-600 hover:bg-teal-500 text-white',
+    iconBg: 'bg-teal-500/20 text-teal-600 dark:text-teal-300',
+    icon: Layers,
+    sourceLabel: 'Zopalish Arcade Cloud',
+  },
+  {
+    id: 'arcade_sentence',
+    title: 'Arcade Sentence Builder',
+    subtitle: 'Tactile Word-Tile Quest • Verified Corpus',
+    categories: ['PUZZLE'],
+    categoryLabel: 'Arcade • Grammar',
+    skills: ['Grammar', 'Vocabulary'],
+    desc: 'Ghép nhanh các thẻ từ tiếng Anh từ kho câu chuẩn A1–C1 theo nghĩa Việt, nghe đọc cả câu và ghi điểm lên Turso Cloud.',
+    art: '/assets/v53-art/game_sentence_architect.jpg',
+    badgeSvg: '/assets/arcade/shield.svg',
+    cefrLevels: ['A1', 'A2', 'B1', 'B2', 'C1'],
+    cefrLabel: 'A1–C1',
+    ageGroups: ['Primary', 'Teen', 'Adult'],
+    ageLabel: 'Primary – Adult',
+    ctaStyle: 'bg-indigo-600 hover:bg-indigo-500 text-white',
+    iconBg: 'bg-indigo-500/20 text-indigo-600 dark:text-indigo-300',
+    icon: Puzzle,
+    sourceLabel: 'Zopalish Arcade Cloud',
+  },
+  {
+    id: 'arcade_spelling',
+    title: 'Arcade Spelling Quest',
+    subtitle: 'Anvil Letter Tiles & Keyboard Mode',
+    categories: ['TYPING', 'PUZZLE'],
+    categoryLabel: 'Arcade • Spelling',
+    skills: ['Spelling', 'Vocabulary'],
+    desc: 'Rèn chính tả qua nghĩa Việt, IPA và chữ cái ghép thẻ hoặc gõ bàn phím trực tiếp kèm Khiên bảo vệ chuỗi thắng.',
+    art: '/assets/v53-art/game_spelling_kingdom.jpg',
+    badgeSvg: '/assets/arcade/star.svg',
+    cefrLevels: ['A1', 'A2', 'B1', 'B2', 'C1'],
+    cefrLabel: 'A1–C1',
+    ageGroups: ['Primary', 'Teen', 'Adult'],
+    ageLabel: 'Primary – Adult',
+    ctaStyle: 'bg-amber-600 hover:bg-amber-500 text-white',
+    iconBg: 'bg-amber-500/20 text-amber-600 dark:text-amber-300',
+    icon: Keyboard,
+    sourceLabel: 'Zopalish Arcade Cloud',
+  },
+  {
+    id: 'arcade_listening',
+    title: 'Arcade Listening Lab',
+    subtitle: 'UK/US Audio Recognition & 0.7x Mode',
+    categories: ['LISTENING', 'CHILDREN'],
+    categoryLabel: 'Arcade • Listening',
+    skills: ['Listening', 'Vocabulary'],
+    desc: 'Nghe phát âm chuẩn UK/US kèm chế độ chậm 0.7x để nhận diện từ vựng chính xác, mở khóa thành tựu và đồng bộ XP.',
+    art: '/assets/v53-art/game_listening_sonar.jpg',
+    badgeSvg: '/assets/arcade/gem.svg',
+    cefrLevels: ['A1', 'A2', 'B1', 'B2', 'C1'],
+    cefrLabel: 'A1–C1',
+    ageGroups: ['Preschool', 'Primary', 'Teen', 'Adult'],
+    ageLabel: 'Mọi lứa tuổi',
+    ctaStyle: 'bg-sky-600 hover:bg-sky-500 text-white',
+    iconBg: 'bg-sky-500/20 text-sky-600 dark:text-sky-300',
+    icon: Headphones,
+    sourceLabel: 'Zopalish Arcade Cloud',
+  },
   {
     id: 'odyssey',
     title: 'Word Odyssey RPG',
@@ -493,6 +573,11 @@ export const GameWorldPage: React.FC = () => {
       }
 
       const saveIds = [
+        'arcade_memory',
+        'arcade_sentence',
+        'arcade_spelling',
+        'arcade_listening',
+        'zopalish_arcade_wallet',
         'typeemup',
         'word_sokoban',
         'memory_safari',
@@ -612,6 +697,32 @@ export const GameWorldPage: React.FC = () => {
         title: 'Bậc thầy 200+ điểm',
         desc: 'Đạt mốc 200+ điểm ở bất kỳ tựa game nào',
         unlocked: maxScoreAll >= 200,
+      },
+      {
+        id: 'arcade_first_win',
+        title: 'Nhà chinh phục Zopalish Arcade',
+        desc: 'Hoàn thành ít nhất 1 chế độ trong Zopalish Arcade',
+        unlocked:
+          getGameMetrics('arcade_memory').plays > 0 ||
+          getGameMetrics('arcade_sentence').plays > 0 ||
+          getGameMetrics('arcade_spelling').plays > 0 ||
+          getGameMetrics('arcade_listening').plays > 0,
+      },
+      {
+        id: 'arcade_all_four',
+        title: 'Tứ Trụ Arcade Master',
+        desc: 'Chiến thắng cả 4 chế độ Memory, Sentence, Spelling & Listening',
+        unlocked:
+          getGameMetrics('arcade_memory').best > 0 &&
+          getGameMetrics('arcade_sentence').best > 0 &&
+          getGameMetrics('arcade_spelling').best > 0 &&
+          getGameMetrics('arcade_listening').best > 0,
+      },
+      {
+        id: 'arcade_collector',
+        title: 'Sưu tầm Sao & Đá quý Arcade',
+        desc: 'Tích luỹ kho báu Sao & Đá quý từ các lượt chơi Arcade',
+        unlocked: Number(saveScores['zopalish_arcade_wallet'] || 0) >= 3,
       },
     ];
   }, [getGameMetrics, saveScores, stats]);
@@ -738,6 +849,20 @@ export const GameWorldPage: React.FC = () => {
         </div>
 
         <div key={`${activeMode}-${stageKey}`}>
+          {(activeMode === 'arcade_memory' ||
+            activeMode === 'arcade_sentence' ||
+            activeMode === 'arcade_spelling' ||
+            activeMode === 'arcade_listening') && (
+            <ZopalishArcadeQuest
+              initialMode={activeMode}
+              cefr={cefr}
+              accent={accent}
+              sfxEnabled={sfxEnabled}
+              reducedMotion={reducedMotion}
+              onBackToHub={() => setActiveMode('hub')}
+              onStatsUpdated={() => void loadGameWorldData()}
+            />
+          )}
           {activeMode === 'odyssey' && (
             <WordOdysseyCanvas
               quests={quests}
@@ -1202,6 +1327,13 @@ export const GameWorldPage: React.FC = () => {
                         <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-slate-950/80 text-[10px] font-bold text-sky-300">
                           {card.categoryLabel}
                         </span>
+                        {card.badgeSvg && (
+                          <img
+                            src={card.badgeSvg}
+                            alt=""
+                            className="absolute top-2 right-2 h-7 w-7 rounded-lg shadow-md ring-1 ring-white/40"
+                          />
+                        )}
                         <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded bg-black/75 text-[10px] font-mono text-slate-200">
                           {card.cefrLabel}
                         </span>
