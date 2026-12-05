@@ -137,7 +137,16 @@ def _compute_cefr_matrix_sync() -> dict[str, Any]:
             continue
         ec = sqlite3.connect(f"file:{db_p.resolve().as_posix()}?mode=ro", uri=True)
         try:
-            for fam, cnt in ec.execute("SELECT upper(coalesce(exam_type,'')), COUNT(DISTINCT slug) FROM exam_sets GROUP BY upper(coalesce(exam_type,''))").fetchall():
+            for fam, cnt in ec.execute(
+                """
+                SELECT upper(coalesce(exam_type,'')), COUNT(DISTINCT slug)
+                FROM exam_sets
+                WHERE coalesce(content_json,'') NOT LIKE '%"quarantined": true%'
+                  AND coalesce(content_json,'') NOT LIKE '%"quarantined_v52": true%'
+                  AND coalesce(content_json,'') NOT LIKE '%"incomplete_needs_stimulus": true%'
+                GROUP BY upper(coalesce(exam_type,''))
+                """
+            ).fetchall():
                 if "IELTS" in fam:
                     cert_counts["IELTS"]["practice_sets"] += int(cnt)
                 elif "TOEIC" in fam:

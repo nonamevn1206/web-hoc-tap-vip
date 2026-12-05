@@ -111,6 +111,8 @@ interface ScheduledChord {
 class PolyphonicMelodyPlayer {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
+  private analyser: AnalyserNode | null = null;
+  private freqBuffer: Uint8Array<ArrayBuffer> | null = null;
   private listeners = new Set<MelodyListener>();
 
   private activeSong: MelodySong | null = null;
@@ -163,7 +165,12 @@ class PolyphonicMelodyPlayer {
     if (!this.masterGain) {
       this.masterGain = this.ctx.createGain();
       this.masterGain.gain.value = this.volume;
-      this.masterGain.connect(this.ctx.destination);
+      this.analyser = this.ctx.createAnalyser();
+      this.analyser.fftSize = 128;
+      this.analyser.smoothingTimeConstant = 0.78;
+      this.freqBuffer = new Uint8Array(new ArrayBuffer(this.analyser.frequencyBinCount));
+      this.masterGain.connect(this.analyser);
+      this.analyser.connect(this.ctx.destination);
     }
     if (this.ctx.state === 'suspended') {
       void this.ctx.resume().catch(() => {});
@@ -185,6 +192,31 @@ class PolyphonicMelodyPlayer {
 
   public getVolume(): number {
     return this.volume;
+  }
+
+  /**
+   * Read real WebAudio FFT frequency energy across `count` bands [0..1].
+   * Returns null when idle or analyser is unavailable (never fabricates fake data).
+   */
+  public getFrequencyBands(count = 16): number[] | null {
+    if (!this.analyser || !this.freqBuffer || this.state.status !== 'playing') {
+      return null;
+    }
+    this.analyser.getByteFrequencyData(this.freqBuffer);
+    const binLen = Math.max(1, this.freqBuffer.length);
+    const usefulBins = Math.max(count, Math.floor(binLen * 0.65));
+    const step = usefulBins / count;
+    const out: number[] = [];
+    for (let i = 0; i < count; i++) {
+      const start = Math.floor(i * step);
+      const end = Math.max(start + 1, Math.min(binLen, Math.floor((i + 1) * step)));
+      let sum = 0;
+      for (let j = start; j < end; j++) {
+        sum += this.freqBuffer[j];
+      }
+      out.push(Math.min(1, sum / ((end - start) * 255)));
+    }
+    return out;
   }
 
   private emit(partial: Partial<MelodyPlaybackState>): void {

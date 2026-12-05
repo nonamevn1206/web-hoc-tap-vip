@@ -113,7 +113,7 @@ JWT_ALGO = "HS256"
 GUEST_COOKIE_NAME = "zopa_sid"
 AUTH_COOKIE_NAME = "zopa_auth"
 LOGGED_OUT_COOKIE_NAME = "zopa_logged_out"
-RELEASE_TAG = "ZOPALISH-V17-P0-HOTFIX-20261205"
+RELEASE_TAG = "ZOPALISH-V19.1-20261205"
 
 _REVOKED_JTI_RAM: dict[str, int] = {}
 _LOGIN_FAIL_BUCKETS: dict[str, list[float]] = {}
@@ -7337,6 +7337,7 @@ async def ai_hybrid_rag_tutor(payload: dict[str, Any], request: Request) -> dict
         question=question,
         cefr=cefr,
         ocr_text=ocr_text,
+        history=payload.get("history") if isinstance(payload.get("history"), list) else None,
         learner_profile=prof,
         settings=settings,
     )

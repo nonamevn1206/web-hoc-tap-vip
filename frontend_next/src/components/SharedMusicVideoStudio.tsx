@@ -49,6 +49,7 @@ import {
   type SeekTelemetryEntry,
 } from '../lib/mediaController';
 import { zopaBus } from '../lib/zopaBus';
+import { LiquidAudioVisualizer } from './LiquidAudioVisualizer';
 
 export interface WordTimingSlot {
   word: string;
@@ -1932,6 +1933,13 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
               </div>
 
               {renderAppleTransport(false)}
+
+              <LiquidAudioVisualizer
+                adapter={playerMode}
+                isPlaying={effectivePlaying}
+                audioElement={vinylAudioRef.current}
+                reducedMotion={reducedMotion}
+              />
 
               <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-white/15 pt-3 text-xs">
                 <div className="flex flex-wrap items-center gap-1.5">

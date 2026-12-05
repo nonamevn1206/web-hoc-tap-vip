@@ -103,6 +103,7 @@ def main() -> int:
         )
         assert r_gen.status_code == 200, r_gen.text
         g = r_gen.json()
+        assert g.get("generation_engine") in ("cloud_llm_grounded", "deterministic_grounded", "deterministic_grounded_fallback"), g
         assert g["validation"]["valid"] is True, g["validation"]
         assert len(g["questions"]) == 8
         assessment_id = g["assessment"]["id"]
