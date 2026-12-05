@@ -35,6 +35,7 @@ import {
 import { apiGet, apiPost } from '../lib/api';
 import { subscribeAudioState, zopaAudio, type AudioPlaybackState } from '../lib/audio';
 import { ReadingScrollBar, usePrefersReducedMotion, ZOPA_MOTION_TOKENS } from '../lib/motion';
+import { GlassChip, GlassSurface } from '../components/glass';
 import { zopaBus } from '../lib/zopaBus';
 import type { PreferredAccent } from '../types';
 
@@ -523,6 +524,7 @@ export const StoryLibraryPage: React.FC = () => {
 
   const [tab, setTab] = useState<LibraryShelfTab>(() => readShelfFromHash() || 'all');
   const [sortOrder, setSortOrder] = useState<StorySortOrder>('default');
+  const [filtersExpanded, setFiltersExpanded] = useState(true);
   const [cefr, setCefr] = useState('');
   const [category, setCategory] = useState('');
   const [query, setQuery] = useState('');
@@ -2218,7 +2220,7 @@ export const StoryLibraryPage: React.FC = () => {
      ======================================================================== */
   return (
     <div className="w-full max-w-full space-y-5 overflow-x-hidden">
-      <div className="aurora-glass space-y-4 rounded-3xl p-5">
+      <GlassSurface level={2} className="sticky top-16 z-20 space-y-3 p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 pb-3 dark:border-slate-800">
           <div className="liquid-glass-pill inline-flex flex-wrap items-center gap-1 p-1">
             {(
@@ -2260,17 +2262,29 @@ export const StoryLibraryPage: React.FC = () => {
             })}
           </div>
 
-          <div className="relative w-full sm:w-72">
-            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Tìm truyện, tác phẩm..."
-              className="w-full rounded-xl border border-slate-200 bg-white/85 py-2 pl-9 pr-3 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-            />
+          <div className="flex w-full items-center gap-2 sm:w-auto">
+            <div className="relative flex-1 sm:w-64">
+              <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+              <input
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Tìm truyện, tác phẩm..."
+                className="w-full rounded-xl border border-slate-200 bg-white/85 py-2 pl-9 pr-3 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              />
+            </div>
+            <GlassChip
+              selected={filtersExpanded}
+              onClick={() => setFiltersExpanded((v) => !v)}
+              aria-label="Thu gọn hoặc mở bộ lọc"
+            >
+              {filtersExpanded ? 'Thu gọn lọc' : 'Mở bộ lọc'}
+            </GlassChip>
           </div>
         </div>
+
+        {filtersExpanded && (
+          <div className="space-y-2.5">
 
         {/* CEFR Pills */}
         <div className="flex flex-wrap items-center gap-2">
@@ -2348,7 +2362,9 @@ export const StoryLibraryPage: React.FC = () => {
             ))}
           </div>
         )}
-      </div>
+          </div>
+        )}
+      </GlassSurface>
 
       {error && (
         <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">

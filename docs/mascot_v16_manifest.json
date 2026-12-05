@@ -1,0 +1,11 @@
+{
+  "schema": "zopalish_mascot_v16_manifest",
+  "source_html": "docs/SOURCE_DOLPHIN.html",
+  "source_sha256": "815e6eaf8c01831fd6922f275b86494efcc84b7e47380cdce474c6b06252dd0a",
+  "controller_module": "frontend_next/src/lib/dolphinMascotController.ts",
+  "component_module": "frontend_next/src/components/DolphinMascot.tsx",
+  "poses": ["idle", "wave", "flip", "playBall", "thinking", "sleep"],
+  "accessories": ["crown", "sailor", "headphones", "starGlasses", "beachBall"],
+  "quality_modes": ["high", "low"],
+  "global_api": "window.DolphinMascot"
+}

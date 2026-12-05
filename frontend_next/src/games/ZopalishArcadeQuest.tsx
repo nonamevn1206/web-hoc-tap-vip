@@ -211,9 +211,11 @@ export const ZopalishArcadeQuest: React.FC<ArcadeQuestProps> = ({
   const [listeningChoices, setListeningChoices] = useState<ArcadeVocabItem[]>([]);
   const [listeningLocked, setListeningLocked] = useState<boolean>(false);
   const [roundFinished, setRoundFinished] = useState<boolean>(false);
+  const roundAttemptIdRef = useRef<string>(`arc_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
 
   const loadWalletAndRound = useCallback(
     async (targetMode: ArcadeGameMode) => {
+      roundAttemptIdRef.current = `arc_${targetMode}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
       setLoading(true);
       setRoundFinished(false);
       setRewardBanner(null);
@@ -383,6 +385,7 @@ export const ZopalishArcadeQuest: React.FC<ArcadeQuestProps> = ({
           max_combo: bestCombo,
           cefr,
           duration_sec: durSec,
+          attempt_id: roundAttemptIdRef.current,
         }),
         apiPut('/api/games/save/zopalish_arcade_wallet', {
           high_score: nextWallet.stars + nextWallet.gems * 2,

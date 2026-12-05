@@ -20,6 +20,7 @@ import {
   ZopaAquariumWorld,
   type AquariumActionEventType,
 } from '../components/ZopaAquariumWorld';
+import { DolphinMascot } from '../components/DolphinMascot';
 import type { ZopaRigExpression } from '../components/ZopaDolphinRig';
 import {
   buildDetailedAccessoryMesh,
@@ -1104,6 +1105,31 @@ export const ZopaRoomPage: React.FC = () => {
             )}
           </div>
         </div>
+      </div>
+
+      {/* Cute Dolphin Mascot 3D Studio (V16 SOURCE_DOLPHIN.html Interactive Showcase) */}
+      <div className="liquid-glass-card rounded-3xl p-5 space-y-3" data-testid="dolphin-3d-studio">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
+              🐬 Cute Dolphin 3D Studio · V16 Interactive Rig
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Thử nghiệm trực tiếp 6 tư thế chuyển động &amp; 5 phụ kiện 3D (Vương miện, Mũ thủy thủ, Tai nghe, Kính sao, Bóng biển).
+            </p>
+          </div>
+          <span className="rounded-full bg-sky-500/15 px-3 py-1 font-mono text-[11px] font-bold text-sky-700 dark:text-sky-300">
+            window.DolphinMascot Ready
+          </span>
+        </div>
+        <DolphinMascot
+          showDemoControls={true}
+          registerGlobalBridge={true}
+          persistPrefs={true}
+          width={360}
+          height={290}
+          className="mx-auto w-full max-w-xl"
+        />
       </div>
     </div>
   );

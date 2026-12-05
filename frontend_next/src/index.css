@@ -46,6 +46,18 @@
     --liquid-glow-cyan: rgba(56, 189, 248, 0.18);
     --liquid-glow-violet: rgba(139, 92, 246, 0.15);
 
+    /* V16 Semantic Liquid Glass Elevation & WCAG AA Contrast Tokens (Light) */
+    --glass-surface-1: rgba(255, 255, 255, 0.72);
+    --glass-surface-2: rgba(255, 255, 255, 0.84);
+    --glass-surface-3: rgba(255, 255, 255, 0.94);
+    --glass-border-highlight: rgba(255, 255, 255, 0.92);
+    --glass-border-subtle: rgba(26, 38, 66, 0.14);
+    --glass-blur-sm: 10px;
+    --glass-blur-md: 18px;
+    --glass-blur-lg: 26px;
+    --glass-text-primary: #0F172A;
+    --glass-text-secondary: #334155;
+
     /* Layered soft elevation tokens — Pearl / Ocean depth */
     --shadow-card:
       inset 0 1px 0 rgba(255, 255, 255, 0.90),
@@ -114,6 +126,18 @@
     --liquid-specular-top: rgba(186, 230, 253, 0.28);
     --liquid-glow-cyan: rgba(56, 189, 248, 0.24);
     --liquid-glow-violet: rgba(139, 92, 246, 0.22);
+
+    /* V16 Semantic Liquid Glass Elevation & WCAG AA Contrast Tokens (Dark Ocean) */
+    --glass-surface-1: rgba(10, 25, 56, 0.76);
+    --glass-surface-2: rgba(13, 33, 72, 0.86);
+    --glass-surface-3: rgba(8, 20, 45, 0.95);
+    --glass-border-highlight: rgba(125, 211, 252, 0.28);
+    --glass-border-subtle: rgba(148, 197, 255, 0.18);
+    --glass-blur-sm: 10px;
+    --glass-blur-md: 18px;
+    --glass-blur-lg: 26px;
+    --glass-text-primary: #F8FAFC;
+    --glass-text-secondary: #CBD5E1;
 
     --shadow-card:
       inset 0 1px 0 rgba(186, 230, 253, 0.14),
@@ -329,8 +353,83 @@
 @supports not ((backdrop-filter: blur(16px)) or (-webkit-backdrop-filter: blur(16px))) {
   .zopa-card,
   .zopa-card-elevated,
-  .zopa-floating {
-    background-color: var(--surface-paper);
+  .zopa-floating,
+  .zopa-glass-l1,
+  .zopa-glass-l2,
+  .zopa-glass-l3,
+  .aurora-glass,
+  .aurora-glass-pill,
+  .aurora-glass-sidebar {
+    background-color: var(--surface-paper) !important;
+    background-image: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}
+
+/* V16 Unified Liquid Glass elevation classes */
+.zopa-glass-l1 {
+  background: var(--glass-surface-1);
+  border: 1px solid var(--glass-border-subtle);
+  box-shadow: var(--shadow-card);
+  color: var(--glass-text-primary);
+  backdrop-filter: blur(var(--glass-blur-sm)) saturate(160%);
+  -webkit-backdrop-filter: blur(var(--glass-blur-sm)) saturate(160%);
+}
+
+.zopa-glass-l2 {
+  background: var(--glass-surface-2);
+  border: 1px solid var(--glass-border-subtle);
+  box-shadow: var(--shadow-elevated);
+  color: var(--glass-text-primary);
+  backdrop-filter: blur(var(--glass-blur-md)) saturate(175%);
+  -webkit-backdrop-filter: blur(var(--glass-blur-md)) saturate(175%);
+}
+
+.zopa-glass-l3 {
+  background: var(--glass-surface-3);
+  border: 1px solid var(--glass-border-highlight);
+  box-shadow: var(--shadow-floating);
+  color: var(--glass-text-primary);
+  backdrop-filter: blur(var(--glass-blur-lg)) saturate(185%);
+  -webkit-backdrop-filter: blur(var(--glass-blur-lg)) saturate(185%);
+}
+
+/* Explicit User Reduced Transparency OR OS prefers-reduced-transparency */
+html[data-reduced-transparency='true'] .zopa-glass-l1,
+html[data-reduced-transparency='true'] .zopa-glass-l2,
+html[data-reduced-transparency='true'] .zopa-glass-l3,
+html[data-reduced-transparency='true'] .liquid-glass-surface,
+html[data-reduced-transparency='true'] .liquid-glass-pill,
+html[data-reduced-transparency='true'] .liquid-glass-card,
+html[data-reduced-transparency='true'] .aurora-glass,
+html[data-reduced-transparency='true'] .aurora-glass-pill,
+html[data-reduced-transparency='true'] .aurora-glass-sidebar,
+html[data-reduced-transparency='true'] .zopa-card,
+html[data-reduced-transparency='true'] .zopa-card-elevated,
+html[data-reduced-transparency='true'] .zopa-floating {
+  background: var(--surface-paper) !important;
+  background-color: var(--surface-paper) !important;
+  border-color: var(--surface-paper-border) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .zopa-glass-l1,
+  .zopa-glass-l2,
+  .zopa-glass-l3,
+  .liquid-glass-surface,
+  .liquid-glass-pill,
+  .liquid-glass-card,
+  .aurora-glass,
+  .aurora-glass-pill,
+  .aurora-glass-sidebar {
+    background: var(--surface-paper) !important;
+    background-color: var(--surface-paper) !important;
+    border-color: var(--surface-paper-border) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
   }
 }
 

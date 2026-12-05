@@ -318,7 +318,31 @@ class PolyphonicMelodyPlayer {
     });
   }
 
-  public seekBeat(beat: number): void {
+  public primeSong(song: MelodySong, beat = 0): void {
+    if (!song) return;
+    if (this.activeSong?.slug !== song.slug) {
+      this.activeSong = song;
+      this.bpm = Number(song.bpm) > 0 ? Number(song.bpm) : 108;
+      const cursorTotal = (song.melody_notes || []).reduce((acc, [, d]) => acc + Math.max(0.125, Number(d) || 1), 0);
+      this.totalBeats = Math.max(cursorTotal, Number(song.total_beats) || cursorTotal);
+      this.pausedAtBeat = Math.max(0, Math.min(this.totalBeats, beat));
+      this.emit({
+        status: 'paused',
+        songSlug: song.slug,
+        songTitle: song.title_vi || song.title_en,
+        currentBeat: this.pausedAtBeat,
+        totalBeats: this.totalBeats,
+        progressPct: this.totalBeats > 0 ? Math.round((this.pausedAtBeat / this.totalBeats) * 100) : 0,
+        activeLineIndex: this.computeActiveLine(this.pausedAtBeat),
+        error: null,
+      });
+    }
+  }
+
+  public seekBeat(beat: number, songFallback?: MelodySong | null): void {
+    if (!this.activeSong && songFallback) {
+      this.primeSong(songFallback, beat);
+    }
     if (!this.activeSong) return;
     const clamped = Math.max(0, Math.min(this.totalBeats, beat));
     if (this.state.status === 'playing') {
@@ -330,6 +354,7 @@ class PolyphonicMelodyPlayer {
     } else {
       this.pausedAtBeat = clamped;
       this.emit({
+        status: 'paused',
         currentBeat: clamped,
         progressPct: this.totalBeats > 0 ? Math.round((clamped / this.totalBeats) * 100) : 0,
         activeLineIndex: this.computeActiveLine(clamped),

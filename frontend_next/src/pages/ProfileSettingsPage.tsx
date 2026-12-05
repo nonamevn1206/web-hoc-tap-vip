@@ -190,6 +190,9 @@ export const ProfileSettingsPage: React.FC<ProfileSettingsPageProps> = ({
     effectiveReducedMotion,
     osPrefersReduced,
     setReducedMotion,
+    reducedTransparency,
+    effectiveReducedTransparency,
+    setReducedTransparency,
     fontScale,
     setFontScale,
   } = useLearnerPreferences();
@@ -1191,6 +1194,55 @@ export const ProfileSettingsPage: React.FC<ProfileSettingsPageProps> = ({
                   điều hành đang bật <code>prefers-reduced-motion: reduce</code>, ứng dụng sẽ tự
                   động ghi đè sang <strong>Giảm chuyển động (Reduced)</strong> để bảo vệ thị giác.
                 </p>
+              </div>
+
+              {/* Reduced Transparency Setting (Liquid Glass Accessibility) */}
+              <div className="space-y-2 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-700 dark:bg-slate-800/40">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <ShieldCheck className="h-4 w-4 text-sky-500" />
+                    <span className="text-xs font-extrabold text-slate-800 dark:text-slate-100">
+                      Giảm độ trong suốt (Reduced Transparency)
+                    </span>
+                  </div>
+                  <span className="rounded-full bg-slate-200 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-700 dark:bg-slate-700 dark:text-slate-200">
+                    {effectiveReducedTransparency ? 'Opaque High-Contrast' : 'Liquid Glass'}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    data-testid="reduced-transparency-off"
+                    onClick={() => setReducedTransparency(false)}
+                    className={`rounded-xl border px-3 py-2.5 text-left text-xs font-bold transition-colors ${FOCUS_RING} ${
+                      !reducedTransparency
+                        ? 'border-indigo-600 bg-indigo-50 text-indigo-700 dark:border-indigo-400 dark:bg-indigo-950/60 dark:text-indigo-200'
+                        : 'border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
+                    }`}
+                  >
+                    <div>Liquid Glass (Mặc định)</div>
+                    <div className="mt-0.5 text-[11px] font-normal opacity-80">
+                      Hiệu ứng kính mờ phân tầng với độ tương phản WCAG AA.
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    data-testid="reduced-transparency-toggle"
+                    onClick={() => setReducedTransparency(true)}
+                    className={`rounded-xl border px-3 py-2.5 text-left text-xs font-bold transition-colors ${FOCUS_RING} ${
+                      reducedTransparency
+                        ? 'border-indigo-600 bg-indigo-50 text-indigo-700 dark:border-indigo-400 dark:bg-indigo-950/60 dark:text-indigo-200'
+                        : 'border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
+                    }`}
+                  >
+                    <div>Bật Giảm độ trong suốt</div>
+                    <div className="mt-0.5 text-[11px] font-normal opacity-80">
+                      Chuyển bề mặt kính sang nền đặc tương phản cao, tắt blur GPU.
+                    </div>
+                  </button>
+                </div>
               </div>
 
               {/* Daily Goal, Language, Privacy & Notifications */}

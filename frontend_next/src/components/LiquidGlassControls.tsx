@@ -7,3 +7,5 @@ export {
   type LiquidSegmentedOption,
   type MagneticGlassButtonProps,
 } from '../lib/motion';
+
+export * from './glass';

@@ -11,7 +11,9 @@ import {
   type RecordingIdentity,
 } from '../components/SharedMusicVideoStudio';
 import { apiGet, apiPost } from '../lib/api';
+import { GlassChip, GlassSurface, GlassToast } from '../components/glass';
 import { zopaAudio } from '../lib/audio';
+import { getVerifiedSynthSong } from '../lib/verifiedSongsSynth';
 import { zopaBus } from '../lib/zopaBus';
 
 const GENRES = ['ALL', 'Pop', 'Ballad', 'Rock', 'R&B', 'Indie', 'EDM', 'Acoustic', 'Soul'];
@@ -23,6 +25,7 @@ export const MusicStudioPage: React.FC = () => {
   const [cefr, setCefr] = useState('');
   const [query, setQuery] = useState('');
   const [activeTrack, setActiveTrack] = useState<MusicTrackDetail | null>(null);
+  const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [importUrl, setImportUrl] = useState('');
   const [importing, setImporting] = useState(false);
@@ -48,6 +51,10 @@ export const MusicStudioPage: React.FC = () => {
         sync_offset_sec: number;
         timing_source: string;
         review_state: string;
+        timing_status?: MusicTrackDetail['timing_status'];
+        coverage_ratio?: number;
+        license_type?: string;
+        source_attribution?: string;
         instrumental_gaps: InstrumentalGap[];
         lines: LyricLine[];
       }>(`/api/immersion/music/${id}/timing`);
@@ -65,6 +72,10 @@ export const MusicStudioPage: React.FC = () => {
         sync_offset_sec: timing.sync_offset_sec,
         timing_source: timing.timing_source,
         review_state: timing.review_state,
+        timing_status: timing.timing_status,
+        coverage_ratio: timing.coverage_ratio,
+        license_type: timing.license_type,
+        source_attribution: timing.source_attribution,
         instrumental_gaps: timing.instrumental_gaps || [],
         lyrics: normalizeRawLines(timing.lines || [], timing.duration_sec),
       };
@@ -99,10 +110,16 @@ export const MusicStudioPage: React.FC = () => {
       if (cefr) params.set('cefr', cefr);
       if (query.trim()) params.set('q', query.trim());
       const res = await apiGet<{ tracks?: MusicTrackSummary[] }>(`/api/music/tracks?${params.toString()}`);
-      const list = res.tracks || [];
-      setTracks(list);
-      if (list.length > 0 && !activeTrack) {
-        const detail = await fetchTrackDetail(list[0].id);
+      const rawList = res.tracks || [];
+      const sorted = [...rawList].sort((a, b) => {
+        const av = a.timing_status === 'VERIFIED_SYNCED' ? 0 : 1;
+        const bv = b.timing_status === 'VERIFIED_SYNCED' ? 0 : 1;
+        if (av !== bv) return av - bv;
+        return a.id - b.id;
+      });
+      setTracks(sorted);
+      if (sorted.length > 0 && !activeTrack) {
+        const detail = await fetchTrackDetail(sorted[0].id);
         setActiveTrack(detail);
       }
     } catch (err) {
@@ -204,33 +221,16 @@ export const MusicStudioPage: React.FC = () => {
         </form>
       </div>
 
-      {toastMsg && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-xs font-bold text-indigo-800 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-200"
-        >
-          {toastMsg}
-        </div>
-      )}
+      <GlassToast message={toastMsg} tone="info" />
 
       {/* Compact Horizontal Track Strip / Selector */}
-      <div className="aurora-glass space-y-3 rounded-3xl p-4">
+      <GlassSurface level={2} className="space-y-3 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1">
             {GENRES.map((g) => (
-              <button
-                key={g}
-                type="button"
-                onClick={() => setGenre(g)}
-                className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
-                  genre === g
-                    ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
-                    : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-                }`}
-              >
+              <GlassChip key={g} selected={genre === g} onClick={() => setGenre(g)} className="px-2.5 py-1 text-[11px]">
                 {g === 'ALL' ? 'Tất cả' : g}
-              </button>
+              </GlassChip>
             ))}
           </div>
 
@@ -257,6 +257,17 @@ export const MusicStudioPage: React.FC = () => {
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
             </div>
+            <button
+              type="button"
+              onClick={() => setVerifiedOnly((v) => !v)}
+              className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
+                verifiedOnly
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : 'bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/25 dark:text-emerald-300'
+              }`}
+            >
+              ✓ Đồng bộ chuẩn ({tracks.filter((t) => t.timing_status === 'VERIFIED_SYNCED').length})
+            </button>
             <span className="font-mono text-[11px] text-slate-400">{tracks.length} bài</span>
           </div>
         </div>
@@ -268,14 +279,15 @@ export const MusicStudioPage: React.FC = () => {
           </div>
         ) : (
           <div className="zopa-scrollbar flex gap-2 overflow-x-auto pb-1">
-            {tracks.map((tr) => {
+            {(verifiedOnly ? tracks.filter((t) => t.timing_status === 'VERIFIED_SYNCED') : tracks).map((tr) => {
               const act = activeTrack?.id === tr.id;
+              const isVerified = tr.timing_status === 'VERIFIED_SYNCED';
               return (
                 <button
                   key={tr.id}
                   type="button"
                   onClick={() => void selectTrack(tr.id)}
-                  className={`min-w-[195px] max-w-[215px] shrink-0 rounded-xl border p-2.5 text-left transition ${
+                  className={`min-w-[205px] max-w-[230px] shrink-0 rounded-xl border p-2.5 text-left transition ${
                     act
                       ? 'border-indigo-500 bg-indigo-50/90 shadow-sm dark:bg-indigo-950/60'
                       : 'border-slate-200/80 bg-slate-50/60 hover:border-indigo-300 dark:border-slate-800 dark:bg-slate-800/40'
@@ -291,17 +303,29 @@ export const MusicStudioPage: React.FC = () => {
                     <span className="truncate">{tr.artist}</span>
                     <span className="font-mono">{formatMmSs(tr.duration_sec)}</span>
                   </div>
+                  <div className="mt-1 flex items-center justify-between text-[10px]">
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 font-bold ${
+                        isVerified
+                          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                          : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                      }`}
+                    >
+                      {isVerified ? '✓ Verified Sync' : `${tr.line_count ?? 0} câu · ${Math.round((tr.coverage_ratio ?? 0) * 100)}%`}
+                    </span>
+                  </div>
                 </button>
               );
             })}
           </div>
         )}
-      </div>
+      </GlassSurface>
 
       {/* Shared Liquid Glass Split-Screen Music Studio */}
       <SharedMusicVideoStudio
         activeTrack={activeTrack}
         variant="adult"
+        melodySong={getVerifiedSynthSong(activeTrack?.slug)}
         allowVinylMode={true}
         stopperId="music-studio"
         onTrackUpdated={(merged) => setActiveTrack(merged)}
