@@ -1,6 +1,6 @@
 # Storage Cleaner Test Report
 
-- **Generated (UTC)**: `2026-12-05T09:34:27.545261+00:00`
+- **Generated (UTC)**: `2026-12-05T10:23:33.136638+00:00`
 - **Scope**: Web (`storageCare.ts`, `sw.js`, `ProfileSettingsPage.tsx`), Backend (`auto_storage_care.py`, `AdminConsolePage.tsx`), Android (`StorageCareManager.kt`, `MainActivity.kt`)
 
 ## Endpoint RBAC Matrix

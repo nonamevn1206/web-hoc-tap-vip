@@ -283,7 +283,7 @@ const VideoStudio: React.FC = () => {
   const [dictShowViHint, setDictShowViHint] = useState(true);
   const [sentIdx, setSentIdx] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [autoStopEnd, setAutoStopEnd] = useState(true);
+  const [autoStopEnd, setAutoStopEnd] = useState(false);
   const [loopSentence, setLoopSentence] = useState(false);
   const [bookmarked, setBookmarked] = useState(false);
   const [speed, setSpeed] = useState(1.0);
@@ -796,6 +796,16 @@ const VideoStudio: React.FC = () => {
             if (now >= endSec) {
               ytPlayerRef.current.pauseVideo?.();
               setIsPlaying(false);
+            }
+          } else if (isPlaying && !autoStopEnd && activeLesson?.sentences?.length) {
+            const list = activeLesson.sentences;
+            const matchIdx = list.findIndex((seg) => {
+              const s = Number(seg.start_sec || 0);
+              const e = s + Math.max(1.0, Number(seg.duration_sec || 4));
+              return now >= s - 0.1 && now < e;
+            });
+            if (matchIdx >= 0 && matchIdx !== sentIdx) {
+              setSentIdx(matchIdx);
             }
           }
         } catch {
