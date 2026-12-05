@@ -929,6 +929,24 @@ export const PreschoolWorldPage: React.FC = () => {
     return calibratedSongs[activeSong.slug] || preschoolSongToTrackDetail(activeSong);
   }, [activeSong, calibratedSongs]);
 
+  const [songRepeatMode, setSongRepeatMode] = useState<'off' | 'one' | 'all'>('off');
+
+  const handleCycleSongRepeat = useCallback(() => {
+    setSongRepeatMode((m) => (m === 'off' ? 'all' : m === 'all' ? 'one' : 'off'));
+  }, []);
+
+  const handleStepSong = useCallback(
+    (delta: number) => {
+      if (!visibleSongs.length) return;
+      const idx = visibleSongs.findIndex((s) => s.slug === (activeSong?.slug || selectedSongSlug));
+      const nextIdx = idx < 0 ? 0 : (idx + delta + visibleSongs.length) % visibleSongs.length;
+      melodyPlayer.stop();
+      zopaAudio.stopAll();
+      setSelectedSongSlug(visibleSongs[nextIdx].slug);
+    },
+    [visibleSongs, activeSong, selectedSongSlug]
+  );
+
   const baseAgeVideos = useMemo(
     () => (catalog?.videos || []).filter((v) => showAllThemes || v.age_band === ageBand),
     [catalog, showAllThemes, ageBand]
@@ -2740,6 +2758,12 @@ export const PreschoolWorldPage: React.FC = () => {
             melodySong={activeSong}
             allowVinylMode={false}
             stopperId="preschool-music-studio"
+            onPrevTrack={() => handleStepSong(-1)}
+            onNextTrack={() => handleStepSong(1)}
+            hasPrevTrack={visibleSongs.length > 1}
+            hasNextTrack={visibleSongs.length > 1}
+            repeatMode={songRepeatMode}
+            onToggleRepeatMode={handleCycleSongRepeat}
             onTrackUpdated={(merged) =>
               setCalibratedSongs((prev) => ({ ...prev, [merged.slug]: merged }))
             }

@@ -443,6 +443,9 @@ export const WritingAiTutorPage: React.FC = () => {
     answer_en?: string;
     us_uk_note?: string;
     latency_ms?: number;
+    tools_used?: string[];
+    tool_outputs?: Record<string, unknown>;
+    recommended_actions?: Array<{ label: string; route: string }>;
     citations?: Array<{
       chunk_id: string;
       title: string;
@@ -2599,6 +2602,39 @@ export const WritingAiTutorPage: React.FC = () => {
                     {ragAnswer.us_uk_note && (
                       <div className="rounded-xl border border-sky-300/40 bg-sky-500/10 px-3 py-2 text-[11px] text-sky-900 dark:text-sky-200">
                         {ragAnswer.us_uk_note}
+                      </div>
+                    )}
+
+                    {(ragAnswer.tools_used || []).length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5" data-testid="rag-tools-used">
+                        <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+                          Công cụ AI đã chạy:
+                        </span>
+                        {ragAnswer.tools_used!.map((t) => (
+                          <span
+                            key={t}
+                            className="rounded-full bg-indigo-500/15 px-2.5 py-0.5 font-mono text-[10px] font-bold text-indigo-700 dark:text-sky-300"
+                          >
+                            {t}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    {(ragAnswer.recommended_actions || []).length > 0 && (
+                      <div className="flex flex-wrap gap-1.5" data-testid="rag-recommended-actions">
+                        {ragAnswer.recommended_actions!.map((act, i) => (
+                          <button
+                            key={`${act.route}-${i}`}
+                            type="button"
+                            onClick={() => {
+                              window.location.hash = act.route.startsWith('#') ? act.route : `#${act.route}`;
+                            }}
+                            className={`rounded-xl border border-indigo-300/60 bg-white/75 px-3 py-1 text-[11px] font-bold text-indigo-700 hover:bg-indigo-50 dark:border-indigo-700/60 dark:bg-slate-800 dark:text-sky-300 ${FOCUS_RING}`}
+                          >
+                            {act.label} →
+                          </button>
+                        ))}
                       </div>
                     )}
 

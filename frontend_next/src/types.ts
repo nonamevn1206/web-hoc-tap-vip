@@ -18,6 +18,7 @@ export type NavRouteId =
   | 'arena'
   | 'ai_tutor'
   | 'companion'
+  | 'classroom'
   | 'notebook'
   | 'achievements'
   | 'settings'

@@ -120,6 +120,34 @@ export const RoadmapPage: React.FC<RoadmapPageProps> = ({ onNavigate, onProfileR
   const [celebratingDay, setCelebratingDay] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [segmentFilter, setSegmentFilter] = useState<number>(0);
+  const [cefrMatrix, setCefrMatrix] = useState<{
+    bands: Array<{
+      cefr: string;
+      label: string;
+      vocab: number;
+      grammar: number;
+      pronunciation: number;
+      listening: number;
+      speaking: number;
+      reading: number;
+      writing: number;
+      flashcards: number;
+      games: number;
+      assessments: number;
+      program_tracks?: string[];
+    }>;
+    certifications?: Record<string, { practice_sets?: number; official_sets?: number; label?: string }>;
+    user_mastery?: Record<string, number>;
+  } | null>(null);
+  const [adaptivePath, setAdaptivePath] = useState<{
+    current_cefr?: string;
+    target_next_cefr?: string;
+    prerequisites_cleared?: boolean;
+    weak_topics?: Array<{ tag?: string; label_vi?: string; miss_count?: number }>;
+    srs_count?: number;
+    recommended_steps?: Array<{ title: string; reason: string; route: string }>;
+  } | null>(null);
+  const [selectedMatrixCefr, setSelectedMatrixCefr] = useState<string>('B1');
 
   // Form controls synchronized to planConfig
   const [draftCefr, setDraftCefr] = useState<string>('A2');
@@ -180,12 +208,54 @@ export const RoadmapPage: React.FC<RoadmapPageProps> = ({ onNavigate, onProfileR
       apiGet<{ history?: PlacementRecord[]; items?: PlacementRecord[] }>('/api/placement/history').catch(() => ({
         history: [],
       })),
+      apiGet<{
+        ok?: boolean;
+        bands?: Array<{
+          cefr: string;
+          label: string;
+          vocab: number;
+          grammar: number;
+          pronunciation: number;
+          listening: number;
+          speaking: number;
+          reading: number;
+          writing: number;
+          flashcards: number;
+          games: number;
+          assessments: number;
+          program_tracks?: string[];
+        }>;
+        certifications?: Record<string, { practice_sets?: number; official_sets?: number; label?: string }>;
+        user_mastery?: Record<string, number>;
+      } | null>('/api/v17/cefr/matrix').catch(() => null),
+      apiGet<{
+        ok?: boolean;
+        current_cefr?: string;
+        target_next_cefr?: string;
+        prerequisites_cleared?: boolean;
+        weak_topics?: Array<{ tag?: string; label_vi?: string; miss_count?: number }>;
+        srs_count?: number;
+        recommended_steps?: Array<{ title: string; reason: string; route: string }>;
+      } | null>('/api/v17/cefr/adaptive-path').catch(() => null),
     ])
-      .then(([res, meRes, histRes]) => {
+      .then(([res, meRes, histRes, matrixRes, adaptiveRes]) => {
         syncFromResponse(res);
         if (meRes?.user) setProfile(meRes.user);
         const hList = histRes?.history || (histRes as { items?: PlacementRecord[] })?.items || [];
         setPlacementHistory(Array.isArray(hList) ? hList : []);
+        if (matrixRes?.bands) {
+          setCefrMatrix({
+            bands: matrixRes.bands,
+            certifications: matrixRes.certifications,
+            user_mastery: matrixRes.user_mastery,
+          });
+        }
+        if (adaptiveRes) {
+          setAdaptivePath(adaptiveRes);
+          if (adaptiveRes.current_cefr) {
+            setSelectedMatrixCefr(adaptiveRes.current_cefr);
+          }
+        }
         setError(null);
       })
       .catch((err) => {
@@ -659,6 +729,138 @@ export const RoadmapPage: React.FC<RoadmapPageProps> = ({ onNavigate, onProfileR
               )}
             </form>
           </LiquidGlassCard>
+
+          {/* CEFR Pre-A1..C2 Complete Mastery Matrix & Adaptive Next-Steps */}
+          {cefrMatrix && cefrMatrix.bands.length > 0 && (() => {
+            const activeBand =
+              cefrMatrix.bands.find((b) => b.cefr === selectedMatrixCefr) || cefrMatrix.bands[0];
+            const masteryPct = cefrMatrix.user_mastery?.[activeBand.cefr] ?? 0;
+            const dimensions = [
+              { label: 'Từ vựng', val: activeBand.vocab },
+              { label: 'Ngữ pháp', val: activeBand.grammar },
+              { label: 'Phát âm', val: activeBand.pronunciation },
+              { label: 'Nghe hiểu', val: activeBand.listening },
+              { label: 'Nói', val: activeBand.speaking },
+              { label: 'Đọc hiểu', val: activeBand.reading },
+              { label: 'Viết', val: activeBand.writing },
+              { label: 'Flashcards', val: activeBand.flashcards },
+              { label: 'Trò chơi', val: activeBand.games },
+              { label: 'Kiểm tra', val: activeBand.assessments },
+              { label: 'Mastery', val: `${masteryPct}%` },
+            ];
+            return (
+              <LiquidGlassCard className="space-y-4 p-5" data-testid="cefr-matrix-v17">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="space-y-0.5">
+                    <h2 className="text-sm font-extrabold text-[#1A2642] dark:text-white">
+                      Ma trận năng lực CEFR Pre-A1 → C2 (11 chiều học liệu thực tế)
+                    </h2>
+                    {adaptivePath?.current_cefr && (
+                      <p className="text-xs text-slate-600 dark:text-slate-300">
+                        Lộ trình thích ứng: <strong className="text-indigo-700 dark:text-sky-300">{adaptivePath.current_cefr}</strong>{' '}
+                        → <strong className="text-emerald-700 dark:text-emerald-300">{adaptivePath.target_next_cefr || 'Next'}</strong>
+                        {' · '}SRS hiện có: <span className="font-mono font-bold">{adaptivePath.srs_count ?? 0}</span>
+                        {adaptivePath.prerequisites_cleared ? ' · Đủ điều kiện thăng cấp' : ' · Cần củng cố nền tảng'}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {cefrMatrix.bands.map((band) => {
+                      const active = band.cefr === activeBand.cefr;
+                      return (
+                        <button
+                          key={band.cefr}
+                          type="button"
+                          onClick={() => setSelectedMatrixCefr(band.cefr)}
+                          className={`rounded-full px-3 py-1 text-xs font-extrabold transition ${FOCUS_RING} ${
+                            active
+                              ? 'bg-indigo-600 text-white shadow-sm'
+                              : 'bg-white/75 text-slate-700 hover:bg-white dark:bg-slate-800/80 dark:text-slate-200'
+                          }`}
+                        >
+                          {band.cefr}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-white/60 bg-white/60 p-3.5 dark:border-slate-700/60 dark:bg-slate-900/50">
+                  <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-extrabold text-indigo-800 dark:text-sky-300">
+                      {activeBand.cefr} — {activeBand.label}
+                    </span>
+                    {activeBand.program_tracks && activeBand.program_tracks.length > 0 && (
+                      <div className="flex flex-wrap gap-1">
+                        {activeBand.program_tracks.map((tr) => (
+                          <span
+                            key={tr}
+                            className="rounded-full bg-indigo-500/12 px-2 py-0.5 text-[10px] font-bold text-indigo-700 dark:text-sky-200"
+                          >
+                            {tr}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6">
+                    {dimensions.map((d) => (
+                      <div
+                        key={d.label}
+                        className="rounded-xl border border-slate-200/70 bg-white/80 px-2.5 py-2 dark:border-slate-700 dark:bg-slate-800/80"
+                      >
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                          {d.label}
+                        </div>
+                        <div className="mt-0.5 font-mono text-sm font-black text-slate-900 dark:text-white">
+                          {d.val}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {cefrMatrix.certifications && Object.keys(cefrMatrix.certifications).length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                    <span className="font-bold text-slate-600 dark:text-slate-300">Ngân hàng chứng chỉ:</span>
+                    {Object.entries(cefrMatrix.certifications).map(([k, info]) => (
+                      <span
+                        key={k}
+                        className="rounded-full border border-slate-200/80 bg-white/75 px-2.5 py-1 font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800/75 dark:text-slate-200"
+                      >
+                        {info.label || k}: {info.practice_sets ?? 0} đề luyện · {info.official_sets ?? 0} bộ chính thức
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {adaptivePath?.recommended_steps && adaptivePath.recommended_steps.length > 0 && (
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                    {adaptivePath.recommended_steps.map((step, sIdx) => (
+                      <button
+                        key={`${step.route}-${sIdx}`}
+                        type="button"
+                        onClick={() => {
+                          if (onNavigate) {
+                            onNavigate(step.route.replace(/^#/, ''));
+                          } else {
+                            window.location.hash = step.route.startsWith('#') ? step.route : `#${step.route}`;
+                          }
+                        }}
+                        className={`flex items-center justify-between gap-2 rounded-xl border border-indigo-200/70 bg-white/75 p-2.5 text-left text-xs transition hover:border-indigo-400 dark:border-indigo-800/60 dark:bg-slate-800/70 ${FOCUS_RING}`}
+                      >
+                        <div className="min-w-0">
+                          <div className="truncate font-extrabold text-slate-900 dark:text-white">{step.title}</div>
+                          <div className="truncate text-[11px] text-slate-500 dark:text-slate-400">{step.reason}</div>
+                        </div>
+                        <ArrowRight className="h-3.5 w-3.5 shrink-0 text-indigo-600 dark:text-sky-300" />
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </LiquidGlassCard>
+            );
+          })()}
 
           {/* Assessment History Preview */}
           {placementHistory.length > 0 && (

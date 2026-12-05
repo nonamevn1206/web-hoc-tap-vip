@@ -113,7 +113,7 @@ JWT_ALGO = "HS256"
 GUEST_COOKIE_NAME = "zopa_sid"
 AUTH_COOKIE_NAME = "zopa_auth"
 LOGGED_OUT_COOKIE_NAME = "zopa_logged_out"
-RELEASE_TAG = "ZOPALISH-MASTER-V16-20261205"
+RELEASE_TAG = "ZOPALISH-MASTER-V17-20261205"
 
 _REVOKED_JTI_RAM: dict[str, int] = {}
 _LOGIN_FAIL_BUCKETS: dict[str, list[float]] = {}
@@ -1527,7 +1527,7 @@ async def health_check() -> dict[str, Any]:
     return {
         "status": "ok",
         "service": "zopalish",
-        "version": "16.0.0-master",
+        "version": "17.0.0-master",
         "build_id": BUILD_ID,
         "release_tag": RELEASE_TAG,
         "cloud_backend": cloud_db.backend,
@@ -1553,7 +1553,7 @@ async def get_system_storage_status(request: Request) -> dict[str, Any]:
 async def get_api_version() -> dict[str, Any]:
     return {
         "service": "zopalish",
-        "version": "16.0.0-master",
+        "version": "17.0.0-master",
         "build_id": BUILD_ID,
         "release_tag": RELEASE_TAG,
         "monetization_enabled": MONETIZATION_ENABLED,
@@ -1578,7 +1578,7 @@ async def readiness_check() -> dict[str, Any]:
     layers_info = await asyncio.to_thread(db_registry.inspect_db_layers, False)
     return {
         "status": "ready" if layers_info["ready"] else "degraded",
-        "version": "16.0.0-master",
+        "version": "17.0.0-master",
         "cloud_backend": cloud_db.backend,
         "monetization_enabled": MONETIZATION_ENABLED,
         **layers_info,
@@ -8049,12 +8049,17 @@ async def join_classroom(payload: ClassroomJoinPayload, request: Request) -> dic
 @app.get("/api/lms/classrooms/{classroom_id}")
 async def get_classroom_detail(classroom_id: int, request: Request) -> dict[str, Any]:
     caller_uid = resolve_user_id(request)
-    if caller_uid not in _CLASSROOM_PRESENCE:
-        _CLASSROOM_PRESENCE[caller_uid] = {"view": "social", "label": "Lớp học & Đấu", "ts": time.time()}
-
     cls_row = await cloud_db.query_one("SELECT * FROM classrooms WHERE id = ?", (classroom_id,))
     if not cls_row:
         raise HTTPException(status_code=404, detail="Classroom not found")
+    mem_chk = await cloud_db.query_one(
+        "SELECT role FROM classroom_members WHERE classroom_id = ? AND user_id = ?",
+        (classroom_id, caller_uid),
+    )
+    if str(cls_row["teacher_id"]) != caller_uid and not mem_chk:
+        raise HTTPException(status_code=403, detail="Bạn không thuộc lớp học này.")
+    if caller_uid not in _CLASSROOM_PRESENCE:
+        _CLASSROOM_PRESENCE[caller_uid] = {"view": "social", "label": "Lớp học & Đấu", "ts": time.time()}
     members = await cloud_db.query_all(
         """
         SELECT m.*, u.username, u.display_name, u.cefr_level, u.streak_days, u.xp
@@ -8164,12 +8169,22 @@ async def upload_assessment(
 
 
 @app.get("/api/lms/assessments/{assessment_id}")
-async def get_assessment(assessment_id: int) -> dict[str, Any]:
+async def get_assessment(assessment_id: int, request: Request) -> dict[str, Any]:
+    uid = resolve_user_id(request)
     row = await cloud_db.query_one("SELECT * FROM custom_assessments WHERE id = ?", (assessment_id,))
     if not row:
         raise HTTPException(status_code=404, detail="Assessment not found")
+    cid = int(row["classroom_id"])
+    cls_row = await cloud_db.query_one("SELECT teacher_id FROM classrooms WHERE id = ?", (cid,))
+    mem = await cloud_db.query_one("SELECT role FROM classroom_members WHERE classroom_id = ? AND user_id = ?", (cid, uid))
+    is_teacher = bool(cls_row and str(cls_row["teacher_id"]) == uid) or bool(mem and str(mem["role"]) == "teacher")
+    if not is_teacher and not mem:
+        raise HTTPException(status_code=403, detail="Không có quyền truy cập đề thi của lớp khác.")
     item = dict(row)
-    item["questions"] = json.loads(item.pop("questions_json", "[]") or "[]")
+    qs = json.loads(item.pop("questions_json", "[]") or "[]")
+    if not is_teacher:
+        qs = [{k: v for k, v in q.items() if k not in ("correct_answer", "answer", "explanation")} for q in qs]
+    item["questions"] = qs
     return {"assessment": item}
 
 
@@ -8949,7 +8964,7 @@ async def complete_game_round(payload: GameCompletePayload, request: Request) ->
     attempt_id = re.sub(r"[^A-Za-z0-9_.\-]", "", str(payload.attempt_id or ""))[:80]
     recent_attempts = [str(x) for x in (prev_meta.get("recent_attempt_ids") or [])][-19:]
     if attempt_id and attempt_id in recent_attempts:
-        cur_profile = await cloud_db.get_user_by_id(uid)
+        cur_profile = await cloud_db.query_one("SELECT * FROM users WHERE id = ?", (uid,))
         safe_profile = await _sanitize_user(cur_profile or {"user_id": uid, "xp": 0, "level": 1})
         return {
             "ok": True,
@@ -9807,6 +9822,18 @@ app.include_router(_admin_console_router)
 app.include_router(_arena_multiplayer_router)
 app.include_router(_dictionary_sense_router)
 app.include_router(_zopa_companion_router)
+
+try:
+    from backend.smart_classroom_v17 import init_smart_classroom_v17 as _init_v17_cls, router as _v17_cls_router
+    from backend.cefr_mastery_routes import init_cefr_mastery_routes as _init_v17_cefr, router as _v17_cefr_router
+except ImportError:  # pragma: no cover
+    from smart_classroom_v17 import init_smart_classroom_v17 as _init_v17_cls, router as _v17_cls_router  # type: ignore
+    from cefr_mastery_routes import init_cefr_mastery_routes as _init_v17_cefr, router as _v17_cefr_router  # type: ignore
+
+_init_v17_cls(cloud_db, resolve_user_id, _require_not_revoked_bearer, JWT_SECRET, ai_engine)
+_init_v17_cefr(cloud_db, resolve_user_id)
+app.include_router(_v17_cls_router)
+app.include_router(_v17_cefr_router)
 
 if _auto_storage_care is not None and getattr(_auto_storage_care, "router", None) is not None:
     app.include_router(_auto_storage_care.router)
