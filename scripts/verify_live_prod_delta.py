@@ -21,10 +21,19 @@ def run_live() -> dict:
         r_health = client.get("/health")
         assert r_health.status_code == 200, f"/health -> {r_health.status_code} {r_health.text}"
         health = r_health.json()
-        assert health.get("version") == "15.1.0-root", health
-        assert health.get("release_tag") == "UNIFIED-ROOT-AUTH-OCR-20261205", health
+        assert health.get("version") == "15.2.0-arcade", health
+        assert health.get("release_tag") == "UNIFIED-ROOT-AUTH-OCR-ARCADE-20261205", health
         assert health.get("cloud_backend") == "turso", health
         out["health"] = health
+
+        for svg_name in ("shield.svg", "star.svg", "gem.svg"):
+            r_svg = client.get(f"/assets/arcade/{svg_name}")
+            assert r_svg.status_code == 200 and "<svg" in r_svg.text, f"/assets/arcade/{svg_name} -> {r_svg.status_code}"
+
+        for m_id in ("arcade_memory", "arcade_sentence", "arcade_spelling", "arcade_listening"):
+            r_rnd = client.get(f"/api/games/round?mode={m_id}&cefr=B1&count=6")
+            assert r_rnd.status_code == 200 and len(r_rnd.json().get("items", [])) >= 4, f"{m_id} round failed"
+        out["arcade_live_api_ok"] = True
 
         r_ready = client.get("/health/ready")
         assert r_ready.status_code == 200 and r_ready.json().get("ready") is True, r_ready.text
@@ -101,6 +110,12 @@ def run_live() -> dict:
         notes2 = client.get("/api/notes", headers={"Authorization": f"Bearer {tok2}"}).json().get("notes", [])
         assert not any(n.get("word_or_title") == unique_note for n in notes2), "Cross-user note leakage!"
         assert client.get("/api/admin/knowledge/drive-status", headers={"Authorization": f"Bearer {tok2}"}).status_code in (401, 403)
+        r_g1 = client.post(
+            "/api/games/complete",
+            headers={"Authorization": f"Bearer {tok1_re}"},
+            json={"mode": "arcade_memory", "score": 140, "correct": 4, "total": 4, "max_combo": 4, "cefr": "B1", "duration_sec": 30},
+        )
+        assert r_g1.status_code == 200 and int(r_g1.json()["profile"]["xp"]) > 0, r_g1.text
         out["auth_turso_isolation_ok"] = True
 
         # 4. Real OCR & Lemma Endpoint on Live Render

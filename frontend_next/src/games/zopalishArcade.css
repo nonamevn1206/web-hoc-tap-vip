@@ -1,0 +1,118 @@
+/* Zopalish Arcade Cloud Integration — Upgraded Motion, Lighting, Shadows & Liquid Glass
+ * Incorporates verified tokens.css + motion.css from Zopalish_Arcade_Starter_v1.zip
+ * enhanced with 3D perspective card flips, depth shadows, specular sheen, and reward aura.
+ */
+:root {
+  --z-bg: #0a1020;
+  --z-surface: #16243b;
+  --z-text: #f0f6ff;
+  --z-muted: #b2c3dc;
+  --z-primary: #6fffe1;
+  --z-accent: #f9db84;
+  --z-danger: #ff9caf;
+  --z-radius: 20px;
+  --z-shadow: 0 16px 40px #0004;
+  --z-font: system-ui, sans-serif;
+}
+
+@keyframes z-float {
+  50% { transform: translateY(-8px); }
+}
+@keyframes z-enter {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes z-pop {
+  0% { transform: scale(0.8); }
+  65% { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+@keyframes z-shimmer {
+  to { background-position: 200% 0; }
+}
+@keyframes z-glow {
+  50% { box-shadow: 0 0 26px rgba(69, 217, 201, 0.45), 0 10px 28px rgba(79, 70, 229, 0.28); }
+}
+@keyframes z-shake {
+  25%, 75% { transform: translateX(-5px); }
+  50% { transform: translateX(5px); }
+}
+@keyframes z-reward-pulse {
+  0%, 100% { filter: drop-shadow(0 0 8px rgba(249, 219, 132, 0.45)); transform: scale(1); }
+  50% { filter: drop-shadow(0 0 18px rgba(111, 255, 225, 0.72)); transform: scale(1.06); }
+}
+
+.z-float { animation: z-float 3s ease-in-out infinite; }
+.z-enter { animation: z-enter 0.35s ease both; }
+.z-pop { animation: z-pop 0.35s ease both; }
+.z-shake { animation: z-shake 0.3s ease; }
+.z-glow { animation: z-glow 2s ease infinite; }
+.z-reward-pulse { animation: z-reward-pulse 2.4s ease-in-out infinite; }
+
+.z-shimmer {
+  background: linear-gradient(90deg, rgba(38, 54, 75, 0.78), rgba(67, 93, 121, 0.92), rgba(38, 54, 75, 0.78));
+  background-size: 200% 100%;
+  animation: z-shimmer 1.6s linear infinite;
+}
+
+.z-lift {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
+}
+.z-lift:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 14px 30px rgba(15, 23, 42, 0.28), 0 0 0 1px rgba(111, 255, 225, 0.28);
+}
+
+/* 3D Card Flip Mechanics for Memory Match */
+.z-card-3d-wrap {
+  perspective: 900px;
+}
+.z-card-3d-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.z-card-3d-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+.z-card-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.z-card-face-back {
+  transform: rotateY(180deg);
+}
+
+/* Specular Aurora Stage Shell */
+.z-arcade-stage {
+  position: relative;
+  border-radius: var(--z-radius);
+  background: radial-gradient(circle at 12% 8%, rgba(56, 189, 248, 0.16), transparent 44%),
+              radial-gradient(circle at 88% 16%, rgba(139, 92, 246, 0.16), transparent 46%),
+              linear-gradient(145deg, #0b162c 0%, #12213d 55%, #0a1428 100%);
+  color: var(--z-text);
+  box-shadow: 0 22px 54px rgba(2, 6, 23, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .z-float,
+  .z-enter,
+  .z-pop,
+  .z-shake,
+  .z-glow,
+  .z-shimmer,
+  .z-reward-pulse {
+    animation: none !important;
+  }
+  .z-lift,
+  .z-card-3d-inner {
+    transition: none !important;
+  }
+  .z-lift:hover {
+    transform: none;
+  }
+}
