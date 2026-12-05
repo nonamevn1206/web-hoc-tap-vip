@@ -153,6 +153,24 @@ class PolyphonicMelodyPlayer {
     });
   }
 
+  private ensureMasterGain(ctx: AudioContext): GainNode {
+    if (!this.analyser) {
+      this.analyser = ctx.createAnalyser();
+      this.analyser.fftSize = 512;
+      this.analyser.minDecibels = -95;
+      this.analyser.maxDecibels = -22;
+      this.analyser.smoothingTimeConstant = 0.72;
+      this.freqBuffer = new Uint8Array(new ArrayBuffer(this.analyser.frequencyBinCount));
+      this.analyser.connect(ctx.destination);
+    }
+    if (!this.masterGain) {
+      this.masterGain = ctx.createGain();
+      this.masterGain.gain.value = this.volume;
+      this.masterGain.connect(this.analyser);
+    }
+    return this.masterGain;
+  }
+
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
     if (!this.ctx) {
@@ -162,16 +180,7 @@ class PolyphonicMelodyPlayer {
       if (!Ctx) return null;
       this.ctx = new Ctx();
     }
-    if (!this.masterGain) {
-      this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = this.volume;
-      this.analyser = this.ctx.createAnalyser();
-      this.analyser.fftSize = 128;
-      this.analyser.smoothingTimeConstant = 0.78;
-      this.freqBuffer = new Uint8Array(new ArrayBuffer(this.analyser.frequencyBinCount));
-      this.masterGain.connect(this.analyser);
-      this.analyser.connect(this.ctx.destination);
-    }
+    this.ensureMasterGain(this.ctx);
     if (this.ctx.state === 'suspended') {
       void this.ctx.resume().catch(() => {});
     }
@@ -204,7 +213,7 @@ class PolyphonicMelodyPlayer {
     }
     this.analyser.getByteFrequencyData(this.freqBuffer);
     const binLen = Math.max(1, this.freqBuffer.length);
-    const usefulBins = Math.max(count, Math.floor(binLen * 0.65));
+    const usefulBins = Math.min(binLen, Math.max(count * 2, 48));
     const step = usefulBins / count;
     const out: number[] = [];
     for (let i = 0; i < count; i++) {
@@ -499,11 +508,7 @@ class PolyphonicMelodyPlayer {
     if (myGen !== this.playGen) return;
 
     this.clearTimersAndNodes();
-    if (!this.masterGain) {
-      this.masterGain = ctx.createGain();
-      this.masterGain.gain.value = this.volume;
-      this.masterGain.connect(ctx.destination);
-    }
+    this.ensureMasterGain(ctx);
 
     this.activeSong = song;
     this.bpm = Number(song.bpm) > 0 ? Number(song.bpm) : 108;
