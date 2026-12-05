@@ -1,0 +1,217 @@
+{
+  "version": "V5.6-LOCK-20261204",
+  "policy": "ZERO_OMISSION_ATOMIC_REQUIREMENT_REGISTRY",
+  "hard_constraints": {
+    "MONETIZATION_ENABLED": false,
+    "ZOPALISH_GDRIVE_AUTHORIZED": false,
+    "NO_CODEX_HANDOFF": true,
+    "NO_PRODUCTION_DEPLOY": true,
+    "NO_ULTRA_RUNTIME_DEPENDENCY": true,
+    "PROTECTED_PATHS": [
+      "E:\\OmniEnglish_AI",
+      "E:\\Zopalish_CODEX",
+      "E:\\Zopalish_PRIVATE_SECRETS_DO_NOT_SHARE"
+    ],
+    "PROTECTED_PORT": 8088
+  },
+  "requirements": [
+    {
+      "id": "REQ-CORE-001",
+      "source": "V2/V4/V5.6 #1",
+      "category": "Recovery & Legacy Parity",
+      "criteria": "Preserve all legacy routes, controls, API contracts, settings, keyboard shortcuts, accounts, and learning histories; preview 8089 & 8090 active while preserving 8088.",
+      "location": "backend/server.py; frontend_next/src/",
+      "evidence": "start_preview_8089.ps1 + start_next_8090.ps1 + test_v53_next_acceptance.py (8/8) + test_v56_master_acceptance.py (5/5)",
+      "status": "VERIFIED"
+    },
+    {
+      "id": "REQ-CORE-002",
+      "source": "V4/V5.6 #1",
+      "category": "Monetization Lock",
+      "criteria": "MONETIZATION_ENABLED=false enforced across backend, web, and Android builds with zero paid runtime dependencies.",
+      "location": "scripts/start_preview_8089.ps1; backend/server.py",
+      "evidence": "GET /api/version (monetization_enabled=false) + test_v56_master_acceptance.py",
+      "status": "VERIFIED"
+    },
+    {
+      "id": "REQ-UI-001",
+      "source": "V5.6 #2 + Manifest 01..20",
+      "category": "Real-World Reference Redesign",
+      "criteria": "Replace AI mockup / generic admin dashboard look using inspected real-world product references (Busuu, Khan Kids, Duolingo ABC, Quizlet, ELSA, Write & Improve, IDP, ETS, BC, Cambridge, Apple Music, eJOY, LingQ, Steam, ZType/TypeBlaster, GDevelop, Khan Academy) with age-specific layouts (Preschool, Primary, Secondary, University/Adult, Strict Exam).",
+      "location": "frontend_next/src/components/Layout.tsx; frontend_next/src/pages/*; docs/REAL_REFERENCE_MAPPING.md",
+      "evidence": "7 live ref sites inspected (references/v56_real_pack/inspected/); 20 manifest modules mapped (REAL_REFERENCE_MAPPING.md); Desktop+Mobile+K12 G8/G10 live Chromium PASS (0 errors)",
+      "status": "VERIFIED"
+    },
+    {
+      "id": "REQ-UI-002",
+      "source": "V2/V5.0/V5.6 #2",
+      "category": "Accessibility & Responsiveness",
+      "criteria": "Light/Dark themes, desktop (1280px+) & mobile (390px) responsive rendering, readable Vietnamese typography, keyboard focus rings, prefers-reduced-motion toggle.",
+      "location": "frontend_next/src/components/Layout.tsx; frontend_next/src/index.css",
+      "evidence": "Live Chromium verified Desktop 1280x850 & Mobile 390x844 (0 horizontal overflow, drawer works), Light/Dark, focus rings, reduced motion toggle",
+      "status": "VERIFIED"
+    },
+    {
+      "id": "REQ-MEDIA-001",
+      "source": "V5.6 #4",
+      "category": "Music Timing P0 Repair",
+      "criteria": "All 82 tracks carry explicit integer ms timestamps (start_ms, end_ms), recording_identity, global_offset_ms, instrumental_gaps, and honest review_state; fix Perfect intro shift (~20520ms->2800ms); drive lyrics from player getCurrentTime/currentTime; intro state before line 1; zero overlapping playback on Stop/Pause/Switch.",
+      "location": "scripts/audit_and_repair_music_timing_v56.py; backend/music_timing_routes.py; frontend_next/src/pages/MusicStudioPage.tsx",
+      "evidence": "82/82 music tracks normalized (3,205 lines, 0 violations); Perfect start_ms=2800 (-17720ms offset); GET/PUT validation + live Intro/Seek/Stop PASS; 81/82 auto-normalized tracks remain auto_normalized_needs_review",
+      "status": "VERIFIED"
+    },
+    {
+      "id": "REQ-MEDIA-002",
+      "source": "V5.6 #4",
+      "category": "Karaoke Display & Timing Editor",
+      "criteria": "Apple Music Lyrics-style large active lyric & subdued adjacent lines, honest word highlight only with verified timing, separate continuous karaoke vs exercise auto-stop, and dedicated Timing Editor (±100/500ms offset, split/merge, per-line start/end, preroll/postroll, A-B replay, persistent save).",
+      "location": "frontend_next/src/pages/MusicStudioPage.tsx; backend/music_timing_routes.py",
+      "evidence": "Apple Music Lyrics layout + Calibration Editor (±100/500ms, Split/Merge, per-line bounds, Save via PUT /api/immersion/music/{id}/timing) verified in TestClient & Chromium",
+      "status": "VERIFIED"
+    },
+    {
+      "id": "REQ-MEDIA-003",
+      "source": "V5.6 #5 (youtube.js)",
+      "category": "Video Studio Legacy Parity (eJOY)",
+      "criteria": "Restore ALL legacy video functions: Dictation (per-sentence check & diff), Shadowing (mic consent, live level, timer, save, playback comparison), Fill in the Blanks, 4 subtitle modes (EN/VI/Bilingual/Hidden), sentence replay, auto-stop toggle, A-B loop, speed 0.5x-1.5x, keyboard shortcuts (Space/R/Arrows/[]/S), clickable word lookup + Save Note/SRS, SSRF-guarded YouTube import.",
+      "location": "frontend_next/src/pages/VideoPodcastPage.tsx",
+      "evidence": "VideoPodcastPage.tsx live Chromium verified: Dictation (LCS/Diff), Fill-in-Blanks, Shadowing (consent-gated MediaRecorder), 4 subtitle modes, Auto-Stop, A-B Loop, Speed, Shortcuts, Word Lookup popover, SSRF import",
+      "status": "VERIFIED"
+    },
+    {
+      "id": "REQ-MEDIA-004",
+      "source": "V4.7/V5.6 #5",
+      "category": "Audible UK/US TTS & Exam Audio",
+      "criteria": "Dual UK/US pronunciation on every Listen button, decoded non-silent MP3/WAV across all active exam recordings and IPA studio, ZopaAudio monotonic cancel token.",
+      "location": "backend/audio_engine.py; frontend_next/src/lib/audio.ts",
+      "evidence": "test_v47_tts_audio.py (17/17 PASS), audit_v53_audio_and_features.py (211/211 disk audio valid, 228/228 Listening normalized)",
+      "status": "VERIFIED"
+    },
+    {
+      "id": "REQ-MEDIA-005",
+      "source": "V5.0/V5.3/V5.6 #5",
+      "category": "Stories (LingQ) & Podcasts & Walden Artwork",
+      "criteria": "LingQ comfortable reader, inline word lookup & sentence audio sync, real translations, semantic scene illustrations for every story including Walden (never clock workshop artwork).",
+      "location": "frontend_next/src/pages/StoryLibraryPage.tsx; backend/server.py",
+      "evidence": "LingQ 70/30 reader + inline Word Inspector + Walden custom cabin/lake story_walden.jpg (781x586) verified live on #stories",
+      "status": "VERIFIED"
+    },
+    {
+      "id": "REQ-GAME-001",
+      "source": "V5.6 #3 (TypeBlaster)",
+      "category": "Imported Playable Typing Game",
+      "criteria": "Import MIT TypeBlaster (lijoraj-p-r/TypeBlaster, commit aee1e70d...), strip unverified audio/assets, add WebAudio SFX, sandboxed iframe + strict postMessage schema (no PII/auth leaked), CEFR A1-C2 vocab pack adapter, keyboard+touch, pause/resume/exit/fullscreen, server save.",
+      "location": "frontend_next/public/games/typeblaster/; frontend_next/src/games/SandboxedGameHost.tsx",
+      "evidence": "TypeBlaster MIT (aee1e70d) imported without bgTheme.mp3/WAVs, procedural SFX, sandbox='allow-scripts' + CSP, live typing verified in Chromium (Score 0->125, WPM 30, 100%) + save isolation",
+      "status": "VERIFIED"
+    },
+    {
+      "id": "REQ-GAME-002",
+      "source": "V5.6 #3",
+      "category": "Imported Playable RPG / Puzzle Game #2",
+      "criteria": "Import & verify a second MIT/Apache/CC0 open-source HTML5 2D tile-RPG/dungeon/puzzle game (verified commit, code+asset licenses, attribution), adapt to English quests/vocab/grammar with sandboxed host & save/resume.",
+      "location": "frontend_next/public/games/; docs/GAME_LICENSE_REGISTRY.md",
+      "evidence": "Blob Knight MIT (afeb8599) imported without steam.js, Gate Seal/Vault/Scholar challenges wired, live WASD+Space combat verified in Chromium (798x598 canvas) + GAME_LICENSE_REGISTRY.md",
+      "status": "VERIFIED"
+    },
+    {
+      "id": "REQ-GAME-003",
+      "source": "V5.0/V5.6 #3",
+      "category": "Game Hub (Steam) & All 8 Game Modes",
+      "criteria": "Steam-library distinct cover hub with ZERO fake online counts/ratings/FPS; retain upgraded Word Odyssey, Sentence Architect, Little Explorers, Spelling Kingdom, English Life, Classic Arcade, 1v1 Arena (honestly labeled AI Bot).",
+      "location": "frontend_next/src/pages/GameWorldPage.tsx; frontend_next/src/pages/ArenaPage.tsx",
+      "evidence": "Steam Library Game Hub verified live in Chromium (0 fake online counts/FPS badges, 2 OSS + 8 original/Arena games accessible)",
+      "status": "VERIFIED"
+    },
+    {
+      "id": "REQ-EDU-001",
+      "source": "V4/V4.7/V5.6 #6",
+      "category": "Preschool–Grade 12 & CEFR Pre-A1–C2",
+      "criteria": "190/190 clean K12 units (Global Success objectives, real coherent lessons, letter vs sound distinction /æ/ vs /b/, Preschool touch & audio guidance, age-appropriate differentiation Primary vs Secondary).",
+      "location": "data/ultra_curriculum.sqlite; frontend_next/src/pages/PreschoolWorldPage.tsx; K12AcademyPage.tsx",
+      "evidence": "educational_quality_gate.py --strict (190/190 K12 clean, 0 critical defects) + live Chromium verified Preschool Khan Kids + K12 Grade 1, Grade 8 Unit 1 (all 5 tabs), Grade 10 Unit 1 (0 errors)",
+      "status": "VERIFIED"
+    },
+    {
+      "id": "REQ-EDU-002",
+      "source": "V2/V4.2/V5.6 #6",
+      "category": "Writing Academy Foundation–Level 5",
+      "criteria": "36 lessons / 300 exercises across Foundation-Level 5 with template learning, one stable input per sentence, Submit All (batch grading), Retry Incorrect Only, accepted equivalent answers, per-question hints, and persistent user-isolated Error Journal.",
+      "location": "backend/writing_journal_routes.py; frontend_next/src/pages/WritingAiTutorPage.tsx",
+      "evidence": "WritingAiTutorPage + writing_journal_routes.py (36 lessons, 300 exercises): POST /api/writing/batch-grade (equivalents accepted), Retry Incorrect Only, & 403-isolated Error Journal verified in Chromium + automated suite",
+      "status": "VERIFIED"
+    },
+    {
+      "id": "REQ-EDU-003",
+      "source": "V4.2/V5.6 #6",
+      "category": "Sentence Transformations (>1,000 Diverse)",
+      "criteria": "Maintain >1,000 genuinely varied transformations (1,064 verified non-cloned) with interactive inputs, equivalent answers, hints, and error journal logging.",
+      "location": "data/ultra_curriculum.sqlite (sentence_transformations); WritingAiTutorPage.tsx",
+      "evidence": "1,064 total rows in sentence_transformations (924 unique prompts / 904 unique answers; 140 repeated st-v42-* rows noted honestly); UI batch+journal PASS",
+      "status": "PARTIAL"
+    },
+    {
+      "id": "REQ-EDU-004",
+      "source": "V2/V4.3/V5.6 #6",
+      "category": "Vocabulary, IPA, Phonics, OCR, SRS, Grammar, Knowledge/ESP",
+      "criteria": "261k+ dict with honest verification tiers (verified/auto/draft), 44 IPA phonemes, OCR scanner, SM-2 SRS, 60 non-empty Grammar modules, 12 Knowledge & Telecom/Engineering ESP tracks.",
+      "location": "frontend_next/src/pages/VocabGrammarPage.tsx; PronunciationStudioPage.tsx; WritingAiTutorPage.tsx",
+      "evidence": "261,470 vocab (153,662 effective verified, 4,535 drafts, 107,808 unmapped honest), 44 IPA ELSA, Quizlet Flashcards/Learn/Test, OCR, SRS, 60/480 Grammar, 12 Knowledge/ESP verified",
+      "status": "VERIFIED"
+    },
+    {
+      "id": "REQ-EDU-005",
+      "source": "V4/V5.6 #6",
+      "category": "9 Google Drive Collections Governance",
+      "criteria": "Retain lawful metadata registry for all 9 Drive sources in resource_registry.sqlite; zero unauthorized textbook/exam/song redistribution or personal student data exposure.",
+      "location": "data/resource_registry.sqlite; docs/RESOURCE_LICENSE_REPORT.md",
+      "evidence": "9 Google Drive collections (SRC-01..SRC-09 + LOCAL-AUDIO-STAGING = 1,847 items, 0 publication_eligible) documented in EDUCATIONAL_COVERAGE_MATRIX.md",
+      "status": "VERIFIED"
+    },
+    {
+      "id": "REQ-EXAM-001",
+      "source": "V5.0/V5.6 #7",
+      "category": "Quantitative Exam Bank Targets (250/250/250/50 + TOEIC SW)",
+      "criteria": "Track honestly toward 250 complete IELTS, 250 complete TOEIC L&R, 250 complete Aptis, >=50 complete Cambridge A2 Key, plus TOEIC S&W; strictly distinguish full mocks vs skill components vs quarantined v41 templates without inflating counts.",
+      "location": "data/ultra_exam_bank.sqlite; data/omni_english.db; docs/EXAM_AUTHENTICITY_REPORT.md",
+      "evidence": "Active catalog 686 sets (40 full_exam, 388 skill_component, 258 part_drill) + 692 quarantined/excluded; honest gap remains vs V5.0 250/250/250 full-paper targets",
+      "status": "PARTIAL"
+    },
+    {
+      "id": "REQ-EXAM-002",
+      "source": "V5.2/V5.3/V5.6 #7",
+      "category": "Exam Media & Format Authenticity (TOEIC/Aptis/IELTS/Cambridge)",
+      "criteria": "TOEIC Part 1 unique CC0 photo + 4 spoken options (Image-First); Part 2 zero photos + 3 options; Strict mode hides transcripts/captions; Aptis normalized recordings; Speaking 7-state FSM + mic VU; Cambridge 3-panel storyboards.",
+      "location": "frontend_next/src/components/ListeningRoom.tsx; SpeakingRoom.tsx; ReadingWritingRoom.tsx; backend/server.py",
+      "evidence": "test_v52_regression_gates.py (12/12 PASS) + Chromium verified TOEIC Part 1 (6 unique photos + Strict/Practice), Part 2 (0/235 photos), Aptis Suite 09 (4 recordings), Speaking FSM (physical mic UNVERIFIED)",
+      "status": "VERIFIED"
+    },
+    {
+      "id": "REQ-SEC-001",
+      "source": "V4.7/V5.6 #8",
+      "category": "Server-Enforced Multi-User Isolation",
+      "criteria": "HMAC zopa_sid + authenticated session ownership on exam_sessions, recordings, game_saves, notes, SRS, error_journal; 403 cross-user guard; User A stop/logout/reset cannot disrupt User B.",
+      "location": "backend/cloud_user_db.py; backend/server.py; backend/writing_journal_routes.py",
+      "evidence": "test_v47_multiuser_isolation.py (PASS) + test_v56_master_acceptance.py (cross-user game_saves & writing_error_journal 403 verified)",
+      "status": "VERIFIED"
+    },
+    {
+      "id": "REQ-PERF-001",
+      "source": "V4.7/V5.6 #9",
+      "category": "Measured Performance Benchmarks",
+      "criteria": "Measure cold & warm p50/p95 across core API endpoints, search, audio, and page load on named hardware with zero fabricated FPS/latency numbers.",
+      "location": "docs/PERFORMANCE_REPORT.md; scripts/test_v56_master_acceptance.py",
+      "evidence": "docs/PERFORMANCE_REPORT.md (AMD64/Win: /health p50 16.0ms, /api/dashboard p50 61.31ms, /api/search p50 16.76ms, /api/exams p50 150.64ms, /api/music/tracks p50 21.28ms, /api/audio/word p50 15.51ms)",
+      "status": "VERIFIED"
+    },
+    {
+      "id": "REQ-REL-001",
+      "source": "V4.2/V5.6 #12",
+      "category": "GitHub, Render Staging, Google Drive Prep & Android APK",
+      "criteria": "GitHub private repo/Render staging config, encrypted SQLite backup/restore dry-run strictly gated behind ZOPALISH_GDRIVE_AUTHORIZED=false, and verified Android debug APK.",
+      "location": "render.yaml; Dockerfile; backend/storage_provider.py; android_app/",
+      "evidence": ".gitignore, render.yaml, Dockerfile updated (no deploy/push); backup_and_migration_dryrun (6/6 DBs, gdrive_blocked=true); app-debug.apk built (6,029,467 B, SHA-256 1EE0956...); physical Android mic UNVERIFIED & GDrive pending owner auth",
+      "status": "PARTIAL"
+    }
+  ]
+}

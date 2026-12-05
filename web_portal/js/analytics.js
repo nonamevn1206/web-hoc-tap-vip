@@ -33,8 +33,8 @@
       const srs = dash.srs_summary || {};
       const heatmap = dash.heatmap || dash.study_activity || [];
 
-      const ieltsAttempts = attempts.filter((a) => String(a.exam_type).toUpperCase() === 'IELTS').slice().reverse();
-      const toeicAttempts = attempts.filter((a) => ['TOEIC', 'APTIS'].includes(String(a.exam_type).toUpperCase())).slice().reverse();
+      const ieltsAttempts = attempts.filter((a) => a.exam_type === 'IELTS' && a.assessment_status === 'ai_estimate').slice().reverse();
+      const toeicAttempts = attempts.filter((a) => a.exam_type === 'TOEIC' && a.max_score > 0 && a.score_raw != null).slice().reverse();
 
       container.innerHTML = `
         <div class="glass-card p-6 space-y-4">
@@ -89,8 +89,8 @@
 
           <div class="glass-card p-5 space-y-3">
             <div class="flex items-center justify-between">
-              <h2 class="text-sm sm:text-base font-extrabold text-theme-primary">Xu hướng Điểm IELTS (Band 4.0–9.0)</h2>
-              <span class="text-[11px] font-mono text-theme-muted">L / R / W / S</span>
+              <h2 class="text-sm sm:text-base font-extrabold text-theme-primary">IELTS · Band viết ước tính</h2>
+              <span class="text-[11px] font-mono text-theme-muted">0–9</span>
             </div>
             <div class="h-64">
               <canvas id="analytics-ielts-chart"></canvas>
@@ -99,8 +99,8 @@
 
           <div class="glass-card p-5 space-y-3">
             <div class="flex items-center justify-between">
-              <h2 class="text-sm sm:text-base font-extrabold text-theme-primary">Xu hướng Điểm TOEIC, Aptis & THPT</h2>
-              <span class="text-[11px] font-mono text-theme-muted">Thang điểm quy đổi</span>
+              <h2 class="text-sm sm:text-base font-extrabold text-theme-primary">TOEIC · Tỷ lệ trả lời đúng</h2>
+              <span class="text-[11px] font-mono text-theme-muted">% câu đúng</span>
             </div>
             <div class="h-64">
               <canvas id="analytics-toeic-chart"></canvas>
@@ -144,7 +144,7 @@
                   <th class="py-2.5 px-3">Đề thi</th>
                   <th class="py-2.5 px-3">Loại</th>
                   <th class="py-2.5 px-3">Kỹ năng</th>
-                  <th class="py-2.5 px-3">Điểm quy đổi</th>
+                  <th class="py-2.5 px-3">Kết quả luyện tập</th>
                   <th class="py-2.5 px-3">Thời gian</th>
                 </tr>
               </thead>
@@ -154,7 +154,7 @@
                     <td class="py-2.5 px-3 font-semibold text-theme-primary">${escapeHtml(a.exam_title || `Exam #${a.exam_id}`)}</td>
                     <td class="py-2.5 px-3 font-mono text-xs">${escapeHtml(a.exam_type)}</td>
                     <td class="py-2.5 px-3 capitalize text-indigo-400 font-semibold">${escapeHtml(a.skill)}</td>
-                    <td class="py-2.5 px-3 font-mono font-extrabold text-emerald-400">${a.score_converted}</td>
+                    <td class="py-2.5 px-3 font-mono font-extrabold text-emerald-400">${a.assessment_status === 'ai_estimate' ? `Ước tính ${a.score_converted}` : a.score_raw != null && a.max_score > 0 ? `${a.score_raw}/${a.max_score}` : a.assessment_status === 'unanswered' ? 'Chưa trả lời' : 'Chưa có điểm xác minh'}</td>
                     <td class="py-2.5 px-3 font-mono text-xs text-theme-muted">${escapeHtml(a.created_at || '')}</td>
                   </tr>
                 `).join('') || '<tr><td colspan="5" class="py-6 text-center text-xs text-theme-muted">Chưa có lượt thi nào. Hãy vào Phòng thi IELTS / TOEIC / Aptis để làm bài đầu tiên!</td></tr>'}
@@ -188,15 +188,15 @@
     const gridColor = isDark ? 'rgba(255,255,255,0.1)' : 'rgba(15,23,42,0.1)';
 
     const radar = dash.skill_radar || {};
-    const avgSkill = (sk, fallback) => {
-      if (typeof radar[sk] === 'number') return Math.min(100, Math.max(15, radar[sk]));
-      const hits = attempts.filter((a) => String(a.skill || '').toLowerCase().includes(sk));
-      if (!hits.length) return fallback;
+    const avgSkill = (sk) => {
+      if (typeof radar[sk] === 'number') return Math.min(100, Math.max(0, radar[sk]));
+      const hits = attempts.filter((a) => a.max_score > 0 && a.score_raw != null && String(a.skill || '').toLowerCase().includes(sk));
+      if (!hits.length) return null;
       const avg = hits.reduce((acc, a) => acc + (Number(a.score_raw || 0) / Math.max(1, Number(a.max_score || 9))) * 100, 0) / hits.length;
-      return Math.min(100, Math.max(20, Math.round(avg)));
+      return Math.min(100, Math.max(0, Math.round(avg)));
     };
-    const vocabScore = Math.min(100, 35 + Number(srs.mastered || 0) * 5 + Number(srs.reviewing || 0) * 2);
-    const grammarScore = Math.min(100, 40 + Number(dash.track_summary?.grammar_done || 0) * 4);
+    const vocabScore = srs.total_cards ? Math.round(100 * srs.mastered / srs.total_cards) : null;
+    const grammarScore = Number.isInteger(dash.track_summary?.grammar_done) && dash.counts?.grammar ? Math.round(100 * dash.track_summary.grammar_done / dash.counts.grammar) : null;
 
     radarChart = new Chart(ctx, {
       type: 'radar',
@@ -205,10 +205,10 @@
         datasets: [{
           label: 'Năng lực hiện tại',
           data: [
-            avgSkill('listening', 58),
-            avgSkill('reading', 64),
-            avgSkill('writing', 54),
-            avgSkill('speaking', 52),
+            avgSkill('listening'),
+            avgSkill('reading'),
+            avgSkill('writing'),
+            avgSkill('speaking'),
             vocabScore,
             grammarScore,
           ],
@@ -246,9 +246,8 @@
     const tickColor = isDark ? '#94A3B8' : '#475569';
     const gridColor = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(15,23,42,0.07)';
 
-    const labels = attempts.length
-      ? attempts.map((a, i) => `${a.skill.slice(0, 1).toUpperCase()} #${i + 1}`)
-      : ['Mục tiêu 1', 'Mục tiêu 2'];
+    const labels = attempts.map((a, i) => `${a.skill.slice(0, 1).toUpperCase()} #${i + 1}`);
+    const value = a => isIelts ? a.score_converted : Math.round(100 * a.score_raw / a.max_score);
 
     const skills = isIelts ? ['listening', 'reading', 'writing', 'speaking'] : ['listening', 'reading'];
     const palette = {
@@ -261,8 +260,8 @@
 
     const datasets = [
       {
-        label: 'Total',
-        data: attempts.length ? attempts.map((a) => Number(a.score_converted)) : (isIelts ? [6.0, 6.5] : [650, 750]),
+        label: isIelts ? 'Band ước tính' : '% câu đúng',
+        data: attempts.map(value),
         borderColor: palette.total,
         backgroundColor: 'rgba(245, 158, 11, 0.15)',
         tension: 0.35,
@@ -271,7 +270,7 @@
       ...skills.map((sk) => ({
         label: sk.charAt(0).toUpperCase() + sk.slice(1),
         data: attempts.length
-          ? attempts.map((a) => (String(a.skill).toLowerCase() === sk ? Number(a.score_converted) : null))
+          ? attempts.map((a) => (String(a.skill).toLowerCase() === sk ? value(a) : null))
           : [],
         borderColor: palette[sk],
         spanGaps: true,
@@ -292,8 +291,8 @@
         scales: {
           x: { grid: { color: gridColor }, ticks: { color: tickColor } },
           y: {
-            min: isIelts ? 4 : 0,
-            max: isIelts ? 9 : 990,
+            min: 0,
+            max: isIelts ? 9 : 100,
             grid: { color: gridColor },
             ticks: { color: tickColor },
           },

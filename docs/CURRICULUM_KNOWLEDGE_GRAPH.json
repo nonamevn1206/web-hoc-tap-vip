@@ -1,0 +1,114 @@
+{
+  "generated_at": "2026-12-05T05:59:30.678848+00:00",
+  "total_nodes": 17,
+  "total_edges": 4,
+  "nodes": [
+    {
+      "id": "k12:grade_0",
+      "kind": "k12_grade",
+      "count": 20
+    },
+    {
+      "id": "k12:grade_1",
+      "kind": "k12_grade",
+      "count": 16
+    },
+    {
+      "id": "k12:grade_2",
+      "kind": "k12_grade",
+      "count": 16
+    },
+    {
+      "id": "k12:grade_3",
+      "kind": "k12_grade",
+      "count": 20
+    },
+    {
+      "id": "k12:grade_4",
+      "kind": "k12_grade",
+      "count": 20
+    },
+    {
+      "id": "k12:grade_5",
+      "kind": "k12_grade",
+      "count": 20
+    },
+    {
+      "id": "k12:grade_6",
+      "kind": "k12_grade",
+      "count": 12
+    },
+    {
+      "id": "k12:grade_7",
+      "kind": "k12_grade",
+      "count": 12
+    },
+    {
+      "id": "k12:grade_8",
+      "kind": "k12_grade",
+      "count": 12
+    },
+    {
+      "id": "k12:grade_9",
+      "kind": "k12_grade",
+      "count": 12
+    },
+    {
+      "id": "k12:grade_10",
+      "kind": "k12_grade",
+      "count": 10
+    },
+    {
+      "id": "k12:grade_11",
+      "kind": "k12_grade",
+      "count": 10
+    },
+    {
+      "id": "k12:grade_12",
+      "kind": "k12_grade",
+      "count": 10
+    },
+    {
+      "id": "exam:IELTS",
+      "kind": "exam_family",
+      "count": 113
+    },
+    {
+      "id": "exam:SCHOOL",
+      "kind": "exam_family",
+      "count": 108
+    },
+    {
+      "id": "exam:TOEIC",
+      "kind": "exam_family",
+      "count": 53
+    },
+    {
+      "id": "exam:APTIS",
+      "kind": "exam_family",
+      "count": 40
+    }
+  ],
+  "edges": [
+    {
+      "source": "exam:IELTS",
+      "relation": "MAPS_TO_BLUEPRINT",
+      "target": "blueprint_registry"
+    },
+    {
+      "source": "exam:SCHOOL",
+      "relation": "MAPS_TO_BLUEPRINT",
+      "target": "blueprint_registry"
+    },
+    {
+      "source": "exam:TOEIC",
+      "relation": "MAPS_TO_BLUEPRINT",
+      "target": "blueprint_registry"
+    },
+    {
+      "source": "exam:APTIS",
+      "relation": "MAPS_TO_BLUEPRINT",
+      "target": "blueprint_registry"
+    }
+  ]
+}

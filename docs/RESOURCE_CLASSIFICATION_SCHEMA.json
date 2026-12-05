@@ -1,0 +1,460 @@
+{
+  "schema_version": "2.1.0",
+  "generated_at": "2026-12-05T05:59:30.678848+00:00",
+  "job_states": [
+    "DISCOVERED",
+    "QUEUED",
+    "DOWNLOADING",
+    "EXTRACTING",
+    "CLASSIFYING",
+    "PROCESSING_MEDIA",
+    "INDEXING",
+    "GENERATING",
+    "VALIDATING",
+    "READY_FOR_REVIEW",
+    "APPROVED",
+    "PUBLISHED",
+    "RETRY_PENDING",
+    "BLOCKED",
+    "QUARANTINED"
+  ],
+  "supported_formats": [
+    ".csv",
+    ".docx",
+    ".htm",
+    ".html",
+    ".json",
+    ".lrc",
+    ".md",
+    ".srt",
+    ".txt",
+    ".vtt",
+    ".zip"
+  ],
+  "cefr_levels": [
+    "Pre-A1",
+    "A1",
+    "A2",
+    "B1",
+    "B2",
+    "C1",
+    "C2"
+  ],
+  "inbox_categories": [
+    {
+      "code": "preschool_phonics",
+      "label": "Preschool Phonics & ABC",
+      "target_folder": "07_PRESCHOOL_ASSETS",
+      "formats": [
+        "json",
+        "csv",
+        "svg",
+        "png",
+        "ogg",
+        "mp3"
+      ]
+    },
+    {
+      "code": "preschool_songs_rhymes",
+      "label": "Preschool Songs & Nursery Rhymes",
+      "target_folder": "07_PRESCHOOL_ASSETS",
+      "formats": [
+        "json",
+        "txt",
+        "mp3",
+        "ogg"
+      ]
+    },
+    {
+      "code": "preschool_picture_cards",
+      "label": "Preschool Picture Flashcards",
+      "target_folder": "07_PRESCHOOL_ASSETS",
+      "formats": [
+        "json",
+        "png",
+        "webp",
+        "jpg"
+      ]
+    },
+    {
+      "code": "k12_grade_1_5_units",
+      "label": "K12 Primary (Grades 1-5)",
+      "target_folder": "05_CURRICULUM_PACKS",
+      "formats": [
+        "json",
+        "docx",
+        "xlsx",
+        "csv",
+        "pdf",
+        "md"
+      ]
+    },
+    {
+      "code": "k12_grade_6_9_units",
+      "label": "K12 Secondary (Grades 6-9)",
+      "target_folder": "05_CURRICULUM_PACKS",
+      "formats": [
+        "json",
+        "docx",
+        "xlsx",
+        "csv",
+        "pdf",
+        "md"
+      ]
+    },
+    {
+      "code": "k12_grade_10_12_units",
+      "label": "K12 High School (Grades 10-12)",
+      "target_folder": "05_CURRICULUM_PACKS",
+      "formats": [
+        "json",
+        "docx",
+        "xlsx",
+        "csv",
+        "pdf",
+        "md"
+      ]
+    },
+    {
+      "code": "k12_national_exam_prep",
+      "label": "K12 National Exam Prep (THPTQG)",
+      "target_folder": "03_EXAM_BANKS",
+      "formats": [
+        "json",
+        "docx",
+        "pdf",
+        "csv"
+      ]
+    },
+    {
+      "code": "cefr_a1_a2_foundation",
+      "label": "CEFR A1-A2 Foundation",
+      "target_folder": "05_CURRICULUM_PACKS",
+      "formats": [
+        "json",
+        "md",
+        "txt",
+        "csv",
+        "docx"
+      ]
+    },
+    {
+      "code": "cefr_b1_b2_intermediate",
+      "label": "CEFR B1-B2 Intermediate",
+      "target_folder": "05_CURRICULUM_PACKS",
+      "formats": [
+        "json",
+        "md",
+        "txt",
+        "csv",
+        "docx"
+      ]
+    },
+    {
+      "code": "cefr_c1_c2_mastery",
+      "label": "CEFR C1-C2 Mastery",
+      "target_folder": "05_CURRICULUM_PACKS",
+      "formats": [
+        "json",
+        "md",
+        "txt",
+        "csv",
+        "docx"
+      ]
+    },
+    {
+      "code": "grammar_rules_and_drills",
+      "label": "Grammar Rules & Drills",
+      "target_folder": "05_CURRICULUM_PACKS",
+      "formats": [
+        "json",
+        "md",
+        "csv",
+        "xlsx",
+        "docx"
+      ]
+    },
+    {
+      "code": "sentence_transformation_bank",
+      "label": "Sentence Transformation Bank",
+      "target_folder": "05_CURRICULUM_PACKS",
+      "formats": [
+        "json",
+        "csv",
+        "xlsx",
+        "txt"
+      ]
+    },
+    {
+      "code": "vocab_academic_awl",
+      "label": "Academic Word List & Lexicon",
+      "target_folder": "06_VOCAB_DICTIONARIES",
+      "formats": [
+        "json",
+        "csv",
+        "xlsx",
+        "txt"
+      ]
+    },
+    {
+      "code": "vocab_idioms_collocations",
+      "label": "Idioms & Collocations",
+      "target_folder": "06_VOCAB_DICTIONARIES",
+      "formats": [
+        "json",
+        "csv",
+        "md",
+        "txt"
+      ]
+    },
+    {
+      "code": "vocab_phrasal_verbs",
+      "label": "Phrasal Verbs",
+      "target_folder": "06_VOCAB_DICTIONARIES",
+      "formats": [
+        "json",
+        "csv",
+        "md",
+        "txt"
+      ]
+    },
+    {
+      "code": "ipa_pronunciation_minimal_pairs",
+      "label": "IPA & Minimal Pairs",
+      "target_folder": "10_AUDIO_TTS_CACHE",
+      "formats": [
+        "json",
+        "csv",
+        "ogg",
+        "mp3"
+      ]
+    },
+    {
+      "code": "writing_academy_essays",
+      "label": "Writing Academy Models & Prompts",
+      "target_folder": "05_CURRICULUM_PACKS",
+      "formats": [
+        "json",
+        "md",
+        "docx",
+        "pdf",
+        "txt"
+      ]
+    },
+    {
+      "code": "writing_error_rubrics",
+      "label": "Writing Error & Band Rubrics",
+      "target_folder": "05_CURRICULUM_PACKS",
+      "formats": [
+        "json",
+        "md",
+        "csv"
+      ]
+    },
+    {
+      "code": "speaking_shadowing_prompts",
+      "label": "Speaking & Shadowing Scripts",
+      "target_folder": "10_AUDIO_TTS_CACHE",
+      "formats": [
+        "json",
+        "txt",
+        "ogg",
+        "mp3"
+      ]
+    },
+    {
+      "code": "listening_comprehension_scripts",
+      "label": "Listening Comprehension Audio & Scripts",
+      "target_folder": "10_AUDIO_TTS_CACHE",
+      "formats": [
+        "json",
+        "txt",
+        "ogg",
+        "mp3"
+      ]
+    },
+    {
+      "code": "reading_passages_nonfiction",
+      "label": "Reading Comprehension Passages",
+      "target_folder": "05_CURRICULUM_PACKS",
+      "formats": [
+        "json",
+        "md",
+        "pdf",
+        "docx",
+        "html"
+      ]
+    },
+    {
+      "code": "bilingual_stories_readers",
+      "label": "Bilingual Storybooks & Readers",
+      "target_folder": "08_STORY_ILLUSTRATIONS",
+      "formats": [
+        "json",
+        "md",
+        "txt",
+        "png",
+        "webp"
+      ]
+    },
+    {
+      "code": "ielts_academic_general",
+      "label": "IELTS Academic & General Training",
+      "target_folder": "03_EXAM_BANKS",
+      "formats": [
+        "json",
+        "docx",
+        "pdf",
+        "csv",
+        "mp3",
+        "ogg"
+      ]
+    },
+    {
+      "code": "toeic_listening_reading",
+      "label": "TOEIC Listening & Reading (Parts 1-7)",
+      "target_folder": "03_EXAM_BANKS",
+      "formats": [
+        "json",
+        "docx",
+        "pdf",
+        "csv",
+        "jpg",
+        "mp3",
+        "ogg"
+      ]
+    },
+    {
+      "code": "toeic_speaking_writing",
+      "label": "TOEIC Speaking & Writing",
+      "target_folder": "03_EXAM_BANKS",
+      "formats": [
+        "json",
+        "docx",
+        "pdf",
+        "txt"
+      ]
+    },
+    {
+      "code": "aptis_esol_all_skills",
+      "label": "Aptis ESOL Core & 4 Skills",
+      "target_folder": "03_EXAM_BANKS",
+      "formats": [
+        "json",
+        "docx",
+        "pdf",
+        "csv"
+      ]
+    },
+    {
+      "code": "cambridge_yle_ket_pet_fce",
+      "label": "Cambridge YLE / KET / PET / FCE / CAE",
+      "target_folder": "03_EXAM_BANKS",
+      "formats": [
+        "json",
+        "docx",
+        "pdf",
+        "csv"
+      ]
+    },
+    {
+      "code": "wildlife_animal_encyclopedia",
+      "label": "Wildlife & Animal Encyclopedia",
+      "target_folder": "08_STORY_ILLUSTRATIONS",
+      "formats": [
+        "json",
+        "jpg",
+        "webp",
+        "png",
+        "ogg",
+        "mp3"
+      ]
+    },
+    {
+      "code": "marine_dolphin_acoustics",
+      "label": "Marine & Dolphin Acoustics",
+      "target_folder": "10_AUDIO_TTS_CACHE",
+      "formats": [
+        "json",
+        "ogg",
+        "mp3",
+        "jpg",
+        "webp"
+      ]
+    },
+    {
+      "code": "environment_everyday_sounds",
+      "label": "Environment & Everyday Sounds",
+      "target_folder": "10_AUDIO_TTS_CACHE",
+      "formats": [
+        "json",
+        "ogg",
+        "mp3",
+        "jpg",
+        "webp"
+      ]
+    },
+    {
+      "code": "music_us_uk_karaoke_lyrics",
+      "label": "US-UK Music & Karaoke Timing",
+      "target_folder": "11_MUSIC_KARAOKE_PACKS",
+      "formats": [
+        "json",
+        "lrc",
+        "txt"
+      ]
+    },
+    {
+      "code": "video_youtube_captions_curated",
+      "label": "Curated Video & Transcript Packs",
+      "target_folder": "12_VIDEO_TRANSCRIPTS",
+      "formats": [
+        "json",
+        "srt",
+        "vtt",
+        "txt"
+      ]
+    },
+    {
+      "code": "game_worlds_scenarios_assets",
+      "label": "Game Worlds & Scenario Packs",
+      "target_folder": "13_GAME_WORLDS",
+      "formats": [
+        "json",
+        "glb",
+        "png",
+        "webp"
+      ]
+    },
+    {
+      "code": "zopa_companion_3d_sanctuary",
+      "label": "Zopa 3D Companion & Sanctuaries",
+      "target_folder": "14_ZOPA_COMPANION_ART",
+      "formats": [
+        "json",
+        "glb",
+        "png",
+        "webp"
+      ]
+    },
+    {
+      "code": "offline_learner_study_packs",
+      "label": "Offline Learner Study Packs",
+      "target_folder": "24_OFFLINE_LEARNER_PACKS",
+      "formats": [
+        "json",
+        "zip",
+        "ogg",
+        "mp3",
+        "webp"
+      ]
+    }
+  ],
+  "security_controls": [
+    "anti_zip_slip_path_validation",
+    "zip_bomb_ratio_and_size_caps",
+    "untrusted_text_prompt_injection_neutralization",
+    "strict_open_license_and_provenance_gating",
+    "contributor_email_redaction"
+  ]
+}

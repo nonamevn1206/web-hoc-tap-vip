@@ -2,7 +2,11 @@ FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PORT=8080
+    PORT=8080 \
+    MONETIZATION_ENABLED=false \
+    ZOPALISH_GDRIVE_AUTHORIZED=false \
+    ZOPALISH_STORAGE_PROVIDER=local \
+    HOST_PLATFORM=render
 
 WORKDIR /app
 
@@ -14,8 +18,16 @@ COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY backend/ ./backend/
+COPY docs/ ./docs/
 COPY web_portal/ ./web_portal/
+COPY frontend_next/dist/ ./frontend_next/dist/
 COPY data/omni_english.db ./data/omni_english.db
+COPY data/aptis_practice.sqlite ./data/aptis_practice.sqlite
+COPY data/ultra_exam_bank.sqlite ./data/ultra_exam_bank.sqlite
+COPY data/vocab_vi_overlay.sqlite.gz ./data/vocab_vi_overlay.sqlite.gz
+RUN gunzip -f ./data/vocab_vi_overlay.sqlite.gz
+COPY data/ultra_curriculum.sqlite ./data/ultra_curriculum.sqlite
+COPY data/resource_registry.sqlite ./data/resource_registry.sqlite
 
 EXPOSE 8080
 

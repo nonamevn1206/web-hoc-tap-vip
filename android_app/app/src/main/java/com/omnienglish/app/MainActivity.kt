@@ -60,6 +60,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var serverUrlInput: EditText
     private lateinit var fullscreenContainer: FrameLayout
     private lateinit var audioManager: AudioManager
+    internal lateinit var storageCareManager: StorageCareManager
 
     private var customView: View? = null
     private var customViewCallback: WebChromeClient.CustomViewCallback? = null
@@ -73,6 +74,8 @@ class MainActivity : AppCompatActivity() {
 
     @Volatile
     private var backgroundAudioEnabled = false
+    @Volatile
+    private var pendingSyncCount = 0
     private var audioFocusRequest: AudioFocusRequest? = null
     private var hasAudioFocus = false
     private var receiverRegistered = false
@@ -137,8 +140,11 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        storageCareManager = StorageCareManager(applicationContext)
         backgroundAudioEnabled = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getBoolean(KEY_BACKGROUND_AUDIO, false)
+        pendingSyncCount = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getInt(KEY_PENDING_SYNC_COUNT, 0)
 
         swipeRefreshLayout = findViewById(R.id.swipeRefreshLayout)
         webView = findViewById(R.id.omniWebView)
@@ -157,9 +163,16 @@ class MainActivity : AppCompatActivity() {
         setupOfflineControls()
         setupBackNavigation()
         requestStartupHardwarePermissions()
+        storageCareManager.runStartupIdleMaintenance()
 
         if (backgroundAudioEnabled) {
             applyBackgroundAudioState(true)
+        }
+
+        if (BuildConfig.DEBUG) {
+            intent?.getStringExtra("debug_server_url")?.trim()
+                ?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+                ?.let { saveDebugServerUrl(it) }
         }
 
         val sharedYoutubeUrl = extractSharedYoutubeUrl(intent)
@@ -174,6 +187,15 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (BuildConfig.DEBUG) {
+            intent.getStringExtra("debug_server_url")?.trim()
+                ?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+                ?.let { overrideUrl ->
+                    saveDebugServerUrl(overrideUrl)
+                    loadPortal(overrideUrl)
+                    return
+                }
+        }
         val sharedYoutubeUrl = extractSharedYoutubeUrl(intent) ?: return
         loadPortal(buildImportYoutubeUrl(sharedYoutubeUrl))
     }
@@ -641,7 +663,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         findViewById<Button>(R.id.saveUrlButton).setOnClickListener {
-            val raw = serverUrlInput.text.toString().trim().trimEnd('/')
+            val raw = normalizeServerUrlInput(serverUrlInput.text.toString())
             if (raw.startsWith("http://") || raw.startsWith("https://")) {
                 saveDebugServerUrl(raw)
                 loadPortal(raw)
@@ -674,7 +696,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun loadPortal(targetUrl: String = getServerUrl()) {
         pendingTargetUrl = targetUrl
-        if (!isNetworkAvailable() && !targetUrl.contains("10.0.2.2") && !targetUrl.contains("127.0.0.1")) {
+        val allowDebugOfflineLoopback =
+            BuildConfig.DEBUG && (targetUrl.contains("10.0.2.2") || targetUrl.contains("127.0.0.1"))
+        if (!isNetworkAvailable() && !allowDebugOfflineLoopback) {
             swipeRefreshLayout.isRefreshing = false
             showOfflineOverlay("Thiết bị đang ngoại tuyến. Vui lòng bật Wi-Fi hoặc dữ liệu di động.")
             return
@@ -754,6 +778,50 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun isBackgroundAudioEnabled(): Boolean = backgroundAudioEnabled
+
+    fun getPendingSyncCount(): Int = pendingSyncCount
+
+    fun updatePendingSyncCount(count: Int): Int {
+        val safeCount = if (count < 0) 0 else count
+        pendingSyncCount = safeCount
+        getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putInt(KEY_PENDING_SYNC_COUNT, safeCount)
+            .apply()
+        return safeCount
+    }
+
+    fun getOfflinePackStorageStatusJson(): String {
+        val offlineDir = File(filesDir, "zopa_offline_packs")
+        var offlineFiles = 0
+        var offlineBytes = 0L
+        if (offlineDir.exists() && offlineDir.isDirectory) {
+            offlineDir.walkTopDown().forEach { f ->
+                if (f.isFile) {
+                    offlineFiles += 1
+                    offlineBytes += f.length()
+                }
+            }
+        }
+        val careJson = try {
+            JSONObject(storageCareManager.getStorageCareStatusJson())
+        } catch (_: Exception) {
+            JSONObject()
+        }
+        return JSONObject().apply {
+            put("ok", true)
+            put("platform", "android")
+            put("pendingSyncCount", pendingSyncCount)
+            put("pendingSyncProtected", true)
+            put("offlinePacksProtected", true)
+            put("offlinePackFiles", offlineFiles)
+            put("offlinePackBytes", offlineBytes)
+            put("storageCareCapMb", careJson.optInt("capMb", StorageCareManager.DEFAULT_CAP_MB))
+            put("isExamOrRecordingActive", careJson.optBoolean("isExamOrRecordingActive", false))
+            put("protectedCategories", org.json.JSONArray(listOf("PENDING_SYNC_DATA", "USER_OFFLINE_DOWNLOADS")))
+            put("protectedZones", careJson.optJSONArray("protectedZones") ?: org.json.JSONArray(StorageCareManager.PROTECTED_ZONES))
+        }.toString()
+    }
 
     fun setBackgroundAudioEnabled(enabled: Boolean) {
         runOnUiThread {
@@ -869,8 +937,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun getServerUrl(): String {
+        if (!BuildConfig.DEBUG) return DEFAULT_SERVER_URL
         val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val overrideUrl = prefs.getString(KEY_DEBUG_SERVER_URL, null)?.trim()?.trimEnd('/')
+        val overrideUrl = prefs.getString(KEY_DEBUG_SERVER_URL, null)?.let { normalizeServerUrlInput(it) }
         return if (!overrideUrl.isNullOrEmpty() &&
             (overrideUrl.startsWith("https://") || overrideUrl.startsWith("http://"))
         ) {
@@ -880,12 +949,18 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun normalizeServerUrlInput(raw: String): String {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) return ""
+        return if (trimmed.endsWith("/next")) "$trimmed/" else trimmed
+    }
+
     private fun saveDebugServerUrl(url: String?) {
         val editor = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
         if (url.isNullOrBlank()) {
             editor.remove(KEY_DEBUG_SERVER_URL)
         } else {
-            editor.putString(KEY_DEBUG_SERVER_URL, url.trim().trimEnd('/'))
+            editor.putString(KEY_DEBUG_SERVER_URL, normalizeServerUrlInput(url))
         }
         editor.apply()
     }
@@ -940,17 +1015,19 @@ class MainActivity : AppCompatActivity() {
         }
         stopMediaPlaybackService()
         abandonAudioFocus()
+        storageCareManager.shutdown()
         CookieManager.getInstance().flush()
         webView.destroy()
         super.onDestroy()
     }
 
     companion object {
-        const val DEFAULT_SERVER_URL = "https://zopalish.id.vn"
+        const val DEFAULT_SERVER_URL = "https://zopalish.id.vn/next/"
         private const val PRODUCTION_HOST = "zopalish.id.vn"
 
         internal const val PREFS_NAME = "omni_english_prefs"
         internal const val KEY_BACKGROUND_AUDIO = "background_audio_enabled"
+        internal const val KEY_PENDING_SYNC_COUNT = "pending_sync_count"
         private const val KEY_DEBUG_SERVER_URL = "debug_custom_server_url"
 
         private const val CHROME_MOBILE_UA =
@@ -978,6 +1055,8 @@ class OmniAndroidBridge(private val activity: MainActivity) {
             put("backgroundAudioEnabled", activity.isBackgroundAudioEnabled())
             put("supportsYoutubeShareIntent", true)
             put("supportsFileChooser", true)
+            put("supportsOfflineSyncBridge", true)
+            put("pendingSyncCount", activity.getPendingSyncCount())
             put("serverUrl", activity.getServerUrl())
         }.toString()
     }
@@ -1007,5 +1086,30 @@ class OmniAndroidBridge(private val activity: MainActivity) {
     @JavascriptInterface
     fun requestAudioFocus(): Boolean {
         return activity.requestMediaAudioFocus()
+    }
+
+    @JavascriptInterface
+    fun getStorageCareStatus(): String {
+        return activity.storageCareManager.getStorageCareStatusJson()
+    }
+
+    @JavascriptInterface
+    fun runSafeCleanup(categoriesJson: String?): String {
+        return activity.storageCareManager.runSafeCleanupJson(categoriesJson)
+    }
+
+    @JavascriptInterface
+    fun setActiveExamOrRecordingLock(active: Boolean): Boolean {
+        return activity.storageCareManager.setActiveExamOrRecordingLock(active)
+    }
+
+    @JavascriptInterface
+    fun notifyPendingSyncCount(count: Int): Int {
+        return activity.updatePendingSyncCount(count)
+    }
+
+    @JavascriptInterface
+    fun getOfflinePackStorageStatus(): String {
+        return activity.getOfflinePackStorageStatusJson()
     }
 }

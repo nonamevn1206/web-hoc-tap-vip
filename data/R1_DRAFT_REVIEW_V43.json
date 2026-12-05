@@ -1,0 +1,27 @@
+{
+  "generated_at": "2026-12-04T08:12:15.021008+00:00",
+  "r1_dir": "E:\\Zopalish_Patches\\Zopalish_MASTER_Upgrade_R1",
+  "exists": true,
+  "draft_candidates": [
+    {
+      "file": "Zopalish_MASTER_Upgrade_R1\\audio_manifest.json",
+      "size_bytes": 4489,
+      "record_estimate": 20,
+      "status": "audited_metadata_only"
+    },
+    {
+      "file": "Zopalish_MASTER_Upgrade_R1\\files\\scripts\\master_curriculum_drafts.json",
+      "size_bytes": 43752,
+      "record_estimate": 15,
+      "status": "held_review_required_unverified_source"
+    },
+    {
+      "file": "Zopalish_MASTER_Upgrade_R1\\manifest.json",
+      "size_bytes": 13715,
+      "record_estimate": 0,
+      "status": "audited_metadata_only"
+    }
+  ],
+  "published_count": 0,
+  "held_review_required_count": 1
+}

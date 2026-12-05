@@ -1,0 +1,46 @@
+{
+  "audit_version": "v5.6",
+  "audited_at_utc": "2026-12-04T12:43:33.780220+00:00",
+  "backup_path": "E:\\Zopalish_ULTRA\\data\\backups\\music_tracks_pre_v56.json",
+  "backup_status": "created_new",
+  "total_tracks": 82,
+  "total_lines_normalized": 3205,
+  "total_instrumental_gaps_gt_8000ms": 130,
+  "review_state_counts": {
+    "verified_reference": 1,
+    "auto_normalized_needs_review": 81
+  },
+  "verified_reference_tracks": [
+    {
+      "id": 1,
+      "title": "Perfect",
+      "artist": "Ed Sheeran",
+      "youtube_id": "kPhpHvnnn0Q",
+      "duration_sec": 263,
+      "line_count": 45,
+      "first_line_start_ms": 2800,
+      "first_line_end_ms": 9950,
+      "last_line_end_ms": 245730,
+      "global_offset_ms": 0
+    }
+  ],
+  "pre_repair_findings": {
+    "tracks_missing_end_ms": 82,
+    "tracks_with_out_of_duration_lines": [
+      {
+        "id": 52,
+        "title": "Smells Like Teen Spirit",
+        "duration_sec": 278
+      }
+    ],
+    "tracks_with_non_monotonic_lines": []
+  },
+  "anomalies": [
+    "Track #52 (Smells Like Teen Spirit, hTWKbfoikeg, dur=278s): clamped 3 line(s) extending beyond duration_sec=278s; marked `auto_normalized_needs_review`."
+  ],
+  "precision_limits": {
+    "youtube_iframe_polling_ms": "200-250ms typical quantization/jitter via YT.Player.getCurrentTime()",
+    "word_level_timing": "Not fabricated; has_word_timing=false on all 82 tracks until genuine word-level timestamps exist."
+  },
+  "invariant_failures": []
+}

@@ -1,0 +1,226 @@
+[
+  {
+    "key": "cam_k1",
+    "voice": "Zira",
+    "text": "Hello Mark, our library photography club starts on Thursday at four fifteen in Room twelve. Please bring your student card.",
+    "filename": "cam_k1_b53a59022a2827eba0c94a36.wav",
+    "audio_url": "/assets/v42-speech/cam_k1_b53a59022a2827eba0c94a36.wav",
+    "audio_provenance": "synthesized_speech_sapi"
+  },
+  {
+    "key": "cam_k2",
+    "voice": "David",
+    "text": "Excuse me, does the express bus to Riverside Park stop near the train station? Yes, every twenty minutes from bay three.",
+    "filename": "cam_k2_9133f0b6e595560269207ec2.wav",
+    "audio_url": "/assets/v42-speech/cam_k2_9133f0b6e595560269207ec2.wav",
+    "audio_provenance": "synthesized_speech_sapi"
+  },
+  {
+    "key": "cam_k3",
+    "voice": "Zira",
+    "text": "We wanted to visit the science museum on Saturday, but the main hall is closed for painting, so let us go to the aquarium instead.",
+    "filename": "cam_k3_5de83b4292fad7ede45daa7c.wav",
+    "audio_url": "/assets/v42-speech/cam_k3_5de83b4292fad7ede45daa7c.wav",
+    "audio_provenance": "synthesized_speech_sapi"
+  },
+  {
+    "key": "cam_k4",
+    "voice": "David",
+    "text": "Adult tickets cost nine pounds, while students pay six pounds fifty if they book before Friday afternoon.",
+    "filename": "cam_k4_4c79e620c048858b85235e58.wav",
+    "audio_url": "/assets/v42-speech/cam_k4_4c79e620c048858b85235e58.wav",
+    "audio_provenance": "synthesized_speech_sapi"
+  },
+  {
+    "key": "cam_k5",
+    "voice": "Zira",
+    "text": "Remember to pack a light waterproof jacket for Sunday's botanical walk, because light rain is forecast around midday.",
+    "filename": "cam_k5_089f24b90e60da21a3f06736.wav",
+    "audio_url": "/assets/v42-speech/cam_k5_089f24b90e60da21a3f06736.wav",
+    "audio_provenance": "synthesized_speech_sapi"
+  },
+  {
+    "key": "cam_s1",
+    "voice": "David",
+    "text": "Hi Emma, coach Lin moved basketball practice from Tuesday to Wednesday evening because the gym floor is being varnished.",
+    "filename": "cam_s1_dd406747f7b3b676fc6c0da5.wav",
+    "audio_url": "/assets/v42-speech/cam_s1_dd406747f7b3b676fc6c0da5.wav",
+    "audio_provenance": "synthesized_speech_sapi"
+  },
+  {
+    "key": "cam_s2",
+    "voice": "Zira",
+    "text": "For our school poster project, please collect recycled cardboard and coloured markers from the art cupboard before break time.",
+    "filename": "cam_s2_3aa01251ac6b7dc99e6bf929.wav",
+    "audio_url": "/assets/v42-speech/cam_s2_3aa01251ac6b7dc99e6bf929.wav",
+    "audio_provenance": "synthesized_speech_sapi"
+  },
+  {
+    "key": "cam_s3",
+    "voice": "David",
+    "text": "The train to Brighton leaves at ten forty, and arrives just before twelve noon at platform six.",
+    "filename": "cam_s3_84e23874d39b3757847fbd5b.wav",
+    "audio_url": "/assets/v42-speech/cam_s3_84e23874d39b3757847fbd5b.wav",
+    "audio_provenance": "synthesized_speech_sapi"
+  },
+  {
+    "key": "ielts_l1",
+    "voice": "Zira",
+    "text": "Good morning, Maplewood Community Sports Centre. To activate a quarterly swimming pass, members fill out a health declaration and bring proof of local residence. Off-peak entry runs from six a.m. to four p.m.",
+    "filename": "ielts_l1_0d761eff865d2bd0d248ceba.wav",
+    "audio_url": "/assets/v42-speech/ielts_l1_0d761eff865d2bd0d248ceba.wav",
+    "audio_provenance": "synthesized_speech_sapi"
+  },
+  {
+    "key": "ielts_l2",
+    "voice": "David",
+    "text": "Welcome to the Waterfront Heritage Tour. Originally built in eighteen ninety-two as a grain warehouse, this stone building now houses three exhibition wings and a tidal energy demonstration lab on the second floor.",
+    "filename": "ielts_l2_69d5420e4fa31dfa6bd5039c.wav",
+    "audio_url": "/assets/v42-speech/ielts_l2_69d5420e4fa31dfa6bd5039c.wav",
+    "audio_provenance": "synthesized_speech_sapi"
+  },
+  {
+    "key": "ielts_l3",
+    "voice": "Zira",
+    "text": "Professor Patel, we compared water samples from twelve estuary sites. Nitrate levels dropped sharply after reed beds were planted upstream, although winter storm runoff still spikes turbidity for forty-eight hours.",
+    "filename": "ielts_l3_dff656ee80e43a750baef883.wav",
+    "audio_url": "/assets/v42-speech/ielts_l3_dff656ee80e43a750baef883.wav",
+    "audio_provenance": "synthesized_speech_sapi"
+  },
+  {
+    "key": "ielts_l4",
+    "voice": "David",
+    "text": "Today's lecture examines urban heat islands and passive cooling geometry. Narrow shaded alleys paired with high-albedo roof coatings can reduce peak afternoon street temperatures by up to three point four degrees Celsius.",
+    "filename": "ielts_l4_db4cda4db3857ae253e960c8.wav",
+    "audio_url": "/assets/v42-speech/ielts_l4_db4cda4db3857ae253e960c8.wav",
+    "audio_provenance": "synthesized_speech_sapi"
+  },
+  {
+    "key": "ielts_l5",
+    "voice": "Zira",
+    "text": "In our acoustic design seminar, notice how perforated timber panels absorb mid-frequency speech reflections in open-plan offices without dulling natural clarity.",
+    "filename": "ielts_l5_305bfac5cf0e3ced9e9e98f3.wav",
+    "audio_url": "/assets/v42-speech/ielts_l5_305bfac5cf0e3ced9e9e98f3.wav",
+    "audio_provenance": "synthesized_speech_sapi"
+  },
+  {
+    "key": "ielts_l6",
+    "voice": "David",
+    "text": "Before launching the solar microgrid pilot, village technicians mapped household peak load curves and oversized battery inverters by twenty percent to safeguard cold-chain medicine storage.",
+    "filename": "ielts_l6_35dc3c779d1d6158dcc6d486.wav",
+    "audio_url": "/assets/v42-speech/ielts_l6_35dc3c779d1d6158dcc6d486.wav",
+    "audio_provenance": "synthesized_speech_sapi"
+  },
+  {
+    "key": "toeic_l1",
+    "voice": "Zira",
+    "text": "Where should I leave the signed supplier invoices? Please hand them directly to Ms. Gomez at the accounting desk on the third floor.",
+    "filename": "toeic_l1_247e2fdbdd12f34d7e788e88.wav",
+    "audio_url": "/assets/v42-speech/toeic_l1_247e2fdbdd12f34d7e788e88.wav",
+    "audio_provenance": "synthesized_speech_sapi"
+  },
+  {
+    "key": "toeic_l2",
+    "voice": "David",
+    "text": "Did the printing vendor confirm Friday delivery for the trade show brochures? Yes, a courier will drop off five cartons before nine a.m.",
+    "filename": "toeic_l2_ff2cfc1e1b142e3c5e47b3f3.wav",
+    "audio_url": "/assets/v42-speech/toeic_l2_ff2cfc1e1b142e3c5e47b3f3.wav",
+    "audio_provenance": "synthesized_speech_sapi"
+  },
+  {
+    "key": "toeic_l3",
+    "voice": "Zira",
+    "text": "Attention passengers on flight four zero two to Singapore: boarding is temporarily delayed twenty-five minutes while maintenance engineers replace a cabin sensor.",
+    "filename": "toeic_l3_d0ea83d67873a66a5205b6f1.wav",
+    "audio_url": "/assets/v42-speech/toeic_l3_d0ea83d67873a66a5205b6f1.wav",
+    "audio_provenance": "synthesized_speech_sapi"
+  },
+  {
+    "key": "toeic_l4",
+    "voice": "David",
+    "text": "Good afternoon, staff. Because the main lobby elevators are undergoing safety calibration tomorrow morning, please use the east stairwell or service lift B until eleven o'clock.",
+    "filename": "toeic_l4_caac098d0d4e1f852ce5aeeb.wav",
+    "audio_url": "/assets/v42-speech/toeic_l4_caac098d0d4e1f852ce5aeeb.wav",
+    "audio_provenance": "synthesized_speech_sapi"
+  },
+  {
+    "key": "toeic_l5",
+    "voice": "Zira",
+    "text": "Hello, this is Hannah from Crestview Dental Clinic confirming your annual check-up with Dr. Takahashi this Wednesday at two thirty p.m.",
+    "filename": "toeic_l5_5a2963d70a18ce4592021258.wav",
+    "audio_url": "/assets/v42-speech/toeic_l5_5a2963d70a18ce4592021258.wav",
+    "audio_provenance": "synthesized_speech_sapi"
+  },
+  {
+    "key": "toeic_l6",
+    "voice": "David",
+    "text": "As quarterly warehouse automation nears completion, regional supervisors should complete the barcode scanner training module by the end of the week.",
+    "filename": "toeic_l6_eeac5498ed686d8a7734eac3.wav",
+    "audio_url": "/assets/v42-speech/toeic_l6_eeac5498ed686d8a7734eac3.wav",
+    "audio_provenance": "synthesized_speech_sapi"
+  },
+  {
+    "key": "aptis_l1",
+    "voice": "Zira",
+    "text": "Please note that tonight's evening lecture on sustainable architecture has moved from Hall B to the Glass Conservatory due to unexpected sound maintenance.",
+    "filename": "aptis_l1_bf5b5fc809b377be3aa4cc0d.wav",
+    "audio_url": "/assets/v42-speech/aptis_l1_bf5b5fc809b377be3aa4cc0d.wav",
+    "audio_provenance": "synthesized_speech_sapi"
+  },
+  {
+    "key": "aptis_l2",
+    "voice": "David",
+    "text": "I usually cycle to work along the river path, except when strong coastal winds make the suspension bridge unsafe, in which case I catch the commuter tram.",
+    "filename": "aptis_l2_3fe08c450a56695b296eb4ed.wav",
+    "audio_url": "/assets/v42-speech/aptis_l2_3fe08c450a56695b296eb4ed.wav",
+    "audio_provenance": "synthesized_speech_sapi"
+  },
+  {
+    "key": "aptis_l3",
+    "voice": "Zira",
+    "text": "If you wish to borrow reference maps overnight, ask the archivist to stamp a temporary overnight permit before six p.m.",
+    "filename": "aptis_l3_53ee566aa39778f2c69f0531.wav",
+    "audio_url": "/assets/v42-speech/aptis_l3_53ee566aa39778f2c69f0531.wav",
+    "audio_provenance": "synthesized_speech_sapi"
+  },
+  {
+    "key": "aptis_l4",
+    "voice": "David",
+    "text": "Two colleagues debate hybrid work: while Sarah values quiet focus days at home for data modelling, Ken prefers in-person studio sessions for rapid prototype sketches.",
+    "filename": "aptis_l4_9c5860e375ec081fa8f2b6bd.wav",
+    "audio_url": "/assets/v42-speech/aptis_l4_9c5860e375ec081fa8f2b6bd.wav",
+    "audio_provenance": "synthesized_speech_sapi"
+  },
+  {
+    "key": "yle_1",
+    "voice": "Zira",
+    "text": "Look at the park picture! There is a small brown puppy sitting under the big green tree next to three red apples.",
+    "filename": "yle_1_b1c116e0c25c4d86b1696462.wav",
+    "audio_url": "/assets/v42-speech/yle_1_b1c116e0c25c4d86b1696462.wav",
+    "audio_provenance": "synthesized_speech_sapi"
+  },
+  {
+    "key": "yle_2",
+    "voice": "David",
+    "text": "Hi Grandpa! Yesterday we visited the zoo. My favourite animals were the tall giraffes eating fresh leaves near the water pool.",
+    "filename": "yle_2_7df470a80ef15e541084e669.wav",
+    "audio_url": "/assets/v42-speech/yle_2_7df470a80ef15e541084e669.wav",
+    "audio_provenance": "synthesized_speech_sapi"
+  },
+  {
+    "key": "b1_1",
+    "voice": "Zira",
+    "text": "Radio host: Welcome back! Earlier our guest described cycling across northern Scotland, carrying only lightweight camping gear and repairing two flat tyres in heavy fog.",
+    "filename": "b1_1_f46be01f198ce59c28625593.wav",
+    "audio_url": "/assets/v42-speech/b1_1_f46be01f198ce59c28625593.wav",
+    "audio_provenance": "synthesized_speech_sapi"
+  },
+  {
+    "key": "b1_2",
+    "voice": "David",
+    "text": "Announcement: Anyone interested in joining the weekend drama workshop should sign the noticeboard sheet outside the music room before midday Friday.",
+    "filename": "b1_2_8fadcc4b744dab7b0c9135a3.wav",
+    "audio_url": "/assets/v42-speech/b1_2_8fadcc4b744dab7b0c9135a3.wav",
+    "audio_provenance": "synthesized_speech_sapi"
+  }
+]

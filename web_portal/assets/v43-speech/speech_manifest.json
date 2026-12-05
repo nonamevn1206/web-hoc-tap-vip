@@ -1,0 +1,1851 @@
+[
+  {
+    "key": "cam_v43_01",
+    "voice": "en-GB-SoniaNeural",
+    "accent": "UK",
+    "filename": "cam_v43_01_4b7cc7ccad8e121e.mp3",
+    "audio_url": "/assets/v43-speech/cam_v43_01_4b7cc7ccad8e121e.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 62208,
+    "sha256": "0d5de4ffc8794f12aefff8a36c86eb8253420cb7015e880771b88fc285c5c544",
+    "text": "Attention students: because the sports hall floor is being repainted on Monday, this week's school chess tournament will now be held on Wednesday afternoon in the library annexe.",
+    "qas": [
+      [
+        "What day will the school chess tournament now take place?",
+        "Wednesday afternoon.",
+        [
+          "Monday morning.",
+          "Friday evening."
+        ],
+        "Thông báo đổi từ thứ Hai sang chiều thứ Tư."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:11:52.411598+00:00"
+  },
+  {
+    "key": "cam_v43_02",
+    "voice": "en-GB-RyanNeural",
+    "accent": "UK",
+    "filename": "cam_v43_02_04878f05fa44e63d.mp3",
+    "audio_url": "/assets/v43-speech/cam_v43_02_04878f05fa44e63d.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 73008,
+    "sha256": "358eaa1a8379ff5557fe2deeee6e71479bddaaa8f2358ecca32842bc90e66f52",
+    "text": "Hi Sophie, I renewed my student railcard at Kingswood Station today. A single ticket used to cost six pounds, so paying fourteen pounds for the entire month is a huge saving.",
+    "qas": [
+      [
+        "How much does Liam pay for a monthly student railcard?",
+        "Fourteen pounds.",
+        [
+          "Twenty-two pounds.",
+          "Nine pounds fifty."
+        ],
+        "Thẻ tháng sinh viên giá 14 bảng Anh."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:11:44.835966+00:00"
+  },
+  {
+    "key": "cam_v43_03",
+    "voice": "en-GB-SoniaNeural",
+    "accent": "UK",
+    "filename": "cam_v43_03_a6deac4885e82e92.mp3",
+    "audio_url": "/assets/v43-speech/cam_v43_03_a6deac4885e82e92.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 64368,
+    "sha256": "848c078aacf031a36fc3c59394e9f2df2952c07586f849048b77fc2dc13c4241",
+    "text": "Welcome to Northbay Coastal Walk. The cliff path can get muddy near the lighthouse, so please wear sturdy walking boots and bring binoculars if you want to spot puffins.",
+    "qas": [
+      [
+        "What should hikers bring to the coastal nature walk?",
+        "Binoculars and sturdy walking boots.",
+        [
+          "Swimming goggles and a tennis racket.",
+          "Formal jackets and dress shoes."
+        ],
+        "Cần mang ống nhòm và giày leo núi chắc chắn."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:11:53.227955+00:00"
+  },
+  {
+    "key": "cam_v43_04",
+    "voice": "en-GB-RyanNeural",
+    "accent": "UK",
+    "filename": "cam_v43_04_0067606760c96f02.mp3",
+    "audio_url": "/assets/v43-speech/cam_v43_04_0067606760c96f02.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 67104,
+    "sha256": "815d1a63e820a83907b62ea01d05054228ead850d13f07dc358808b2486565e0",
+    "text": "Has anyone seen a blue spiral sketchbook? I thought I dropped it in the cafeteria, then remembered setting it down on the wooden bench outside the art studio after pottery club.",
+    "qas": [
+      [
+        "Where did Olivia leave her blue sketchbook?",
+        "On the bench outside the art studio.",
+        [
+          "Under a table in the cafeteria.",
+          "Inside locker eighteen."
+        ],
+        "Olivia để quên tập vẽ trên ghế băng ngoài phòng mỹ thuật."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:11:44.909313+00:00"
+  },
+  {
+    "key": "cam_v43_05",
+    "voice": "en-GB-SoniaNeural",
+    "accent": "UK",
+    "filename": "cam_v43_05_25a30b8903c06485.mp3",
+    "audio_url": "/assets/v43-speech/cam_v43_05_25a30b8903c06485.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 73872,
+    "sha256": "914a73874d713583d7f884848c8b73f659e7d46aac780744d310825d4938853f",
+    "text": "Station announcement: the ten twenty train to Oxford will terminate at Reading today while signal engineers inspect track points near Didcot. Free shuttle coaches wait outside exit two.",
+    "qas": [
+      [
+        "Why does the train to Oxford terminate early today?",
+        "Signal engineers are inspecting track points near Didcot.",
+        [
+          "Heavy snow blocked the countryside tunnel.",
+          "A music festival closed the central square."
+        ],
+        "Kỹ sư tín hiệu kiểm tra đường ray gần Didcot."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:11:50.397198+00:00"
+  },
+  {
+    "key": "cam_v43_06",
+    "voice": "en-GB-RyanNeural",
+    "accent": "UK",
+    "filename": "cam_v43_06_d5432e05f06c060e.mp3",
+    "audio_url": "/assets/v43-speech/cam_v43_06_d5432e05f06c060e.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 66816,
+    "sha256": "e0ba56a4e20c72bb6775909d70b2b92f563ac7ad8c644ad92fc8a9562d35aafa",
+    "text": "Clara, let us try the corner noodle cafe after class! Last Friday I ordered the roasted mushroom ramen and vegetable dumplings, and the broth tasted incredible.",
+    "qas": [
+      [
+        "Which dish does Ben recommend at the new noodle cafe?",
+        "Roasted mushroom ramen.",
+        [
+          "Grilled salmon salad.",
+          "Spicy beef tacos."
+        ],
+        "Ben khuyên thử món mì ramen nấm nướng."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:11:46.597282+00:00"
+  },
+  {
+    "key": "cam_v43_07",
+    "voice": "en-GB-SoniaNeural",
+    "accent": "UK",
+    "filename": "cam_v43_07_a5818957c59649a4.mp3",
+    "audio_url": "/assets/v43-speech/cam_v43_07_a5818957c59649a4.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 65808,
+    "sha256": "6b42602ab9635c53f3fdc0dfaca716fd007da2514ec395864f0eba546855420d",
+    "text": "Hello everyone! Our Saturday ceramic bowl workshop starts at one p.m. and wraps up cleanly at four thirty, leaving half an hour to wash brushes and glaze your pieces.",
+    "qas": [
+      [
+        "When does the weekend pottery workshop finish?",
+        "At four thirty p.m.",
+        [
+          "At eleven fifteen a.m.",
+          "At seven o'clock."
+        ],
+        "Khóa gốm kết thúc lúc 4:30 chiều."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:11:57.591044+00:00"
+  },
+  {
+    "key": "cam_v43_08",
+    "voice": "en-GB-RyanNeural",
+    "accent": "UK",
+    "filename": "cam_v43_08_80063a165d9f1618.mp3",
+    "audio_url": "/assets/v43-speech/cam_v43_08_80063a165d9f1618.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 68976,
+    "sha256": "e177de1e0b0fc55a521f16c986a01d345490d9c8b03daeb97e9e3ca6d4e381bf",
+    "text": "Teacher asks: Maya, do you have your microscope sketches today? Sorry Ms. Owen, I lent my biology notebook to Dan yesterday so he could copy the leaf diagrams.",
+    "qas": [
+      [
+        "What happened to Maya's biology notebook?",
+        "She lent it to Dan for revision.",
+        [
+          "She lost it on the bus.",
+          "She left it at home in Bristol."
+        ],
+        "Maya cho Dan mượn vở ôn tập."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:11:50.640116+00:00"
+  },
+  {
+    "key": "cam_v43_09",
+    "voice": "en-GB-SoniaNeural",
+    "accent": "UK",
+    "filename": "cam_v43_09_614a562713807132.mp3",
+    "audio_url": "/assets/v43-speech/cam_v43_09_614a562713807132.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 54432,
+    "sha256": "feba1447511b25d61857973413d7a85403b805252eaf2b9ba3a6728b99265ed3",
+    "text": "Dad, our music school had two spare trumpets, but after listening to the youth orchestra I signed up for cello lessons on Thursday mornings instead.",
+    "qas": [
+      [
+        "Which musical instrument will Grace start learning this term?",
+        "The cello.",
+        [
+          "The trumpet.",
+          "The flute."
+        ],
+        "Grace đăng ký học đàn cello."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:04.674181+00:00"
+  },
+  {
+    "key": "cam_v43_10",
+    "voice": "en-GB-RyanNeural",
+    "accent": "UK",
+    "filename": "cam_v43_10_109ba2bcc51a503f.mp3",
+    "audio_url": "/assets/v43-speech/cam_v43_10_109ba2bcc51a503f.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 67536,
+    "sha256": "363dede755d2e6173a33cdb2bc729c6068f5b82b36e310de0083d2b7fd27b3e8",
+    "text": "Reminder for Class Six B: please arrive outside the school gates by eight fifteen tomorrow morning. Our double-decker coach to Greenwood Farm departs promptly at eight thirty.",
+    "qas": [
+      [
+        "How are pupils travelling to Greenwood Farm tomorrow?",
+        "By double-decker coach.",
+        [
+          "By underground train.",
+          "By ferry across the canal."
+        ],
+        "Cả lớp đi xe buýt du lịch hai tầng."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:11:55.247376+00:00"
+  },
+  {
+    "key": "cam_v43_11",
+    "voice": "en-GB-SoniaNeural",
+    "accent": "UK",
+    "filename": "cam_v43_11_b37c3e41940c1d3f.mp3",
+    "audio_url": "/assets/v43-speech/cam_v43_11_b37c3e41940c1d3f.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 52848,
+    "sha256": "827213ca3e8fcbafa2bc3a3285dfb2689ac073581ec6da5fe25c1149c0060a57",
+    "text": "I tried on a light grey coat and a bright yellow raincoat at Camden Market, yet the dark olive green jacket felt warmest and matched my boots.",
+    "qas": [
+      [
+        "What colour jacket did Tom choose at the market?",
+        "Dark olive green.",
+        [
+          "Bright yellow.",
+          "Light grey."
+        ],
+        "Tom chọn áo khoác màu xanh ô-liu đậm."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:11:55.463074+00:00"
+  },
+  {
+    "key": "cam_v43_12",
+    "voice": "en-GB-RyanNeural",
+    "accent": "UK",
+    "filename": "cam_v43_12_f8dc3ff265661de4.mp3",
+    "audio_url": "/assets/v43-speech/cam_v43_12_f8dc3ff265661de4.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 64656,
+    "sha256": "f3773db560793e1a331ba44d79bb4e4cafa7e27b4bb617550d79bcd63eba57dd",
+    "text": "Swimmers asked why lane three felt extra comfortable this morning. Our solar rooftop water heaters were activated overnight to hold twenty-eight degrees Celsius.",
+    "qas": [
+      [
+        "Why was the swimming pool water warmer than usual?",
+        "Solar rooftop heaters were switched on overnight.",
+        [
+          "Maintenance staff replaced the diving board.",
+          "Outdoor air reached thirty-eight degrees."
+        ],
+        "Hệ thống sưởi năng lượng mặt trời trên mái đã bật qua đêm."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:11:55.334843+00:00"
+  },
+  {
+    "key": "cam_v43_13",
+    "voice": "en-GB-SoniaNeural",
+    "accent": "UK",
+    "filename": "cam_v43_13_c1d225d55039c961.mp3",
+    "audio_url": "/assets/v43-speech/cam_v43_13_c1d225d55039c961.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 54720,
+    "sha256": "be173e6ba400b6b08c4ee39404ffd3c49b109ff185eea2daa3b03eff2399d5b2",
+    "text": "Leo, before you switch on your console, please sort the glass jars and folded cardboard boxes into the blue recycling bins by the side porch.",
+    "qas": [
+      [
+        "What chore must Leo finish before playing video games?",
+        "Sorting the glass and paper recycling.",
+        [
+          "Mowing the neighbour's back lawn.",
+          "Painting the garden gate."
+        ],
+        "Leo phải phân loại rác kính và giấy tái chế."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:03.472250+00:00"
+  },
+  {
+    "key": "cam_v43_14",
+    "voice": "en-GB-RyanNeural",
+    "accent": "UK",
+    "filename": "cam_v43_14_588927656c56e3f0.mp3",
+    "audio_url": "/assets/v43-speech/cam_v43_14_588927656c56e3f0.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 62208,
+    "sha256": "de0d65d2b337c60c2f1311f3f075d45d9042643f8128404ec2a7430b384c2253",
+    "text": "Excuse me, madam, the slow local service leaves from platform two, whereas the fast non-stop express to Cambridge departs from platform nine in six minutes.",
+    "qas": [
+      [
+        "Which platform serves express trains to Cambridge?",
+        "Platform nine.",
+        [
+          "Platform two.",
+          "Platform eleven."
+        ],
+        "Tàu nhanh đi Cambridge xuất phát ở sân ga số 9."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:11:56.893120+00:00"
+  },
+  {
+    "key": "cam_v43_15",
+    "voice": "en-GB-SoniaNeural",
+    "accent": "UK",
+    "filename": "cam_v43_15_b2958fece0f5a71d.mp3",
+    "audio_url": "/assets/v43-speech/cam_v43_15_b2958fece0f5a71d.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 59904,
+    "sha256": "bad7849181a74ce65343afc00842ecd06267b99f864fc18203c168722166e3d9",
+    "text": "Visitors picking up audio headsets at the desk also receive free printed gallery trail maps showing where the dinosaur skeletons and medieval coins are exhibited.",
+    "qas": [
+      [
+        "What free item does the museum audio guide desk provide?",
+        "Printed gallery trail maps for families.",
+        [
+          "Umbrellas for rainy walks.",
+          "Disposable film cameras."
+        ],
+        "Bàn hướng dẫn phát miễn phí bản đồ tham quan cho gia đình."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:11:58.821001+00:00"
+  },
+  {
+    "key": "cam_v43_16",
+    "voice": "en-GB-RyanNeural",
+    "accent": "UK",
+    "filename": "cam_v43_16_0a1ebd73a7e5fc7d.mp3",
+    "audio_url": "/assets/v43-speech/cam_v43_16_0a1ebd73a7e5fc7d.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 64656,
+    "sha256": "c0daa29e849844ce9421e6ee33e92d41d1ba1e0c3734a268ef47ce8fd51335bf",
+    "text": "This Friday afternoon our Eco Club will plant twelve apple saplings along the south fence beside the school football pitch. Garden gloves will be handed out at two.",
+    "qas": [
+      [
+        "Where will Year Eight students plant fruit trees?",
+        "Along the south fence beside the football pitch.",
+        [
+          "Inside the indoor science conservatory.",
+          "Next to the bicycle repair shed."
+        ],
+        "Học sinh trồng cây dọc hàng rào phía nam gần sân bóng."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:11:59.414681+00:00"
+  },
+  {
+    "key": "cam_v43_17",
+    "voice": "en-GB-SoniaNeural",
+    "accent": "UK",
+    "filename": "cam_v43_17_ffc8c66d9e1a56b7.mp3",
+    "audio_url": "/assets/v43-speech/cam_v43_17_ffc8c66d9e1a56b7.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 58608,
+    "sha256": "a1191136fdeeaa200b65a037b9efe2fd634dc209cf0a285e03d84e9f74bf09a2",
+    "text": "Sorry I am eight minutes late for the debate rehearsal! My bicycle chain slipped halfway up Park Street and I had to stop beside the bakery to fix it.",
+    "qas": [
+      [
+        "Why did Chloe miss the start of the debate meeting?",
+        "Her bicycle chain slipped near Park Street.",
+        [
+          "She had a dentist appointment downtown.",
+          "Her watch stopped working overnight."
+        ],
+        "Xích xe đạp của Chloe bị tuột gần phố Park."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:05.031019+00:00"
+  },
+  {
+    "key": "cam_v43_18",
+    "voice": "en-GB-RyanNeural",
+    "accent": "UK",
+    "filename": "cam_v43_18_9134a1e21702f85a.mp3",
+    "audio_url": "/assets/v43-speech/cam_v43_18_9134a1e21702f85a.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 70272,
+    "sha256": "9f354b7b79dd73de42d265a8c124efcebcc3412bfe4c5a7f5db5c1548bf1faa4",
+    "text": "Submit your five-hundred-word autumn mystery story before October twenty-fifth. First place wins bookshop vouchers worth fifty pounds plus publication in our school magazine.",
+    "qas": [
+      [
+        "What prize will winners of the short story contest receive?",
+        "Bookshop vouchers worth fifty pounds.",
+        [
+          "Cinema passes for twelve months.",
+          "A weekend trip to Edinburgh."
+        ],
+        "Người thắng cuộc nhận phiếu mua sách trị giá 50 bảng."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:01.306956+00:00"
+  },
+  {
+    "key": "cam_v43_19",
+    "voice": "en-GB-SoniaNeural",
+    "accent": "UK",
+    "filename": "cam_v43_19_b9c262e1c66403bc.mp3",
+    "audio_url": "/assets/v43-speech/cam_v43_19_b9c262e1c66403bc.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 56016,
+    "sha256": "e79f2cbfa2526d4758a272a1c2c61c59046996e537ff34d775e8a975c93c14ef",
+    "text": "If you need group tables with whiteboards, stay on floor two. Quiet solo study booths with desk lamps are located up on the fourth floor.",
+    "qas": [
+      [
+        "Which floor holds quiet study booths at Civic Library?",
+        "The fourth floor.",
+        [
+          "The ground basement.",
+          "The second mezzanine."
+        ],
+        "Tầng bốn dành riêng cho các buồng tự học yên tĩnh."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:08.285128+00:00"
+  },
+  {
+    "key": "cam_v43_20",
+    "voice": "en-GB-RyanNeural",
+    "accent": "UK",
+    "filename": "cam_v43_20_893c95ba61d406c4.mp3",
+    "audio_url": "/assets/v43-speech/cam_v43_20_893c95ba61d406c4.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 60768,
+    "sha256": "ec569b380b852dd17dee9fd97a341c252a1e97b30377aa3588900990015f3165",
+    "text": "Thanks for joining Riverside Youth Camp! Please wipe down borrowed battery lanterns and return them to Ranger Ali's tent before nine a.m. this Sunday.",
+    "qas": [
+      [
+        "When should campers return borrowed lanterns?",
+        "Before nine a.m. on Sunday.",
+        [
+          "Late Friday evening.",
+          "Next Wednesday noon."
+        ],
+        "Trả đèn pin cắm trại trước 9 giờ sáng Chủ nhật."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:03.264078+00:00"
+  },
+  {
+    "key": "ielts_v43_01",
+    "voice": "en-GB-SoniaNeural",
+    "accent": "UK",
+    "filename": "ielts_v43_01_2fa2bb02ae9c933a.mp3",
+    "audio_url": "/assets/v43-speech/ielts_v43_01_2fa2bb02ae9c933a.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 89568,
+    "sha256": "0985bc83ee7e3a57997ec57560270fb13bc30ef3518d124a4bf0594eb837601f",
+    "text": "Eastgate Sports Club membership desk speaking. While the outdoor track is drop-in, indoor climbing wall lanes require booking twenty-four hours ahead. Evening peak sessions run for ninety minutes from six thirty to eight p.m.",
+    "qas": [
+      [
+        "What facility requires booking twenty-four hours in advance at Eastgate Sports Club?",
+        "Indoor climbing wall lanes.",
+        [
+          "Open-air running track.",
+          "Locker room showers."
+        ],
+        "Bức tường leo núi trong nhà yêu cầu đặt lịch trước 24 giờ."
+      ],
+      [
+        "How long is the peak evening slot?",
+        "Ninety minutes.",
+        [
+          "Thirty minutes.",
+          "Three hours."
+        ],
+        "Khung giờ cao điểm kéo dài 90 phút."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:15.215418+00:00"
+  },
+  {
+    "key": "ielts_v43_02",
+    "voice": "en-GB-RyanNeural",
+    "accent": "UK",
+    "filename": "ielts_v43_02_0c9860ce6d40a11c.mp3",
+    "audio_url": "/assets/v43-speech/ielts_v43_02_0c9860ce6d40a11c.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 94320,
+    "sha256": "12c8df393028629d70e12350c48272586ecc3b4b65a6df281b6ac2de983eb215",
+    "text": "Welcome to Harbour Heritage Audio Guide Stop Six. Although the brick warehouse dates from eighteen seventy-four, harbour engineers widened Lock Gate Four in nineteen zero-eight specifically because newer steam-powered grain barges carried wider steel hulls.",
+    "qas": [
+      [
+        "Why did harbour engineers widen Lock Gate Four in 1908?",
+        "Steam-powered grain barges had wider hulls.",
+        [
+          "Local fishermen requested sandy beaches.",
+          "Icebergs threatened southern docks."
+        ],
+        "Xà lan chở ngũ cốc chạy hơi nước có thân tàu rộng hơn."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:07.412551+00:00"
+  },
+  {
+    "key": "ielts_v43_03",
+    "voice": "en-AU-NatashaNeural",
+    "accent": "AU",
+    "filename": "ielts_v43_03_327c2181249d3b3f.mp3",
+    "audio_url": "/assets/v43-speech/ielts_v43_03_327c2181249d3b3f.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 89856,
+    "sha256": "735a252bb58cfe9b565be25b11f10d017421118e5cd47c2a09fa9017b51c6277",
+    "text": "Marine biology fieldwork update from Heron Reef: our waterproof imaging drone captured clear seagrass transects on Monday, yet strong underwater currents forced technicians to pause Tuesday morning dives until slack tide.",
+    "qas": [
+      [
+        "What issue delayed the coral survey drone on Tuesday?",
+        "Strong underwater currents off Heron Reef.",
+        [
+          "Missing solar chargers in Brisbane.",
+          "Dead satellite batteries."
+        ],
+        "Dòng chảy ngầm mạnh ngoài rạn san hô Heron làm chậm drone."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:07.329436+00:00"
+  },
+  {
+    "key": "ielts_v43_04",
+    "voice": "en-US-JennyNeural",
+    "accent": "US",
+    "filename": "ielts_v43_04_f96a20f7986b401e.mp3",
+    "audio_url": "/assets/v43-speech/ielts_v43_04_f96a20f7986b401e.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 97056,
+    "sha256": "72be50348e7b6e5566e9655c74d0309d2ff27bf10f57fefeef6663dfe5dcc765",
+    "text": "In today's urban climate lecture, notice the Phoenix street trial dataset: painting asphalt alone lowered midday warmth slightly, whereas pairing dense desert tree canopies with light permeable pavers cut pedestrian radiant heat by four point two degrees Celsius.",
+    "qas": [
+      [
+        "Which variable most strongly predicted sidewalk cooling in Phoenix trials?",
+        "Tree canopy density paired with permeable light paving.",
+        [
+          "Billboard height along highways.",
+          "Subway train frequency underground."
+        ],
+        "Mật độ tán cây kết hợp lát vỉa hè sáng màu thấm nước."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:07.163461+00:00"
+  },
+  {
+    "key": "ielts_v43_05",
+    "voice": "en-GB-SoniaNeural",
+    "accent": "UK",
+    "filename": "ielts_v43_05_40447f164a118d6d.mp3",
+    "audio_url": "/assets/v43-speech/ielts_v43_05_40447f164a118d6d.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 95616,
+    "sha256": "fc9ce25edbfebb99ee7b046c467462e1b286d937b8a02f61927497dfa9789655",
+    "text": "Our circular textile pilot tracked four regional hospitals for eighteen months. Rather than incinerating retired cotton sheets, laundries shredded and sterilized thirty-eight percent of clean cotton offcuts into acoustic building insulation panels.",
+    "qas": [
+      [
+        "What percentage of hospital textiles were recycled into insulation?",
+        "Thirty-eight percent.",
+        [
+          "Ninety-five percent.",
+          "Twelve percent."
+        ],
+        "38% vải bệnh viện được tái chế thành vật liệu cách nhiệt."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:13.370572+00:00"
+  },
+  {
+    "key": "ielts_v43_06",
+    "voice": "en-US-GuyNeural",
+    "accent": "US",
+    "filename": "ielts_v43_06_77f472b0b4b8b0d0.mp3",
+    "audio_url": "/assets/v43-speech/ielts_v43_06_77f472b0b4b8b0d0.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 88704,
+    "sha256": "8124dd458c47bfd8d3bd1f5d913e8368e865f9e12018813c7895416a1d979395",
+    "text": "Section four seminar on off-grid biomedical refrigeration: oversized lithium battery racks protect clinics for two days, while adding paraffin phase-change ice liners stabilizes cabinet cores below eight degrees across four consecutive overcast days.",
+    "qas": [
+      [
+        "Why do rural telemetry stations add phase-change ice liners to vaccine fridges?",
+        "To hold steady cooling across four cloudy days without sun.",
+        [
+          "To freeze fresh coffee beans overnight.",
+          "To warm patient waiting benches."
+        ],
+        "Giữ lạnh ổn định qua 4 ngày nhiều mây không có nắng."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:09.429103+00:00"
+  },
+  {
+    "key": "ielts_v43_07",
+    "voice": "en-GB-RyanNeural",
+    "accent": "UK",
+    "filename": "ielts_v43_07_d929e692103965df.mp3",
+    "audio_url": "/assets/v43-speech/ielts_v43_07_d929e692103965df.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 68688,
+    "sha256": "40b4f208e54c803b63f1c303550e286fcf99c85e7d511b5716e87fb6567edbfb",
+    "text": "Professor Lee reviewing semester projects: several basswood truss bridges snapped early not from weak glue, but because teams skipped diagonal bracing at mid-span joints where shear forces peak.",
+    "qas": [
+      [
+        "What mistake did first-year architecture students commonly make in timber bridge models?",
+        "Skipping diagonal bracing at mid-span joints.",
+        [
+          "Using too much waterproof varnish.",
+          "Choosing overly thick concrete blocks."
+        ],
+        "Quên thanh giằng chéo tại khớp nối giữa nhịp."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:10.153088+00:00"
+  },
+  {
+    "key": "ielts_v43_08",
+    "voice": "en-AU-NatashaNeural",
+    "accent": "AU",
+    "filename": "ielts_v43_08_1cbe48dea72eb9c4.mp3",
+    "audio_url": "/assets/v43-speech/ielts_v43_08_1cbe48dea72eb9c4.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 91584,
+    "sha256": "e7bbde549a772ffa4d21ecf5e13dd79e7e52507ab198b215863c49073c19218f",
+    "text": "Saturday Landcare planting briefing: wear long sleeves and bring reusable water bottles. Team leaders will meet volunteers at eight thirty a.m. beside the timber footbridge at Elm Reserve with trays of native sedge.",
+    "qas": [
+      [
+        "Where should community volunteers meet for Saturday's creek planting?",
+        "At the timber footbridge by Elm Reserve.",
+        [
+          "Outside City Hall marble stairs.",
+          "Inside Westgate Supermarket carpark."
+        ],
+        "Tập trung tại cầu gỗ đi bộ khu bảo tồn Elm Reserve."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:10.809838+00:00"
+  },
+  {
+    "key": "ielts_v43_09",
+    "voice": "en-US-JennyNeural",
+    "accent": "US",
+    "filename": "ielts_v43_09_eeeff750f167d74a.mp3",
+    "audio_url": "/assets/v43-speech/ielts_v43_09_eeeff750f167d74a.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 92736,
+    "sha256": "0012897ec79b95207d1fd64b4dc9d3677d730e025a35fb8fdbe143fdbbd6159b",
+    "text": "Acoustic retrofit case study: when Northfield University banned whispering, students simply shifted elsewhere. Installing wool felt desk partitions plus gentle pink-noise sound masking lowered speech distraction scores by forty-one percent.",
+    "qas": [
+      [
+        "How did university librarians make open reading rooms quieter without banning speech?",
+        "Soft ambient sound masking combined with felt desk baffles.",
+        [
+          "Installing heavy steel vault doors.",
+          "Replacing every laptop with chalk slates."
+        ],
+        "Kết hợp che âm nền nhẹ và vách nỉ bàn học."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:11.634972+00:00"
+  },
+  {
+    "key": "ielts_v43_10",
+    "voice": "en-GB-SoniaNeural",
+    "accent": "UK",
+    "filename": "ielts_v43_10_709471176b0e2bdc.mp3",
+    "audio_url": "/assets/v43-speech/ielts_v43_10_709471176b0e2bdc.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 87984,
+    "sha256": "d1179d99babcf995cab1938fece9a5e2d4538fd0349991aa8ad66e8b7a6cf807",
+    "text": "Watershed agronomy lecture: bare ploughed soil loses heavy nitrogen during January rainstorms. Farmers who drill deep-rooted rye and clover cover crops immediately after autumn harvest trap residual nitrates until spring.",
+    "qas": [
+      [
+        "Which agricultural practice cuts winter nitrate leaching along river valleys?",
+        "Sowing deep-root winter cover crops after autumn harvest.",
+        [
+          "Flooding pastures every January.",
+          "Removing all roadside hedgerows."
+        ],
+        "Gieo cây phủ đất rễ sâu vào mùa đông sau vụ thu hoạch thu."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:22.929829+00:00"
+  },
+  {
+    "key": "ielts_v43_11",
+    "voice": "en-US-GuyNeural",
+    "accent": "US",
+    "filename": "ielts_v43_11_5503b1515085ed26.mp3",
+    "audio_url": "/assets/v43-speech/ielts_v43_11_5503b1515085ed26.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 91440,
+    "sha256": "53568e7ae3cd9f95a25a4ae22a62da9865dea045f7a9171778ae1a1166b3992d",
+    "text": "Urban freight seminar: conventional delivery vans waste a third of shift hours searching for kerbside bays. Switching last-mile parcels from suburban micro-hubs onto electric cargo trikes delivers eighty percent of orders faster per kilometre.",
+    "qas": [
+      [
+        "What advantage do electrically assisted cargo trikes show in historic centres?",
+        "Higher parcel speed per kilometre through narrow pedestrian lanes.",
+        [
+          "Double the height of steel crane trucks.",
+          "Ability to cross deep ocean shipping routes."
+        ],
+        "Tốc độ giao bưu kiện nhanh hơn qua phố đi bộ hẹp."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:14.681454+00:00"
+  },
+  {
+    "key": "ielts_v43_12",
+    "voice": "en-GB-RyanNeural",
+    "accent": "UK",
+    "filename": "ielts_v43_12_23ec7fdd032ade6c.mp3",
+    "audio_url": "/assets/v43-speech/ielts_v43_12_23ec7fdd032ade6c.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 88416,
+    "sha256": "966fd64660e3f5e982e03afa7bf733816eef12c91451a5e5da6f749369bfa15f",
+    "text": "Archive induction note: nineteenth-century botanical folios cannot leave the building. Doctoral researchers must present university identification and examine bound plates exclusively inside the climate-controlled manuscript vault.",
+    "qas": [
+      [
+        "What requirement must PhD candidates meet to borrow rare botanical folios?",
+        "Reading inside the climate-controlled manuscript vault only.",
+        [
+          "Completing an oral exam in Latin.",
+          "Submitting a five-hundred-pound cash deposit."
+        ],
+        "Chỉ đọc tại phòng kho lưu trữ kiểm soát khí hậu."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:13.988634+00:00"
+  },
+  {
+    "key": "ielts_v43_13",
+    "voice": "en-AU-NatashaNeural",
+    "accent": "AU",
+    "filename": "ielts_v43_13_f9119d9ddaf15c87.mp3",
+    "audio_url": "/assets/v43-speech/ielts_v43_13_f9119d9ddaf15c87.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 102816,
+    "sha256": "97890d7d8fb09a56e7356183730dabc3e4766dd631490fd8556f87df07da133d",
+    "text": "Sustainable architecture review: builders in Vancouver tracked mid-rise apartment blocks using pre-fabricated cross-laminated timber panels. Crane crews enclosed six residential floors nearly five weeks ahead of conventional poured-concrete schedules.",
+    "qas": [
+      [
+        "How much faster did modular cross-laminated timber assemble compared with poured concrete?",
+        "Nearly five weeks ahead of schedule.",
+        [
+          "Two years slower.",
+          "Six hours faster."
+        ],
+        "Nhanh hơn gần 5 tuần so với đổ bê tông truyền thống."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:17.303409+00:00"
+  },
+  {
+    "key": "ielts_v43_14",
+    "voice": "en-US-JennyNeural",
+    "accent": "US",
+    "filename": "ielts_v43_14_1d60d5552eee7973.mp3",
+    "audio_url": "/assets/v43-speech/ielts_v43_14_1d60d5552eee7973.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 86112,
+    "sha256": "5b730cdba4971ba901cbc1189dc6cf18efc5c07a33e186c8c1fd612eea8ba630",
+    "text": "Cognitive psychology briefing: re-reading highlighted margins builds a misleading illusion of fluency. Testing yourself at expanding gaps of one day, three days, and ten days forces active neural reconstruction.",
+    "qas": [
+      [
+        "Why did psychologists prefer expanding retrieval spacing over passive re-reading?",
+        "Forced effortful recall rebuilds durable memory pathways.",
+        [
+          "Coloured highlighters damage textbook paper.",
+          "Studying silently prevents eye strain."
+        ],
+        "Gợi nhớ chủ động giãn cách củng cố đường dẫn trí nhớ bền vững."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:15.493203+00:00"
+  },
+  {
+    "key": "ielts_v43_15",
+    "voice": "en-GB-SoniaNeural",
+    "accent": "UK",
+    "filename": "ielts_v43_15_1a4988e25ccbfbf2.mp3",
+    "audio_url": "/assets/v43-speech/ielts_v43_15_1a4988e25ccbfbf2.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 78624,
+    "sha256": "a7d6a1c7f5b22d3bf8fb9457c2561e24b2a78fd6080d1c5e4b4d4dea86d5149f",
+    "text": "Maritime engineering update: fitting real-time bow wave sensors allowed Orkney ferry captains to smooth throttle transitions ahead of deep tidal swells, cutting seasonal marine diesel consumption by eleven percent.",
+    "qas": [
+      [
+        "What change reduced ferry fuel burn along island commuter routes?",
+        "Real-time hull wave sensors trimming engine speed before swells.",
+        [
+          "Removing passenger cabin seating.",
+          "Replacing lifeboats with timber rafts."
+        ],
+        "Cảm biến sóng thời gian thực tối ưu tốc độ động cơ."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:24.216653+00:00"
+  },
+  {
+    "key": "ielts_v43_16",
+    "voice": "en-US-GuyNeural",
+    "accent": "US",
+    "filename": "ielts_v43_16_d39c384f109a5574.mp3",
+    "audio_url": "/assets/v43-speech/ielts_v43_16_d39c384f109a5574.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 57888,
+    "sha256": "f1ce10fe0fde5526ff44bf9e3f7c904164b5a3484386536d6b97b6a43f6b4069",
+    "text": "Public history fellowship announcement: community members learning to scan family letters and glass negatives should sign in at the ground lobby from ten a.m. sharp this Saturday.",
+    "qas": [
+      [
+        "When does the city archive open its Saturday digitization workshop?",
+        "Ten o'clock in the morning.",
+        [
+          "Six thirty in the evening.",
+          "Eight sharp at dawn."
+        ],
+        "Xưởng số hóa thứ Bảy mở cửa lúc 10 giờ sáng."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:16.754052+00:00"
+  },
+  {
+    "key": "ielts_v43_17",
+    "voice": "en-GB-RyanNeural",
+    "accent": "UK",
+    "filename": "ielts_v43_17_4600939ce5029d75.mp3",
+    "audio_url": "/assets/v43-speech/ielts_v43_17_4600939ce5029d75.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 74880,
+    "sha256": "956dfe6fde7dab404060cc2fc37e968533c3a26b3251ea3b41287bf23bbf0467",
+    "text": "Renewable grid balance report: automated avian radar mounted near ridge wind farms curtails blade rotation for twenty-minute windows whenever dense flocks of migrating geese fly within two kilometres.",
+    "qas": [
+      [
+        "Why were wind turbines paused briefly during autumn migration?",
+        "Avian radar detected dense flocks approaching coastal ridges.",
+        [
+          "Technicians needed to paint blades bright pink.",
+          "Strong sunshine overheated concrete bases."
+        ],
+        "Radar chim phát hiện đàn chim di cư lớn tiến gần dãy tua-bin."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:17.286245+00:00"
+  },
+  {
+    "key": "ielts_v43_18",
+    "voice": "en-AU-NatashaNeural",
+    "accent": "AU",
+    "filename": "ielts_v43_18_69c12d153910b351.mp3",
+    "audio_url": "/assets/v43-speech/ielts_v43_18_69c12d153910b351.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 80640,
+    "sha256": "dbc24cf72482d5ab33d476d94bb70412f709116f49a66150aa6ed57228c3ad19",
+    "text": "Six-year Severn estuary hydro-ecology summary: reconnecting blocked salt-marsh creeks and planting four kilometres of native reeds lowered dry-season dissolved phosphorus levels by forty-two percent.",
+    "qas": [
+      [
+        "Which nutrient showed a forty-two percent decline after reed-bed restoration?",
+        "Dissolved phosphorus.",
+        [
+          "Pure liquid oxygen.",
+          "Dissolved table salt."
+        ],
+        "Phốt pho hòa tan giảm 42% sau khi phục hồi đầm sậy."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:20.139091+00:00"
+  },
+  {
+    "key": "ielts_v43_19",
+    "voice": "en-US-JennyNeural",
+    "accent": "US",
+    "filename": "ielts_v43_19_295ef1566632e010.mp3",
+    "audio_url": "/assets/v43-speech/ielts_v43_19_295ef1566632e010.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 80640,
+    "sha256": "e3a131c3b54299059e57124c5bd9382d3b2a688b35b2dd8a749f2b9d7bbfa5d4",
+    "text": "Craft economics podcast excerpt: while CNC lathes machine uniform replacement screws reliably, restoring century-old pocket watches still depends on master watchmakers adjusting brass gear friction by hand.",
+    "qas": [
+      [
+        "What limits full automation in historic watch repair workshops?",
+        "Delicate hand-fitting of century-old brass gear trains.",
+        [
+          "High cost of cardboard shipping labels.",
+          "Shortage of electric wall sockets."
+        ],
+        "Lắp chỉnh thủ công các bánh răng đồng cổ rất tinh xảo."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:19.113474+00:00"
+  },
+  {
+    "key": "ielts_v43_20",
+    "voice": "en-GB-SoniaNeural",
+    "accent": "UK",
+    "filename": "ielts_v43_20_48aa1db45a8751ea.mp3",
+    "audio_url": "/assets/v43-speech/ielts_v43_20_48aa1db45a8751ea.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 64368,
+    "sha256": "67a6471bcd45bf0327e38734c891447f3e7965f24e48eaa3587e8ec8a485481b",
+    "text": "Civic Playhouse booking desk: Tuesday evening matinees offer thirty percent seating discounts for valid full-time student cards and municipal senior transit pass holders.",
+    "qas": [
+      [
+        "Who qualifies for reduced evening theatre tickets on Tuesdays?",
+        "Full-time students and senior pass holders.",
+        [
+          "Only visiting film directors.",
+          "Corporate sponsors exclusively."
+        ],
+        "Sinh viên chính quy và người cao tuổi có thẻ ưu đãi."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:26.214361+00:00"
+  },
+  {
+    "key": "ielts_v43_21",
+    "voice": "en-US-GuyNeural",
+    "accent": "US",
+    "filename": "ielts_v43_21_ed2b1a440772b217.mp3",
+    "audio_url": "/assets/v43-speech/ielts_v43_21_ed2b1a440772b217.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 65808,
+    "sha256": "30da5d92a5aadb5d84537fb6ab9f425e1bfa8c55d2417af1b12ebf9cf6cc94c2",
+    "text": "Logistics engineering talk: modern parcel sorting hubs surround high-speed diverters with infrared light curtains that halt belts within forty milliseconds if a gloved hand crosses the threshold.",
+    "qas": [
+      [
+        "What safety feature shuts down automated warehouse sorters instantly?",
+        "Optical light curtains bordering conveyor zones.",
+        [
+          "Painted yellow parking lines outdoors.",
+          "Loud bell chimes at closing time."
+        ],
+        "Màn chắn quang học dọc băng chuyền kích hoạt ngắt tức thì."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:21.575028+00:00"
+  },
+  {
+    "key": "ielts_v43_22",
+    "voice": "en-GB-RyanNeural",
+    "accent": "UK",
+    "filename": "ielts_v43_22_c36bca48d7e6d6d1.mp3",
+    "audio_url": "/assets/v43-speech/ielts_v43_22_c36bca48d7e6d6d1.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 70704,
+    "sha256": "4e5824189bd38ed974befd4d51d1249ef6cf63de9885dcfc0048e7c836b8942e",
+    "text": "Building physics seminar: sealing historic apartments without adding heat-recovery trickle vents trapped cooking steam indoors, underscoring why airtightness always pairs with controlled ventilation.",
+    "qas": [
+      [
+        "What caused higher indoor humidity in freshly sealed apartments?",
+        "Insufficient trickle ventilation after airtight window upgrades.",
+        [
+          "Too many wool rugs in bedrooms.",
+          "Frequent piano practice at noon."
+        ],
+        "Thiếu thông gió nhỏ giọt sau khi làm kín cửa sổ."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:22.721689+00:00"
+  },
+  {
+    "key": "ielts_v43_23",
+    "voice": "en-AU-NatashaNeural",
+    "accent": "AU",
+    "filename": "ielts_v43_23_faefdf2ab1415f2d.mp3",
+    "audio_url": "/assets/v43-speech/ielts_v43_23_faefdf2ab1415f2d.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 74736,
+    "sha256": "8a74c7e6078e56f6b527245612a7c997849932994540543eac26692095af3cd4",
+    "text": "Archaeology lecture extract: low oxygen levels beneath sheltered tidal mudflats preserved woven hazel fishing traps for nearly four thousand years until a spring low tide exposed them.",
+    "qas": [
+      [
+        "Where were the oldest wooden fishing traps discovered?",
+        "Beneath sheltered tidal mudflats at low spring tide.",
+        [
+          "Inside volcanic mountain craters.",
+          "On top of alpine glacier peaks."
+        ],
+        "Dưới bãi bùn thủy triều kín gió khi nước ròng."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:23.570327+00:00"
+  },
+  {
+    "key": "ielts_v43_24",
+    "voice": "en-US-JennyNeural",
+    "accent": "US",
+    "filename": "ielts_v43_24_e51b181151807bc1.mp3",
+    "audio_url": "/assets/v43-speech/ielts_v43_24_e51b181151807bc1.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 80496,
+    "sha256": "75f9259eff24ce4fb83c5bdca348b00b1cd30acaf3fb6d797459bbca5f5482af",
+    "text": "Telecom systems tutorial: before deploying microwave backhaul across coastal hills, engineers sum antenna gains against free-space path loss and heavy rain attenuation to guarantee a solid fade margin.",
+    "qas": [
+      [
+        "Why do telecom engineers calculate link budgets before mounting rural towers?",
+        "To ensure received signal power stays above path loss and rain fade.",
+        [
+          "To lower copper wiring paint costs.",
+          "To print taller paper posters."
+        ],
+        "Đảm bảo công suất thu vượt suy hao đường truyền và suy giảm do mưa."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:24.440291+00:00"
+  },
+  {
+    "key": "toeic_v43_01",
+    "voice": "en-US-JennyNeural",
+    "accent": "US",
+    "filename": "toeic_v43_01_55a6b70201185e74.mp3",
+    "audio_url": "/assets/v43-speech/toeic_v43_01_55a6b70201185e74.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 58608,
+    "sha256": "ae6f1aca0f138d5994fe2240fefd06ae37ad7faab8dbfb989ea7fe6c7d574fd0",
+    "text": "Hi Marcus, once the morning printing crates arrive at reception, please walk the signed courier receipts up to Ms. Patel's procurement desk on Floor Four.",
+    "qas": [
+      [
+        "Where should signed courier receipts be filed?",
+        "At Ms. Patel's procurement desk on Floor Four.",
+        [
+          "Inside the basement boiler room.",
+          "At the airport baggage counter."
+        ],
+        "Nộp biên nhận ở bàn thu mua của cô Patel tầng 4."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:24.644360+00:00"
+  },
+  {
+    "key": "toeic_v43_02",
+    "voice": "en-US-GuyNeural",
+    "accent": "US",
+    "filename": "toeic_v43_02_e5c789a4ec4cc04b.mp3",
+    "audio_url": "/assets/v43-speech/toeic_v43_02_e5c789a4ec4cc04b.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 71424,
+    "sha256": "9706d1e3b5b10447c0b2806717a38dcf31a104f4b5eddb02433c843d72fa6cb8",
+    "text": "Attention staff: IT will run scheduled database indexing on the payroll portal this Sunday evening. Employees can submit travel reimbursements again starting Monday at seven a.m.",
+    "qas": [
+      [
+        "When is the upgraded payroll portal scheduled to reopen?",
+        "Monday at seven a.m.",
+        [
+          "Saturday midnight.",
+          "Thursday at three thirty."
+        ],
+        "Cổng lương mở lại lúc 7 giờ sáng thứ Hai."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:25.084845+00:00"
+  },
+  {
+    "key": "toeic_v43_03",
+    "voice": "en-US-JennyNeural",
+    "accent": "US",
+    "filename": "toeic_v43_03_a9509017a54404d9.mp3",
+    "audio_url": "/assets/v43-speech/toeic_v43_03_a9509017a54404d9.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 70272,
+    "sha256": "9b7768287495a4f557277523f587d59bdba258eb856ad22f791f3c4499021052",
+    "text": "Good morning everyone. Ms. Kim's two p.m. packaging supplier briefing has shifted from Boardroom A to Studio Room Three while acoustic engineers test our new ceiling microphones.",
+    "qas": [
+      [
+        "Why was Ms. Kim's supplier meeting moved from Boardroom A?",
+        "Acoustic engineers are testing conference microphones inside.",
+        [
+          "Roof leaks flooded carpet tiles.",
+          "Fire alarms lost battery power."
+        ],
+        "Kỹ sư âm thanh đang kiểm tra micro hội nghị trong phòng A."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:25.951882+00:00"
+  },
+  {
+    "key": "toeic_v43_04",
+    "voice": "en-US-GuyNeural",
+    "accent": "US",
+    "filename": "toeic_v43_04_bd5d8633e64636ef.mp3",
+    "audio_url": "/assets/v43-speech/toeic_v43_04_bd5d8633e64636ef.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 72144,
+    "sha256": "3abd9c08597ef158fe748e0d31b0147211e02e71b546631737550ba8bf437656",
+    "text": "Thank you for calling Summit Commercial Printing. Businesses uploading press-ready PDFs for colour trade-show brochures before Friday five p.m. receive an automatic fifteen percent discount.",
+    "qas": [
+      [
+        "What discount does Summit Printing offer for orders placed before Friday?",
+        "Fifteen percent off colour brochures.",
+        [
+          "Free international air freight.",
+          "Buy one laser printer get two."
+        ],
+        "Giảm 15% cho tờ rơi màu đặt trước thứ Sáu."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:27.418550+00:00"
+  },
+  {
+    "key": "toeic_v43_05",
+    "voice": "en-US-JennyNeural",
+    "accent": "US",
+    "filename": "toeic_v43_05_fd4aa7a190a2baef.mp3",
+    "audio_url": "/assets/v43-speech/toeic_v43_05_fd4aa7a190a2baef.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 62208,
+    "sha256": "381102f7000b12b31d7e51baf688f2b717c17b970c173e3f812ce3338982452c",
+    "text": "Final boarding announcement for Pacific Air flight six four two nonstop service to Toronto: passengers holding zones one through three may now proceed down Gate Twelve.",
+    "qas": [
+      [
+        "Which flight is now boarding through Gate Twelve?",
+        "Flight six four two to Toronto.",
+        [
+          "Flight one zero eight to Tokyo.",
+          "Flight nine three zero to Miami."
+        ],
+        "Chuyến bay 642 đi Toronto đang lên máy bay ở cửa 12."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:26.598420+00:00"
+  },
+  {
+    "key": "toeic_v43_06",
+    "voice": "en-US-GuyNeural",
+    "accent": "US",
+    "filename": "toeic_v43_06_1ab12c87e15ef589.mp3",
+    "audio_url": "/assets/v43-speech/toeic_v43_06_1ab12c87e15ef589.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 60048,
+    "sha256": "c6abb1fa945822bcbdc7c5ba45705877cd60aad2cb55ba7d63ce0a5eeb67ab6e",
+    "text": "Visitor parking reminder: underground garage gates remain free for two hours when guests scan their paper entry stub at the ground-floor lobby security kiosk before leaving.",
+    "qas": [
+      [
+        "How can office visitors validate their garage parking tickets?",
+        "Scan the paper stub at the lobby security kiosk.",
+        [
+          "Ask bus drivers outside Gate B.",
+          "Mail receipts to accounting on Fridays."
+        ],
+        "Quét cuống vé giấy tại quầy an ninh sảnh chính."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:27.145496+00:00"
+  },
+  {
+    "key": "toeic_v43_07",
+    "voice": "en-US-JennyNeural",
+    "accent": "US",
+    "filename": "toeic_v43_07_8e523b051caeb8a8.mp3",
+    "audio_url": "/assets/v43-speech/toeic_v43_07_8e523b051caeb8a8.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 64368,
+    "sha256": "7452af6dd508eb6e182943bbde6a3f5f8585f934d06c55bfa49df73ea2dce6dc",
+    "text": "Quality control voicemail from Warehouse Seven: please hold shipment batch forty-nine on bay two. Three outer cartons are missing waterproof moisture barrier seals.",
+    "qas": [
+      [
+        "What problem did quality inspectors detect in Warehouse Seven?",
+        "Three cartons lacked moisture barrier seals.",
+        [
+          "Delivery vans ran out of windshield wiper fluid.",
+          "Ceiling clocks ran twenty minutes fast."
+        ],
+        "Ba thùng hàng thiếu niêm phong chống ẩm."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:27.450047+00:00"
+  },
+  {
+    "key": "toeic_v43_08",
+    "voice": "en-US-GuyNeural",
+    "accent": "US",
+    "filename": "toeic_v43_08_2bc91683adf03214.mp3",
+    "audio_url": "/assets/v43-speech/toeic_v43_08_2bc91683adf03214.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 56736,
+    "sha256": "d1186b088189cb1a94ee7e994c48a5f9dbc950c7ac5659bf372b8e1553bbe0be",
+    "text": "All regional managers should RSVP for next Wednesday's forty-minute phishing and password rotation workshop, led by Devon Brooks from Cloud Infrastructure.",
+    "qas": [
+      [
+        "Who will lead the cybersecurity compliance workshop next Wednesday?",
+        "Devon Brooks from Cloud Infrastructure.",
+        [
+          "Hannah Cho from Legal Contracts.",
+          "Carlos Diaz from Facilities."
+        ],
+        "Devon Brooks thuộc bộ phận Hạ tầng Đám mây sẽ hướng dẫn."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:29.112999+00:00"
+  },
+  {
+    "key": "toeic_v43_09",
+    "voice": "en-US-JennyNeural",
+    "accent": "US",
+    "filename": "toeic_v43_09_47c65c05f8fc2d56.mp3",
+    "audio_url": "/assets/v43-speech/toeic_v43_09_47c65c05f8fc2d56.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 63936,
+    "sha256": "99aef741852f83a90435558162ec1f35cf7b48f7f282142753f1f6bfd025dffc",
+    "text": "Store manager announcement: following record weekend turnout for lawn tools and outdoor lighting, Oakridge Hardware will remain open until eight p.m. every Saturday through July.",
+    "qas": [
+      [
+        "Why did Oakridge Hardware extend Saturday store hours?",
+        "Spring gardening tools saw record weekend demand.",
+        [
+          "New electric cash registers arrived late.",
+          "Staff scheduled an indoor staff picnic."
+        ],
+        "Nhu cầu dụng cụ làm vườn mùa xuân tăng kỷ lục cuối tuần."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:28.782943+00:00"
+  },
+  {
+    "key": "toeic_v43_10",
+    "voice": "en-US-GuyNeural",
+    "accent": "US",
+    "filename": "toeic_v43_10_fabb300a21c3a5f7.mp3",
+    "audio_url": "/assets/v43-speech/toeic_v43_10_fabb300a21c3a5f7.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 59472,
+    "sha256": "b9831de4a9e59e2be393c9c4f92a5ccef70b94aea7f103a596fcf943429143cf",
+    "text": "Floor supervisor safety briefing: visitors and new apprentices must wear certified safety glasses and steel-toed footwear before crossing the painted yellow safety perimeter.",
+    "qas": [
+      [
+        "What must new factory apprentices wear before stepping past yellow floor lines?",
+        "Steel-toed boots and safety glasses.",
+        [
+          "Blue cotton ties and blazers.",
+          "Noise-cancelling music headphones."
+        ],
+        "Giày mũi thép và kính bảo hộ lao động."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:28.767673+00:00"
+  },
+  {
+    "key": "toeic_v43_11",
+    "voice": "en-US-JennyNeural",
+    "accent": "US",
+    "filename": "toeic_v43_11_9d76139570c95a9d.mp3",
+    "audio_url": "/assets/v43-speech/toeic_v43_11_9d76139570c95a9d.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 70992,
+    "sha256": "7f8e45cc91dfa08e6da677b9cefbd0864a06cf12026d93c5db5122db3a7c801a",
+    "text": "Crestview Pharmacy service update: patients no longer need to wait at the counter. Our system sends an automated text alert the moment your prescription refill is checked and boxed.",
+    "qas": [
+      [
+        "What change helps Crestview Pharmacy process refills faster?",
+        "Automated SMS pickup alerts when prescriptions are boxed.",
+        [
+          "Removing telephone waiting chairs.",
+          "Closing drive-through lanes before noon."
+        ],
+        "Tin nhắn SMS tự động báo khi đơn thuốc đã đóng gói xong."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:29.106865+00:00"
+  },
+  {
+    "key": "toeic_v43_12",
+    "voice": "en-US-GuyNeural",
+    "accent": "US",
+    "filename": "toeic_v43_12_fbe40a252812d3a2.mp3",
+    "audio_url": "/assets/v43-speech/toeic_v43_12_fbe40a252812d3a2.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 64944,
+    "sha256": "d1374e5d76b5f3a4d94a7bb2a70a7d1ad630a900b3580dd15ea797b0f0b2057d",
+    "text": "Please do not leave damaged office chairs in hallway fire exits. Log onto the intranet Facilities portal and submit the asset tag sticker number for same-day repair.",
+    "qas": [
+      [
+        "How should staff report broken ergonomic office chairs?",
+        "Open a Facilities ticket through the intranet portal.",
+        [
+          "Phone the municipal bus hotline.",
+          "Leave sticky notes inside kitchen cabinets."
+        ],
+        "Mở phiếu Facilities trên cổng nội bộ."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:29.207211+00:00"
+  },
+  {
+    "key": "toeic_v43_13",
+    "voice": "en-US-JennyNeural",
+    "accent": "US",
+    "filename": "toeic_v43_13_462ddcf4a3b05a55.mp3",
+    "audio_url": "/assets/v43-speech/toeic_v43_13_462ddcf4a3b05a55.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 63936,
+    "sha256": "d3db26b2e10ed53b06eb810fc3b7ff4837c7ba4fc934e8f2ca2c81bd1c167ffe",
+    "text": "Product launch highlight: unlike bulky plastic stands, our ProDesk dual monitor arm hides HDMI and power cords neatly inside precision aluminium joints.",
+    "qas": [
+      [
+        "What feature differentiates the ProDesk dual monitor arm?",
+        "Cable management channels hidden inside aluminium joints.",
+        [
+          "Built-in espresso heating plates.",
+          "Wooden wheels for outdoor grass."
+        ],
+        "Rãnh giấu dây cáp gọn bên trong khớp nhôm."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:30.408206+00:00"
+  },
+  {
+    "key": "toeic_v43_14",
+    "voice": "en-US-GuyNeural",
+    "accent": "US",
+    "filename": "toeic_v43_14_dcc3739795ae0d25.mp3",
+    "audio_url": "/assets/v43-speech/toeic_v43_14_dcc3739795ae0d25.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 63504,
+    "sha256": "aa4be59cd5d5bc4ae8be0175e68eafe422eeace5bff3998663c39ea933972b43",
+    "text": "Plan ahead for the North American Supply Chain Expo! Register your team before March thirty-first to lock in early-bird exhibition floor pricing and keynote badges.",
+    "qas": [
+      [
+        "When does early-bird registration for the Logistics Expo expire?",
+        "On March thirty-first.",
+        [
+          "On January second.",
+          "On December tenth."
+        ],
+        "Hạn chót đăng ký sớm là ngày 31 tháng 3."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:30.512456+00:00"
+  },
+  {
+    "key": "toeic_v43_15",
+    "voice": "en-US-JennyNeural",
+    "accent": "US",
+    "filename": "toeic_v43_15_09bffbf940c7f3e4.mp3",
+    "audio_url": "/assets/v43-speech/toeic_v43_15_09bffbf940c7f3e4.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 61056,
+    "sha256": "0abe2d1c308cdb31ff8fd312e1561b78e35476e5cbf97c951189b76c28c59c03",
+    "text": "Morning building notice: the east freight elevator will stay offline between eight and eleven a.m. today while technicians run annual emergency weight sensor checks.",
+    "qas": [
+      [
+        "Why is the east freight elevator unavailable until eleven o'clock?",
+        "Technicians are testing emergency weight sensors.",
+        [
+          "Housekeeping is waxing third-floor carpets.",
+          "Delivery trucks blocked alley shutters."
+        ],
+        "Kỹ thuật viên đang kiểm tra cảm biến tải trọng khẩn cấp."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:30.224307+00:00"
+  },
+  {
+    "key": "toeic_v43_16",
+    "voice": "en-US-GuyNeural",
+    "accent": "US",
+    "filename": "toeic_v43_16_69b42402ee8ef6a7.mp3",
+    "audio_url": "/assets/v43-speech/toeic_v43_16_69b42402ee8ef6a7.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 58032,
+    "sha256": "f0fccef1e41e2600744143691b43504cca8a58a727f06e0c3cba21fc86585217",
+    "text": "Following Dr. Chen's keynote, please join speakers and exhibitors for fresh espresso and pastries upstairs in the sunlit glass atrium overlooking Harbor Boulevard.",
+    "qas": [
+      [
+        "Where can conference attendees join the afternoon coffee networking break?",
+        "At the glass atrium overlooking Harbor Boulevard.",
+        [
+          "Inside Basement Storage Unit B.",
+          "On the rooftop helipad."
+        ],
+        "Tại sảnh kính nhìn ra đại lộ Harbor."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:32.528803+00:00"
+  },
+  {
+    "key": "toeic_v43_17",
+    "voice": "en-US-JennyNeural",
+    "accent": "US",
+    "filename": "toeic_v43_17_318acb4ffa8cd2c0.mp3",
+    "audio_url": "/assets/v43-speech/toeic_v43_17_318acb4ffa8cd2c0.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 68688,
+    "sha256": "948a16e72e01e36c66d6ba0fc4b8e4b2dff02ecb72e655d91a6df6dd356463c3",
+    "text": "Accounts payable reminder for external vendors and freelance designers: always attach signed project milestone sign-off sheets to PDF invoices to avoid thirty-day payment delays.",
+    "qas": [
+      [
+        "What document should freelance designers attach with monthly invoices?",
+        "Signed project milestone sign-off sheets.",
+        [
+          "Personal passport photographs.",
+          "Restaurant lunch receipts."
+        ],
+        "Bảng nghiệm thu cột mốc dự án đã ký."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:30.414319+00:00"
+  },
+  {
+    "key": "toeic_v43_18",
+    "voice": "en-US-GuyNeural",
+    "accent": "US",
+    "filename": "toeic_v43_18_3f58d15765305199.mp3",
+    "audio_url": "/assets/v43-speech/toeic_v43_18_3f58d15765305199.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 70848,
+    "sha256": "8b32c38383dabe83a2e2ec3887a8bed71f81b1abd687126629a42ac2805bbf43",
+    "text": "Small business efficiency feature: by installing smart timer switches on display freezer lighting and preheating ovens thirty minutes later, Maple Bakery cut electric bills by twelve hundred dollars per quarter.",
+    "qas": [
+      [
+        "What saved Maple Bakery twelve hundred dollars quarterly?",
+        "Installing timer switches on display freezer lighting.",
+        [
+          "Stopping morning bread deliveries altogether.",
+          "Printing paper menus on smaller napkins."
+        ],
+        "Lắp công tắc hẹn giờ cho đèn tủ đông trưng bày."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:31.912924+00:00"
+  },
+  {
+    "key": "toeic_v43_19",
+    "voice": "en-US-JennyNeural",
+    "accent": "US",
+    "filename": "toeic_v43_19_b120d6df39841b15.mp3",
+    "audio_url": "/assets/v43-speech/toeic_v43_19_b120d6df39841b15.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 64512,
+    "sha256": "4ad4dfeabf3338fc542481fa9cbbb0b2d16bbafdea66699d3d68cfb24573acb8",
+    "text": "Event volunteer check-in note: if visiting journalists request interviews with engineering leads, please escort them straight to Elena Ruiz at Communications Desk Two.",
+    "qas": [
+      [
+        "Who should handle media interview inquiries during today's product event?",
+        "Elena Ruiz at Communications Desk Two.",
+        [
+          "Security guards at the loading bay.",
+          "Kitchen staff in Hall C."
+        ],
+        "Elena Ruiz tại Quầy Truyền thông số 2."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:32.245675+00:00"
+  },
+  {
+    "key": "toeic_v43_20",
+    "voice": "en-US-GuyNeural",
+    "accent": "US",
+    "filename": "toeic_v43_20_dfddde94a71ad7a8.mp3",
+    "audio_url": "/assets/v43-speech/toeic_v43_20_dfddde94a71ad7a8.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 72288,
+    "sha256": "ed35daf6a4e69b3a6ec7974e12fdf2145800d22f072d30459495eb11e1f2350f",
+    "text": "Welcome to our summer software internship! Before requesting staging database access tokens, please complete both fifteen-minute modules covering customer privacy and access controls.",
+    "qas": [
+      [
+        "What should trainees complete before accessing the staging sandbox?",
+        "Two short modules on customer data privacy.",
+        [
+          "A three-hour marathon swim.",
+          "Handwritten paper tax audits."
+        ],
+        "Hoàn thành 2 bài học ngắn về bảo mật dữ liệu khách hàng."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:32.656775+00:00"
+  },
+  {
+    "key": "aptis_v43_01",
+    "voice": "en-GB-SoniaNeural",
+    "accent": "UK",
+    "filename": "aptis_v43_01_70ec00414ba6e994.mp3",
+    "audio_url": "/assets/v43-speech/aptis_v43_01_70ec00414ba6e994.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 56160,
+    "sha256": "beb6b5ffabb0d3f9f3608d351591363870763dadb68644c6c9e02dfb67bbfdc2",
+    "text": "I thought about buying Grandpa another garden spade, yet he already owns three, so I ordered a warm lightweight wool scarf in his favourite navy blue instead.",
+    "qas": [
+      [
+        "What will Claire buy for her grandfather's birthday?",
+        "A lightweight wool garden scarf.",
+        [
+          "A heavy steel toolbox.",
+          "An electric kitchen mixer."
+        ],
+        "Khăn len nhẹ quàng cổ khi làm vườn."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:46.476123+00:00"
+  },
+  {
+    "key": "aptis_v43_02",
+    "voice": "en-US-JennyNeural",
+    "accent": "US",
+    "filename": "aptis_v43_02_b5aaf74b0bc9cdc3.mp3",
+    "audio_url": "/assets/v43-speech/aptis_v43_02_b5aaf74b0bc9cdc3.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 68544,
+    "sha256": "dd2218fcf1b209c3d190a7a1fcda03f7fbd32959df4abf20e1a254edcbda0a8d",
+    "text": "Good morning Grade Three! Every Friday before lunch, our eco monitors count clean plastic bottles and flattened paper cartons to add green points to your class poster.",
+    "qas": [
+      [
+        "Why do elementary pupils practise sorting recyclable bottles on Fridays?",
+        "To build clean classroom habits and count green points.",
+        [
+          "To sell empty boxes to bus companies.",
+          "To replace math lessons permanently."
+        ],
+        "Xây thói quen lớp học xanh và tích điểm thi đua."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:33.194882+00:00"
+  },
+  {
+    "key": "aptis_v43_03",
+    "voice": "en-GB-RyanNeural",
+    "accent": "UK",
+    "filename": "aptis_v43_03_d8f11ba81cb50711.mp3",
+    "audio_url": "/assets/v43-speech/aptis_v43_03_d8f11ba81cb50711.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 54864,
+    "sha256": "f554961cef9e7927daa029a8362db8462efdbd4e9baa4ee81a701acf9aad1968",
+    "text": "Each evening after dinner, Sam reads ten pages of an adventure story on the armchair beside his bedroom lamp and records new phrases in a notebook.",
+    "qas": [
+      [
+        "Where does Sam usually read English storybooks before bed?",
+        "On a cosy armchair beside his bedroom lamp.",
+        [
+          "Inside a noisy bus shelter.",
+          "Standing by the kitchen stove."
+        ],
+        "Trên ghế bành êm ái cạnh đèn ngủ."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:34.855638+00:00"
+  },
+  {
+    "key": "aptis_v43_04",
+    "voice": "en-US-GuyNeural",
+    "accent": "US",
+    "filename": "aptis_v43_04_697f315f8c2fbc52.mp3",
+    "audio_url": "/assets/v43-speech/aptis_v43_04_697f315f8c2fbc52.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 59760,
+    "sha256": "113e4cebee0e2216c4b8c23ad9efc29832e941517bb21101118aa6b307657777",
+    "text": "Let us pack our Saturday park picnic! Mia washed five crisp red apples, packed cheese sandwiches, and filled two thermos bottles with cool water.",
+    "qas": [
+      [
+        "How many red apples did Mia put into her picnic basket?",
+        "Five fresh apples.",
+        [
+          "Two green lemons.",
+          "Twelve brown potatoes."
+        ],
+        "5 quả táo đỏ tươi."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:33.808264+00:00"
+  },
+  {
+    "key": "aptis_v43_05",
+    "voice": "en-GB-SoniaNeural",
+    "accent": "UK",
+    "filename": "aptis_v43_05_ba85434338ad0ed9.mp3",
+    "audio_url": "/assets/v43-speech/aptis_v43_05_ba85434338ad0ed9.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 65088,
+    "sha256": "5a3d158c57c42b14e319bd2d98d6f96bb659960cdf959835c22f8abb11c8303e",
+    "text": "Notice for choir singers: starting next week, evening rehearsals move from Monday to Thursday at seven p.m. so our pianist Mrs. Grant can attend after her teaching hours.",
+    "qas": [
+      [
+        "Why did the community choir switch practice evenings to Thursday?",
+        "Their accompanist teaches piano lessons on Mondays.",
+        [
+          "The town hall heating breaks on weekends.",
+          "Members wanted earlier morning jogging."
+        ],
+        "Người đệm đàn dạy piano vào các tối thứ Hai."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:38.975702+00:00"
+  },
+  {
+    "key": "aptis_v43_06",
+    "voice": "en-US-JennyNeural",
+    "accent": "US",
+    "filename": "aptis_v43_06_7ee5be90bd31cd51.mp3",
+    "audio_url": "/assets/v43-speech/aptis_v43_06_7ee5be90bd31cd51.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 70848,
+    "sha256": "163813c1108b8d34ab1f438110dbc9edebe8c21557140fdbe92ef82b12e0ba00",
+    "text": "Park ranger morning tip: shaded pine trails stay cool, though south meadow overlooks receive bright midday sun—pack wide sun hats and keep water bottles topped up at spring taps.",
+    "qas": [
+      [
+        "What weather advice does the park ranger give families?",
+        "Carry sun hats and refillable bottles along open trails.",
+        [
+          "Wear heavy winter snow boots in July.",
+          "Stay inside cars during sunny mornings."
+        ],
+        "Đội mũ che nắng và mang bình nước trên đường mòn thoáng."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:34.518026+00:00"
+  },
+  {
+    "key": "aptis_v43_07",
+    "voice": "en-GB-RyanNeural",
+    "accent": "UK",
+    "filename": "aptis_v43_07_cb8f2b27ce13e7c3.mp3",
+    "audio_url": "/assets/v43-speech/aptis_v43_07_cb8f2b27ce13e7c3.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 58464,
+    "sha256": "fbfd444e286d72aa20dec8ee9e2cdf9fd6de031822542b67352143f8264ab3aa",
+    "text": "I used to hesitate whenever speaking English aloud, until joining our neighbourhood storytelling club taught me to slow down, breathe steadily, and pause clearly.",
+    "qas": [
+      [
+        "Which hobby helped Arthur improve his spoken confidence?",
+        "Joining a weekly amateur radio and storytelling club.",
+        [
+          "Deleting every bookmark on his tablet.",
+          "Sleeping late on Saturday mornings."
+        ],
+        "Tham gia câu lạc bộ kể chuyện và phát thanh hàng tuần."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:36.367358+00:00"
+  },
+  {
+    "key": "aptis_v43_08",
+    "voice": "en-US-GuyNeural",
+    "accent": "US",
+    "filename": "aptis_v43_08_2b58e8ee76fde0fc.mp3",
+    "audio_url": "/assets/v43-speech/aptis_v43_08_2b58e8ee76fde0fc.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 55872,
+    "sha256": "166f901e0350ac8aba75da5b7f8dc28f27bf700e7b4b71aa660bf30042a5abae",
+    "text": "Grade Five science fair checklist: before pinning your poster onto display boards, check that every bar graph carries clear units and every heading is spelled cleanly.",
+    "qas": [
+      [
+        "What should Grade Five students verify before submitting science fair posters?",
+        "Clear labels under every chart and clean spelling.",
+        [
+          "Gold glitter glue across paragraphs.",
+          "Adding twenty blank extra pages."
+        ],
+        "Nhãn rõ dưới mỗi biểu đồ và chính tả chính xác."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:37.343219+00:00"
+  },
+  {
+    "key": "aptis_v43_09",
+    "voice": "en-GB-SoniaNeural",
+    "accent": "UK",
+    "filename": "aptis_v43_09_4a504a85f50a252f.mp3",
+    "audio_url": "/assets/v43-speech/aptis_v43_09_4a504a85f50a252f.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 58896,
+    "sha256": "1075b5ae14b1dce841967d80c5168014ac8f1f7ffa527c474ed3945454cfcbae",
+    "text": "Our building flats have tiny balconies, so Hannah and I built one cedar herb planter along the sunny courtyard wall where neighbours clip fresh basil and rosemary.",
+    "qas": [
+      [
+        "Why did two neighbours build a shared herb planter outside?",
+        "To grow fresh mint and rosemary in limited balcony space.",
+        [
+          "To block delivery scooters on sidewalks.",
+          "To store rusty garden buckets."
+        ],
+        "Trồng bạc hà và hương thảo chung vì ban công nhỏ."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:45.235363+00:00"
+  },
+  {
+    "key": "aptis_v43_10",
+    "voice": "en-US-JennyNeural",
+    "accent": "US",
+    "filename": "aptis_v43_10_2effff61631cffc2.mp3",
+    "audio_url": "/assets/v43-speech/aptis_v43_10_2effff61631cffc2.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 64656,
+    "sha256": "1e38164a65a7f5ea3224a56adf69867392fe56d101c1ff624409cd3773138e70",
+    "text": "Spring bike safety clinic: mornings start misty beside the river, so check front white LED beams and slip on a reflective strap before rolling onto Riverside Path.",
+    "qas": [
+      [
+        "What makes morning bicycle commuting safer along Riverside Path?",
+        "Wearing reflective vests and checking front LED lights.",
+        [
+          "Listening to loud concerts with both ears covered.",
+          "Riding fast through blind tunnel corners."
+        ],
+        "Mặc áo phản quang và kiểm tra đèn LED phía trước."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:38.492445+00:00"
+  },
+  {
+    "key": "aptis_v43_11",
+    "voice": "en-GB-RyanNeural",
+    "accent": "UK",
+    "filename": "aptis_v43_11_1e838b19e866bebe.mp3",
+    "audio_url": "/assets/v43-speech/aptis_v43_11_1e838b19e866bebe.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 72720,
+    "sha256": "4d30a5dc5ca0608ac22f548bd012c9cf87f4696ee19a38c7fbc9bd8d873e86e2",
+    "text": "Colleague dialogue: Nora enjoys quiet spreadsheets at home without interruptions, whereas Omar feels quick whiteboard sketches happen far faster when teammates gather around one studio desk.",
+    "qas": [
+      [
+        "What topic do two colleagues disagree on about hybrid work?",
+        "Whether creative brainstorming works better in person or remotely.",
+        [
+          "How much milk to order for office tea.",
+          "Which metro station sits closest to docks."
+        ],
+        "Liệu brainstorm sáng tạo hiệu quả hơn khi gặp trực tiếp hay làm từ xa."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:42.468948+00:00"
+  },
+  {
+    "key": "aptis_v43_12",
+    "voice": "en-US-GuyNeural",
+    "accent": "US",
+    "filename": "aptis_v43_12_09a1a754d6aa207b.mp3",
+    "audio_url": "/assets/v43-speech/aptis_v43_12_09a1a754d6aa207b.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 53856,
+    "sha256": "b9617100e549d913dfd999609dc07e53307d5b5ffaab18531855387d8d4bc4f0",
+    "text": "Community notice: families visiting Maple Library on Saturdays and Sundays can check out wooden chess boards and domino trays right at the reception desk.",
+    "qas": [
+      [
+        "When can library members borrow portable chess sets?",
+        "At any weekend drop-in session.",
+        [
+          "Only once every five years.",
+          "Strictly after midnight."
+        ],
+        "Mượn tại bất kỳ buổi sinh hoạt cuối tuần nào."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:40.824039+00:00"
+  },
+  {
+    "key": "aptis_v43_13",
+    "voice": "en-GB-SoniaNeural",
+    "accent": "UK",
+    "filename": "aptis_v43_13_536d0bd23290403a.mp3",
+    "audio_url": "/assets/v43-speech/aptis_v43_13_536d0bd23290403a.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 69264,
+    "sha256": "cb55868c65107d6b9d5436688c542cf648fdd9f87dbbfcaba5d8d20fb1d66ccb",
+    "text": "Indoor gardening clinic: most ferns turn brown in January not from poor soil, but dry air beside radiators. Move pots two metres back onto bright wooden shelves.",
+    "qas": [
+      [
+        "What simple step keeps houseplants healthy during dry winters?",
+        "Grouping pots away from hot radiators.",
+        [
+          "Watering leaves with boiling tea.",
+          "Sealing curtains closed all week."
+        ],
+        "Xếp chậu cây tránh xa lò sưởi nóng."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:43.091067+00:00"
+  },
+  {
+    "key": "aptis_v43_14",
+    "voice": "en-US-JennyNeural",
+    "accent": "US",
+    "filename": "aptis_v43_14_f28bfe9a266fe5ee.mp3",
+    "audio_url": "/assets/v43-speech/aptis_v43_14_f28bfe9a266fe5ee.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 65952,
+    "sha256": "7439bf8de52766e53edd4a41db0a67f590e47474cd4457fbbcf4c67edc2c4761",
+    "text": "Preschool story walk! Look around our morning park: one yellow flower by the path, three bright green leaves on a branch, and a cool blue bench waiting for us.",
+    "qas": [
+      [
+        "What did Preschool children notice on their colour walk?",
+        "Yellow dandelions, green leaves, and blue painted benches.",
+        [
+          "Pink submarines inside bathtubs.",
+          "Snowmen walking across beaches."
+        ],
+        "Hoa bồ công anh vàng, lá xanh và ghế băng xanh lam."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:43.173488+00:00"
+  },
+  {
+    "key": "aptis_v43_15",
+    "voice": "en-GB-RyanNeural",
+    "accent": "UK",
+    "filename": "aptis_v43_15_993230779dcd1044.mp3",
+    "audio_url": "/assets/v43-speech/aptis_v43_15_993230779dcd1044.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 61344,
+    "sha256": "4f44bfb99ec9d38374058ac99baa3ffbf8a85e83160e50852feefe9f872cbd8a",
+    "text": "Study tip for B1 learners: listen to each short clip once without reading, then replay with the transcript open to underline natural collocations and linking sounds.",
+    "qas": [
+      [
+        "How does listening to short audio stories twice help learners?",
+        "The first listen catches main ideas; the second picks out natural phrases.",
+        [
+          "Playing noise deletes battery power faster.",
+          "Skipping transcripts builds guesswork habits."
+        ],
+        "Lần đầu nắm ý chính; lần hai bắt cụm từ tự nhiên."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:45.147620+00:00"
+  },
+  {
+    "key": "aptis_v43_16",
+    "voice": "en-US-GuyNeural",
+    "accent": "US",
+    "filename": "aptis_v43_16_31e8917d9a528512.mp3",
+    "audio_url": "/assets/v43-speech/aptis_v43_16_31e8917d9a528512.mp3",
+    "audio_provenance": "synthesized_speech_neural_edge",
+    "size_bytes": 55872,
+    "sha256": "5a36bded9a980536c7c5aa2e474e0e01a33fb89db822c40b13d9cffc372956fd",
+    "text": "Fifteen focused minutes each evening reviewing overdue flashcards and listening closely outperforms three stressful hours of last-minute cramming before exam weekend.",
+    "qas": [
+      [
+        "What goal does Zopalish's daily fifteen-minute habit target?",
+        "Steady long-term recall without last-minute cramming.",
+        [
+          "Memorizing random symbols once a year.",
+          "Avoiding speaking practice entirely."
+        ],
+        "Duy trì trí nhớ bền vững mỗi ngày thay vì học nhồi phút chót."
+      ]
+    ],
+    "generated_at": "2026-12-04T08:12:44.236067+00:00"
+  }
+]

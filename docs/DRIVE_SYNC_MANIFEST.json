@@ -1,0 +1,630 @@
+{
+  "generated_at": "2026-12-05T05:59:30.678848+00:00",
+  "gdrive_authorized": false,
+  "sync_status": "local_only_gdrive_locked",
+  "total_cloud_folders": 32,
+  "cloud_folders": [
+    {
+      "code": "01_DATABASE_SNAPSHOTS",
+      "local_bucket": "databases",
+      "purpose": "Consistent SQLite .backup() snapshots of core curriculum & exam databases"
+    },
+    {
+      "code": "02_USER_DB_EXPORTS",
+      "local_bucket": "user_exports",
+      "purpose": "Per-user Turso/SQLite progress, SRS decks & study history exports"
+    },
+    {
+      "code": "03_EXAM_BANKS",
+      "local_bucket": "exam_packs",
+      "purpose": "Verified IELTS, TOEIC, Aptis ESOL, Cambridge & K12 exam packages"
+    },
+    {
+      "code": "04_EXAM_QUARANTINE",
+      "local_bucket": "exam_packs",
+      "purpose": "Quarantined duplicate/template exam rows & forensic CSV reports"
+    },
+    {
+      "code": "05_CURRICULUM_PACKS",
+      "local_bucket": "databases",
+      "purpose": "K12 units, CEFR A1-C2 grammar, Writing Academy & transformation banks"
+    },
+    {
+      "code": "06_VOCAB_DICTIONARIES",
+      "local_bucket": "databases",
+      "purpose": "261k+ vocabulary FTS5 lexicon & Vietnamese morphological overlay DB"
+    },
+    {
+      "code": "07_PRESCHOOL_ASSETS",
+      "local_bucket": "media",
+      "purpose": "Preschool SVG/raster illustrations, phonics cards & melody JSON"
+    },
+    {
+      "code": "08_STORY_ILLUSTRATIONS",
+      "local_bucket": "media",
+      "purpose": "Editorial storybook covers, chapter scenes & bilingual reader art",
+      "subfolders": [
+        "stories/",
+        "animals/",
+        "environment/",
+        "textures/"
+      ]
+    },
+    {
+      "code": "09_TOEIC_EXAM_MEDIA",
+      "local_bucket": "media",
+      "purpose": "Verified CC0/editorial TOEIC Part 1 photos & exam visual stimuli",
+      "subfolders": [
+        "toeic_part1/",
+        "exam_stimuli/",
+        "textures/"
+      ]
+    },
+    {
+      "code": "10_AUDIO_TTS_CACHE",
+      "local_bucket": "media",
+      "purpose": "Pre-generated IPA, edge-tts & exam listening audio bundles",
+      "subfolders": [
+        "dolphin_vocals/",
+        "animal_sounds/",
+        "environmental_sounds/",
+        "tts_ipa/",
+        "exam_listening/"
+      ]
+    },
+    {
+      "code": "11_MUSIC_KARAOKE_PACKS",
+      "local_bucket": "media",
+      "purpose": "82-track US-UK music timing JSON & karaoke sync metadata"
+    },
+    {
+      "code": "12_VIDEO_TRANSCRIPTS",
+      "local_bucket": "exam_packs",
+      "purpose": "YouTube & podcast caption packs + interactive video exercise bundles"
+    },
+    {
+      "code": "13_GAME_WORLDS",
+      "local_bucket": "media",
+      "purpose": "Offline MIT arcade game bundles & game world scenario assets",
+      "subfolders": [
+        "3d_models/",
+        "textures/",
+        "arcade_bundles/",
+        "scenarios/"
+      ]
+    },
+    {
+      "code": "14_ZOPA_COMPANION_ART",
+      "local_bucket": "media",
+      "purpose": "Zopa Dolphin 3D models, skeletal rigs, textures, underwater sanctuaries & accessories",
+      "subfolders": [
+        "3d_models/",
+        "textures/",
+        "rigs/",
+        "sanctuaries/",
+        "accessories/"
+      ]
+    },
+    {
+      "code": "15_ANDROID_RELEASES",
+      "local_bucket": "backups",
+      "purpose": "Versioned Android APK builds, checksums & release metadata"
+    },
+    {
+      "code": "16_FRONTEND_DIST_BUNDLES",
+      "local_bucket": "backups",
+      "purpose": "Compiled React/Vite production bundles (frontend_next/dist)"
+    },
+    {
+      "code": "17_AUDIT_AND_MANIFESTS",
+      "local_bucket": "manifests",
+      "purpose": "SHA-256 asset, license, integrity & release verification manifests"
+    },
+    {
+      "code": "18_BACKUP_ARCHIVES",
+      "local_bucket": "backups",
+      "purpose": "Compressed ZIP pre-overhaul & release checkpoint archives"
+    },
+    {
+      "code": "19_RECOVERY_CHECKPOINTS",
+      "local_bucket": "backups",
+      "purpose": "Verified rollback snapshots & PRAGMA quick_check recovery proofs"
+    },
+    {
+      "code": "20_KNOWLEDGE_INBOX",
+      "local_bucket": "databases",
+      "purpose": "Multi-format resource inbox (PDF, DOCX, XLSX, CSV, JSON, MD, TXT, ZIP, audio, image, video metadata)",
+      "subfolders": [
+        "incoming/",
+        "parsed/",
+        "quarantine/",
+        "checkpoints/"
+      ]
+    },
+    {
+      "code": "21_KNOWLEDGE_PARSED_INDEX",
+      "local_bucket": "databases",
+      "purpose": "Normalized Knowledge Engine chunks, lexical indexes & provenance hashes"
+    },
+    {
+      "code": "22_KNOWLEDGE_QUARANTINE",
+      "local_bucket": "manifests",
+      "purpose": "Rejected, malformed, duplicate, or license-unverified Knowledge Inbox artifacts"
+    },
+    {
+      "code": "23_EXAM_BLUEPRINTS",
+      "local_bucket": "exam_packs",
+      "purpose": "Official-spec IELTS, TOEIC, Aptis ESOL, Cambridge & K12 exam blueprints and timing rubrics",
+      "subfolders": [
+        "ielts/",
+        "toeic/",
+        "aptis/",
+        "cambridge/",
+        "k12/"
+      ]
+    },
+    {
+      "code": "24_OFFLINE_LEARNER_PACKS",
+      "local_bucket": "exam_packs",
+      "purpose": "Pre-assembled SHA-256 verified learner offline packs for zero-connectivity study",
+      "subfolders": [
+        "manifests/",
+        "vocab/",
+        "listening/",
+        "reading/",
+        "games/"
+      ]
+    },
+    {
+      "code": "25_SYNC_QUEUE_LEDGERS",
+      "local_bucket": "user_exports",
+      "purpose": "Per-user idempotent offline sync ledgers & conflict-resolution audit records"
+    },
+    {
+      "code": "26_PLACEMENT_DIAGNOSTICS",
+      "local_bucket": "user_exports",
+      "purpose": "Quick Adaptive, Comprehensive 6-Skill & Preschool placement blueprints and metrics"
+    },
+    {
+      "code": "27_PERSONALIZED_ROADMAPS",
+      "local_bucket": "user_exports",
+      "purpose": "30/40/90/180-day personalized CEFR & target-exam study roadmaps"
+    },
+    {
+      "code": "28_STORAGE_CARE_TELEMETRY",
+      "local_bucket": "manifests",
+      "purpose": "Automatic Storage Care dry-run inventories, SHA-256 dedupe scans & safe cleanup logs"
+    },
+    {
+      "code": "29_SECURITY_AUDIT_LOGS",
+      "local_bucket": "manifests",
+      "purpose": "Admin RBAC audit logs, secret/PII scan proofs & security verification manifests"
+    },
+    {
+      "code": "30_TELEMETRY_AND_METRICS",
+      "local_bucket": "manifests",
+      "purpose": "Non-PII health telemetry, build metrics & latency benchmarks"
+    },
+    {
+      "code": "31_RENDER_RELEASE_BUNDLES",
+      "local_bucket": "backups",
+      "purpose": "Render & Docker release descriptors, SBOMs & deployment readiness manifests"
+    },
+    {
+      "code": "32_RESOURCE_COVERAGE_REPORTS",
+      "local_bucket": "manifests",
+      "purpose": "Curriculum, wildlife audio/video, exam bank & offline pack coverage matrices"
+    }
+  ],
+  "total_inbox_categories": 35,
+  "inbox_categories": [
+    {
+      "code": "preschool_phonics",
+      "label": "Preschool Phonics & ABC",
+      "target_folder": "07_PRESCHOOL_ASSETS",
+      "formats": [
+        "json",
+        "csv",
+        "svg",
+        "png",
+        "ogg",
+        "mp3"
+      ]
+    },
+    {
+      "code": "preschool_songs_rhymes",
+      "label": "Preschool Songs & Nursery Rhymes",
+      "target_folder": "07_PRESCHOOL_ASSETS",
+      "formats": [
+        "json",
+        "txt",
+        "mp3",
+        "ogg"
+      ]
+    },
+    {
+      "code": "preschool_picture_cards",
+      "label": "Preschool Picture Flashcards",
+      "target_folder": "07_PRESCHOOL_ASSETS",
+      "formats": [
+        "json",
+        "png",
+        "webp",
+        "jpg"
+      ]
+    },
+    {
+      "code": "k12_grade_1_5_units",
+      "label": "K12 Primary (Grades 1-5)",
+      "target_folder": "05_CURRICULUM_PACKS",
+      "formats": [
+        "json",
+        "docx",
+        "xlsx",
+        "csv",
+        "pdf",
+        "md"
+      ]
+    },
+    {
+      "code": "k12_grade_6_9_units",
+      "label": "K12 Secondary (Grades 6-9)",
+      "target_folder": "05_CURRICULUM_PACKS",
+      "formats": [
+        "json",
+        "docx",
+        "xlsx",
+        "csv",
+        "pdf",
+        "md"
+      ]
+    },
+    {
+      "code": "k12_grade_10_12_units",
+      "label": "K12 High School (Grades 10-12)",
+      "target_folder": "05_CURRICULUM_PACKS",
+      "formats": [
+        "json",
+        "docx",
+        "xlsx",
+        "csv",
+        "pdf",
+        "md"
+      ]
+    },
+    {
+      "code": "k12_national_exam_prep",
+      "label": "K12 National Exam Prep (THPTQG)",
+      "target_folder": "03_EXAM_BANKS",
+      "formats": [
+        "json",
+        "docx",
+        "pdf",
+        "csv"
+      ]
+    },
+    {
+      "code": "cefr_a1_a2_foundation",
+      "label": "CEFR A1-A2 Foundation",
+      "target_folder": "05_CURRICULUM_PACKS",
+      "formats": [
+        "json",
+        "md",
+        "txt",
+        "csv",
+        "docx"
+      ]
+    },
+    {
+      "code": "cefr_b1_b2_intermediate",
+      "label": "CEFR B1-B2 Intermediate",
+      "target_folder": "05_CURRICULUM_PACKS",
+      "formats": [
+        "json",
+        "md",
+        "txt",
+        "csv",
+        "docx"
+      ]
+    },
+    {
+      "code": "cefr_c1_c2_mastery",
+      "label": "CEFR C1-C2 Mastery",
+      "target_folder": "05_CURRICULUM_PACKS",
+      "formats": [
+        "json",
+        "md",
+        "txt",
+        "csv",
+        "docx"
+      ]
+    },
+    {
+      "code": "grammar_rules_and_drills",
+      "label": "Grammar Rules & Drills",
+      "target_folder": "05_CURRICULUM_PACKS",
+      "formats": [
+        "json",
+        "md",
+        "csv",
+        "xlsx",
+        "docx"
+      ]
+    },
+    {
+      "code": "sentence_transformation_bank",
+      "label": "Sentence Transformation Bank",
+      "target_folder": "05_CURRICULUM_PACKS",
+      "formats": [
+        "json",
+        "csv",
+        "xlsx",
+        "txt"
+      ]
+    },
+    {
+      "code": "vocab_academic_awl",
+      "label": "Academic Word List & Lexicon",
+      "target_folder": "06_VOCAB_DICTIONARIES",
+      "formats": [
+        "json",
+        "csv",
+        "xlsx",
+        "txt"
+      ]
+    },
+    {
+      "code": "vocab_idioms_collocations",
+      "label": "Idioms & Collocations",
+      "target_folder": "06_VOCAB_DICTIONARIES",
+      "formats": [
+        "json",
+        "csv",
+        "md",
+        "txt"
+      ]
+    },
+    {
+      "code": "vocab_phrasal_verbs",
+      "label": "Phrasal Verbs",
+      "target_folder": "06_VOCAB_DICTIONARIES",
+      "formats": [
+        "json",
+        "csv",
+        "md",
+        "txt"
+      ]
+    },
+    {
+      "code": "ipa_pronunciation_minimal_pairs",
+      "label": "IPA & Minimal Pairs",
+      "target_folder": "10_AUDIO_TTS_CACHE",
+      "formats": [
+        "json",
+        "csv",
+        "ogg",
+        "mp3"
+      ]
+    },
+    {
+      "code": "writing_academy_essays",
+      "label": "Writing Academy Models & Prompts",
+      "target_folder": "05_CURRICULUM_PACKS",
+      "formats": [
+        "json",
+        "md",
+        "docx",
+        "pdf",
+        "txt"
+      ]
+    },
+    {
+      "code": "writing_error_rubrics",
+      "label": "Writing Error & Band Rubrics",
+      "target_folder": "05_CURRICULUM_PACKS",
+      "formats": [
+        "json",
+        "md",
+        "csv"
+      ]
+    },
+    {
+      "code": "speaking_shadowing_prompts",
+      "label": "Speaking & Shadowing Scripts",
+      "target_folder": "10_AUDIO_TTS_CACHE",
+      "formats": [
+        "json",
+        "txt",
+        "ogg",
+        "mp3"
+      ]
+    },
+    {
+      "code": "listening_comprehension_scripts",
+      "label": "Listening Comprehension Audio & Scripts",
+      "target_folder": "10_AUDIO_TTS_CACHE",
+      "formats": [
+        "json",
+        "txt",
+        "ogg",
+        "mp3"
+      ]
+    },
+    {
+      "code": "reading_passages_nonfiction",
+      "label": "Reading Comprehension Passages",
+      "target_folder": "05_CURRICULUM_PACKS",
+      "formats": [
+        "json",
+        "md",
+        "pdf",
+        "docx",
+        "html"
+      ]
+    },
+    {
+      "code": "bilingual_stories_readers",
+      "label": "Bilingual Storybooks & Readers",
+      "target_folder": "08_STORY_ILLUSTRATIONS",
+      "formats": [
+        "json",
+        "md",
+        "txt",
+        "png",
+        "webp"
+      ]
+    },
+    {
+      "code": "ielts_academic_general",
+      "label": "IELTS Academic & General Training",
+      "target_folder": "03_EXAM_BANKS",
+      "formats": [
+        "json",
+        "docx",
+        "pdf",
+        "csv",
+        "mp3",
+        "ogg"
+      ]
+    },
+    {
+      "code": "toeic_listening_reading",
+      "label": "TOEIC Listening & Reading (Parts 1-7)",
+      "target_folder": "03_EXAM_BANKS",
+      "formats": [
+        "json",
+        "docx",
+        "pdf",
+        "csv",
+        "jpg",
+        "mp3",
+        "ogg"
+      ]
+    },
+    {
+      "code": "toeic_speaking_writing",
+      "label": "TOEIC Speaking & Writing",
+      "target_folder": "03_EXAM_BANKS",
+      "formats": [
+        "json",
+        "docx",
+        "pdf",
+        "txt"
+      ]
+    },
+    {
+      "code": "aptis_esol_all_skills",
+      "label": "Aptis ESOL Core & 4 Skills",
+      "target_folder": "03_EXAM_BANKS",
+      "formats": [
+        "json",
+        "docx",
+        "pdf",
+        "csv"
+      ]
+    },
+    {
+      "code": "cambridge_yle_ket_pet_fce",
+      "label": "Cambridge YLE / KET / PET / FCE / CAE",
+      "target_folder": "03_EXAM_BANKS",
+      "formats": [
+        "json",
+        "docx",
+        "pdf",
+        "csv"
+      ]
+    },
+    {
+      "code": "wildlife_animal_encyclopedia",
+      "label": "Wildlife & Animal Encyclopedia",
+      "target_folder": "08_STORY_ILLUSTRATIONS",
+      "formats": [
+        "json",
+        "jpg",
+        "webp",
+        "png",
+        "ogg",
+        "mp3"
+      ]
+    },
+    {
+      "code": "marine_dolphin_acoustics",
+      "label": "Marine & Dolphin Acoustics",
+      "target_folder": "10_AUDIO_TTS_CACHE",
+      "formats": [
+        "json",
+        "ogg",
+        "mp3",
+        "jpg",
+        "webp"
+      ]
+    },
+    {
+      "code": "environment_everyday_sounds",
+      "label": "Environment & Everyday Sounds",
+      "target_folder": "10_AUDIO_TTS_CACHE",
+      "formats": [
+        "json",
+        "ogg",
+        "mp3",
+        "jpg",
+        "webp"
+      ]
+    },
+    {
+      "code": "music_us_uk_karaoke_lyrics",
+      "label": "US-UK Music & Karaoke Timing",
+      "target_folder": "11_MUSIC_KARAOKE_PACKS",
+      "formats": [
+        "json",
+        "lrc",
+        "txt"
+      ]
+    },
+    {
+      "code": "video_youtube_captions_curated",
+      "label": "Curated Video & Transcript Packs",
+      "target_folder": "12_VIDEO_TRANSCRIPTS",
+      "formats": [
+        "json",
+        "srt",
+        "vtt",
+        "txt"
+      ]
+    },
+    {
+      "code": "game_worlds_scenarios_assets",
+      "label": "Game Worlds & Scenario Packs",
+      "target_folder": "13_GAME_WORLDS",
+      "formats": [
+        "json",
+        "glb",
+        "png",
+        "webp"
+      ]
+    },
+    {
+      "code": "zopa_companion_3d_sanctuary",
+      "label": "Zopa 3D Companion & Sanctuaries",
+      "target_folder": "14_ZOPA_COMPANION_ART",
+      "formats": [
+        "json",
+        "glb",
+        "png",
+        "webp"
+      ]
+    },
+    {
+      "code": "offline_learner_study_packs",
+      "label": "Offline Learner Study Packs",
+      "target_folder": "24_OFFLINE_LEARNER_PACKS",
+      "formats": [
+        "json",
+        "zip",
+        "ogg",
+        "mp3",
+        "webp"
+      ]
+    }
+  ]
+}

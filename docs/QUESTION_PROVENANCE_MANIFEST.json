@@ -1,0 +1,314 @@
+{
+  "generated_at": "2026-12-05T05:59:30.678848+00:00",
+  "total_generated_sets": 7,
+  "sets": [
+    {
+      "exam_id": "gen_ielts_ac_56a3c378",
+      "blueprint_id": "IELTS_AC",
+      "mode": "source_grounded_mock",
+      "title": "IELTS Academic — Đề luyện tập bám nguồn tri thức (Source-Grounded Practice)",
+      "is_official_exam": false,
+      "payload_sha256": "92247b4ee6a9f53df68788ede1d20485e1809ee1312b977958dd8b529b9adac7",
+      "duplicate_check": {
+        "passed": true,
+        "total_checked": 5,
+        "exact_duplicates": 0,
+        "near_duplicates": 0,
+        "unique_ratio": 1.0,
+        "answer_independent": true,
+        "duplicate_details": []
+      },
+      "question_provenance": [
+        {
+          "question_id": "ielts_ac_001",
+          "provenance_ref": "vocab:literacy rate",
+          "stem_sha256": "51e16ae81a4176bb3fb58655d1bd2bf38b4165539521afe7856c7b009e88f2f0"
+        },
+        {
+          "question_id": "ielts_ac_002",
+          "provenance_ref": "vocab:dropout rate",
+          "stem_sha256": "40963ead0699cc7da7ce6521203ddfbadd971b05e83ebc1d98f765539fea67a8"
+        },
+        {
+          "question_id": "ielts_ac_003",
+          "provenance_ref": "vocab:peer pressure",
+          "stem_sha256": "5aa52d05032aca9ac4edc3f4dbc8c3b8733260077ee8242021667e3c8a3ff273"
+        },
+        {
+          "question_id": "ielts_ac_004",
+          "provenance_ref": "vocab:fossil fuel",
+          "stem_sha256": "b0fcdc1ad926426ba95ae8a6a9f2f9288799482543f5ca411ddade4892f6e9c9"
+        },
+        {
+          "question_id": "ielts_ac_005",
+          "provenance_ref": "vocab:deforestation",
+          "stem_sha256": "868c477abf15ec8f4513572823d7b2ae69ebe8d351575928fe6061a8e2021938"
+        }
+      ]
+    },
+    {
+      "exam_id": "gen_toeic_lr_bf3df118",
+      "blueprint_id": "TOEIC_LR",
+      "mode": "source_grounded_mock",
+      "title": "TOEIC Listening & Reading — Đề luyện tập bám nguồn tri thức (Source-Grounded Practice)",
+      "is_official_exam": false,
+      "payload_sha256": "15effc8db20cdc84172b655bea04be6be4b669fe757005f3ce26a891c1241570",
+      "duplicate_check": {
+        "passed": true,
+        "total_checked": 5,
+        "exact_duplicates": 0,
+        "near_duplicates": 0,
+        "unique_ratio": 1.0,
+        "answer_independent": true,
+        "duplicate_details": []
+      },
+      "question_provenance": [
+        {
+          "question_id": "toeic_lr_001",
+          "provenance_ref": "vocab:literacy rate",
+          "stem_sha256": "112b2792c84c0c0d1d46a2f0643124b251e0d035662481a116c4744be37bb25e"
+        },
+        {
+          "question_id": "toeic_lr_002",
+          "provenance_ref": "vocab:dropout rate",
+          "stem_sha256": "35fe0b3b733e4f3d6435bc88840c5239f6428f272f0c546945a9b502f481e647"
+        },
+        {
+          "question_id": "toeic_lr_003",
+          "provenance_ref": "vocab:peer pressure",
+          "stem_sha256": "baffa33508e36be213b1d32bba46e15f46a93abd84ad98ebeb1c63d25d72efd5"
+        },
+        {
+          "question_id": "toeic_lr_004",
+          "provenance_ref": "vocab:fossil fuel",
+          "stem_sha256": "a0cddfde4ef80cdebad73cda5b8fe99bc02bdf8b882852d8754b8cba18459e09"
+        },
+        {
+          "question_id": "toeic_lr_005",
+          "provenance_ref": "vocab:deforestation",
+          "stem_sha256": "a8d939984346804a8520d6df2f6241b529320626edb4a4e584f5ec2d4ed7ec4d"
+        }
+      ]
+    },
+    {
+      "exam_id": "gen_aptis_general_d498319d",
+      "blueprint_id": "APTIS_GENERAL",
+      "mode": "source_grounded_mock",
+      "title": "Aptis ESOL General — Đề luyện tập bám nguồn tri thức (Source-Grounded Practice)",
+      "is_official_exam": false,
+      "payload_sha256": "8a972d6bee50292909ef0b02e5a7fe5c9ce8d5e4c4e2f8675463369f2d5a9016",
+      "duplicate_check": {
+        "passed": true,
+        "total_checked": 5,
+        "exact_duplicates": 0,
+        "near_duplicates": 0,
+        "unique_ratio": 1.0,
+        "answer_independent": true,
+        "duplicate_details": []
+      },
+      "question_provenance": [
+        {
+          "question_id": "aptis_general_001",
+          "provenance_ref": "vocab:literacy rate",
+          "stem_sha256": "42cd14e2c55b3b034b30d054feb2653172e0ce3124d1a9b2a84cce99f46e7975"
+        },
+        {
+          "question_id": "aptis_general_002",
+          "provenance_ref": "vocab:dropout rate",
+          "stem_sha256": "5c6dedd5fda2eb331d7e5f997807fe3c4992ffa66c1b67e8e667af1ca7f52409"
+        },
+        {
+          "question_id": "aptis_general_003",
+          "provenance_ref": "vocab:peer pressure",
+          "stem_sha256": "191b0ecfc711c81c369030ff77f8420b61043d94dc394da6387a509ef63c35a2"
+        },
+        {
+          "question_id": "aptis_general_004",
+          "provenance_ref": "vocab:fossil fuel",
+          "stem_sha256": "99aedff48302e36f130a6bc1c9c3fc4c2fb9bbe09d8366f519f894e9b8477626"
+        },
+        {
+          "question_id": "aptis_general_005",
+          "provenance_ref": "vocab:deforestation",
+          "stem_sha256": "ba5a665a39da82364e202a2950cf66c78b59b543386181d4d58c988281217275"
+        }
+      ]
+    },
+    {
+      "exam_id": "gen_cambridge_a2_key_7d014ebd",
+      "blueprint_id": "CAMBRIDGE_A2_KEY",
+      "mode": "source_grounded_mock",
+      "title": "Cambridge A2 Key (KET) — Đề luyện tập bám nguồn tri thức (Source-Grounded Practice)",
+      "is_official_exam": false,
+      "payload_sha256": "5b716915bb002b82e2168141b6ec57e8295269e8b0a5e45add76c16941ef52f5",
+      "duplicate_check": {
+        "passed": true,
+        "total_checked": 5,
+        "exact_duplicates": 0,
+        "near_duplicates": 0,
+        "unique_ratio": 1.0,
+        "answer_independent": true,
+        "duplicate_details": []
+      },
+      "question_provenance": [
+        {
+          "question_id": "cambridge_a2_key_001",
+          "provenance_ref": "vocab:literacy rate",
+          "stem_sha256": "e672c12510a0927920124c671d4743503ef0479902cec5edfbef9f46ef7e9149"
+        },
+        {
+          "question_id": "cambridge_a2_key_002",
+          "provenance_ref": "vocab:dropout rate",
+          "stem_sha256": "f5d0d8c6205829531b1d609850744282bcc27deba4df523f03412645f4293961"
+        },
+        {
+          "question_id": "cambridge_a2_key_003",
+          "provenance_ref": "vocab:peer pressure",
+          "stem_sha256": "d683cba0eb24d514817139462a48ba9f5a81c499a2e3c57c78758a5861c42fe6"
+        },
+        {
+          "question_id": "cambridge_a2_key_004",
+          "provenance_ref": "vocab:fossil fuel",
+          "stem_sha256": "d03f085644fc780997c3cf3abae77536c6cac292fa70e22c44c25c1cd33d61c2"
+        },
+        {
+          "question_id": "cambridge_a2_key_005",
+          "provenance_ref": "vocab:deforestation",
+          "stem_sha256": "d71d3f5e6c85cf244cbf8a37ff261fd6f13897de20120a6ddd180df382141ae3"
+        }
+      ]
+    },
+    {
+      "exam_id": "gen_vstep_df831bc3",
+      "blueprint_id": "VSTEP",
+      "mode": "source_grounded_mock",
+      "title": "VSTEP (Vietnamese Standardized Test of English Proficiency) — Đề luyện tập bám nguồn tri thức (Source-Grounded Practice)",
+      "is_official_exam": false,
+      "payload_sha256": "c447de8734151164bc98393c4fc7f2bfdd831d582c54585fee31b04545fcbbba",
+      "duplicate_check": {
+        "passed": true,
+        "total_checked": 5,
+        "exact_duplicates": 0,
+        "near_duplicates": 0,
+        "unique_ratio": 1.0,
+        "answer_independent": true,
+        "duplicate_details": []
+      },
+      "question_provenance": [
+        {
+          "question_id": "vstep_001",
+          "provenance_ref": "vocab:literacy rate",
+          "stem_sha256": "885da4e2c8021f9b16321dffa1fe4ffb3acbcc4a49cdb6d1f5c006f18a33f2cd"
+        },
+        {
+          "question_id": "vstep_002",
+          "provenance_ref": "vocab:dropout rate",
+          "stem_sha256": "97c20dfa84b29a3f780d3291bc8e0ab66e5b0e268fae4c88a08c46376fe9f025"
+        },
+        {
+          "question_id": "vstep_003",
+          "provenance_ref": "vocab:peer pressure",
+          "stem_sha256": "485cb32697d79a752513c9d5b06ab498f07db9c4079a196984e9377a5d7b6f57"
+        },
+        {
+          "question_id": "vstep_004",
+          "provenance_ref": "vocab:fossil fuel",
+          "stem_sha256": "890399c409ae507c0b0021bc405c80b9b52fd627863e6032b00a7290b6add47c"
+        },
+        {
+          "question_id": "vstep_005",
+          "provenance_ref": "vocab:deforestation",
+          "stem_sha256": "49a1c076f02ff7d8591d6a98afd7e12fe80e2359f0355f77eacbeb1619829cc5"
+        }
+      ]
+    },
+    {
+      "exam_id": "gen_k12_882f8786",
+      "blueprint_id": "K12",
+      "mode": "source_grounded_mock",
+      "title": "Vietnam K12 National Curriculum & THPTQG Prep — Đề luyện tập bám nguồn tri thức (Source-Grounded Practice)",
+      "is_official_exam": false,
+      "payload_sha256": "57f45f0f97228a00bc774f9092fbca61883f6d417761f2349096821ab934a278",
+      "duplicate_check": {
+        "passed": true,
+        "total_checked": 5,
+        "exact_duplicates": 0,
+        "near_duplicates": 0,
+        "unique_ratio": 1.0,
+        "answer_independent": true,
+        "duplicate_details": []
+      },
+      "question_provenance": [
+        {
+          "question_id": "k12_001",
+          "provenance_ref": "vocab:literacy rate",
+          "stem_sha256": "0fd3fd9170c5379607ad21222c843c7a54e54e355efc64b59cb5e81423c0f92b"
+        },
+        {
+          "question_id": "k12_002",
+          "provenance_ref": "vocab:dropout rate",
+          "stem_sha256": "c5f779032ba1f2b24aec714324fd00d72e868c6abbd650fb7dfdd8d2171d7dd8"
+        },
+        {
+          "question_id": "k12_003",
+          "provenance_ref": "vocab:peer pressure",
+          "stem_sha256": "b1722fdd05b09d4e9873e74df61706dba0751c10ed91ec8e59f4df3ad2c728c6"
+        },
+        {
+          "question_id": "k12_004",
+          "provenance_ref": "vocab:fossil fuel",
+          "stem_sha256": "e0f4d1935d126f3ebe380d61c70bea215874ded76a729b288ceb7c658aad44c4"
+        },
+        {
+          "question_id": "k12_005",
+          "provenance_ref": "vocab:deforestation",
+          "stem_sha256": "39b537967d3ebac496e12ed40a0a0cd3bf2d4744cb35c75fe6dec5fc4636646d"
+        }
+      ]
+    },
+    {
+      "exam_id": "gen_placement_7572eeff",
+      "blueprint_id": "PLACEMENT",
+      "mode": "source_grounded_mock",
+      "title": "Zopalish Adaptive 4/6-Skill Placement — Đề luyện tập bám nguồn tri thức (Source-Grounded Practice)",
+      "is_official_exam": false,
+      "payload_sha256": "66463d46b6785380521eae4efb3c35b00bf6bc8ee0506b8ef2f991f2f38ac0d5",
+      "duplicate_check": {
+        "passed": true,
+        "total_checked": 5,
+        "exact_duplicates": 0,
+        "near_duplicates": 0,
+        "unique_ratio": 1.0,
+        "answer_independent": true,
+        "duplicate_details": []
+      },
+      "question_provenance": [
+        {
+          "question_id": "placement_001",
+          "provenance_ref": "vocab:literacy rate",
+          "stem_sha256": "658a39492499a4cd25c34e59f34276da77efbd049540272089df917661291600"
+        },
+        {
+          "question_id": "placement_002",
+          "provenance_ref": "vocab:dropout rate",
+          "stem_sha256": "8464b2b79d679111def400a947c7bf6d9027724266504bd1d6e30b9ea3c18ff0"
+        },
+        {
+          "question_id": "placement_003",
+          "provenance_ref": "vocab:peer pressure",
+          "stem_sha256": "a317f082a4cb1564fd8c5e11d04c9b36d4951dff1d290859b9b29cba1a4341db"
+        },
+        {
+          "question_id": "placement_004",
+          "provenance_ref": "vocab:fossil fuel",
+          "stem_sha256": "c3317d0df78f7d88a4a231497048c8cecd4b1fe37f8cd6c444674d5834bc391f"
+        },
+        {
+          "question_id": "placement_005",
+          "provenance_ref": "vocab:deforestation",
+          "stem_sha256": "742eca97181cc86a2eb9be7cf68773bd265b172d469892bb6a4ae3d6f35e4270"
+        }
+      ]
+    }
+  ]
+}

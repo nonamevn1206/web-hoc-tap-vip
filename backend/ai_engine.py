@@ -1,14 +1,14 @@
 """
-OmniEnglish AI V11 — Real Groq Examiner Engine (llama-3.3-70b-versatile) + 261k Vocab Gatekeeper.
+OmniEnglish AI V12 — Cloud-Independent Multi-Provider Examiner Engine + 261k Vocab Gatekeeper.
 
-- Auto-loads local E:/OmniEnglish_AI/.env (Render reads GROQ_API_KEY from environment).
+- Production-ready cloud separation: uses authorized cloud providers (`groq`, `openrouter`,
+  `gemini`, `hf`) via environment variables or admin config.
+- When `HOST_PLATFORM=render` (or not `local`), local Ollama, loopback (`127.0.0.1`),
+  local dev ports (`8088/8089/8090`), and Windows drive paths are strictly blocked.
+- Falls back cleanly to clearly labeled `deterministic_fallback`
+  (`AI đám mây chưa cấu hình — dùng phản hồi học thuật chuẩn hóa cục bộ`) without fabricating cloud LLM calls.
 - Strict Pre-Check Gatekeeper against 261,470-word SQLite vocab DB: rejects gibberish
   or non-English input with honest Band 0.0 (`is_valid: False`). ZERO fake floor scores!
-- Powers:
-  1. POST /api/ai/evaluate (Writing / Speaking / Polish)
-  2. POST /api/ai/check-errors (Red-Pen inline error clinic + 3 rewrites)
-  3. POST /api/ai/mascot-chat (LUMIX — Tiểu Tinh Linh Lượng Tử contextual tutor)
-  4. POST /api/ocr/scan (In-RAM BytesIO OCR)
 """
 from __future__ import annotations
 
@@ -39,6 +39,18 @@ ENV_PATH = PROJECT_ROOT / ".env"
 DEFAULT_DB_PATH = PROJECT_ROOT / "data" / "omni_english.db"
 
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
+OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
+GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
+HF_API_BASE = "https://router.huggingface.co/v1/chat/completions"
+
+DETERMINISTIC_FALLBACK_ENGINE = "deterministic_fallback"
+DETERMINISTIC_FALLBACK_NOTICE_VI = (
+    "AI đám mây chưa cấu hình — dùng phản hồi học thuật chuẩn hóa cục bộ"
+)
+AUTHORIZED_CLOUD_PROVIDERS: tuple[str, ...] = ("groq", "openrouter", "gemini", "hf")
+_LOCAL_FORBIDDEN_HOSTS: frozenset[str] = frozenset({"localhost", "127.0.0.1", "::1", "0.0.0.0"})
+_LOCAL_DEV_PORTS: frozenset[int] = frozenset({8088, 8089, 8090, 11434})
+
 GROQ_MODEL_CANDIDATES = (
     "openai/gpt-oss-20b",
     "qwen/qwen3.8-27b",
@@ -72,6 +84,9 @@ def _load_local_env() -> None:
     if _ENV_LOADED:
         return
     _ENV_LOADED = True
+    host_platform = os.environ.get("HOST_PLATFORM", "").strip().lower()
+    if host_platform == "render" or os.environ.get("RENDER", "").strip():
+        return
     if not ENV_PATH.exists():
         return
     try:
@@ -91,10 +106,61 @@ def _load_local_env() -> None:
 _load_local_env()
 
 
-def _get_groq_key() -> str:
+def _is_local_ollama_allowed() -> bool:
+    host_platform = os.environ.get("HOST_PLATFORM", "").strip().lower()
+    allow_flag = os.environ.get("ZOPALISH_ALLOW_LOCAL_OLLAMA", "").strip().lower()
+    cloud_markers = ("RENDER", "FLY_APP_NAME", "RAILWAY_ENVIRONMENT", "K_SERVICE", "HEROKU_APP_NAME")
+    if host_platform != "local" or any(os.environ.get(m, "").strip() for m in cloud_markers):
+        return False
+    return allow_flag in ("1", "true", "yes")
+
+
+def _is_forbidden_local_endpoint(url: str) -> bool:
+    raw = (url or "").strip()
+    if not raw:
+        return False
+    low = raw.lower()
+    if re.match(r"^[a-z]:\\", low) or re.match(r"^[a-z]:/", low):
+        return True
+    try:
+        from urllib.parse import urlparse
+
+        parsed = urlparse(raw)
+        host = (parsed.hostname or "").strip().lower()
+        port = parsed.port
+        if host in _LOCAL_FORBIDDEN_HOSTS or host.endswith(".localhost"):
+            return True
+        if port in _LOCAL_DEV_PORTS:
+            return True
+    except Exception:
+        return True
+    return False
+
+
+def _get_groq_key(settings: dict[str, Any] | None = None) -> str:
     if not _ENV_LOADED:
         _load_local_env()
-    return os.environ.get("GROQ_API_KEY", "").strip()
+    s_key = str((settings or {}).get("groq_api_key") or "").strip()
+    return s_key or os.environ.get("GROQ_API_KEY", "").strip()
+
+
+def _get_openrouter_key(settings: dict[str, Any] | None = None) -> str:
+    s_key = str((settings or {}).get("openrouter_api_key") or "").strip()
+    return s_key or os.environ.get("OPENROUTER_API_KEY", "").strip()
+
+
+def _get_gemini_key(settings: dict[str, Any] | None = None) -> str:
+    s_key = str((settings or {}).get("gemini_api_key") or "").strip()
+    return s_key or os.environ.get("GEMINI_API_KEY", "").strip()
+
+
+def _get_hf_key(settings: dict[str, Any] | None = None) -> str:
+    s_key = str((settings or {}).get("hf_api_key") or "").strip()
+    return (
+        s_key
+        or os.environ.get("HF_API_KEY", "").strip()
+        or os.environ.get("HUGGINGFACE_API_KEY", "").strip()
+    )
 
 
 COMMON_EN_CLOSED_WORDS: set[str] = {
@@ -428,9 +494,15 @@ def _build_band_zero_response(mode: str, answer: str, gate: dict[str, Any]) -> d
     }
 
 
-async def _call_groq_json(system_prompt: str, user_prompt: str, json_mode: bool = True, max_tokens: int = 1200) -> str:
+async def _call_groq_json(
+    system_prompt: str,
+    user_prompt: str,
+    json_mode: bool = True,
+    max_tokens: int = 1200,
+    settings: dict[str, Any] | None = None,
+) -> str:
     global GROQ_MODEL
-    key = _get_groq_key()
+    key = _get_groq_key(settings)
     if not key:
         raise RuntimeError("Thiếu GROQ_API_KEY trong biến môi trường hoặc .env.")
     client = _get_groq_client()
@@ -494,6 +566,149 @@ async def _call_groq_json(system_prompt: str, user_prompt: str, json_mode: bool 
     raise RuntimeError(last_err or "Không thể kết nối Groq API.")
 
 
+async def _call_openrouter_json(
+    system_prompt: str,
+    user_prompt: str,
+    json_mode: bool = True,
+    max_tokens: int = 1200,
+    settings: dict[str, Any] | None = None,
+) -> tuple[str, str]:
+    key = _get_openrouter_key(settings)
+    if not key:
+        raise RuntimeError("Thiếu OPENROUTER_API_KEY.")
+    model = str((settings or {}).get("openrouter_model") or os.environ.get("OPENROUTER_MODEL") or "deepseek/deepseek-chat").strip()
+    body: dict[str, Any] = {
+        "model": model,
+        "temperature": 0.1 if json_mode else 0.45,
+        "max_tokens": max_tokens,
+        "messages": [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt},
+        ],
+    }
+    if json_mode:
+        body["response_format"] = {"type": "json_object"}
+    client = _get_groq_client()
+    resp = await client.post(
+        OPENROUTER_URL,
+        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+        json=body,
+    )
+    if resp.status_code != 200:
+        raise RuntimeError(f"OpenRouter HTTP {resp.status_code}: {resp.text[:200]}")
+    return str(resp.json()["choices"][0]["message"]["content"]), f"OpenRouter ({model})"
+
+
+async def _call_gemini_json(
+    system_prompt: str,
+    user_prompt: str,
+    json_mode: bool = True,
+    max_tokens: int = 1200,
+    settings: dict[str, Any] | None = None,
+) -> tuple[str, str]:
+    key = _get_gemini_key(settings)
+    if not key:
+        raise RuntimeError("Thiếu GEMINI_API_KEY.")
+    model = str((settings or {}).get("gemini_model") or os.environ.get("GEMINI_MODEL") or "gemini-2.0-flash").strip()
+    url = f"{GEMINI_API_BASE}/{model}:generateContent?key={key}"
+    gen_cfg: dict[str, Any] = {"temperature": 0.15 if json_mode else 0.45, "maxOutputTokens": max_tokens}
+    if json_mode:
+        gen_cfg["responseMimeType"] = "application/json"
+    body = {
+        "system_instruction": {"parts": [{"text": system_prompt}]},
+        "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
+        "generationConfig": gen_cfg,
+    }
+    client = _get_groq_client()
+    resp = await client.post(url, json=body)
+    if resp.status_code != 200:
+        raise RuntimeError(f"Gemini HTTP {resp.status_code}: {resp.text[:200]}")
+    data = resp.json()
+    text_out = data["candidates"][0]["content"]["parts"][0]["text"]
+    return str(text_out), f"Gemini ({model})"
+
+
+async def _call_hf_json(
+    system_prompt: str,
+    user_prompt: str,
+    max_tokens: int = 1200,
+    settings: dict[str, Any] | None = None,
+) -> tuple[str, str]:
+    key = _get_hf_key(settings)
+    if not key:
+        raise RuntimeError("Thiếu HF_API_KEY.")
+    model = str((settings or {}).get("hf_model") or os.environ.get("HF_MODEL") or "Qwen/Qwen2.5-72B-Instruct").strip()
+    body = {
+        "model": model,
+        "temperature": 0.2,
+        "max_tokens": max_tokens,
+        "messages": [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt},
+        ],
+    }
+    client = _get_groq_client()
+    resp = await client.post(
+        HF_API_BASE,
+        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+        json=body,
+    )
+    if resp.status_code != 200:
+        raise RuntimeError(f"HF HTTP {resp.status_code}: {resp.text[:200]}")
+    return str(resp.json()["choices"][0]["message"]["content"]), f"HuggingFace ({model})"
+
+
+async def _call_cloud_llm_json(
+    system_prompt: str,
+    user_prompt: str,
+    json_mode: bool = True,
+    max_tokens: int = 1200,
+    settings: dict[str, Any] | None = None,
+) -> tuple[str | None, str, str]:
+    """
+    Try authorized cloud LLM providers (`groq`, `openrouter`, `gemini`, `hf`).
+    Returns (raw_text_or_None, engine_label, error_detail).
+    Never calls localhost/local Ollama when HOST_PLATFORM != 'local'.
+    """
+    cfg = settings or {}
+    preferred = str(cfg.get("ai_provider") or "").strip().lower()
+    order: list[str] = []
+    if preferred in AUTHORIZED_CLOUD_PROVIDERS:
+        order.append(preferred)
+    for p in AUTHORIZED_CLOUD_PROVIDERS:
+        if p not in order:
+            order.append(p)
+
+    errors: list[str] = []
+    for prov in order:
+        if prov == "groq" and _get_groq_key(cfg):
+            try:
+                raw = await _call_groq_json(system_prompt, user_prompt, json_mode=json_mode, max_tokens=max_tokens, settings=cfg)
+                return raw, f"Groq ({GROQ_MODEL})", ""
+            except Exception as exc:
+                errors.append(f"groq: {exc}")
+        elif prov == "openrouter" and _get_openrouter_key(cfg):
+            try:
+                raw, label = await _call_openrouter_json(system_prompt, user_prompt, json_mode=json_mode, max_tokens=max_tokens, settings=cfg)
+                return raw, label, ""
+            except Exception as exc:
+                errors.append(f"openrouter: {exc}")
+        elif prov == "gemini" and _get_gemini_key(cfg):
+            try:
+                raw, label = await _call_gemini_json(system_prompt, user_prompt, json_mode=json_mode, max_tokens=max_tokens, settings=cfg)
+                return raw, label, ""
+            except Exception as exc:
+                errors.append(f"gemini: {exc}")
+        elif prov == "hf" and _get_hf_key(cfg):
+            try:
+                raw, label = await _call_hf_json(system_prompt, user_prompt, max_tokens=max_tokens, settings=cfg)
+                return raw, label, ""
+            except Exception as exc:
+                errors.append(f"hf: {exc}")
+
+    return None, DETERMINISTIC_FALLBACK_ENGINE, "; ".join(errors) if errors else "no_cloud_provider_key_configured"
+
+
 async def check_errors(
     text: str,
     target_style: str = "academic",
@@ -523,18 +738,17 @@ async def check_errors(
     )
     usr_p = f"Preferred style: {target_style}\nPrompt context: {prompt or 'General English / IELTS'}\nUser text:\n{text}"
 
-    try:
-        raw = await _call_groq_json(sys_p, usr_p, json_mode=True, max_tokens=1100)
-        parsed = _extract_json_block(raw) or {}
-    except Exception as exc:
+    raw, used_engine, err_detail = await _call_cloud_llm_json(sys_p, usr_p, json_mode=True, max_tokens=1100)
+    if raw is None:
         return {
-            "engine": f"Groq ({GROQ_MODEL})",
+            "engine": DETERMINISTIC_FALLBACK_ENGINE,
             "mode": "check-errors",
             "is_valid": True,
-            "error": str(exc),
+            "fallback": True,
+            "fallback_reason": err_detail,
             "original": text,
-            "upgraded_text": "",
-            "upgraded": "",
+            "upgraded_text": text,
+            "upgraded": text,
             "band_before": 0.0,
             "band_after": 0.0,
             "inline_errors": [],
@@ -542,9 +756,10 @@ async def check_errors(
             "grammar_fixes": [],
             "upgrades": [],
             "rewrites": {},
-            "feedback_vi": f"Lỗi kết nối Groq API: {exc}",
-            "examiner_summary_vi": f"Lỗi kết nối Groq API: {exc}",
+            "feedback_vi": DETERMINISTIC_FALLBACK_NOTICE_VI,
+            "examiner_summary_vi": DETERMINISTIC_FALLBACK_NOTICE_VI,
         }
+    parsed = _extract_json_block(raw) or {}
 
     rewrites = parsed.get("rewrites") if isinstance(parsed.get("rewrites"), dict) else {}
     style_key = target_style if target_style in ("academic", "native", "executive") else "academic"
@@ -569,7 +784,7 @@ async def check_errors(
     fb_vi = str(parsed.get("feedback_vi") or "").strip()
 
     result = {
-        "engine": f"Groq ({GROQ_MODEL})",
+        "engine": used_engine,
         "mode": "check-errors",
         "is_valid": True,
         "original": text,
@@ -637,7 +852,32 @@ async def evaluate_submission(
             "examiner_summary_vi, tips_vi (array of crisp Vietnamese strings), upgraded_transcript (natural Band 8.0 spoken English)."
         )
         usr_p = f"Part: {part}\nPrompt: {prompt}\nDuration: {duration_sec}s ({wpm} wpm)\nTranscript:\n{answer}"
-        raw = await _call_groq_json(sys_p, usr_p, json_mode=True, max_tokens=1000)
+        raw, sp_engine, sp_err = await _call_cloud_llm_json(sys_p, usr_p, json_mode=True, max_tokens=1000, settings=settings)
+        if raw is None:
+            return {
+                "engine": DETERMINISTIC_FALLBACK_ENGINE,
+                "mode": "speaking",
+                "is_valid": True,
+                "fallback": True,
+                "fallback_reason": sp_err,
+                "word_count": words,
+                "wpm": wpm,
+                "filler_count": len(re.findall(r"\b(?:um+|uh+|er+|like)\b", answer, flags=re.I)),
+                "pronunciation_match_pct": 0.0,
+                "band_overall": 0.0,
+                "band_fc": 0.0,
+                "band_lr": 0.0,
+                "band_gra": 0.0,
+                "band_pr": 0.0,
+                "criteria": {"FC": 0.0, "LR": 0.0, "GRA": 0.0, "PR": 0.0},
+                "tips_vi": [
+                    DETERMINISTIC_FALLBACK_NOTICE_VI,
+                    f"Tốc độ nói ước tính: {wpm} từ/phút ({words} từ). Giữ câu mạch lạc và phát âm rõ âm cuối.",
+                ],
+                "examiner_summary_vi": DETERMINISTIC_FALLBACK_NOTICE_VI,
+                "upgraded_transcript": "",
+                "natural_fillers": ["To be perfectly honest,", "From my perspective,", "That's an intriguing point —"],
+            }
         parsed = _extract_json_block(raw) or {}
         fc = _round_band(float(parsed.get("band_fc") or 5.0))
         lr = _round_band(float(parsed.get("band_lr") or 5.0))
@@ -645,7 +885,7 @@ async def evaluate_submission(
         pr = _round_band(float(parsed.get("band_pr") or 5.0))
         ov = _round_band(float(parsed.get("band_overall") or ((fc + lr + gra + pr) / 4.0)))
         sp_result = {
-            "engine": f"Groq ({GROQ_MODEL})",
+            "engine": sp_engine,
             "mode": "speaking",
             "is_valid": True,
             "word_count": words,
@@ -677,7 +917,31 @@ async def evaluate_submission(
         "improvements_vi (array of concise Vietnamese strings), examiner_summary_vi."
     )
     usr_p = f"Task: {task_type}\nPrompt: {prompt}\nUser Writing:\n{answer}"
-    raw = await _call_groq_json(sys_p, usr_p, json_mode=True, max_tokens=1300)
+    raw, wr_engine, wr_err = await _call_cloud_llm_json(sys_p, usr_p, json_mode=True, max_tokens=1300, settings=settings)
+    if raw is None:
+        return {
+            "engine": DETERMINISTIC_FALLBACK_ENGINE,
+            "mode": m,
+            "is_valid": True,
+            "fallback": True,
+            "fallback_reason": wr_err,
+            "word_count": gate["word_count"],
+            "min_words": 150 if "1" in task_type else 250,
+            "paragraph_count": max(1, len([p for p in answer.splitlines() if p.strip()])),
+            "sentence_count": max(1, len(re.findall(r"[.!?]+", answer))),
+            "academic_vocab_count": 0,
+            "band_overall": 0.0,
+            "band_ta_tr": 0.0,
+            "band_cc": 0.0,
+            "band_lr": 0.0,
+            "band_gra": 0.0,
+            "criteria": {"TA/TR": 0.0, "CC": 0.0, "LR": 0.0, "GRA": 0.0},
+            "inline_errors": [],
+            "upgrades": [],
+            "strengths_vi": [f"Đã vượt qua bộ lọc từ vựng tiếng Anh ({gate['word_count']} từ hợp lệ)."],
+            "improvements_vi": [DETERMINISTIC_FALLBACK_NOTICE_VI],
+            "examiner_summary_vi": DETERMINISTIC_FALLBACK_NOTICE_VI,
+        }
     parsed = _extract_json_block(raw) or {}
     ta = _round_band(float(parsed.get("band_ta_tr") or 5.0))
     cc = _round_band(float(parsed.get("band_cc") or 5.0))
@@ -685,7 +949,7 @@ async def evaluate_submission(
     gra = _round_band(float(parsed.get("band_gra") or 5.0))
     ov = _round_band(float(parsed.get("band_overall") or ((ta + cc + lr + gra) / 4.0)))
     wr_result = {
-        "engine": f"Groq ({GROQ_MODEL})",
+        "engine": wr_engine,
         "mode": m,
         "is_valid": True,
         "word_count": gate["word_count"],
@@ -762,30 +1026,31 @@ async def mascot_chat(
     if cached_chat is not None:
         return cached_chat
 
-    try:
-        raw = await _call_groq_json(sys_p, usr_p, json_mode=True, max_tokens=600)
-        parsed = _extract_json_block(raw) or {}
-        reply = str(parsed.get("reply_vi") or "").strip() or raw
-        mood = str(parsed.get("mood") or "combo").strip().lower()
-        if mood not in ("idle", "thinking", "combo", "gibberish"):
-            mood = "combo"
-        chat_res = {
-            "ok": True,
-            "engine": f"Groq ({GROQ_MODEL})",
-            "reply_vi": reply,
-            "mood": mood,
-            "tip_vocab": str(parsed.get("tip_vocab") or "").strip(),
-        }
-        _ai_cache_set(chat_cache_key, chat_res)
-        return chat_res
-    except Exception as exc:
+    raw, chat_engine, chat_err = await _call_cloud_llm_json(sys_p, usr_p, json_mode=True, max_tokens=600)
+    if raw is None:
         return {
-            "ok": False,
-            "engine": f"Groq ({GROQ_MODEL})",
-            "reply_vi": f"LUMIX đang tạm mất tín hiệu lượng tử tới Groq ({exc}). Hãy thử lại sau vài giây nhé!",
+            "ok": True,
+            "fallback": True,
+            "fallback_reason": chat_err,
+            "engine": DETERMINISTIC_FALLBACK_ENGINE,
+            "reply_vi": DETERMINISTIC_FALLBACK_NOTICE_VI,
             "mood": "idle",
             "tip_vocab": "",
         }
+    parsed = _extract_json_block(raw) or {}
+    reply = str(parsed.get("reply_vi") or "").strip() or raw
+    mood = str(parsed.get("mood") or "combo").strip().lower()
+    if mood not in ("idle", "thinking", "combo", "gibberish"):
+        mood = "combo"
+    chat_res = {
+        "ok": True,
+        "engine": chat_engine,
+        "reply_vi": reply,
+        "mood": mood,
+        "tip_vocab": str(parsed.get("tip_vocab") or "").strip(),
+    }
+    _ai_cache_set(chat_cache_key, chat_res)
+    return chat_res
 
 
 _VI_DIACRITIC_RE = re.compile(
@@ -965,17 +1230,29 @@ async def stream_mascot_voice_chunks(
                 break
 
     if not streamed_any:
-        fallback_vi = "Mình đang lắng nghe bạn đây! Hãy thử nói một câu tiếng Anh để mình sửa ngay nhé."
-        fallback_en = "Go ahead, try saying one sentence in English!"
+        fallback_vi = DETERMINISTIC_FALLBACK_NOTICE_VI
+        fallback_en = "Try practicing a complete English sentence while cloud AI keys are unconfigured."
         full_chunks = [fallback_vi, " ", fallback_en]
         yield json.dumps({"segment": fallback_vi, "lang": "vi", "done": False}, ensure_ascii=False) + "\n"
         yield json.dumps({"segment": fallback_en, "lang": "en", "done": False}, ensure_ascii=False) + "\n"
 
     full_text = re.sub(r"[*`#_~>]+", "", "".join(full_chunks)).strip()
-    yield json.dumps({"done": True, "full_text": full_text, "engine": f"Groq ({GROQ_MODEL})"}, ensure_ascii=False) + "\n"
+    final_engine = f"Groq ({GROQ_MODEL})" if streamed_any else DETERMINISTIC_FALLBACK_ENGINE
+    yield json.dumps({"done": True, "full_text": full_text, "engine": final_engine}, ensure_ascii=False) + "\n"
 
 
-async def detect_ollama_models(base_url: str = "http://localhost:11434") -> dict[str, Any]:
+async def detect_ollama_models(base_url: str = "") -> dict[str, Any]:
+    if not _is_local_ollama_allowed():
+        return {
+            "online": False,
+            "models": [],
+            "deprecated": True,
+            "blocked": True,
+            "reason": "ollama_strictly_gated_to_HOST_PLATFORM=local_and_ZOPALISH_ALLOW_LOCAL_OLLAMA=true",
+        }
+    clean = (base_url or "").strip()
+    if not clean:
+        return {"online": False, "models": [], "deprecated": True, "reason": "no_local_ollama_url"}
     return {"online": False, "models": [], "deprecated": True}
 
 

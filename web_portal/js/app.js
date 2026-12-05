@@ -21,7 +21,7 @@
     { title: 'Đấu Trường 1v1 Esports', desc: 'Thách đấu tốc độ cùng bạn bè & bảng Tug-of-War', view: 'battle', kw: 'battle 1v1 arena' },
     { title: 'Lớp Học Trực Tuyến & Điểm Danh', desc: 'Mã QR tham gia lớp, chấm bài .docx/.pdf & Sổ tay', view: 'classroom', kw: 'classroom social lms analytics' },
     { title: 'Gói Thành Viên Zopalish', desc: 'Free Starter • Zopalish Pro • ProMax VietQR', view: 'pricing', kw: 'pricing plan pro promax vietqr' },
-  ];
+  ].filter(item => window.MONETIZATION_ENABLED || item.view !== "pricing");
 
   let spotlightTimer = null;
   let spotlightItems = [];
@@ -91,7 +91,7 @@
       { view: 'pricing', icon: 'crown', color: 'text-amber-500', title: 'Gói thành viên', sub: 'Free • Pro • ProMax VietQR' },
     ];
 
-    const items = kind === 'learn' ? learnItems : meItems;
+    const items = kind === 'learn' ? learnItems : meItems.filter(item => window.MONETIZATION_ENABLED || item.view !== 'pricing');
     const title = kind === 'learn' ? 'Chọn Phân Hệ Học Tập' : 'Hồ Sơ, Cộng Đồng & Lớp Học';
 
     box.innerHTML = `
@@ -393,6 +393,43 @@
     document.getElementById('wp-uk-btn')?.addEventListener('click', () => activeLookupWord?.word && window.OmniTTS.playWordAccent(activeLookupWord.word, 'UK', false));
     document.getElementById('wp-us-btn')?.addEventListener('click', () => activeLookupWord?.word && window.OmniTTS.playWordAccent(activeLookupWord.word, 'US', false));
     document.getElementById('wp-slow-btn')?.addEventListener('click', () => activeLookupWord?.word && window.OmniTTS.playWordAccent(activeLookupWord.word, 'US', true));
+
+    // V4.7 Collapsible sidebar groups + persisted state
+    try {
+      const collapsedMap = JSON.parse(localStorage.getItem('v47_nav_collapsed') || '{}');
+      document.querySelectorAll('.v47-nav-group').forEach((grp) => {
+        const gKey = grp.dataset.group;
+        if (collapsedMap[gKey]) grp.classList.add('is-collapsed');
+        grp.querySelector('[data-toggle-group]')?.addEventListener('click', () => {
+          const nextCollapsed = !grp.classList.contains('is-collapsed');
+          grp.classList.toggle('is-collapsed', nextCollapsed);
+          try {
+            const cur = JSON.parse(localStorage.getItem('v47_nav_collapsed') || '{}');
+            cur[gKey] = nextCollapsed;
+            localStorage.setItem('v47_nav_collapsed', JSON.stringify(cur));
+          } catch (_) {}
+        });
+      });
+    } catch (_) {}
+
+    // V4.7 Topbar Global UK/US Accent Toggle
+    const accBtn = document.getElementById('topbar-accent-btn');
+    const accLbl = document.getElementById('topbar-accent-label');
+    const applyPrefAccent = (acc) => {
+      const norm = acc === 'US' ? 'US' : 'UK';
+      if (window.OmniState) window.OmniState.preferredAccent = norm;
+      try { localStorage.setItem('zopa_pref_accent', norm); } catch (_) {}
+      if (accLbl) accLbl.textContent = norm;
+      window.OmniEditorial?.setCinemaAccent?.(norm);
+    };
+    applyPrefAccent(localStorage.getItem('zopa_pref_accent') || 'UK');
+    accBtn?.addEventListener('click', () => {
+      const cur = localStorage.getItem('zopa_pref_accent') || 'UK';
+      const next = cur === 'UK' ? 'US' : 'UK';
+      applyPrefAccent(next);
+      window.OmniSFX?.play?.('click');
+      toast(`Đã chuyển giọng mặc định sang ${next === 'UK' ? '🇬🇧 Anh-Anh (UK)' : '🇺🇸 Anh-Mỹ (US)'}`, 'info');
+    });
     document.getElementById('wp-save-note-btn')?.addEventListener('click', async () => {
       if (!activeLookupWord?.word) return;
       const content = [activeLookupWord.ipa_uk, activeLookupWord.meaning_vi, activeLookupWord.example || activeLookupWord.example_en].filter(Boolean).join(' • ');

@@ -1,0 +1,282 @@
+{
+  "generated_at_utc": "2026-12-05T02:29:34.032467+00:00",
+  "audit_mode": "READ_ONLY_DRY_RUN",
+  "critical_hidden_dependencies": [
+    {
+      "id": "dep_omni_venv",
+      "target_path": "E:\\OmniEnglish_AI\\.venv",
+      "exists": true,
+      "file_count": 5418,
+      "size_bytes": 83496230,
+      "size_mb": 79.63,
+      "classification": "DEPENDENCY_REQUIRED",
+      "dependents": [
+        "E:\\Zopalish_ULTRA\\START_ZOPALISH.bat",
+        "E:\\Zopalish_ULTRA\\scripts\\start_preview_8089.ps1",
+        "E:\\Zopalish_CODEX\\START_ZOPALISH.bat",
+        "All backend verification, audit, and uvicorn commands in E:\\Zopalish_ULTRA"
+      ],
+      "impact_if_deleted": "CRITICAL BREAKAGE: Zopalish_ULTRA has no local .venv; deleting E:\\OmniEnglish_AI\\.venv stops local server startup and all Python scripts."
+    },
+    {
+      "id": "dep_omni_gradle_cache",
+      "target_path": "E:\\OmniEnglish_AI\\.gradle_cache",
+      "exists": true,
+      "file_count": 8938,
+      "size_bytes": 911813376,
+      "size_mb": 869.57,
+      "classification": "SAFE_REBUILDABLE",
+      "dependents": [
+        "E:\\Zopalish_ULTRA\\android_app\\README_ANDROID.md"
+      ],
+      "impact_if_deleted": "LOW (Rebuildable): Android Gradle cache re-downloads dependencies from Google/Maven if GRADLE_USER_HOME is set to E:\\OmniEnglish_AI\\.gradle_cache; current active Gradle dist is also cached under C:\\Users\\ASUS\\.gradle."
+    },
+    {
+      "id": "dep_ultra_cache_v09",
+      "target_path": "E:\\Zopalish_ULTRA\\.cache\\v09",
+      "exists": true,
+      "classification": "DEPENDENCY_REQUIRED",
+      "dependents": [
+        "E:\\Zopalish_ULTRA\\backend\\server.py",
+        "E:\\Zopalish_ULTRA\\backend\\arena_multiplayer_routes.py",
+        "E:\\Zopalish_ULTRA\\backend\\music_timing_routes.py",
+        "E:\\Zopalish_ULTRA\\START_ZOPALISH.bat"
+      ],
+      "impact_if_deleted": "MEDIUM: START_ZOPALISH.bat sets ZOPALISH_V09_STAGE=1 which reads .cache/v09/curriculum.db if staged."
+    },
+    {
+      "id": "dep_ultra_preview_db",
+      "target_path": "E:\\Zopalish_ULTRA\\.cache\\v43_preview",
+      "exists": true,
+      "classification": "DEPENDENCY_REQUIRED",
+      "dependents": [
+        "E:\\Zopalish_ULTRA\\scripts\\start_preview_8089.ps1",
+        "E:\\Zopalish_ULTRA\\START_ZOPALISH_PREVIEW_8089.bat"
+      ],
+      "impact_if_deleted": "LOW/MEDIUM: Resets isolated preview user database used by START_ZOPALISH_PREVIEW_8089.bat (OMNI_USER_DB_PATH)."
+    },
+    {
+      "id": "dep_dev_jwt_secret",
+      "target_path": "E:\\Zopalish_ULTRA\\.cache\\dev_jwt_secret.key",
+      "exists": true,
+      "classification": "PROTECTED",
+      "dependents": [
+        "E:\\Zopalish_ULTRA\\backend\\server.py",
+        "E:\\Zopalish_ULTRA\\backend\\admin_console_routes.py",
+        "E:\\Zopalish_ULTRA\\backend\\arena_multiplayer_routes.py",
+        "E:\\Zopalish_ULTRA\\backend\\writing_journal_routes.py"
+      ],
+      "impact_if_deleted": "Regenerated automatically in dev mode, but invalidates active local dev JWT sessions."
+    },
+    {
+      "id": "dep_v21_seeder_legacy_omni_db",
+      "target_path": "E:\\OmniEnglish_AI\\data\\omni_english.db",
+      "exists": true,
+      "classification": "OBSOLETE_BUILD",
+      "dependents": [
+        "E:\\Zopalish_ULTRA\\backend\\v21_mega_content_builder.py (offline seeder only, NOT imported by server.py)"
+      ],
+      "impact_if_deleted": "ZERO impact on Zopalish_ULTRA production/preview runtime (runtime uses E:\\Zopalish_ULTRA\\data\\omni_english.db)."
+    },
+    {
+      "id": "dep_external_backups",
+      "target_path": "E:\\Zopalish_ULTRA_Backups",
+      "exists": true,
+      "classification": "ARCHIVE_REQUIRED",
+      "dependents": [
+        "E:\\Zopalish_ULTRA\\backend\\admin_console_routes.py (read-only telemetry listing in /api/admin/deployment-center)"
+      ],
+      "impact_if_deleted": "Removing ALL archives eliminates local disaster-recovery checkpoints; keep latest 3 checkpoints and archive/prune older checkpoints."
+    }
+  ],
+  "startup_scripts": [
+    {
+      "script": "E:\\Zopalish_ULTRA\\START_ZOPALISH.bat",
+      "exists": true,
+      "uses_omni_venv": true,
+      "referenced_paths": [
+        "//127.0.0.1:%PORT_TO_USE%",
+        "/b",
+        "/d",
+        "E:\\OmniEnglish_AI\\.venv\\Scripts\\python.exe"
+      ]
+    },
+    {
+      "script": "E:\\Zopalish_ULTRA\\START_ZOPALISH_PREVIEW_8089.bat",
+      "exists": true,
+      "uses_omni_venv": false,
+      "referenced_paths": [
+        "//127.0.0.1:8089",
+        "/d"
+      ]
+    },
+    {
+      "script": "E:\\Zopalish_ULTRA\\scripts\\start_preview_8089.ps1",
+      "exists": true,
+      "uses_omni_venv": true,
+      "referenced_paths": [
+        "//127.0.0.1:8089",
+        "E:\\OmniEnglish_AI\\.venv\\Scripts\\python.exe",
+        "E:\\Zopalish_ULTRA",
+        "E:\\Zopalish_ULTRA.",
+        "E:\\Zopalish_ULTRA\\.cache\\v43_preview\\users.db"
+      ]
+    },
+    {
+      "script": "E:\\Zopalish_ULTRA\\scripts\\start_next_8090.ps1",
+      "exists": true,
+      "uses_omni_venv": false,
+      "referenced_paths": [
+        "//127.0.0.1:8090",
+        "E:\\Zopalish_ULTRA\\frontend_next"
+      ]
+    },
+    {
+      "script": "E:\\Zopalish_ULTRA\\scripts\\render_aptis_audio.ps1",
+      "exists": true,
+      "uses_omni_venv": false,
+      "referenced_paths": [
+        "/v09/aptis-media"
+      ]
+    },
+    {
+      "script": "E:\\Zopalish_ULTRA\\scripts\\render_aptis_speaking.ps1",
+      "exists": true,
+      "uses_omni_venv": false,
+      "referenced_paths": [
+        "/assets/aptis-speaking"
+      ]
+    },
+    {
+      "script": "E:\\Zopalish_ULTRA\\scripts\\render_toeic_audio.ps1",
+      "exists": true,
+      "uses_omni_venv": false,
+      "referenced_paths": [
+        "/assets/cambridge-speaking",
+        "/assets/toeic-speaking"
+      ]
+    },
+    {
+      "script": "E:\\Zopalish_ULTRA\\scripts\\render_v42_speech_audio.ps1",
+      "exists": true,
+      "uses_omni_venv": false,
+      "referenced_paths": []
+    },
+    {
+      "script": "E:\\Zopalish_CODEX\\START_ZOPALISH.bat",
+      "exists": true,
+      "uses_omni_venv": true,
+      "referenced_paths": [
+        "//127.0.0.1:8088",
+        "/b",
+        "/d",
+        "E:\\OmniEnglish_AI\\.venv\\Scripts\\python.exe"
+      ]
+    }
+  ],
+  "runtime_databases": [
+    {
+      "path": "E:\\Zopalish_ULTRA\\data\\omni_english.db",
+      "exists": true,
+      "size_bytes": 95809536,
+      "used_by": [
+        "E:\\Zopalish_ULTRA\\backend\\server.py",
+        "E:\\Zopalish_ULTRA\\backend\\db_registry.py",
+        "E:\\Zopalish_ULTRA\\Dockerfile",
+        "E:\\Zopalish_ULTRA\\scripts\\backup_and_migration_dryrun.py"
+      ],
+      "classification": "DEPENDENCY_REQUIRED"
+    },
+    {
+      "path": "E:\\Zopalish_ULTRA\\data\\ultra_curriculum.sqlite",
+      "exists": true,
+      "size_bytes": 6012928,
+      "used_by": [
+        "E:\\Zopalish_ULTRA\\backend\\server.py",
+        "E:\\Zopalish_ULTRA\\backend\\db_registry.py",
+        "E:\\Zopalish_ULTRA\\Dockerfile",
+        "E:\\Zopalish_ULTRA\\scripts\\backup_and_migration_dryrun.py"
+      ],
+      "classification": "DEPENDENCY_REQUIRED"
+    },
+    {
+      "path": "E:\\Zopalish_ULTRA\\data\\ultra_exam_bank.sqlite",
+      "exists": true,
+      "size_bytes": 19865600,
+      "used_by": [
+        "E:\\Zopalish_ULTRA\\backend\\server.py",
+        "E:\\Zopalish_ULTRA\\backend\\db_registry.py",
+        "E:\\Zopalish_ULTRA\\Dockerfile",
+        "E:\\Zopalish_ULTRA\\scripts\\backup_and_migration_dryrun.py"
+      ],
+      "classification": "DEPENDENCY_REQUIRED"
+    },
+    {
+      "path": "E:\\Zopalish_ULTRA\\data\\aptis_practice.sqlite",
+      "exists": true,
+      "size_bytes": 258048,
+      "used_by": [
+        "E:\\Zopalish_ULTRA\\backend\\server.py",
+        "E:\\Zopalish_ULTRA\\backend\\db_registry.py",
+        "E:\\Zopalish_ULTRA\\Dockerfile",
+        "E:\\Zopalish_ULTRA\\scripts\\backup_and_migration_dryrun.py"
+      ],
+      "classification": "DEPENDENCY_REQUIRED"
+    },
+    {
+      "path": "E:\\Zopalish_ULTRA\\data\\resource_registry.sqlite",
+      "exists": true,
+      "size_bytes": 1482752,
+      "used_by": [
+        "E:\\Zopalish_ULTRA\\backend\\server.py",
+        "E:\\Zopalish_ULTRA\\backend\\db_registry.py",
+        "E:\\Zopalish_ULTRA\\Dockerfile",
+        "E:\\Zopalish_ULTRA\\scripts\\backup_and_migration_dryrun.py"
+      ],
+      "classification": "DEPENDENCY_REQUIRED"
+    },
+    {
+      "path": "E:\\Zopalish_ULTRA\\data\\vocab_vi_overlay.sqlite",
+      "exists": true,
+      "size_bytes": 173457408,
+      "used_by": [
+        "E:\\Zopalish_ULTRA\\backend\\server.py",
+        "E:\\Zopalish_ULTRA\\backend\\db_registry.py",
+        "E:\\Zopalish_ULTRA\\Dockerfile",
+        "E:\\Zopalish_ULTRA\\scripts\\backup_and_migration_dryrun.py"
+      ],
+      "classification": "DEPENDENCY_REQUIRED"
+    }
+  ],
+  "android_gradle_config": {
+    "project_root": "E:\\Zopalish_ULTRA\\android_app",
+    "application_id": "com.omnienglish.app",
+    "default_server_url": "https://zopalish.id.vn/next/",
+    "sdk_dir_local_properties": "C:\\Users\\ASUS\\AppData\\Local\\Android\\Sdk",
+    "gradle_wrapper_properties_exists": true,
+    "gradlew_bat_exists": false,
+    "gradle_distribution_url": "https://services.gradle.org/distributions/gradle-8.13-bin.zip",
+    "gradle_kts_exists": true,
+    "cached_gradle_8_13_bin": "C:\\Users\\ASUS\\.gradle\\wrapper\\dists\\gradle-8.13-bin\\5xuhj0ry160q40clulazy9h7d\\gradle-8.13\\bin\\gradle.bat",
+    "rebuildable_dirs": [
+      "E:\\Zopalish_ULTRA\\android_app\\.gradle",
+      "E:\\Zopalish_ULTRA\\android_app\\.kotlin",
+      "E:\\Zopalish_ULTRA\\android_app\\app\\build"
+    ],
+    "preserved_output_apk": "E:\\Zopalish_ULTRA\\android_app\\Zopalish-Android.apk"
+  },
+  "protected_exclusions": [
+    {
+      "path": "E:\\Zopalish_PRIVATE_SECRETS_DO_NOT_SHARE",
+      "classification": "PROTECTED",
+      "traversed": false,
+      "reason": "Explicitly protected secrets directory; never scanned, hashed, or touched."
+    },
+    {
+      "path": "E:\\OmniEnglish_AI\\.env",
+      "classification": "PROTECTED",
+      "traversed": false,
+      "reason": "Environment secrets file; never read or printed."
+    }
+  ]
+}

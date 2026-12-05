@@ -50,6 +50,30 @@
       accent: 'from-sky-500/20 to-blue-500/10 border-sky-500/30',
       xp_rate: '+14–250 XP',
     },
+    {
+      id: 'spelling_forge',
+      title: 'Spelling Forge',
+      subtitle: 'Ghép Chữ Chính Xác • Nghĩa Việt xác minh & IPA',
+      icon: '⚒️',
+      accent: 'from-orange-500/20 to-amber-500/10 border-orange-500/30',
+      xp_rate: '+12–250 XP',
+    },
+    {
+      id: 'sentence_builder',
+      title: 'Sentence Builder',
+      subtitle: 'Lắp Ghép Câu Giao Tiếp • Từ vựng & Trật tự câu',
+      icon: '🧱',
+      accent: 'from-teal-500/20 to-emerald-500/10 border-teal-500/30',
+      xp_rate: '+12–250 XP',
+    },
+    {
+      id: 'listening_blitz',
+      title: 'Listening Blitz',
+      subtitle: 'Phản Xạ Nghe Nhanh • Phân biệt bẫy chính tả',
+      icon: '🔊',
+      accent: 'from-purple-500/20 to-indigo-500/10 border-purple-500/30',
+      xp_rate: '+12–250 XP',
+    },
   ];
 
   const QWERTY_ROWS = [
@@ -156,10 +180,25 @@
       Number(poolStats.collocations_pool || 0) +
       Number(poolStats.spelling_pool || 0);
 
-    const cefrList = ['ALL', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+    const cefrList = ['ALL', 'PRE-A1', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+
+    const prof = window.OmniState?.dashboardData?.profile || window.OmniState?.profile || {};
+    const curXp = Number(prof.xp || 0);
+    const curLvl = Number(prof.level || 1);
+    const questGoal = 250;
+    const questInLvl = curXp % questGoal;
+    const questPct = Math.min(100, Math.round((questInLvl / questGoal) * 100));
 
     host.innerHTML = `
       <div class="luxury-card p-5 sm:p-7 space-y-5">
+        <div class="ga-quest-strip px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div class="text-xs font-semibold text-theme-primary">
+            🏆 Quest Milestone <span class="font-mono font-bold text-indigo-600">Lv.${curLvl}</span> · ${curXp} XP tổng (${questInLvl}/${questGoal} XP lên cấp kế tiếp)
+          </div>
+          <div class="w-full sm:w-52 h-2 rounded-full bg-[var(--bg-canvas)] overflow-hidden">
+            <div class="h-full rounded-full bg-gradient-to-r from-indigo-600 to-cyan-500 transition-all" style="width:${questPct}%"></div>
+          </div>
+        </div>
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div class="min-w-0 space-y-1.5">
             <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-fuchsia-500/12 border border-fuchsia-500/25 text-fuchsia-600 text-[11px] font-bold">
@@ -403,9 +442,9 @@
     }
 
     if (session.mode === 'vocab_blitz') renderVocabBlitz(host, item);
-    else if (session.mode === 'ipa_forge') renderIpaForge(host, item);
-    else if (session.mode === 'sentence_architect') renderSentenceArchitect(host, item);
-    else if (session.mode === 'echo_listening') renderEchoListening(host, item);
+    else if (session.mode === 'ipa_forge' || session.mode === 'spelling_forge') renderIpaForge(host, item);
+    else if (session.mode === 'sentence_architect' || session.mode === 'sentence_builder') renderSentenceArchitect(host, item);
+    else if (session.mode === 'echo_listening' || session.mode === 'listening_blitz') renderEchoListening(host, item);
     else if (session.mode === 'collocation_hunter') renderCollocationHunter(host, item);
     else renderVocabBlitz(host, item);
   }

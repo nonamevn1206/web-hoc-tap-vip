@@ -1,16 +1,30 @@
 services:
   - type: web
-    name: omnienglish-ai
+    name: web-hoc-tap-vip
     runtime: docker
     plan: free
     region: singapore
-    healthCheckPath: /health
+    healthCheckPath: /health/ready
     envVars:
       - key: PORT
         value: 8080
+      - key: HOST_PLATFORM
+        value: render
+      - key: MONETIZATION_ENABLED
+        value: "false"
+      - key: ZOPALISH_GDRIVE_AUTHORIZED
+        value: "false"
+      - key: ZOPALISH_STORAGE_PROVIDER
+        value: local
       - key: TURSO_DATABASE_URL
         sync: false
       - key: TURSO_AUTH_TOKEN
         sync: false
+      - key: DATABASE_URL
+        sync: false
       - key: JWT_SECRET
         generateValue: true
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false

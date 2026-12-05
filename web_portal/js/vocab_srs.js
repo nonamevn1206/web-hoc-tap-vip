@@ -714,8 +714,21 @@
                 ${w.syllables ? `<span class="text-cyan-400 font-bold">${escapeHtml(w.syllables)}</span>` : ''}
               </div>
               ${w.phonics_breakdown ? `<div class="text-[11px] font-mono text-indigo-400 mt-0.5 truncate">${escapeHtml(w.phonics_breakdown)}</div>` : ''}
-              <div class="text-xs font-semibold text-emerald-400 mt-1.5">${escapeHtml(w.meaning_vi || w.meaning_en || w.definition_en || '')}</div>
-              ${(w.meaning_en || w.definition_en) && w.meaning_vi ? `<div class="text-[11px] text-theme-muted mt-1 line-clamp-2">${escapeHtml(w.meaning_en || w.definition_en)}</div>` : ''}
+              <div class="flex flex-wrap items-center justify-between gap-2 mt-1.5">
+                <div class="text-xs font-semibold ${w.vi_is_draft ? 'text-amber-600' : 'text-emerald-500'}">
+                  ${w.meaning_vi ? (String(w.meaning_vi).length>80 ? `<details><summary>${escapeHtml(String(w.meaning_vi).slice(0,77))}…</summary><p>${escapeHtml(w.meaning_vi)}</p></details>` : escapeHtml(w.meaning_vi)) : 'Chưa có nghĩa tiếng Việt đã xác minh'}
+                </div>
+                ${(() => {
+                  const vt = String(w.verification_tier || '');
+                  if (vt === 'human_curated') return '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 tier-curated">Curated</span>';
+                  if (vt === 'open_dict_auto') return '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 tier-opendict">Open Dict</span>';
+                  if (vt === 'morphological_lemma_auto') return '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 tier-lemma">Auto Lemma</span>';
+                  if (w.vi_is_draft || vt === 'morphological_draft') return '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 tier-draft">Draft</span>';
+                  if (w.vi_verified) return '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 tier-curated">✓ Verified</span>';
+                  return '';
+                })()}
+              </div>
+              ${(w.meaning_en || w.definition_en) ? `<div class="text-[11px] text-theme-muted mt-1 line-clamp-2">${escapeHtml(w.meaning_en || w.definition_en)}</div>` : ''}
             </div>
 
             <div class="flex items-center justify-between pt-2 border-t border-[var(--border-glass)] gap-1">

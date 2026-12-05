@@ -169,6 +169,7 @@
   }
 
   async function renderPricingPromoWidgets(container) {
+    if (!window.MONETIZATION_ENABLED) return;
     if (!container) return;
     let data = {};
     try {
@@ -336,6 +337,7 @@
   }
 
   async function renderAdminPromoControl(container, opts = {}) {
+    if (!window.MONETIZATION_ENABLED) return;
     if (!container) return;
     let activeData = {};
     try {

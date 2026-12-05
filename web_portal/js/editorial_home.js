@@ -123,9 +123,34 @@
   let cinemaAnalyser = null;
   let cinemaFreqData = null;
   let cinemaSource = null;
+  let cinemaAbort = null;
+  let cinemaToken = 0;
+
+  function setCinemaBtnState(mode) {
+    const icon = document.getElementById('cinema-play-icon');
+    const text = document.getElementById('cinema-play-text');
+    const dot = document.getElementById('cinema-dot');
+    if (mode === 'loading') {
+      if (icon) icon.textContent = '⏳';
+      if (text) text.textContent = `Đang tải giọng ${cinemaAccent}...`;
+      if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+    } else if (mode === 'playing') {
+      if (icon) icon.textContent = '■';
+      if (text) text.textContent = `Đang phát giọng ${cinemaAccent}...`;
+      if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+    } else {
+      if (icon) icon.textContent = '▶';
+      if (text) text.textContent = 'Nghe mẫu bản xứ Neural Voice (Band 9.0)';
+      if (dot) dot.className = 'w-2 h-2 rounded-full bg-blue-500';
+    }
+  }
 
   function setCinemaAccent(acc) {
-    cinemaAccent = acc === 'US' ? 'US' : 'UK';
+    const nextAcc = acc === 'US' ? 'US' : 'UK';
+    if (nextAcc !== cinemaAccent && isCinemaSpeaking) {
+      resetCinemaBtn();
+    }
+    cinemaAccent = nextAcc;
     const uk = document.getElementById('cin-uk');
     const us = document.getElementById('cin-us');
     if (uk) uk.className = cinemaAccent === 'UK' ? 'px-3 py-1 rounded-full text-[12px] font-medium bg-white text-carbon transition-all' : 'px-3 py-1 rounded-full text-[12px] font-medium text-white/65 hover:text-white transition-all';
@@ -133,34 +158,44 @@
   }
 
   function resetCinemaBtn() {
+    cinemaToken += 1;
     isCinemaSpeaking = false;
+    if (cinemaAbort) {
+      try { cinemaAbort.abort(); } catch (_) {}
+      cinemaAbort = null;
+    }
     if (cinemaSource) {
       try { cinemaSource.stop(); } catch (_) {}
+      try { cinemaSource.disconnect(); } catch (_) {}
       cinemaSource = null;
     }
-    const icon = document.getElementById('cinema-play-icon');
-    const text = document.getElementById('cinema-play-text');
-    const dot = document.getElementById('cinema-dot');
-    if (icon) icon.textContent = '▶';
-    if (text) text.textContent = 'Nghe mẫu bản xứ Neural Voice (Band 9.0)';
-    if (dot) dot.className = 'w-2 h-2 rounded-full bg-blue-500';
+    window.OmniTTS?.stop?.();
+    setCinemaBtnState('idle');
   }
 
   async function toggleCinemaSpeech() {
     if (isCinemaSpeaking) {
-      window.OmniTTS?.stop?.();
       resetCinemaBtn();
       return;
     }
+    window.ZopaMediaController?.stopAll?.('cinema');
+    window.ZopaMediaController?.register?.('cinema', () => resetCinemaBtn());
+    const myToken = ++cinemaToken;
     isCinemaSpeaking = true;
-    const icon = document.getElementById('cinema-play-icon');
-    const text = document.getElementById('cinema-play-text');
-    const dot = document.getElementById('cinema-dot');
-    if (icon) icon.textContent = '■';
-    if (text) text.textContent = `Đang phát giọng ${cinemaAccent}...`;
-    if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+    setCinemaBtnState('loading');
+
+    const controller = new AbortController();
+    cinemaAbort = controller;
+    const timeoutId = setTimeout(() => controller.abort(), 9000);
 
     try {
+      const url = `/api/audio/tts?text=${encodeURIComponent(CINEMA_SENTENCE)}&accent=${encodeURIComponent(cinemaAccent)}&rate=${encodeURIComponent('+0%')}`;
+      const resp = await fetch(url, { signal: controller.signal });
+      if (!resp.ok) throw new Error('TTS HTTP ' + resp.status);
+      const buf = await resp.arrayBuffer();
+      clearTimeout(timeoutId);
+      if (myToken !== cinemaToken || !isCinemaSpeaking) return;
+
       const AC = window.AudioContext || window.webkitAudioContext;
       if (AC) {
         if (!cinemaAudioCtx) cinemaAudioCtx = new AC();
@@ -170,27 +205,42 @@
           cinemaAnalyser.fftSize = 128;
           cinemaFreqData = new Uint8Array(cinemaAnalyser.frequencyBinCount);
         }
-        const url = `/api/audio/tts?text=${encodeURIComponent(CINEMA_SENTENCE)}&accent=${encodeURIComponent(cinemaAccent)}&rate=%2B8%25`;
-        const resp = await fetch(url);
-        if (!resp.ok) throw new Error('TTS HTTP ' + resp.status);
-        const buf = await resp.arrayBuffer();
-        if (!isCinemaSpeaking) return;
-        const decoded = await cinemaAudioCtx.decodeAudioData(buf);
+        const decoded = await cinemaAudioCtx.decodeAudioData(buf.slice(0));
+        if (myToken !== cinemaToken || !isCinemaSpeaking) return;
         const src = cinemaAudioCtx.createBufferSource();
         src.buffer = decoded;
         src.connect(cinemaAnalyser);
         cinemaAnalyser.connect(cinemaAudioCtx.destination);
         cinemaSource = src;
+        setCinemaBtnState('playing');
         src.onended = () => {
-          if (cinemaSource === src) resetCinemaBtn();
+          if (myToken === cinemaToken) resetCinemaBtn();
         };
         src.start(0);
         return;
       }
-    } catch (_) {}
+    } catch (_) {
+      clearTimeout(timeoutId);
+      if (myToken !== cinemaToken) return;
+    }
 
-    if (window.OmniTTS?.playNeuralTts) window.OmniTTS.playNeuralTts(CINEMA_SENTENCE, cinemaAccent, 1.0, resetCinemaBtn);
-    else resetCinemaBtn();
+    if (window.OmniTTS?.playNeuralTts) {
+      window.OmniTTS.playNeuralTts(
+        CINEMA_SENTENCE,
+        cinemaAccent,
+        '+0%',
+        () => { if (myToken === cinemaToken) resetCinemaBtn(); },
+        'Neural Voice Showcase',
+        (st) => {
+          if (myToken !== cinemaToken) return;
+          if (st === 'loading') setCinemaBtnState('loading');
+          else if (st === 'playing') setCinemaBtnState('playing');
+          else if (st === 'ended' || st === 'stopped' || st === 'error') resetCinemaBtn();
+        }
+      );
+    } else {
+      resetCinemaBtn();
+    }
   }
 
   function initSpectralRibbon() {
@@ -742,12 +792,79 @@
     grid.innerHTML = cells.join('');
   }
 
+  function renderAiDiagnosticsPanel(diag) {
+    const host = document.getElementById('ai-diagnostics-panel');
+    if (!host) return;
+    const attempts = Number(diag?.exam_attempts_analyzed || 0);
+    const srsDue = Number(diag?.srs_due || 0);
+    const skillSummary = diag?.skill_summary || {};
+    const weakTopics = Array.isArray(diag?.weak_topics) ? diag.weak_topics : [];
+    const recs = Array.isArray(diag?.recommendations) ? diag.recommendations : [];
+    const skillEntries = Object.entries(skillSummary);
+
+    host.innerHTML = `
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-4">
+        <div>
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-500/12 text-indigo-600 border border-indigo-500/25 mb-1">
+            <span>⚡ AI Weak-Skill Diagnostics</span>
+          </div>
+          <h3 class="text-[17px] sm:text-lg font-bold text-theme-primary">Chẩn đoán điểm yếu &amp; Lộ trình hành động tiếp theo</h3>
+          <p class="text-xs text-theme-muted">Tổng hợp từ ${attempts} bài thi gần nhất • ${srsDue} thẻ SRS đến hạn ôn tập</p>
+        </div>
+        <button id="ai-diag-refresh-btn" type="button" class="self-start lg:self-auto px-3.5 py-1.5 rounded-full bg-[var(--bg-subtle)] hairline-border text-xs font-semibold text-theme-primary hover:border-indigo-500 transition">
+          ↻ Làm mới chẩn đoán
+        </button>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-5 p-4 rounded-2xl surface-subtle space-y-3">
+          <div class="text-xs font-bold uppercase tracking-wider text-theme-muted">Độ chính xác theo kỹ năng</div>
+          ${skillEntries.length ? skillEntries.slice(0, 4).map(([sk, info]) => `
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="font-semibold text-theme-primary capitalize">${escapeHtml(sk)} (${info.attempts || 0} lượt)</span>
+                <span class="font-mono font-bold ${Number(info.avg_accuracy_pct) >= 75 ? 'text-emerald-600' : 'text-amber-600'}">${Number(info.avg_accuracy_pct || 0).toFixed(1)}%</span>
+              </div>
+              <div class="h-1.5 rounded-full bg-[var(--bg-canvas)] overflow-hidden">
+                <div class="h-full rounded-full ${Number(info.avg_accuracy_pct) >= 75 ? 'bg-emerald-500' : 'bg-amber-500'}" style="width:${Math.max(8, Math.min(100, Number(info.avg_accuracy_pct || 0)))}%"></div>
+              </div>
+            </div>
+          `).join('') : '<div class="text-xs text-theme-muted">Chưa có bài thi đã nộp. Hoàn thành 1 đề để dựng biểu đồ kỹ năng thật.</div>'}
+          ${weakTopics.length ? `
+            <div class="pt-2 border-t border-[var(--border-glass)]">
+              <div class="text-[11px] font-bold text-rose-600 mb-1">Chủ điểm cần củng cố:</div>
+              <div class="flex flex-wrap gap-1.5">
+                ${weakTopics.slice(0, 4).map((wt) => `<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-rose-500/10 text-rose-600 border border-rose-500/20">${escapeHtml(wt.label_vi || wt.tag)} (${wt.miss_count}/${wt.total_attempts})</span>`).join('')}
+              </div>
+            </div>
+          ` : ''}
+        </div>
+        <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3">
+          ${recs.map((r) => `
+            <button type="button" onclick="window.OmniRouter?.go('${escapeHtml(r.action || 'exams')}')" class="ai-diag-action text-left p-4 rounded-2xl surface-subtle hairline-border flex flex-col justify-between gap-2">
+              <div class="space-y-1">
+                <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${r.priority === 'high' ? 'bg-rose-500/12 text-rose-600' : r.priority === 'medium' ? 'bg-amber-500/12 text-amber-600' : 'bg-indigo-500/12 text-indigo-600'}">${escapeHtml(r.priority || 'tip')}</span>
+                <div class="text-sm font-bold text-theme-primary leading-snug">${escapeHtml(r.title_vi || '')}</div>
+                <div class="text-xs text-theme-muted leading-relaxed">${escapeHtml(r.reason_vi || '')}</div>
+              </div>
+              <div class="text-xs font-bold text-indigo-600">Mở mô-đun luyện ngay →</div>
+            </button>
+          `).join('')}
+        </div>
+      </div>
+    `;
+    document.getElementById('ai-diag-refresh-btn')?.addEventListener('click', () => hydrateHubDashboard());
+  }
+
   async function hydrateHubDashboard() {
     renderChecklist();
     renderCefrRoadmapHub();
     try {
-      const dash = await window.OmniAPI.get('/api/analytics/dashboard');
+      const [dash, diag] = await Promise.all([
+        window.OmniAPI.get('/api/analytics/dashboard'),
+        window.OmniAPI.get('/api/ai/diagnostics').catch(() => null),
+      ]);
       window.OmniState.dashboardData = dash;
+      if (diag) renderAiDiagnosticsPanel(diag);
       const p = dash.profile || {};
       const radar = dash.skill_radar || {};
       const setSkill = (k, barId, val) => {
@@ -958,7 +1075,7 @@
     const hub = document.getElementById('cefr-roadmap-hub');
     if (!hub) return;
 
-    const levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+    const levels = Object.keys(CEFR_ROADMAP_DATA);
     if (!CEFR_ROADMAP_DATA[roadmapSelectedLevel]) roadmapSelectedLevel = 'B1';
     const d = CEFR_ROADMAP_DATA[roadmapSelectedLevel];
     const activeGlobal = window.OmniState?.globalCefr || '';

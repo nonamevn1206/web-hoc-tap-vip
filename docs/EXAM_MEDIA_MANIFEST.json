@@ -1,0 +1,2628 @@
+{
+  "version": "V5.2-20261204-r1",
+  "generated_at": "2026-12-04T10:11:39.206260+00:00",
+  "total_raster_images": 47,
+  "v43_photos_count": 36,
+  "omni_part1_unique_photos_assigned": 28,
+  "images": [
+    {
+      "id": "brick",
+      "url": "/assets/aptis-speaking/brick.png",
+      "relative_path": "assets/aptis-speaking/brick.png",
+      "width": 512,
+      "height": 512,
+      "size_bytes": 106634,
+      "sha256": "7966caf324f6ba843118d98f7a07746d22f6a343430add0233eca5f6eaaa8fcf",
+      "dhash_64": "90000020a8306872",
+      "creator": "Zopalish V0.5 Verified Stock",
+      "license": "CC0 / Royalty-Free",
+      "provider": "Local Asset",
+      "source_url": "",
+      "scene_category": "aptis_and_v42_speaking",
+      "verified_scene_desc": "Monochrome top-down texture of interlocking rectangular paving bricks.",
+      "manifest_scene_desc": null,
+      "exact_sha256_duplicates": [
+        "/assets/v05/photos/brick.png"
+      ],
+      "near_dhash_matches": [
+        {
+          "url": "/assets/v05/photos/brick.png",
+          "hamming_distance": 0
+        }
+      ],
+      "assigned_question_ids": [
+        {
+          "exam_id": 538,
+          "exam_type": "APTIS",
+          "question_id": "spoken-7",
+          "part": null
+        },
+        {
+          "exam_id": 538,
+          "exam_type": "APTIS",
+          "question_id": "spoken-8",
+          "part": null
+        },
+        {
+          "exam_id": 538,
+          "exam_type": "APTIS",
+          "question_id": "spoken-9",
+          "part": null
+        }
+      ]
+    },
+    {
+      "id": "chelsea",
+      "url": "/assets/aptis-speaking/chelsea.png",
+      "relative_path": "assets/aptis-speaking/chelsea.png",
+      "width": 451,
+      "height": 300,
+      "size_bytes": 240512,
+      "sha256": "596aa1e7cb875eb79f437e310381d26b338a81c2da23439704a73c4651e8c4bb",
+      "dhash_64": "b9a9e1b534545838",
+      "creator": "Zopalish V0.5 Verified Stock",
+      "license": "CC0 / Royalty-Free",
+      "provider": "Local Asset",
+      "source_url": "",
+      "scene_category": "aptis_and_v42_speaking",
+      "verified_scene_desc": "Close-up portrait of a striped tabby cat with green eyes.",
+      "manifest_scene_desc": null,
+      "exact_sha256_duplicates": [
+        "/assets/v05/photos/chelsea.png"
+      ],
+      "near_dhash_matches": [
+        {
+          "url": "/assets/v05/photos/chelsea.png",
+          "hamming_distance": 0
+        }
+      ],
+      "assigned_question_ids": [
+        {
+          "exam_id": 538,
+          "exam_type": "APTIS",
+          "question_id": "spoken-4",
+          "part": null
+        },
+        {
+          "exam_id": 538,
+          "exam_type": "APTIS",
+          "question_id": "spoken-5",
+          "part": null
+        },
+        {
+          "exam_id": 538,
+          "exam_type": "APTIS",
+          "question_id": "spoken-6",
+          "part": null
+        }
+      ]
+    },
+    {
+      "id": "grass",
+      "url": "/assets/aptis-speaking/grass.png",
+      "relative_path": "assets/aptis-speaking/grass.png",
+      "width": 512,
+      "height": 512,
+      "size_bytes": 217893,
+      "sha256": "b6b6022426b38936c43a4ac09635cd78af074e90f42ffa8227ac8b7452d39f89",
+      "dhash_64": "b22b215306891714",
+      "creator": "Zopalish V0.5 Verified Stock",
+      "license": "CC0 / Royalty-Free",
+      "provider": "Local Asset",
+      "source_url": "",
+      "scene_category": "aptis_and_v42_speaking",
+      "verified_scene_desc": "Monochrome top-down texture of mown lawn grass blades.",
+      "manifest_scene_desc": null,
+      "exact_sha256_duplicates": [
+        "/assets/v05/photos/grass.png"
+      ],
+      "near_dhash_matches": [
+        {
+          "url": "/assets/v05/photos/grass.png",
+          "hamming_distance": 0
+        }
+      ],
+      "assigned_question_ids": [
+        {
+          "exam_id": 538,
+          "exam_type": "APTIS",
+          "question_id": "spoken-7",
+          "part": null
+        },
+        {
+          "exam_id": 538,
+          "exam_type": "APTIS",
+          "question_id": "spoken-8",
+          "part": null
+        },
+        {
+          "exam_id": 538,
+          "exam_type": "APTIS",
+          "question_id": "spoken-9",
+          "part": null
+        }
+      ]
+    },
+    {
+      "id": "astronaut",
+      "url": "/assets/master-practice/astronaut.png",
+      "relative_path": "assets/master-practice/astronaut.png",
+      "width": 512,
+      "height": 512,
+      "size_bytes": 424520,
+      "sha256": "2418889d0d83962d51facc3832b55cf1849690018a1e873d1c551146555cd02f",
+      "dhash_64": "333a2aa33337cc2e",
+      "creator": "NASA (Eileen Collins portrait)",
+      "license": "Public domain",
+      "provider": "NASA / Wikimedia Commons",
+      "source_url": "",
+      "scene_category": "portrait_science",
+      "verified_scene_desc": "Portrait of NASA astronaut Eileen Collins in orange launch suit beside a Space Shuttle model.",
+      "manifest_scene_desc": null,
+      "exact_sha256_duplicates": [],
+      "near_dhash_matches": [],
+      "assigned_question_ids": [
+        {
+          "exam_id": 100021,
+          "exam_type": "TOEIC",
+          "question_id": "w5",
+          "part": null
+        },
+        {
+          "exam_id": 100022,
+          "exam_type": "TOEIC",
+          "question_id": "s4",
+          "part": null
+        },
+        {
+          "exam_id": 300027,
+          "exam_type": "CAMBRIDGE",
+          "question_id": "v42-csp-300027-2",
+          "part": "Phase 2 · Photo Discussion"
+        },
+        {
+          "exam_id": 300085,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tlr-300085-p1-3",
+          "part": 1
+        },
+        {
+          "exam_id": 300086,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tlr-300086-p1-2",
+          "part": 1
+        },
+        {
+          "exam_id": 300087,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tlr-300087-p1-1",
+          "part": 1
+        },
+        {
+          "exam_id": 300090,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tlr-300090-p1-3",
+          "part": 1
+        },
+        {
+          "exam_id": 300091,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tlr-300091-p1-2",
+          "part": 1
+        },
+        {
+          "exam_id": 300092,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tlr-300092-p1-1",
+          "part": 1
+        },
+        {
+          "exam_id": 300097,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tl-300097-p1",
+          "part": 1
+        },
+        {
+          "exam_id": 300102,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tl-300102-p1",
+          "part": 1
+        },
+        {
+          "exam_id": 300138,
+          "exam_type": "APTIS",
+          "question_id": "v42-asp-300138-2",
+          "part": "Part 2 (Photo)"
+        },
+        {
+          "exam_id": 300163,
+          "exam_type": "APTIS",
+          "question_id": "v42-asp-300163-2",
+          "part": "Part 2 (Photo)"
+        },
+        {
+          "exam_id": 300188,
+          "exam_type": "APTIS",
+          "question_id": "v42-asp-300188-2",
+          "part": "Part 2 (Photo)"
+        },
+        {
+          "exam_id": 300213,
+          "exam_type": "APTIS",
+          "question_id": "v42-asp-300213-2",
+          "part": "Part 2 (Photo)"
+        }
+      ]
+    },
+    {
+      "id": "brick",
+      "url": "/assets/v05/photos/brick.png",
+      "relative_path": "assets/v05/photos/brick.png",
+      "width": 512,
+      "height": 512,
+      "size_bytes": 106634,
+      "sha256": "7966caf324f6ba843118d98f7a07746d22f6a343430add0233eca5f6eaaa8fcf",
+      "dhash_64": "90000020a8306872",
+      "creator": "Zopalish V0.5 Verified Stock",
+      "license": "CC0 / Royalty-Free",
+      "provider": "Local Asset",
+      "source_url": "",
+      "scene_category": "aptis_and_v42_speaking",
+      "verified_scene_desc": "Monochrome top-down texture of interlocking rectangular paving bricks.",
+      "manifest_scene_desc": null,
+      "exact_sha256_duplicates": [
+        "/assets/aptis-speaking/brick.png"
+      ],
+      "near_dhash_matches": [
+        {
+          "url": "/assets/aptis-speaking/brick.png",
+          "hamming_distance": 0
+        }
+      ],
+      "assigned_question_ids": [
+        {
+          "exam_id": 100021,
+          "exam_type": "TOEIC",
+          "question_id": "w3",
+          "part": null
+        },
+        {
+          "exam_id": 100102,
+          "exam_type": "TOEIC",
+          "question_id": "toeic-wr-3",
+          "part": null
+        },
+        {
+          "exam_id": 300025,
+          "exam_type": "CAMBRIDGE",
+          "question_id": "v42-csp-300025-2",
+          "part": "Phase 2 · Photo Discussion"
+        },
+        {
+          "exam_id": 300083,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tlr-300083-p1-3",
+          "part": 1
+        },
+        {
+          "exam_id": 300084,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tlr-300084-p1-2",
+          "part": 1
+        },
+        {
+          "exam_id": 300085,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tlr-300085-p1-1",
+          "part": 1
+        },
+        {
+          "exam_id": 300088,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tlr-300088-p1-3",
+          "part": 1
+        },
+        {
+          "exam_id": 300089,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tlr-300089-p1-2",
+          "part": 1
+        },
+        {
+          "exam_id": 300090,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tlr-300090-p1-1",
+          "part": 1
+        },
+        {
+          "exam_id": 300095,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tl-300095-p1",
+          "part": 1
+        },
+        {
+          "exam_id": 300100,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tl-300100-p1",
+          "part": 1
+        },
+        {
+          "exam_id": 300114,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tw8-300114-q1",
+          "part": null
+        },
+        {
+          "exam_id": 300114,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tw8-300114-q2",
+          "part": null
+        },
+        {
+          "exam_id": 300114,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tw8-300114-q3",
+          "part": null
+        },
+        {
+          "exam_id": 300114,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tw8-300114-q4",
+          "part": null
+        },
+        {
+          "exam_id": 300114,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tw8-300114-q5",
+          "part": null
+        },
+        {
+          "exam_id": 300118,
+          "exam_type": "TOEIC",
+          "question_id": "v42-ts11-300118-q3",
+          "part": "Task 3"
+        },
+        {
+          "exam_id": 300118,
+          "exam_type": "TOEIC",
+          "question_id": "v42-ts11-300118-q4",
+          "part": "Task 4"
+        },
+        {
+          "exam_id": 300128,
+          "exam_type": "APTIS",
+          "question_id": "v42-asp-300128-2",
+          "part": "Part 2 (Photo)"
+        },
+        {
+          "exam_id": 300153,
+          "exam_type": "APTIS",
+          "question_id": "v42-asp-300153-2",
+          "part": "Part 2 (Photo)"
+        },
+        {
+          "exam_id": 300178,
+          "exam_type": "APTIS",
+          "question_id": "v42-asp-300178-2",
+          "part": "Part 2 (Photo)"
+        },
+        {
+          "exam_id": 300203,
+          "exam_type": "APTIS",
+          "question_id": "v42-asp-300203-2",
+          "part": "Part 2 (Photo)"
+        }
+      ]
+    },
+    {
+      "id": "chelsea",
+      "url": "/assets/v05/photos/chelsea.png",
+      "relative_path": "assets/v05/photos/chelsea.png",
+      "width": 451,
+      "height": 300,
+      "size_bytes": 240512,
+      "sha256": "596aa1e7cb875eb79f437e310381d26b338a81c2da23439704a73c4651e8c4bb",
+      "dhash_64": "b9a9e1b534545838",
+      "creator": "Zopalish V0.5 Verified Stock",
+      "license": "CC0 / Royalty-Free",
+      "provider": "Local Asset",
+      "source_url": "",
+      "scene_category": "aptis_and_v42_speaking",
+      "verified_scene_desc": "Close-up portrait of a striped tabby cat with green eyes.",
+      "manifest_scene_desc": null,
+      "exact_sha256_duplicates": [
+        "/assets/aptis-speaking/chelsea.png"
+      ],
+      "near_dhash_matches": [
+        {
+          "url": "/assets/aptis-speaking/chelsea.png",
+          "hamming_distance": 0
+        }
+      ],
+      "assigned_question_ids": [
+        {
+          "exam_id": 100021,
+          "exam_type": "TOEIC",
+          "question_id": "w2",
+          "part": null
+        },
+        {
+          "exam_id": 100101,
+          "exam_type": "TOEIC",
+          "question_id": "toeic-spk-4",
+          "part": null
+        },
+        {
+          "exam_id": 100102,
+          "exam_type": "TOEIC",
+          "question_id": "toeic-wr-2",
+          "part": null
+        },
+        {
+          "exam_id": 300024,
+          "exam_type": "CAMBRIDGE",
+          "question_id": "v42-csp-300024-2",
+          "part": "Phase 2 · Photo Discussion"
+        },
+        {
+          "exam_id": 300083,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tlr-300083-p1-2",
+          "part": 1
+        },
+        {
+          "exam_id": 300084,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tlr-300084-p1-1",
+          "part": 1
+        },
+        {
+          "exam_id": 300087,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tlr-300087-p1-3",
+          "part": 1
+        },
+        {
+          "exam_id": 300088,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tlr-300088-p1-2",
+          "part": 1
+        },
+        {
+          "exam_id": 300089,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tlr-300089-p1-1",
+          "part": 1
+        },
+        {
+          "exam_id": 300092,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tlr-300092-p1-3",
+          "part": 1
+        },
+        {
+          "exam_id": 300094,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tl-300094-p1",
+          "part": 1
+        },
+        {
+          "exam_id": 300099,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tl-300099-p1",
+          "part": 1
+        },
+        {
+          "exam_id": 300113,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tw8-300113-q1",
+          "part": null
+        },
+        {
+          "exam_id": 300113,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tw8-300113-q2",
+          "part": null
+        },
+        {
+          "exam_id": 300113,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tw8-300113-q3",
+          "part": null
+        },
+        {
+          "exam_id": 300113,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tw8-300113-q4",
+          "part": null
+        },
+        {
+          "exam_id": 300113,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tw8-300113-q5",
+          "part": null
+        },
+        {
+          "exam_id": 300117,
+          "exam_type": "TOEIC",
+          "question_id": "v42-ts11-300117-q3",
+          "part": "Task 3"
+        },
+        {
+          "exam_id": 300117,
+          "exam_type": "TOEIC",
+          "question_id": "v42-ts11-300117-q4",
+          "part": "Task 4"
+        },
+        {
+          "exam_id": 300123,
+          "exam_type": "APTIS",
+          "question_id": "v42-asp-300123-2",
+          "part": "Part 2 (Photo)"
+        },
+        {
+          "exam_id": 300148,
+          "exam_type": "APTIS",
+          "question_id": "v42-asp-300148-2",
+          "part": "Part 2 (Photo)"
+        },
+        {
+          "exam_id": 300173,
+          "exam_type": "APTIS",
+          "question_id": "v42-asp-300173-2",
+          "part": "Part 2 (Photo)"
+        },
+        {
+          "exam_id": 300198,
+          "exam_type": "APTIS",
+          "question_id": "v42-asp-300198-2",
+          "part": "Part 2 (Photo)"
+        }
+      ]
+    },
+    {
+      "id": "coffee",
+      "url": "/assets/v05/photos/coffee.png",
+      "relative_path": "assets/v05/photos/coffee.png",
+      "width": 600,
+      "height": 400,
+      "size_bytes": 466706,
+      "sha256": "cc02f8ca188b167c775a7101b5d767d1e71792cf762c33d6fa15a4599b5a8de7",
+      "dhash_64": "0c0612c6ccf0f0f0",
+      "creator": "Zopalish V0.5 Verified Stock",
+      "license": "CC0 / Royalty-Free",
+      "provider": "Local Asset",
+      "source_url": "",
+      "scene_category": "aptis_and_v42_speaking",
+      "verified_scene_desc": "Overhead view of an espresso cup with crema on a red saucer and spoon on a wooden table.",
+      "manifest_scene_desc": null,
+      "exact_sha256_duplicates": [],
+      "near_dhash_matches": [],
+      "assigned_question_ids": [
+        {
+          "exam_id": 100021,
+          "exam_type": "TOEIC",
+          "question_id": "w1",
+          "part": null
+        },
+        {
+          "exam_id": 100022,
+          "exam_type": "TOEIC",
+          "question_id": "s3",
+          "part": null
+        },
+        {
+          "exam_id": 100101,
+          "exam_type": "TOEIC",
+          "question_id": "toeic-spk-3",
+          "part": null
+        },
+        {
+          "exam_id": 100102,
+          "exam_type": "TOEIC",
+          "question_id": "toeic-wr-1",
+          "part": null
+        },
+        {
+          "exam_id": 100102,
+          "exam_type": "TOEIC",
+          "question_id": "toeic-wr-5",
+          "part": null
+        },
+        {
+          "exam_id": 300023,
+          "exam_type": "CAMBRIDGE",
+          "question_id": "v42-csp-300023-2",
+          "part": "Phase 2 · Photo Discussion"
+        },
+        {
+          "exam_id": 300028,
+          "exam_type": "CAMBRIDGE",
+          "question_id": "v42-csp-300028-2",
+          "part": "Phase 2 · Photo Discussion"
+        },
+        {
+          "exam_id": 300083,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tlr-300083-p1-1",
+          "part": 1
+        },
+        {
+          "exam_id": 300086,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tlr-300086-p1-3",
+          "part": 1
+        },
+        {
+          "exam_id": 300087,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tlr-300087-p1-2",
+          "part": 1
+        },
+        {
+          "exam_id": 300088,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tlr-300088-p1-1",
+          "part": 1
+        },
+        {
+          "exam_id": 300091,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tlr-300091-p1-3",
+          "part": 1
+        },
+        {
+          "exam_id": 300092,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tlr-300092-p1-2",
+          "part": 1
+        },
+        {
+          "exam_id": 300093,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tl-300093-p1",
+          "part": 1
+        },
+        {
+          "exam_id": 300098,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tl-300098-p1",
+          "part": 1
+        },
+        {
+          "exam_id": 300116,
+          "exam_type": "TOEIC",
+          "question_id": "v42-ts11-300116-q3",
+          "part": "Task 3"
+        },
+        {
+          "exam_id": 300116,
+          "exam_type": "TOEIC",
+          "question_id": "v42-ts11-300116-q4",
+          "part": "Task 4"
+        },
+        {
+          "exam_id": 300143,
+          "exam_type": "APTIS",
+          "question_id": "v42-asp-300143-2",
+          "part": "Part 2 (Photo)"
+        },
+        {
+          "exam_id": 300168,
+          "exam_type": "APTIS",
+          "question_id": "v42-asp-300168-2",
+          "part": "Part 2 (Photo)"
+        },
+        {
+          "exam_id": 300193,
+          "exam_type": "APTIS",
+          "question_id": "v42-asp-300193-2",
+          "part": "Part 2 (Photo)"
+        },
+        {
+          "exam_id": 300218,
+          "exam_type": "APTIS",
+          "question_id": "v42-asp-300218-2",
+          "part": "Part 2 (Photo)"
+        }
+      ]
+    },
+    {
+      "id": "grass",
+      "url": "/assets/v05/photos/grass.png",
+      "relative_path": "assets/v05/photos/grass.png",
+      "width": 512,
+      "height": 512,
+      "size_bytes": 217893,
+      "sha256": "b6b6022426b38936c43a4ac09635cd78af074e90f42ffa8227ac8b7452d39f89",
+      "dhash_64": "b22b215306891714",
+      "creator": "Zopalish V0.5 Verified Stock",
+      "license": "CC0 / Royalty-Free",
+      "provider": "Local Asset",
+      "source_url": "",
+      "scene_category": "aptis_and_v42_speaking",
+      "verified_scene_desc": "Monochrome top-down texture of mown lawn grass blades.",
+      "manifest_scene_desc": null,
+      "exact_sha256_duplicates": [
+        "/assets/aptis-speaking/grass.png"
+      ],
+      "near_dhash_matches": [
+        {
+          "url": "/assets/aptis-speaking/grass.png",
+          "hamming_distance": 0
+        }
+      ],
+      "assigned_question_ids": [
+        {
+          "exam_id": 100021,
+          "exam_type": "TOEIC",
+          "question_id": "w4",
+          "part": null
+        },
+        {
+          "exam_id": 100102,
+          "exam_type": "TOEIC",
+          "question_id": "toeic-wr-4",
+          "part": null
+        },
+        {
+          "exam_id": 300026,
+          "exam_type": "CAMBRIDGE",
+          "question_id": "v42-csp-300026-2",
+          "part": "Phase 2 · Photo Discussion"
+        },
+        {
+          "exam_id": 300084,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tlr-300084-p1-3",
+          "part": 1
+        },
+        {
+          "exam_id": 300085,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tlr-300085-p1-2",
+          "part": 1
+        },
+        {
+          "exam_id": 300086,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tlr-300086-p1-1",
+          "part": 1
+        },
+        {
+          "exam_id": 300089,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tlr-300089-p1-3",
+          "part": 1
+        },
+        {
+          "exam_id": 300090,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tlr-300090-p1-2",
+          "part": 1
+        },
+        {
+          "exam_id": 300091,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tlr-300091-p1-1",
+          "part": 1
+        },
+        {
+          "exam_id": 300096,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tl-300096-p1",
+          "part": 1
+        },
+        {
+          "exam_id": 300101,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tl-300101-p1",
+          "part": 1
+        },
+        {
+          "exam_id": 300115,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tw8-300115-q1",
+          "part": null
+        },
+        {
+          "exam_id": 300115,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tw8-300115-q2",
+          "part": null
+        },
+        {
+          "exam_id": 300115,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tw8-300115-q3",
+          "part": null
+        },
+        {
+          "exam_id": 300115,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tw8-300115-q4",
+          "part": null
+        },
+        {
+          "exam_id": 300115,
+          "exam_type": "TOEIC",
+          "question_id": "v42-tw8-300115-q5",
+          "part": null
+        },
+        {
+          "exam_id": 300133,
+          "exam_type": "APTIS",
+          "question_id": "v42-asp-300133-2",
+          "part": "Part 2 (Photo)"
+        },
+        {
+          "exam_id": 300158,
+          "exam_type": "APTIS",
+          "question_id": "v42-asp-300158-2",
+          "part": "Part 2 (Photo)"
+        },
+        {
+          "exam_id": 300183,
+          "exam_type": "APTIS",
+          "question_id": "v42-asp-300183-2",
+          "part": "Part 2 (Photo)"
+        },
+        {
+          "exam_id": 300208,
+          "exam_type": "APTIS",
+          "question_id": "v42-asp-300208-2",
+          "part": "Part 2 (Photo)"
+        }
+      ]
+    },
+    {
+      "id": "airport_terminal",
+      "url": "/assets/v43-photos/airport_terminal.jpg",
+      "relative_path": "assets/v43-photos/airport_terminal.jpg",
+      "width": 960,
+      "height": 640,
+      "size_bytes": 246507,
+      "sha256": "f7dc30abc18f06a58c1fa3d8569a8e788d174060cabc11d39d64b856e7f65000",
+      "dhash_64": "64e425a4384e2928",
+      "creator": "Windmemories",
+      "license": "CC BY-SA 4.0",
+      "provider": "Wikimedia Commons",
+      "source_url": "https://commons.wikimedia.org/wiki/File:20230720_Departure_Concourse_of_Terminal_2_of_Shanghai_Pudong_International_Airport_01.jpg",
+      "scene_category": "transit",
+      "verified_scene_desc": "Wide modern airport departure concourse with flight information board and travellers walking with luggage.",
+      "manifest_scene_desc": "Travellers moving across an airport terminal hall below flight information boards.",
+      "exact_sha256_duplicates": [],
+      "near_dhash_matches": [],
+      "assigned_question_ids": [
+        {
+          "exam_id": 214,
+          "exam_type": "TOEIC",
+          "question_id": "tp1_4",
+          "part": 1
+        },
+        {
+          "exam_id": 400042,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400042-p1-2",
+          "part": 1
+        },
+        {
+          "exam_id": 400054,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400054-p1-2",
+          "part": 1
+        },
+        {
+          "exam_id": 470026,
+          "exam_type": "APTIS",
+          "question_id": "v47-ap-b1-sp-3",
+          "part": "Part 3 · Compare Two Photos"
+        }
+      ]
+    },
+    {
+      "id": "architect_desk",
+      "url": "/assets/v43-photos/architect_desk.jpg",
+      "relative_path": "assets/v43-photos/architect_desk.jpg",
+      "width": 960,
+      "height": 660,
+      "size_bytes": 118840,
+      "sha256": "ca8835e9aa95c9048dd4cc3c4df6c6d2d6a799d9d19f5a42b0e360a223f4f548",
+      "dhash_64": "0b2b8f8d4d191b79",
+      "creator": "Metropolitan Transportation Authority of the State of New York",
+      "license": "CC BY 2.0",
+      "provider": "Wikimedia Commons",
+      "source_url": "https://commons.wikimedia.org/wiki/File:96thStreet-_Sarah_Sze,_Blueprint_for_a_Landscape_(30905258114).jpg",
+      "scene_category": "industrial",
+      "verified_scene_desc": "Automated ceramic/glass sheet conveyor line inside a manufacturing plant.",
+      "manifest_scene_desc": "Rolled architectural plans and drafting rulers spread across a studio desk.",
+      "exact_sha256_duplicates": [],
+      "near_dhash_matches": [],
+      "assigned_question_ids": [
+        {
+          "exam_id": 400052,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400052-p1-3",
+          "part": 1
+        }
+      ]
+    },
+    {
+      "id": "art_studio",
+      "url": "/assets/v43-photos/art_studio.jpg",
+      "relative_path": "assets/v43-photos/art_studio.jpg",
+      "width": 960,
+      "height": 1430,
+      "size_bytes": 347937,
+      "sha256": "c79be2e7cf70340626bb6086f50117a78bd092a1046dc6a1ef5f5ab54c29285f",
+      "dhash_64": "e3e6e6e7e7e7e565",
+      "creator": "Raimundo de Madrazo y Garreta",
+      "license": "Public domain",
+      "provider": "Wikimedia Commons",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Raimundo_Madrazo_-_Travesuras_de_la_modelo.jpg",
+      "scene_category": "arts_culture",
+      "verified_scene_desc": "Oil painting depicting an artist painting on an easel beside a palette and brushes.",
+      "manifest_scene_desc": "Brushes, colour palettes, and canvases leaned near tall studio windows.",
+      "exact_sha256_duplicates": [],
+      "near_dhash_matches": [],
+      "assigned_question_ids": [
+        {
+          "exam_id": 143,
+          "exam_type": "TOEIC",
+          "question_id": "tm_l2_q2",
+          "part": 1
+        },
+        {
+          "exam_id": 400051,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400051-p1-2",
+          "part": 1
+        }
+      ]
+    },
+    {
+      "id": "bakery_counter",
+      "url": "/assets/v43-photos/bakery_counter.jpg",
+      "relative_path": "assets/v43-photos/bakery_counter.jpg",
+      "width": 960,
+      "height": 650,
+      "size_bytes": 120817,
+      "sha256": "d38dd75032d8e05a60cc605a42087c6731e2e3acbd8502e5ca6dd70f98ed9014",
+      "dhash_64": "c6cefcbc8e8e8e8e",
+      "creator": "Mmangan333",
+      "license": "CC BY-SA 4.0",
+      "provider": "Wikimedia Commons",
+      "source_url": "https://commons.wikimedia.org/wiki/File:A_display_of_Scali_bread_at_the_Winter_Hill_Bakery.jpg",
+      "scene_category": "food_retail",
+      "verified_scene_desc": "Wire racks stocked with fresh loaves and rolls beneath a hanging black-and-white bakery menu board.",
+      "manifest_scene_desc": "Fresh loaves of artisan bread and pastries arranged behind a wooden bakery counter.",
+      "exact_sha256_duplicates": [],
+      "near_dhash_matches": [],
+      "assigned_question_ids": [
+        {
+          "exam_id": 214,
+          "exam_type": "TOEIC",
+          "question_id": "tp1_5",
+          "part": 1
+        },
+        {
+          "exam_id": 400042,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400042-p1-3",
+          "part": 1
+        },
+        {
+          "exam_id": 400054,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400054-p1-3",
+          "part": 1
+        },
+        {
+          "exam_id": 400141,
+          "exam_type": "CAMBRIDGE",
+          "question_id": "v43-cf-400141-w7",
+          "part": "Writing Part 7"
+        }
+      ]
+    },
+    {
+      "id": "bicycle_lane",
+      "url": "/assets/v43-photos/bicycle_lane.jpg",
+      "relative_path": "assets/v43-photos/bicycle_lane.jpg",
+      "width": 960,
+      "height": 961,
+      "size_bytes": 231560,
+      "sha256": "03294b23aac2596f8fc53ec8a03d82aa9ded4042866faedacee2bb6520c66d4c",
+      "dhash_64": "0fae2c2c2c0c0c2c",
+      "creator": "Jim.henderson",
+      "license": "CC0",
+      "provider": "Wikimedia Commons",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Jay_Sands_rush_hour_jeh.jpg",
+      "scene_category": "transit",
+      "verified_scene_desc": "Cyclists riding along a green-painted urban bicycle lane beside motor traffic and trees.",
+      "manifest_scene_desc": "Cyclists riding bicycles along a marked urban bike lane beside street trees.",
+      "exact_sha256_duplicates": [],
+      "near_dhash_matches": [],
+      "assigned_question_ids": [
+        {
+          "exam_id": 228,
+          "exam_type": "TOEIC",
+          "question_id": "q2",
+          "part": 1
+        },
+        {
+          "exam_id": 400043,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400043-p1-2",
+          "part": 1
+        },
+        {
+          "exam_id": 400055,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400055-p1-2",
+          "part": 1
+        },
+        {
+          "exam_id": 400142,
+          "exam_type": "CAMBRIDGE",
+          "question_id": "v43-cf-400142-w7",
+          "part": "Writing Part 7"
+        }
+      ]
+    },
+    {
+      "id": "bookstore_aisle",
+      "url": "/assets/v43-photos/bookstore_aisle.jpg",
+      "relative_path": "assets/v43-photos/bookstore_aisle.jpg",
+      "width": 960,
+      "height": 720,
+      "size_bytes": 279855,
+      "sha256": "0692207428f2eea94227c0d798bc442be18169ee69ae8f0d5c5e5d52d80f7c80",
+      "dhash_64": "797d7d7434fef9f5",
+      "creator": "spurekar",
+      "license": "CC BY 2.0",
+      "provider": "Wikimedia Commons",
+      "source_url": "https://commons.wikimedia.org/wiki/File:15._Bookstore_(12623840823).jpg",
+      "scene_category": "retail",
+      "verified_scene_desc": "Tall aisles of categorized fiction and poetry books on shelves in a bright bookstore.",
+      "manifest_scene_desc": "Warm wooden bookcases stacked closely with paperbacks and hardcovers.",
+      "exact_sha256_duplicates": [],
+      "near_dhash_matches": [],
+      "assigned_question_ids": [
+        {
+          "exam_id": 229,
+          "exam_type": "TOEIC",
+          "question_id": "tm_l1_q4",
+          "part": 1
+        },
+        {
+          "exam_id": 400046,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400046-p1-3",
+          "part": 1
+        },
+        {
+          "exam_id": 400058,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tl-400058-p1",
+          "part": 1
+        },
+        {
+          "exam_id": 400147,
+          "exam_type": "CAMBRIDGE",
+          "question_id": "v43-cf-400147-w7",
+          "part": "Writing Part 7"
+        }
+      ]
+    },
+    {
+      "id": "bridge_traffic",
+      "url": "/assets/v43-photos/bridge_traffic.jpg",
+      "relative_path": "assets/v43-photos/bridge_traffic.jpg",
+      "width": 960,
+      "height": 635,
+      "size_bytes": 253547,
+      "sha256": "d3187c5183db098a388f63d7ffce93b76b1abae55654b46232aa83e52efaa0e7",
+      "dhash_64": "6d0d0e1243c280e3",
+      "creator": "mattbuck (category)",
+      "license": "CC BY-SA 3.0",
+      "provider": "Wikimedia Commons",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Bristol_MMB_%C2%ABC0_Clifton_Suspension_Bridge.jpg",
+      "scene_category": "infrastructure",
+      "verified_scene_desc": "Suspension bridge steel cables, stone pier, and pedestrian walkway above a rocky hillside.",
+      "manifest_scene_desc": "Steel bridge cables spanning above calm river water against city buildings.",
+      "exact_sha256_duplicates": [],
+      "near_dhash_matches": [],
+      "assigned_question_ids": [
+        {
+          "exam_id": 142,
+          "exam_type": "TOEIC",
+          "question_id": "tm_l1_q5",
+          "part": 1
+        },
+        {
+          "exam_id": 400049,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400049-p1-3",
+          "part": 1
+        },
+        {
+          "exam_id": 400067,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tl-400067-p1",
+          "part": 1
+        }
+      ]
+    },
+    {
+      "id": "cafe_dining",
+      "url": "/assets/v43-photos/cafe_dining.jpg",
+      "relative_path": "assets/v43-photos/cafe_dining.jpg",
+      "width": 960,
+      "height": 640,
+      "size_bytes": 196259,
+      "sha256": "9045b1044713495e6f0a210f25570eb5224b0fc4411c879bd7c53029a72e03fe",
+      "dhash_64": "0662646544430303",
+      "creator": "PattayaPatrol",
+      "license": "CC BY-SA 4.0",
+      "provider": "Wikimedia Commons",
+      "source_url": "https://commons.wikimedia.org/wiki/File:DSCF1086_A_quiet_covered_wooden_walkway_lined_with_cozy_seating_and_warm_hanging_lights_opening_onto_a_lush_garden_courtyard.jpg",
+      "scene_category": "food_retail",
+      "verified_scene_desc": "Covered wooden walkway with hanging string lights, display cabinets, and outdoor cafe seating.",
+      "manifest_scene_desc": "Small wooden dining tables set with glassware inside a daylight bistro.",
+      "exact_sha256_duplicates": [],
+      "near_dhash_matches": [],
+      "assigned_question_ids": [
+        {
+          "exam_id": 214,
+          "exam_type": "TOEIC",
+          "question_id": "tp1_2",
+          "part": 1
+        },
+        {
+          "exam_id": 400046,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400046-p1-4",
+          "part": 1
+        },
+        {
+          "exam_id": 400047,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400047-p1-1",
+          "part": 1
+        },
+        {
+          "exam_id": 400059,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tl-400059-p1",
+          "part": 1
+        },
+        {
+          "exam_id": 400090,
+          "exam_type": "TOEIC",
+          "question_id": "v43-ts-400090-q3",
+          "part": "Task 3"
+        },
+        {
+          "exam_id": 400090,
+          "exam_type": "TOEIC",
+          "question_id": "v43-ts-400090-q4",
+          "part": "Task 4"
+        },
+        {
+          "exam_id": 400120,
+          "exam_type": "APTIS",
+          "question_id": "v43-asp-400120-2",
+          "part": "Part 2 (CC0 Photo)"
+        }
+      ]
+    },
+    {
+      "id": "cargo_harbor",
+      "url": "/assets/v43-photos/cargo_harbor.jpg",
+      "relative_path": "assets/v43-photos/cargo_harbor.jpg",
+      "width": 960,
+      "height": 639,
+      "size_bytes": 221218,
+      "sha256": "da96a103963facd59be422c3e8b0550c563fb7807ad273f6584d4fe4008a625b",
+      "dhash_64": "c3e48abc9c8c00e0",
+      "creator": "Eric Kilby",
+      "license": "CC BY-SA 2.0",
+      "provider": "Wikimedia Commons",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Container_Ship_at_Conley_Terminal.jpg",
+      "scene_category": "logistics_harbor",
+      "verified_scene_desc": "Tall dockside gantry cranes beside stacked shipping containers and a berthed container ship.",
+      "manifest_scene_desc": "Shipping containers stacked along a dock beside tall gantry cranes and a cargo vessel.",
+      "exact_sha256_duplicates": [],
+      "near_dhash_matches": [],
+      "assigned_question_ids": [
+        {
+          "exam_id": 15,
+          "exam_type": "TOEIC",
+          "question_id": "q2",
+          "part": 1
+        },
+        {
+          "exam_id": 400045,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400045-p1-2",
+          "part": 1
+        },
+        {
+          "exam_id": 400145,
+          "exam_type": "CAMBRIDGE",
+          "question_id": "v43-cf-400145-w7",
+          "part": "Writing Part 7"
+        }
+      ]
+    },
+    {
+      "id": "city_bus",
+      "url": "/assets/v43-photos/city_bus.jpg",
+      "relative_path": "assets/v43-photos/city_bus.jpg",
+      "width": 960,
+      "height": 1280,
+      "size_bytes": 224465,
+      "sha256": "d5288fec513b4da30c6327f17635e178a44cb0bd9b01b20b4bb359c245ae2a22",
+      "dhash_64": "f8fc8e0707164401",
+      "creator": "Scoresby13",
+      "license": "CC BY-SA 4.0",
+      "provider": "Wikimedia Commons",
+      "source_url": "https://commons.wikimedia.org/wiki/File:City_bus_stop.jpg",
+      "scene_category": "transit",
+      "verified_scene_desc": "Nighttime transit stop with waiting commuters, a vendor cart, and an approaching passenger bus.",
+      "manifest_scene_desc": "A modern transit bus picking up passengers beside a downtown street curb.",
+      "exact_sha256_duplicates": [],
+      "near_dhash_matches": [],
+      "assigned_question_ids": [
+        {
+          "exam_id": 142,
+          "exam_type": "TOEIC",
+          "question_id": "tm_l1_q3",
+          "part": 1
+        },
+        {
+          "exam_id": 400048,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400048-p1-4",
+          "part": 1
+        },
+        {
+          "exam_id": 400049,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400049-p1-1",
+          "part": 1
+        },
+        {
+          "exam_id": 400065,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tl-400065-p1",
+          "part": 1
+        },
+        {
+          "exam_id": 400130,
+          "exam_type": "APTIS",
+          "question_id": "v43-asp-400130-2",
+          "part": "Part 2 (CC0 Photo)"
+        }
+      ]
+    },
+    {
+      "id": "commercial_kitchen",
+      "url": "/assets/v43-photos/commercial_kitchen.jpg",
+      "relative_path": "assets/v43-photos/commercial_kitchen.jpg",
+      "width": 960,
+      "height": 720,
+      "size_bytes": 252884,
+      "sha256": "420299d61fc4d99119b9196362be8d128d0d01127c7bd7c617b94b39a8af85c8",
+      "dhash_64": "59362f9b93b0786c",
+      "creator": "Harrison Keely",
+      "license": "CC BY 4.0",
+      "provider": "Wikimedia Commons",
+      "source_url": "https://commons.wikimedia.org/wiki/File:A_Seasons_52_restaurant_at_The_Summit_in_Birmingham,_Alabama_02.jpg",
+      "scene_category": "food_retail",
+      "verified_scene_desc": "Restaurant kitchen line with stainless-steel prep counters, stacked plates, and chefs at ovens.",
+      "manifest_scene_desc": "Stainless-steel countertops, hanging utensils, and cooking pans in a kitchen.",
+      "exact_sha256_duplicates": [],
+      "near_dhash_matches": [],
+      "assigned_question_ids": [
+        {
+          "exam_id": 228,
+          "exam_type": "TOEIC",
+          "question_id": "q1",
+          "part": 1
+        },
+        {
+          "exam_id": 400044,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400044-p1-3",
+          "part": 1
+        },
+        {
+          "exam_id": 400144,
+          "exam_type": "CAMBRIDGE",
+          "question_id": "v43-cf-400144-w7",
+          "part": "Writing Part 7"
+        }
+      ]
+    },
+    {
+      "id": "construction_site",
+      "url": "/assets/v43-photos/construction_site.jpg",
+      "relative_path": "assets/v43-photos/construction_site.jpg",
+      "width": 960,
+      "height": 540,
+      "size_bytes": 242380,
+      "sha256": "1f718ab816320d624f7d19e0491922ff1676358440218cd38bc0ede68d6d01da",
+      "dhash_64": "1253d1598931b038",
+      "creator": "Acabashi",
+      "license": "CC BY-SA 4.0",
+      "provider": "Wikimedia Commons",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Building_construction_Moira_Close_Broadwater_Farm_Haringey_2025_39.jpg",
+      "scene_category": "industrial",
+      "verified_scene_desc": "Tall blue tower crane rising over multi-storey concrete framing and scaffolding.",
+      "manifest_scene_desc": "A tall crane rising above steel framing and scaffolding on a construction site.",
+      "exact_sha256_duplicates": [],
+      "near_dhash_matches": [],
+      "assigned_question_ids": [
+        {
+          "exam_id": 229,
+          "exam_type": "TOEIC",
+          "question_id": "tm_l1_q1",
+          "part": 1
+        },
+        {
+          "exam_id": 400044,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400044-p1-2",
+          "part": 1
+        },
+        {
+          "exam_id": 400088,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tw-400088-q1",
+          "part": null
+        },
+        {
+          "exam_id": 400088,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tw-400088-q2",
+          "part": null
+        },
+        {
+          "exam_id": 400088,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tw-400088-q3",
+          "part": null
+        },
+        {
+          "exam_id": 400088,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tw-400088-q4",
+          "part": null
+        },
+        {
+          "exam_id": 400088,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tw-400088-q5",
+          "part": null
+        }
+      ]
+    },
+    {
+      "id": "dental_clinic",
+      "url": "/assets/v43-photos/dental_clinic.jpg",
+      "relative_path": "assets/v43-photos/dental_clinic.jpg",
+      "width": 600,
+      "height": 398,
+      "size_bytes": 32243,
+      "sha256": "1bad0d610e0e417d31dcf51aa98ae4abff7d7bac80f654e64ef7b437880cca46",
+      "dhash_64": "09090830780c2c3c",
+      "creator": "Mali Maeder",
+      "license": "CC0 1.0",
+      "provider": "Openverse",
+      "source_url": "https://stocksnap.io/photo/clinic-doctor-6C4YTOELUE",
+      "scene_category": "healthcare",
+      "verified_scene_desc": "Bright dental examination room with a pink adjustable chair and clinical cabinets.",
+      "manifest_scene_desc": "Clean examination lighting and equipment inside a bright healthcare room.",
+      "exact_sha256_duplicates": [],
+      "near_dhash_matches": [],
+      "assigned_question_ids": [
+        {
+          "exam_id": 143,
+          "exam_type": "TOEIC",
+          "question_id": "tm_l2_q5",
+          "part": 1
+        },
+        {
+          "exam_id": 400052,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400052-p1-2",
+          "part": 1
+        }
+      ]
+    },
+    {
+      "id": "factory_floor",
+      "url": "/assets/v43-photos/factory_floor.png",
+      "relative_path": "assets/v43-photos/factory_floor.png",
+      "width": 500,
+      "height": 283,
+      "size_bytes": 244891,
+      "sha256": "381d4c1a8b4d1dffcb0b145f89e89d2f970d5b6ed7d0f104f7eb54e1abb7d034",
+      "dhash_64": "f1f1f3e199980c4f",
+      "creator": "Gabeincal",
+      "license": "CC BY 3.0",
+      "provider": "Wikimedia Commons",
+      "source_url": "https://commons.wikimedia.org/wiki/File:20200922-giga-press-idra-ol6100cs-tesla-fremont-dcm1-robot-megacasting-crop.png",
+      "scene_category": "industrial",
+      "verified_scene_desc": "Industrial manufacturing facility exterior/bay with robotic arm, metal framing, and workers in hard hats.",
+      "manifest_scene_desc": "Precision machinery and metal workbenches inside an organized industrial workshop.",
+      "exact_sha256_duplicates": [],
+      "near_dhash_matches": [],
+      "assigned_question_ids": [
+        {
+          "exam_id": 229,
+          "exam_type": "TOEIC",
+          "question_id": "tm_l1_q6",
+          "part": 1
+        },
+        {
+          "exam_id": 400047,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400047-p1-4",
+          "part": 1
+        },
+        {
+          "exam_id": 400048,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400048-p1-1",
+          "part": 1
+        },
+        {
+          "exam_id": 400062,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tl-400062-p1",
+          "part": 1
+        },
+        {
+          "exam_id": 400125,
+          "exam_type": "APTIS",
+          "question_id": "v43-asp-400125-2",
+          "part": "Part 2 (CC0 Photo)"
+        },
+        {
+          "exam_id": 400149,
+          "exam_type": "CAMBRIDGE",
+          "question_id": "v43-cf-400149-w7",
+          "part": "Writing Part 7"
+        }
+      ]
+    },
+    {
+      "id": "farmers_market",
+      "url": "/assets/v43-photos/farmers_market.jpg",
+      "relative_path": "assets/v43-photos/farmers_market.jpg",
+      "width": 960,
+      "height": 619,
+      "size_bytes": 148244,
+      "sha256": "88ca4a959105d6b758eeee7d928c7cbf7b09a2544cc5c831cb5390f8b0e6e583",
+      "dhash_64": "1717306e7a71783e",
+      "creator": "USDAgov",
+      "license": "Public domain",
+      "provider": "Wikimedia Commons",
+      "source_url": "https://commons.wikimedia.org/wiki/File:2016_USDA_Farmers_Market_(20160923-AMS-LSC-0069).jpg",
+      "scene_category": "food_retail",
+      "verified_scene_desc": "White ceramic bowl of roasted sweet-potato cubes displayed in front of a sweet-potato photograph.",
+      "manifest_scene_desc": "Crates of colourful fresh vegetables arranged at an open-air market stall.",
+      "exact_sha256_duplicates": [],
+      "near_dhash_matches": [],
+      "assigned_question_ids": [
+        {
+          "exam_id": 400042,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400042-p1-4",
+          "part": 1
+        },
+        {
+          "exam_id": 400043,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400043-p1-1",
+          "part": 1
+        },
+        {
+          "exam_id": 400054,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400054-p1-4",
+          "part": 1
+        },
+        {
+          "exam_id": 400055,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400055-p1-1",
+          "part": 1
+        },
+        {
+          "exam_id": 400087,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tw-400087-q1",
+          "part": null
+        },
+        {
+          "exam_id": 400087,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tw-400087-q2",
+          "part": null
+        },
+        {
+          "exam_id": 400087,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tw-400087-q3",
+          "part": null
+        },
+        {
+          "exam_id": 400087,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tw-400087-q4",
+          "part": null
+        },
+        {
+          "exam_id": 400087,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tw-400087-q5",
+          "part": null
+        },
+        {
+          "exam_id": 400100,
+          "exam_type": "APTIS",
+          "question_id": "v43-asp-400100-2",
+          "part": "Part 2 (CC0 Photo)"
+        }
+      ]
+    },
+    {
+      "id": "garden_picnic",
+      "url": "/assets/v43-photos/garden_picnic.jpg",
+      "relative_path": "assets/v43-photos/garden_picnic.jpg",
+      "width": 960,
+      "height": 694,
+      "size_bytes": 364220,
+      "sha256": "fd661b1c0fc5cd0388ce94823f031248342913e8a6c94a116c8a67c887863c6b",
+      "dhash_64": "191d0e0e0e0a0139",
+      "creator": "Acabashi",
+      "license": "CC BY-SA 4.0",
+      "provider": "Wikimedia Commons",
+      "source_url": "https://commons.wikimedia.org/wiki/File:A_garden_path_and_lawn_Gibberd_Garden_Essex_England.JPG",
+      "scene_category": "outdoors_park",
+      "verified_scene_desc": "Curved gravel garden path winding past green lawns and sunlit park trees.",
+      "manifest_scene_desc": "A shaded grassy lawn dotted with park trees on a calm afternoon.",
+      "exact_sha256_duplicates": [],
+      "near_dhash_matches": [],
+      "assigned_question_ids": [
+        {
+          "exam_id": 143,
+          "exam_type": "TOEIC",
+          "question_id": "tm_l2_q4",
+          "part": 1
+        },
+        {
+          "exam_id": 400051,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400051-p1-4",
+          "part": 1
+        },
+        {
+          "exam_id": 400052,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400052-p1-1",
+          "part": 1
+        }
+      ]
+    },
+    {
+      "id": "greenhouse_plants",
+      "url": "/assets/v43-photos/greenhouse_plants.jpg",
+      "relative_path": "assets/v43-photos/greenhouse_plants.jpg",
+      "width": 960,
+      "height": 720,
+      "size_bytes": 342278,
+      "sha256": "6d936e7b54453550d08dd4dddc2c3d41abf3740e02d7279b03fd998e2fb596a3",
+      "dhash_64": "55ce42520643c1c5",
+      "creator": "Sean Glossop",
+      "license": "CC BY-SA 4.0",
+      "provider": "Wikimedia Commons",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Conservatory_Welsh_Botanical_Gardens.jpg",
+      "scene_category": "outdoors_botanical",
+      "verified_scene_desc": "Lush green shrubs and flowering plants growing under an arched glass botanical conservatory roof.",
+      "manifest_scene_desc": "Lush green tropical foliage growing inside a sunlit glass botanical conservatory.",
+      "exact_sha256_duplicates": [],
+      "near_dhash_matches": [],
+      "assigned_question_ids": [
+        {
+          "exam_id": 229,
+          "exam_type": "TOEIC",
+          "question_id": "tm_l1_q2",
+          "part": 1
+        },
+        {
+          "exam_id": 400044,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400044-p1-4",
+          "part": 1
+        },
+        {
+          "exam_id": 400045,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400045-p1-1",
+          "part": 1
+        },
+        {
+          "exam_id": 400110,
+          "exam_type": "APTIS",
+          "question_id": "v43-asp-400110-2",
+          "part": "Part 2 (CC0 Photo)"
+        }
+      ]
+    },
+    {
+      "id": "hospital_clinic",
+      "url": "/assets/v43-photos/hospital_clinic.jpg",
+      "relative_path": "assets/v43-photos/hospital_clinic.jpg",
+      "width": 900,
+      "height": 1600,
+      "size_bytes": 185089,
+      "sha256": "c2429a7779f9827558a47c4275eb2d0a4168cdfe8058a48c097e1c153fe81356",
+      "dhash_64": "ecec1f3bf8e4c692",
+      "creator": "Rich Tea",
+      "license": "CC BY-SA 2.0",
+      "provider": "Wikimedia Commons",
+      "source_url": "https://commons.wikimedia.org/wiki/File:A_long_corridor_in_Seacroft_Hospital_-_geograph.org.uk_-_6837541.jpg",
+      "scene_category": "healthcare",
+      "verified_scene_desc": "Long covered hospital corridor with blue-trimmed arches and overhead lighting.",
+      "manifest_scene_desc": "Bright clinic reception area with directional signage and seating.",
+      "exact_sha256_duplicates": [],
+      "near_dhash_matches": [],
+      "assigned_question_ids": [
+        {
+          "exam_id": 143,
+          "exam_type": "TOEIC",
+          "question_id": "tm_l2_q6",
+          "part": 1
+        },
+        {
+          "exam_id": 400043,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400043-p1-4",
+          "part": 1
+        },
+        {
+          "exam_id": 400044,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400044-p1-1",
+          "part": 1
+        },
+        {
+          "exam_id": 400055,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400055-p1-4",
+          "part": 1
+        },
+        {
+          "exam_id": 400105,
+          "exam_type": "APTIS",
+          "question_id": "v43-asp-400105-2",
+          "part": "Part 2 (CC0 Photo)"
+        },
+        {
+          "exam_id": 400143,
+          "exam_type": "CAMBRIDGE",
+          "question_id": "v43-cf-400143-w7",
+          "part": "Writing Part 7"
+        }
+      ]
+    },
+    {
+      "id": "hotel_lobby",
+      "url": "/assets/v43-photos/hotel_lobby.jpg",
+      "relative_path": "assets/v43-photos/hotel_lobby.jpg",
+      "width": 562,
+      "height": 900,
+      "size_bytes": 926053,
+      "sha256": "957ff73472a8631c5aa054ae5296710ff794e5d9c7182aca50b781a44205313e",
+      "dhash_64": "e6f7686d7c341665",
+      "creator": "Max Beckmann",
+      "license": "Public domain",
+      "provider": "Wikimedia Commons",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Beckmann_-_Tiedemann,_0807.jpg",
+      "scene_category": "arts_culture",
+      "verified_scene_desc": "Expressionist oil painting by Max Beckmann showing figures gathered indoors.",
+      "manifest_scene_desc": "A modern reception lobby featuring armchairs, low tables, and warm lighting.",
+      "exact_sha256_duplicates": [],
+      "near_dhash_matches": [],
+      "assigned_question_ids": [
+        {
+          "exam_id": 400047,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400047-p1-2",
+          "part": 1
+        },
+        {
+          "exam_id": 400060,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tl-400060-p1",
+          "part": 1
+        },
+        {
+          "exam_id": 400148,
+          "exam_type": "CAMBRIDGE",
+          "question_id": "v43-cf-400148-w7",
+          "part": "Writing Part 7"
+        }
+      ]
+    },
+    {
+      "id": "lecture_hall",
+      "url": "/assets/v43-photos/lecture_hall.jpg",
+      "relative_path": "assets/v43-photos/lecture_hall.jpg",
+      "width": 640,
+      "height": 512,
+      "size_bytes": 70024,
+      "sha256": "91515cb5cbf3e6ee99520d09d752be764710a646475101bcd76fc0c065afcdc6",
+      "dhash_64": "c1c2e011d0c64746",
+      "creator": "Webster &amp; Stevens",
+      "license": "Public domain",
+      "provider": "Wikimedia Commons",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Denny_Hall_auditorium,_University_of_Washington,_Seattle,_ca_1905_(MOHAI_1507).jpg",
+      "scene_category": "education",
+      "verified_scene_desc": "Historic university auditorium with rows of tiered seats, balcony seating, and a stage piano.",
+      "manifest_scene_desc": "Tiered seating facing a whiteboard and podium inside a university lecture hall.",
+      "exact_sha256_duplicates": [],
+      "near_dhash_matches": [],
+      "assigned_question_ids": [
+        {
+          "exam_id": 214,
+          "exam_type": "TOEIC",
+          "question_id": "tp1_3",
+          "part": 1
+        },
+        {
+          "exam_id": 400043,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400043-p1-3",
+          "part": 1
+        },
+        {
+          "exam_id": 400055,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400055-p1-3",
+          "part": 1
+        }
+      ]
+    },
+    {
+      "id": "library_reading",
+      "url": "/assets/v43-photos/library_reading.jpg",
+      "relative_path": "assets/v43-photos/library_reading.jpg",
+      "width": 960,
+      "height": 780,
+      "size_bytes": 301123,
+      "sha256": "df94048b6002f6b814e59c7c0d8d6bc2b334c66472284cd03c0fcd9963180f48",
+      "dhash_64": "1c5d531b1393a399",
+      "creator": "Umimmak",
+      "license": "CC BY-SA 4.0",
+      "provider": "Wikimedia Commons",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Catullus_Books_NYPL_Rose_Main_Reading_Room.jpg",
+      "scene_category": "education",
+      "verified_scene_desc": "Close-up row of hardcover classic books with library call-number labels on a wooden shelf.",
+      "manifest_scene_desc": "Rows of bookshelves and reading tables inside a quiet public library.",
+      "exact_sha256_duplicates": [],
+      "near_dhash_matches": [],
+      "assigned_question_ids": [
+        {
+          "exam_id": 214,
+          "exam_type": "TOEIC",
+          "question_id": "tp1_6",
+          "part": 1
+        },
+        {
+          "exam_id": 400041,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400041-p1-3",
+          "part": 1
+        },
+        {
+          "exam_id": 400053,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400053-p1-3",
+          "part": 1
+        },
+        {
+          "exam_id": 400086,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tw-400086-q1",
+          "part": null
+        },
+        {
+          "exam_id": 400086,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tw-400086-q2",
+          "part": null
+        },
+        {
+          "exam_id": 400086,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tw-400086-q3",
+          "part": null
+        },
+        {
+          "exam_id": 400086,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tw-400086-q4",
+          "part": null
+        },
+        {
+          "exam_id": 400086,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tw-400086-q5",
+          "part": null
+        },
+        {
+          "exam_id": 470006,
+          "exam_type": "APTIS",
+          "question_id": "v47-ap-a1-sp-3",
+          "part": "Part 3 · Compare Two Photos"
+        },
+        {
+          "exam_id": 470026,
+          "exam_type": "APTIS",
+          "question_id": "v47-ap-b1-sp-2",
+          "part": "Part 2 · Picture Description"
+        },
+        {
+          "exam_id": 470026,
+          "exam_type": "APTIS",
+          "question_id": "v47-ap-b1-sp-3",
+          "part": "Part 3 · Compare Two Photos"
+        }
+      ]
+    },
+    {
+      "id": "lighthouse_coast",
+      "url": "/assets/v43-photos/lighthouse_coast.jpg",
+      "relative_path": "assets/v43-photos/lighthouse_coast.jpg",
+      "width": 960,
+      "height": 640,
+      "size_bytes": 76187,
+      "sha256": "fb37ba880ae3de636d8d20ca6bbc3d2f1c6472473058d9a86300a7bb400b9703",
+      "dhash_64": "0f0f1f1001032333",
+      "creator": "blmcalifornia",
+      "license": "Public domain",
+      "provider": "Wikimedia Commons",
+      "source_url": "https://commons.wikimedia.org/wiki/File:California_Coastal_National_Monument_at_Trinidad_Head_(35754656954).jpg",
+      "scene_category": "outdoors_coast",
+      "verified_scene_desc": "Rocky Pacific coastline with sea stacks and ocean surf under dusk clouds.",
+      "manifest_scene_desc": "A white stone lighthouse standing cleanly above coastal rocks beside sea water.",
+      "exact_sha256_duplicates": [],
+      "near_dhash_matches": [],
+      "assigned_question_ids": [
+        {
+          "exam_id": 400050,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400050-p1-3",
+          "part": 1
+        },
+        {
+          "exam_id": 400070,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tl-400070-p1",
+          "part": 1
+        }
+      ]
+    },
+    {
+      "id": "museum_gallery",
+      "url": "/assets/v43-photos/museum_gallery.jpg",
+      "relative_path": "assets/v43-photos/museum_gallery.jpg",
+      "width": 960,
+      "height": 1075,
+      "size_bytes": 378294,
+      "sha256": "7b1e322cbaf9102098fd2f5a0d3aeef8be8d6d0791ae0c37c3deb2651b793f46",
+      "dhash_64": "78d8b262e167c7e0",
+      "creator": "Ford Madox Brown",
+      "license": "Public domain",
+      "provider": "Wikimedia Commons",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Ford_Madox_Brown_-_The_Last_of_England_-_Google_Art_Project.jpg",
+      "scene_category": "arts_culture",
+      "verified_scene_desc": "Oil painting 'The Last of England' by Ford Madox Brown depicting passengers aboard a ship.",
+      "manifest_scene_desc": "Framed paintings hung along white walls in a spacious art gallery corridor.",
+      "exact_sha256_duplicates": [],
+      "near_dhash_matches": [],
+      "assigned_question_ids": [
+        {
+          "exam_id": 400045,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400045-p1-3",
+          "part": 1
+        },
+        {
+          "exam_id": 400089,
+          "exam_type": "TOEIC",
+          "question_id": "v43-ts-400089-q3",
+          "part": "Task 3"
+        },
+        {
+          "exam_id": 400089,
+          "exam_type": "TOEIC",
+          "question_id": "v43-ts-400089-q4",
+          "part": "Task 4"
+        }
+      ]
+    },
+    {
+      "id": "office_meeting",
+      "url": "/assets/v43-photos/office_meeting.jpg",
+      "relative_path": "assets/v43-photos/office_meeting.jpg",
+      "width": 960,
+      "height": 302,
+      "size_bytes": 126698,
+      "sha256": "953ab1fec03f27d588b11ea9e84d0887849ee583ca4357791d02d1928945adc0",
+      "dhash_64": "c6c6f6fdf9f8f2b4",
+      "creator": "Press Information Department",
+      "license": "Public domain",
+      "provider": "Wikimedia Commons",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Meeting_Dhaka_Ministry_Conference_Room_Post_Office_Land_Mirpur_60_Feet_Road_Expansion_2025-08-27_(PID-0000112).jpg",
+      "scene_category": "workplace",
+      "verified_scene_desc": "Colleagues seated around a conference table in an office meeting room beside a large projection screen.",
+      "manifest_scene_desc": "Colleagues gathered around a bright office conference table during a planning meeting.",
+      "exact_sha256_duplicates": [],
+      "near_dhash_matches": [],
+      "assigned_question_ids": [
+        {
+          "exam_id": 15,
+          "exam_type": "TOEIC",
+          "question_id": "q1",
+          "part": 1
+        },
+        {
+          "exam_id": 400041,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400041-p1-1",
+          "part": 1
+        },
+        {
+          "exam_id": 400052,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400052-p1-4",
+          "part": 1
+        },
+        {
+          "exam_id": 400053,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400053-p1-1",
+          "part": 1
+        },
+        {
+          "exam_id": 470006,
+          "exam_type": "APTIS",
+          "question_id": "v47-ap-a1-sp-2",
+          "part": "Part 2 · Picture Description"
+        },
+        {
+          "exam_id": 470006,
+          "exam_type": "APTIS",
+          "question_id": "v47-ap-a1-sp-3",
+          "part": "Part 3 · Compare Two Photos"
+        }
+      ]
+    },
+    {
+      "id": "park_bench",
+      "url": "/assets/v43-photos/park_bench.jpg",
+      "relative_path": "assets/v43-photos/park_bench.jpg",
+      "width": 640,
+      "height": 480,
+      "size_bytes": 164102,
+      "sha256": "e74df7752d0f2e76c358861a1a7b47d1ecf8ff5d5343ac0f1da858d1c51fbd2b",
+      "dhash_64": "19313d1deff7bfbf",
+      "creator": "NPS",
+      "license": "Public domain",
+      "provider": "Wikimedia Commons",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Bathhouse_Row._Arlington_Lawn_is_bordered_by_a_row_of_Southern_Magnolias,_which_continues_along_Central_Avenue._The_trees_divide_(0f85436d-e72d-8b0a-ea6d-c62dc819cf59).jpg",
+      "scene_category": "outdoors_park",
+      "verified_scene_desc": "Empty wooden park benches along a tree-shaded paved footpath bordered by green lawn.",
+      "manifest_scene_desc": "An empty wooden bench resting beside a paved footpath shaded by park trees.",
+      "exact_sha256_duplicates": [],
+      "near_dhash_matches": [],
+      "assigned_question_ids": [
+        {
+          "exam_id": 229,
+          "exam_type": "TOEIC",
+          "question_id": "tm_l1_q3",
+          "part": 1
+        },
+        {
+          "exam_id": 400046,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400046-p1-2",
+          "part": 1
+        },
+        {
+          "exam_id": 400057,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tl-400057-p1",
+          "part": 1
+        }
+      ]
+    },
+    {
+      "id": "pedestrian_bridge",
+      "url": "/assets/v43-photos/pedestrian_bridge.jpg",
+      "relative_path": "assets/v43-photos/pedestrian_bridge.jpg",
+      "width": 960,
+      "height": 638,
+      "size_bytes": 178580,
+      "sha256": "64c76730781b472389d7823b3a1666e84023d9fb34d65ba489d06c5171e08bfb",
+      "dhash_64": "212102e2c0c08181",
+      "creator": "Andrew Hill",
+      "license": "CC BY-SA 2.0",
+      "provider": "Wikimedia Commons",
+      "source_url": "https://commons.wikimedia.org/wiki/File:A61_slip_road_and_pedestrian_footbridge_-_geograph.org.uk_-_2626187.jpg",
+      "scene_category": "infrastructure",
+      "verified_scene_desc": "Concrete pedestrian footbridge spanning above a paved roadway beside stone retaining walls and trees.",
+      "manifest_scene_desc": "A clean pedestrian walkway crossing above green grass and park trees.",
+      "exact_sha256_duplicates": [],
+      "near_dhash_matches": [],
+      "assigned_question_ids": [
+        {
+          "exam_id": 143,
+          "exam_type": "TOEIC",
+          "question_id": "tm_l2_q3",
+          "part": 1
+        },
+        {
+          "exam_id": 400051,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400051-p1-3",
+          "part": 1
+        }
+      ]
+    },
+    {
+      "id": "pharmacy_counter",
+      "url": "/assets/v43-photos/pharmacy_counter.jpg",
+      "relative_path": "assets/v43-photos/pharmacy_counter.jpg",
+      "width": 960,
+      "height": 640,
+      "size_bytes": 85310,
+      "sha256": "aee4cfe8b9e3a62c31517a3cdd5dc8e57f963f256ba8ce0e0abee0efae46add1",
+      "dhash_64": "8784060fc7d3c78f",
+      "creator": "U.S. Air Force photo by Senior Airman Jessica Sanchez-Chen",
+      "license": "Public domain",
+      "provider": "Wikimedia Commons",
+      "source_url": "https://commons.wikimedia.org/wiki/File:52nd_MDG_Pharmacy_(7580222).jpg",
+      "scene_category": "healthcare",
+      "verified_scene_desc": "Pharmacy technician hand pouring pink capsules onto an electronic pill-counting tray.",
+      "manifest_scene_desc": "Well-lit shelves of health products and prescription counters inside a pharmacy.",
+      "exact_sha256_duplicates": [],
+      "near_dhash_matches": [],
+      "assigned_question_ids": [
+        {
+          "exam_id": 142,
+          "exam_type": "TOEIC",
+          "question_id": "tm_l1_q2",
+          "part": 1
+        },
+        {
+          "exam_id": 400048,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400048-p1-3",
+          "part": 1
+        },
+        {
+          "exam_id": 400064,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tl-400064-p1",
+          "part": 1
+        },
+        {
+          "exam_id": 400150,
+          "exam_type": "CAMBRIDGE",
+          "question_id": "v43-cf-400150-w7",
+          "part": "Writing Part 7"
+        }
+      ]
+    },
+    {
+      "id": "post_office",
+      "url": "/assets/v43-photos/post_office.jpg",
+      "relative_path": "assets/v43-photos/post_office.jpg",
+      "width": 960,
+      "height": 771,
+      "size_bytes": 145541,
+      "sha256": "5ac3c55398f7e41d854a6471c0d287dee527e0780118d38f03789b24ca254832",
+      "dhash_64": "e1301efcf453d6cf",
+      "creator": "Queensland State Archives",
+      "license": "PDM-owner",
+      "provider": "Wikimedia Commons",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Rockhampton_Post_Office,_c_1961.jpg",
+      "scene_category": "civic_exterior",
+      "verified_scene_desc": "1961 archival street photograph of the Rockhampton Post Office building exterior and vintage cars.",
+      "manifest_scene_desc": "Sorted envelopes and cardboard parcels stacked on a postal sorting bench.",
+      "exact_sha256_duplicates": [],
+      "near_dhash_matches": [],
+      "assigned_question_ids": [
+        {
+          "exam_id": 400045,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400045-p1-4",
+          "part": 1
+        },
+        {
+          "exam_id": 400046,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400046-p1-1",
+          "part": 1
+        },
+        {
+          "exam_id": 400056,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tl-400056-p1",
+          "part": 1
+        },
+        {
+          "exam_id": 400115,
+          "exam_type": "APTIS",
+          "question_id": "v43-asp-400115-2",
+          "part": "Part 2 (CC0 Photo)"
+        },
+        {
+          "exam_id": 400146,
+          "exam_type": "CAMBRIDGE",
+          "question_id": "v43-cf-400146-w7",
+          "part": "Writing Part 7"
+        }
+      ]
+    },
+    {
+      "id": "recording_studio",
+      "url": "/assets/v43-photos/recording_studio.jpg",
+      "relative_path": "assets/v43-photos/recording_studio.jpg",
+      "width": 960,
+      "height": 540,
+      "size_bytes": 100810,
+      "sha256": "9645520c47a7bcf7bc7cedeac3c74e93f60edbee6d7daf112244609f8d7f9f03",
+      "dhash_64": "25253313dd1c0e1c",
+      "creator": "DonaldXLRobertson",
+      "license": "CC BY 4.0",
+      "provider": "Wikimedia Commons",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Donald_XL_Robertson_in_recording_studio_during_Only_God_Can_Judge_Me_album_sessions.jpg",
+      "scene_category": "media_studio",
+      "verified_scene_desc": "Audio engineer operating an illuminated studio mixing console in front of monitor speakers.",
+      "manifest_scene_desc": "An audio mixing desk with illuminated faders and studio monitor speakers.",
+      "exact_sha256_duplicates": [],
+      "near_dhash_matches": [],
+      "assigned_question_ids": [
+        {
+          "exam_id": 142,
+          "exam_type": "TOEIC",
+          "question_id": "tm_l1_q6",
+          "part": 1
+        },
+        {
+          "exam_id": 400049,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400049-p1-4",
+          "part": 1
+        },
+        {
+          "exam_id": 400050,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400050-p1-1",
+          "part": 1
+        },
+        {
+          "exam_id": 400068,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tl-400068-p1",
+          "part": 1
+        },
+        {
+          "exam_id": 400135,
+          "exam_type": "APTIS",
+          "question_id": "v43-asp-400135-2",
+          "part": "Part 2 (CC0 Photo)"
+        }
+      ]
+    },
+    {
+      "id": "school_classroom",
+      "url": "/assets/v43-photos/school_classroom.png",
+      "relative_path": "assets/v43-photos/school_classroom.png",
+      "width": 960,
+      "height": 402,
+      "size_bytes": 149071,
+      "sha256": "1192c905c547a999c55a7e7242eaa91413f0c8ede3f34507b2398f8960b949e7",
+      "dhash_64": "2939393d31313139",
+      "creator": "Frances Benjamin Johnston (1864-1952), photographer",
+      "license": "Public domain",
+      "provider": "Wikimedia Commons",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Business_High_School_classroom_Washington_DC_1899.png",
+      "scene_category": "education",
+      "verified_scene_desc": "Archival 1899 photograph of high school students seated at wooden desks in a classroom.",
+      "manifest_scene_desc": "Wooden student desks arranged facing a clean classroom board by sunny windows.",
+      "exact_sha256_duplicates": [],
+      "near_dhash_matches": [],
+      "assigned_question_ids": [
+        {
+          "exam_id": 400050,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400050-p1-4",
+          "part": 1
+        },
+        {
+          "exam_id": 400051,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400051-p1-1",
+          "part": 1
+        },
+        {
+          "exam_id": 400140,
+          "exam_type": "APTIS",
+          "question_id": "v43-asp-400140-2",
+          "part": "Part 2 (CC0 Photo)"
+        }
+      ]
+    },
+    {
+      "id": "science_lab",
+      "url": "/assets/v43-photos/science_lab.jpg",
+      "relative_path": "assets/v43-photos/science_lab.jpg",
+      "width": 960,
+      "height": 547,
+      "size_bytes": 103879,
+      "sha256": "726b1ec3a38c51cfc32c718b4e0e604fea272892945bd72d38a558be807af9ce",
+      "dhash_64": "8f8fc7e5e4ecfef6",
+      "creator": "Belikov Maxim",
+      "license": "CC BY 4.0",
+      "provider": "Wikimedia Commons",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Laboratory_equipment_of_modern_chemistry_classroom.jpg",
+      "scene_category": "science_lab",
+      "verified_scene_desc": "Optical microscope, test-tube rack, and glass flasks/beakers with coloured liquids on a lab bench.",
+      "manifest_scene_desc": "Glass flasks and laboratory equipment arranged on a bench in a research lab.",
+      "exact_sha256_duplicates": [],
+      "near_dhash_matches": [],
+      "assigned_question_ids": [
+        {
+          "exam_id": 214,
+          "exam_type": "TOEIC",
+          "question_id": "tp1_1",
+          "part": 1
+        },
+        {
+          "exam_id": 400041,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400041-p1-4",
+          "part": 1
+        },
+        {
+          "exam_id": 400042,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400042-p1-1",
+          "part": 1
+        },
+        {
+          "exam_id": 400053,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400053-p1-4",
+          "part": 1
+        },
+        {
+          "exam_id": 400054,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400054-p1-1",
+          "part": 1
+        },
+        {
+          "exam_id": 400095,
+          "exam_type": "APTIS",
+          "question_id": "v43-asp-400095-2",
+          "part": "Part 2 (CC0 Photo)"
+        },
+        {
+          "exam_id": 470016,
+          "exam_type": "APTIS",
+          "question_id": "v47-ap-a2-sp-3",
+          "part": "Part 3 · Compare Two Photos"
+        }
+      ]
+    },
+    {
+      "id": "solar_panels",
+      "url": "/assets/v43-photos/solar_panels.jpg",
+      "relative_path": "assets/v43-photos/solar_panels.jpg",
+      "width": 960,
+      "height": 640,
+      "size_bytes": 179363,
+      "sha256": "2df8c13ff15c529fbe7cf9352cd330695ac6ea0a2a1d10e140af20a51bfd6208",
+      "dhash_64": "0000031367c3c3c0",
+      "creator": ", CSIRO",
+      "license": "CC BY 3.0",
+      "provider": "Wikimedia Commons",
+      "source_url": "https://commons.wikimedia.org/wiki/File:CSIRO_ScienceImage_2141_Solar_Array_at_the_CSIRO_Energy_Centre.jpg",
+      "scene_category": "energy_industrial",
+      "verified_scene_desc": "Parallel rows of angled solar collector mirrors facing a central solar receiver tower.",
+      "manifest_scene_desc": "Rows of dark photovoltaic solar panels angled toward clear daylight skies.",
+      "exact_sha256_duplicates": [],
+      "near_dhash_matches": [],
+      "assigned_question_ids": [
+        {
+          "exam_id": 229,
+          "exam_type": "TOEIC",
+          "question_id": "tm_l1_q5",
+          "part": 1
+        },
+        {
+          "exam_id": 400047,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400047-p1-3",
+          "part": 1
+        },
+        {
+          "exam_id": 400061,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tl-400061-p1",
+          "part": 1
+        }
+      ]
+    },
+    {
+      "id": "subway_station",
+      "url": "/assets/v43-photos/subway_station.jpg",
+      "relative_path": "assets/v43-photos/subway_station.jpg",
+      "width": 960,
+      "height": 720,
+      "size_bytes": 134358,
+      "sha256": "c86eed671faca7930e0149df693e81f95eae8a64fa1da79df412822e1b7189f2",
+      "dhash_64": "13131330d2928ad8",
+      "creator": "Elliott Brown from Birmingham, United Kingdom",
+      "license": "CC BY-SA 2.0",
+      "provider": "Wikimedia Commons",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Bellecour_-_Lyon_Metro_-_escalators_(35179796881).jpg",
+      "scene_category": "transit",
+      "verified_scene_desc": "Underground metro station concourse with illuminated directional signs and escalators.",
+      "manifest_scene_desc": "Commuters walking beside illuminated signs inside an underground metro station.",
+      "exact_sha256_duplicates": [],
+      "near_dhash_matches": [],
+      "assigned_question_ids": [
+        {
+          "exam_id": 142,
+          "exam_type": "TOEIC",
+          "question_id": "tm_l1_q4",
+          "part": 1
+        },
+        {
+          "exam_id": 400049,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400049-p1-2",
+          "part": 1
+        },
+        {
+          "exam_id": 400066,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tl-400066-p1",
+          "part": 1
+        }
+      ]
+    },
+    {
+      "id": "supermarket_aisle",
+      "url": "/assets/v43-photos/supermarket_aisle.jpg",
+      "relative_path": "assets/v43-photos/supermarket_aisle.jpg",
+      "width": 960,
+      "height": 540,
+      "size_bytes": 206922,
+      "sha256": "dfa56aaef8244a2a22fc313c843934513f6dc22cb0a27ff8beb7d0bfe9455458",
+      "dhash_64": "10000c696f7ff3f3",
+      "creator": "MatthewHoobin",
+      "license": "CC0",
+      "provider": "Wikimedia Commons",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Parsley_for_99_cents,_and_other_vegetables,_in_supermarket_in_Clearwater,_Florida,_US_on_25_September_2020.jpg",
+      "scene_category": "food_retail",
+      "verified_scene_desc": "Fresh green parsley and scallions stocked on a refrigerated supermarket produce shelf with price tag.",
+      "manifest_scene_desc": "Long illuminated grocery shelves stocked cleanly along a supermarket aisle.",
+      "exact_sha256_duplicates": [],
+      "near_dhash_matches": [],
+      "assigned_question_ids": [
+        {
+          "exam_id": 142,
+          "exam_type": "TOEIC",
+          "question_id": "tm_l1_q1",
+          "part": 1
+        },
+        {
+          "exam_id": 400048,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400048-p1-2",
+          "part": 1
+        },
+        {
+          "exam_id": 400063,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tl-400063-p1",
+          "part": 1
+        }
+      ]
+    },
+    {
+      "id": "train_platform",
+      "url": "/assets/v43-photos/train_platform.jpg",
+      "relative_path": "assets/v43-photos/train_platform.jpg",
+      "width": 960,
+      "height": 720,
+      "size_bytes": 110745,
+      "sha256": "2f426a9390dcd7d01fc6ae18a8e35e2f3cbc16854cfc756818c55d13eec0ad59",
+      "dhash_64": "2e0fc6e4e0faf464",
+      "creator": "John Robert McPherson",
+      "license": "CC BY-SA 4.0",
+      "provider": "Wikimedia Commons",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Commuter_reflections_in_Sunlander_carriage_window_Platform_10_Roma_Street_Station_Brisbane_P1420495.jpg",
+      "scene_category": "transit",
+      "verified_scene_desc": "Close-up of a silver passenger train carriage window showing reflections and seated riders inside.",
+      "manifest_scene_desc": "A passenger train stopped beside a station platform under overhead canopies.",
+      "exact_sha256_duplicates": [],
+      "near_dhash_matches": [],
+      "assigned_question_ids": [
+        {
+          "exam_id": 400041,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400041-p1-2",
+          "part": 1
+        },
+        {
+          "exam_id": 400053,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400053-p1-2",
+          "part": 1
+        },
+        {
+          "exam_id": 470016,
+          "exam_type": "APTIS",
+          "question_id": "v47-ap-a2-sp-2",
+          "part": "Part 2 · Picture Description"
+        },
+        {
+          "exam_id": 470016,
+          "exam_type": "APTIS",
+          "question_id": "v47-ap-a2-sp-3",
+          "part": "Part 3 · Compare Two Photos"
+        }
+      ]
+    },
+    {
+      "id": "woodworking_shop",
+      "url": "/assets/v43-photos/woodworking_shop.jpg",
+      "relative_path": "assets/v43-photos/woodworking_shop.jpg",
+      "width": 960,
+      "height": 720,
+      "size_bytes": 187447,
+      "sha256": "8f87d79fdb9d6eb3c555fc75f04b5d7c2387e5f9640f5c83c155ff60bfcbd21b",
+      "dhash_64": "726a79181c13191b",
+      "creator": "Georges Jansoone (User:JoJan)",
+      "license": "CC BY 3.0",
+      "provider": "Wikimedia Commons",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Spisska_Lubovna_045.jpg",
+      "scene_category": "workshop",
+      "verified_scene_desc": "Carpenter's wooden workbench with hand tools mounted on the wall and stacked timber.",
+      "manifest_scene_desc": "Hand planes, chisels, and stacked timber arranged on a carpenter's workbench.",
+      "exact_sha256_duplicates": [],
+      "near_dhash_matches": [],
+      "assigned_question_ids": [
+        {
+          "exam_id": 143,
+          "exam_type": "TOEIC",
+          "question_id": "tm_l2_q1",
+          "part": 1
+        },
+        {
+          "exam_id": 400050,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tf-400050-p1-2",
+          "part": 1
+        },
+        {
+          "exam_id": 400069,
+          "exam_type": "TOEIC",
+          "question_id": "v43-tl-400069-p1",
+          "part": 1
+        }
+      ]
+    },
+    {
+      "id": "zopalish-icon-192",
+      "url": "/assets/zopalish-icon-192.png",
+      "relative_path": "assets/zopalish-icon-192.png",
+      "width": 192,
+      "height": 192,
+      "size_bytes": 29630,
+      "sha256": "b1a55b64877eaf3c34d063a7763ee6071f268f9daf85a5873465b396c74e5057",
+      "dhash_64": "65441831264c1254",
+      "creator": "Zopalish Brand Asset",
+      "license": "Proprietary Brand Asset",
+      "provider": "Local UI Asset",
+      "source_url": "",
+      "scene_category": "brand_ui",
+      "verified_scene_desc": "Zopalish brand app icon (192x192 PNG).",
+      "manifest_scene_desc": null,
+      "exact_sha256_duplicates": [],
+      "near_dhash_matches": [
+        {
+          "url": "/assets/zopalish-icon-512.png",
+          "hamming_distance": 0
+        },
+        {
+          "url": "/assets/zopalish-logo.png",
+          "hamming_distance": 3
+        }
+      ],
+      "assigned_question_ids": []
+    },
+    {
+      "id": "zopalish-icon-512",
+      "url": "/assets/zopalish-icon-512.png",
+      "relative_path": "assets/zopalish-icon-512.png",
+      "width": 512,
+      "height": 512,
+      "size_bytes": 150876,
+      "sha256": "43493932056754b1ba81dd2fb4b1991d10c3e2dcf4d04546af266580047c8b01",
+      "dhash_64": "65441831264c1254",
+      "creator": "Zopalish Brand Asset",
+      "license": "Proprietary Brand Asset",
+      "provider": "Local UI Asset",
+      "source_url": "",
+      "scene_category": "brand_ui",
+      "verified_scene_desc": "Zopalish brand app icon (512x512 PNG).",
+      "manifest_scene_desc": null,
+      "exact_sha256_duplicates": [],
+      "near_dhash_matches": [
+        {
+          "url": "/assets/zopalish-icon-192.png",
+          "hamming_distance": 0
+        },
+        {
+          "url": "/assets/zopalish-logo.png",
+          "hamming_distance": 3
+        }
+      ],
+      "assigned_question_ids": []
+    },
+    {
+      "id": "zopalish-logo",
+      "url": "/assets/zopalish-logo.png",
+      "relative_path": "assets/zopalish-logo.png",
+      "width": 128,
+      "height": 128,
+      "size_bytes": 15334,
+      "sha256": "a8b703ac181f74c52e09ddb14881a8b9951c07b06f95dc145c20b3027f3c642e",
+      "dhash_64": "25441830264c1214",
+      "creator": "Zopalish Brand Asset",
+      "license": "Proprietary Brand Asset",
+      "provider": "Local UI Asset",
+      "source_url": "",
+      "scene_category": "brand_ui",
+      "verified_scene_desc": "Zopalish brand logo mark.",
+      "manifest_scene_desc": null,
+      "exact_sha256_duplicates": [],
+      "near_dhash_matches": [
+        {
+          "url": "/assets/zopalish-icon-192.png",
+          "hamming_distance": 3
+        },
+        {
+          "url": "/assets/zopalish-icon-512.png",
+          "hamming_distance": 3
+        }
+      ],
+      "assigned_question_ids": []
+    }
+  ]
+}

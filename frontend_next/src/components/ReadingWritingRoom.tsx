@@ -1,0 +1,1863 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowLeftRight,
+  ArrowRight,
+  ArrowUp,
+  BookOpen,
+  Check,
+  CheckCircle2,
+  Clock,
+  Flag,
+  Highlighter,
+  Loader2,
+  RotateCcw,
+  Save,
+  Send,
+  Sparkles,
+  Volume2,
+  X,
+  XCircle,
+} from 'lucide-react';
+import { apiGet, apiPost } from '../lib/api';
+import { zopaAudio } from '../lib/audio';
+import { zopaBus } from '../lib/zopaBus';
+import type { ExamDetail, ExamQuestion } from '../types';
+
+const LEARNER_BRACKET_PREFIX_RE =
+  /\[(?:Aptis|IELTS|TOEIC|Cambridge|Grammar|Vocab|Vocabulary|Reading|Academic\s+Reading|Writing|Speaking|Listening|Part\s*\d+|Pre-A\d|A\d\s+(?:Key|Movers|Flyers)|B\d\s+Preliminary|Tuyển\s+sinh)[^\]]*\]\s*/gi;
+const LEARNER_SCR_MARKER_RE = /(?:\(\s*)?\b(?:Scr|Screen)\s*\d+(?:\.\d+)?\b(?:\s*\))?[:\s-]*/gi;
+const OFFICIAL_BRAND_RE = /\bOfficial\s+(TOEIC|IELTS|Cambridge|Aptis)\b/gi;
+const APTIS_OFFICIAL_RE = /\bAptis\s+ESOL\s+Official\b/gi;
+
+/** Client-side safety normalizer stripping internal authoring prefixes and screen tags. */
+export function sanitizeExamText(raw: unknown): string {
+  if (raw === null || raw === undefined) return '';
+  const str = String(raw);
+  if (!str.trim()) return str;
+  const cleaned = str
+    .replace(LEARNER_BRACKET_PREFIX_RE, '')
+    .replace(LEARNER_SCR_MARKER_RE, ' ')
+    .replace(OFFICIAL_BRAND_RE, '$1 Practice')
+    .replace(APTIS_OFFICIAL_RE, 'Aptis ESOL Practice')
+    .split('\n')
+    .map((line) =>
+      line
+        .replace(/[ \t]{2,}/g, ' ')
+        .replace(/\s+([.,!?;:])(?=\s|$|[)"'\]])/g, '$1')
+        .trim()
+    )
+    .join('\n')
+    .trim();
+  return cleaned.replace(/^(\d+\.)\s+/, '$1 ');
+}
+
+export type ExamTierKey = 'full_exam' | 'skill_component' | 'mini_test' | 'part_practice';
+
+export function normalizeExamTier(tier?: string): ExamTierKey {
+  const t = String(tier || '').trim().toLowerCase();
+  if (t === 'full_exam') return 'full_exam';
+  if (t === 'skill_component' || t === 'component') return 'skill_component';
+  if (t === 'mini_test') return 'mini_test';
+  return 'part_practice';
+}
+
+export function resolveExamTierBadge(tier?: string): { key: ExamTierKey; label: string; cls: string } {
+  const key = normalizeExamTier(tier);
+  if (key === 'full_exam') {
+    return {
+      key,
+      label: 'Đề mô phỏng đầy đủ',
+      cls: 'bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800',
+    };
+  }
+  if (key === 'skill_component') {
+    return {
+      key,
+      label: 'Bài thi kỹ năng chuẩn',
+      cls: 'bg-sky-50 text-sky-700 border border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800',
+    };
+  }
+  if (key === 'mini_test') {
+    return {
+      key,
+      label: 'Đề rút gọn (Mini Test)',
+      cls: 'bg-violet-50 text-violet-700 border border-violet-200 dark:bg-violet-950/60 dark:text-violet-300 dark:border-violet-800',
+    };
+  }
+  return {
+    key,
+    label: 'Luyện theo phần',
+    cls: 'bg-slate-100 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
+  };
+}
+
+interface ReadingWritingRoomProps {
+  exam: ExamDetail;
+  onExit: () => void;
+  onSubmitted?: () => void;
+}
+
+interface GradedItem {
+  id: string;
+  user_answer: string;
+  correct_answer: string;
+  is_correct: boolean;
+  explanation_vi?: string;
+  evidence_id?: string;
+}
+
+interface SubmitResponse {
+  ok: boolean;
+  score_raw: number | null;
+  max_score: number | null;
+  score_converted?: number | null;
+  assessment_status?: string;
+  item_results?: GradedItem[];
+}
+
+interface AiEvalResponse {
+  engine?: string;
+  band_overall?: number;
+  band_ta_tr?: number;
+  band_cc?: number;
+  band_lr?: number;
+  band_gra?: number;
+  examiner_summary_vi?: string;
+  inline_errors?: Array<{ matched: string; replacement: string; explanation_vi: string }>;
+  upgrades?: Array<{ original: string; upgraded: string; reason_vi: string }>;
+}
+
+interface ChartSpec {
+  kind?: string;
+  type?: string;
+  title?: string;
+  labels?: string[];
+  categories?: string[];
+  values?: number[];
+  series?: Array<{ name?: string; data?: number[]; values?: number[] }>;
+  datasets?: Array<{ name?: string; data?: number[]; values?: number[] }>;
+  nodes?: Array<{ x?: number; y?: number; label?: string; color?: string }>;
+}
+
+interface VocabLookupInfo {
+  word: string;
+  ipa?: string;
+  ipa_uk?: string;
+  ipa_us?: string;
+  meaning_vi?: string;
+  definition_en?: string;
+}
+
+function formatTimer(sec: number): string {
+  const s = Math.max(0, Math.floor(sec));
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+}
+
+function countWords(text: string): number {
+  const matches = String(text || '').trim().match(/\S+/g);
+  return matches ? matches.length : 0;
+}
+
+function resolveIeltsTrack(exam: ExamDetail): 'academic' | 'general-training' {
+  const content = (exam.content || {}) as Record<string, unknown>;
+  const v = String(exam.exam_variant || exam.variant || content.exam_variant || content.variant || '').toLowerCase();
+  if (v === 'general-training' || v.includes('general')) return 'general-training';
+  if (v === 'academic') return 'academic';
+  const titleLow = `${exam.title || ''} ${exam.slug || ''}`.toLowerCase();
+  if (titleLow.includes('general training') || titleLow.includes('general-training')) {
+    return 'general-training';
+  }
+  return 'academic';
+}
+
+function resolveCambridgeLevelLabel(exam: ExamDetail): string {
+  const content = (exam.content || {}) as Record<string, unknown>;
+  const v = String(exam.exam_variant || exam.variant || content.exam_variant || content.variant || '').toLowerCase();
+  if (v === 'pre-a1-starters') return 'Pre-A1 Starters';
+  if (v === 'a1-movers') return 'A1 Movers';
+  if (v === 'a2-flyers') return 'A2 Flyers';
+  if (v === 'a2-key-schools' || v === 'a2-key-for-schools') return 'A2 Key for Schools';
+  if (v === 'a2-key') return 'A2 Key';
+  if (v === 'b1-preliminary') return 'B1 Preliminary';
+  const t = String(exam.title || '').toLowerCase();
+  if (t.includes('starters')) return 'Pre-A1 Starters';
+  if (t.includes('movers')) return 'A1 Movers';
+  if (t.includes('flyers')) return 'A2 Flyers';
+  if (t.includes('for schools')) return 'A2 Key for Schools';
+  if (t.includes('a2 key') || t.includes('ket')) return 'A2 Key';
+  if (t.includes('b1') || t.includes('pet')) return 'B1 Preliminary';
+  return 'Cambridge English';
+}
+
+const CAMBRIDGE_PART_LABELS: Record<string, string> = {
+  '1': 'Part 1 · Short Messages',
+  '2': 'Part 2 · Text Matching',
+  '3': 'Part 3 · Reading MCQ',
+  '4': 'Part 4 · Cloze MCQ',
+  '5': 'Part 5 · Open Cloze',
+  '6': 'Part 6 · Write an Email',
+  '7': 'Part 7 · Picture Story',
+};
+
+const APTIS_VOCAB_SUBGROUPS = [
+  { key: 'synonyms', label: 'Synonyms', title: 'Task 1 · Synonyms', desc: 'Chọn từ đồng nghĩa sát nghĩa nhất.' },
+  { key: 'definitions', label: 'Definitions', title: 'Task 2 · Definitions', desc: 'Ghép từ phù hợp với định nghĩa.' },
+  {
+    key: 'sentence-completion',
+    label: 'Sentence Completion',
+    title: 'Task 3 · Sentence Completion',
+    desc: 'Hoàn thành câu với từ vựng phù hợp ngữ cảnh.',
+  },
+  { key: 'collocations', label: 'Collocations', title: 'Task 4 · Collocations', desc: 'Chọn cụm kết hợp từ tự nhiên.' },
+  { key: 'word-pairs', label: 'Word Pairs', title: 'Task 5 · Word Pairs', desc: 'Nhận diện cặp từ có liên hệ ngữ nghĩa.' },
+] as const;
+
+function resolveAptisVocabTaskIndex(q: ExamQuestion, posInVocab: number): number {
+  const hint = `${String(q.task || '')} ${String(q.task_label || '')}`.toLowerCase();
+  if (hint.includes('synonym')) return 0;
+  if (hint.includes('definition')) return 1;
+  if (hint.includes('sentence') || hint.includes('completion')) return 2;
+  if (hint.includes('collocation')) return 3;
+  if (hint.includes('pair') || hint.includes('contextual')) return 4;
+  return Math.min(4, Math.floor(Math.max(0, posInVocab) / 5));
+}
+
+const SvgChartView: React.FC<{ spec: unknown }> = ({ spec }) => {
+  if (!spec) return null;
+  if (typeof spec === 'string' && spec.trim().startsWith('<svg')) {
+    return (
+      <div
+        className="overflow-x-auto rounded-xl border border-slate-200 bg-white p-3 text-slate-900"
+        dangerouslySetInnerHTML={{ __html: spec }}
+      />
+    );
+  }
+  if (typeof spec !== 'object') return null;
+
+  const s = spec as ChartSpec;
+  const chartType = String(s.kind || s.type || 'bar').toLowerCase();
+  const palette = ['#4F46E5', '#059669', '#0284C7', '#D97706'];
+
+  if (chartType === 'map' && Array.isArray(s.nodes)) {
+    return (
+      <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+        <div className="flex items-center justify-between text-xs font-bold">
+          <span>{s.title || 'Facility Map'}</span>
+          <span className="font-mono text-[10px] text-sky-600 dark:text-sky-400">N ↑ · E → · S ↓ · W ←</span>
+        </div>
+        <svg viewBox="0 0 100 100" className="max-h-60 w-full rounded-lg bg-slate-900">
+          <rect x="6" y="6" width="88" height="88" rx="6" fill="none" stroke="rgba(148,163,184,0.3)" strokeWidth="0.8" />
+          {s.nodes.map((n, idx) => (
+            <g key={idx}>
+              <line
+                x1="50"
+                y1="82"
+                x2={Number(n.x || 50)}
+                y2={Number(n.y || 50)}
+                stroke="rgba(148,163,184,0.35)"
+                strokeDasharray="2 2"
+                strokeWidth="0.7"
+              />
+              <circle cx={Number(n.x || 50)} cy={Number(n.y || 50)} r="4.2" fill={n.color || '#4F46E5'} />
+              <text
+                x={Number(n.x || 50)}
+                y={Math.max(8, Number(n.y || 50) - 6)}
+                textAnchor="middle"
+                fontSize="4.4"
+                fill="#F8FAFC"
+                fontWeight="600"
+              >
+                {n.label || ''}
+              </text>
+            </g>
+          ))}
+        </svg>
+      </div>
+    );
+  }
+
+  const labels = s.labels || s.categories || ['2015', '2018', '2021', '2024'];
+  const rawSeries = s.series || s.datasets || [{ name: 'Value', data: s.values || [25, 42, 58, 74] }];
+  const series = rawSeries.map((sr) => ({ name: sr.name, data: sr.data || sr.values || [] }));
+  const allVals = series.flatMap((sr) => sr.data);
+  const maxVal = Math.max(10, ...allVals) * 1.15;
+  const w = 480;
+  const h = 210;
+  const padL = 40;
+  const padB = 28;
+  const padT = 20;
+  const padR = 16;
+  const plotW = w - padL - padR;
+  const plotH = h - padT - padB;
+
+  return (
+    <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-900 p-4 text-slate-100">
+      {s.title && <div className="text-xs font-bold">{s.title}</div>}
+      <svg viewBox={`0 0 ${w} ${h}`} className="h-auto w-full">
+        <line x1={padL} y1={padT} x2={padL} y2={padT + plotH} stroke="rgba(148,163,184,0.35)" />
+        <line x1={padL} y1={padT + plotH} x2={w - padR} y2={padT + plotH} stroke="rgba(148,163,184,0.35)" />
+        {chartType === 'line'
+          ? series.map((sr, si) => {
+              const pts = sr.data.map((val, i) => {
+                const x = padL + (labels.length > 1 ? (i / (labels.length - 1)) * plotW : plotW / 2);
+                const y = padT + plotH - (val / maxVal) * plotH;
+                return { x, y, val };
+              });
+              return (
+                <g key={si}>
+                  <polyline
+                    fill="none"
+                    stroke={palette[si % palette.length]}
+                    strokeWidth="3"
+                    points={pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}
+                  />
+                  {pts.map((p, idx) => (
+                    <g key={idx}>
+                      <circle cx={p.x} cy={p.y} r="4" fill={palette[si % palette.length]} />
+                      <text x={p.x} y={p.y - 7} textAnchor="middle" fontSize="9.5" fill="#CBD5E1">
+                        {p.val}
+                      </text>
+                    </g>
+                  ))}
+                </g>
+              );
+            })
+          : labels.map((_, li) => {
+              const groupW = plotW / Math.max(1, labels.length);
+              const barW = Math.min(26, (groupW * 0.72) / Math.max(1, series.length));
+              return series.map((sr, si) => {
+                const val = Number(sr.data[li] || 0);
+                const bh = (val / maxVal) * plotH;
+                const x = padL + li * groupW + (groupW - barW * series.length) / 2 + si * barW;
+                const y = padT + plotH - bh;
+                return (
+                  <g key={`${li}-${si}`}>
+                    <rect x={x} y={y} width={Math.max(4, barW - 2)} height={bh} rx="3" fill={palette[si % palette.length]} />
+                    <text x={x + barW / 2} y={y - 4} textAnchor="middle" fontSize="9" fill="#CBD5E1">
+                      {val}
+                    </text>
+                  </g>
+                );
+              });
+            })}
+        {labels.map((lb, i) => {
+          const x =
+            chartType === 'line'
+              ? padL + (labels.length > 1 ? (i / (labels.length - 1)) * plotW : plotW / 2)
+              : padL + (i + 0.5) * (plotW / Math.max(1, labels.length));
+          return (
+            <text key={i} x={x} y={h - 8} textAnchor="middle" fontSize="10" fill="#94A3B8">
+              {lb}
+            </text>
+          );
+        })}
+      </svg>
+      <div className="flex flex-wrap gap-3 text-[11px] text-slate-300">
+        {series.map((sr, idx) => (
+          <span key={idx} className="flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: palette[idx % palette.length] }} />
+            <span>{sr.name || `Series ${idx + 1}`}</span>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, onExit, onSubmitted }) => {
+  const examType = String(exam.exam_type || '').toUpperCase();
+  const isIelts = examType === 'IELTS';
+  const isToeic = examType === 'TOEIC';
+  const isAptis = examType === 'APTIS';
+  const isCambridge = examType === 'CAMBRIDGE';
+  const ieltsTrack = isIelts ? resolveIeltsTrack(exam) : null;
+  const cambridgeLevel = isCambridge ? resolveCambridgeLevelLabel(exam) : '';
+  const skill = String(exam.skill || '').toLowerCase();
+  const content = (exam.content || {}) as Record<string, unknown>;
+  const renderer = String(content.renderer || '').toLowerCase();
+  const questions = useMemo(() => exam.questions || [], [exam.questions]);
+
+  const cleanExamTitle = useMemo(() => sanitizeExamText(exam.title), [exam.title]);
+  const tierBadge = useMemo(() => resolveExamTierBadge(exam.completeness_tier), [exam.completeness_tier]);
+  const verifiedQuestionCount = exam.question_count ?? questions.length;
+
+  const isAptisGrammarVocab = useMemo(() => {
+    if (!isAptis) return false;
+    return (
+      skill === 'grammar_vocab' ||
+      renderer === 'aptis_core_groups' ||
+      String(exam.slug || '').toLowerCase().includes('gv') ||
+      (skill.includes('grammar') && skill.includes('vocab'))
+    );
+  }, [isAptis, skill, renderer, exam.slug]);
+
+  const isWritingMode =
+    skill.includes('writing') &&
+    !skill.includes('reading') &&
+    renderer !== 'cambridge_a2_rw' &&
+    renderer !== 'cambridge_b1';
+  const isPureWriting =
+    isWritingMode ||
+    renderer === 'ielts_writing_pair' ||
+    renderer === 'aptis_writing_fields' ||
+    renderer === 'toeic_writing_8' ||
+    renderer === 'toeic_writing_fields';
+
+  // Group questions scientifically: Aptis G&V strictly uses 2 Official Sections (never Part 1..Part 30)
+  const partGroups = useMemo(() => {
+    if (isAptisGrammarVocab) {
+      const sec1: number[] = [];
+      const sec2: number[] = [];
+      questions.forEach((q, idx) => {
+        if (questions.length === 50) {
+          if (idx < 25) sec1.push(idx);
+          else sec2.push(idx);
+        } else {
+          const grpRaw = `${String(q.group || '')} ${String(q.part || '')}`.toLowerCase();
+          const isVocab = grpRaw.includes('vocab') || (!grpRaw && idx >= Math.ceil(questions.length / 2));
+          if (isVocab) sec2.push(idx);
+          else sec1.push(idx);
+        }
+      });
+      const out: Array<{ key: string; label: string; indices: number[] }> = [];
+      if (sec1.length > 0) {
+        out.push({
+          key: 'sec1-grammar',
+          label: `Section 1 · Grammar (${sec1.length} câu)`,
+          indices: sec1,
+        });
+      }
+      if (sec2.length > 0) {
+        out.push({
+          key: 'sec2-vocab',
+          label: `Section 2 · Vocabulary (${sec2.length} câu)`,
+          indices: sec2,
+        });
+      }
+      return out.length > 0 ? out : [{ key: 'sec1-grammar', label: 'Section 1 · Grammar', indices: [] }];
+    }
+
+    const groups: Array<{ key: string; label: string; indices: number[] }> = [];
+    const byKey = new Map<string, number[]>();
+    questions.forEach((q, idx) => {
+      const rawPart = q.part !== undefined && q.part !== null ? sanitizeExamText(q.part) : '';
+      const key = rawPart.trim() || '1';
+      if (!byKey.has(key)) byKey.set(key, []);
+      byKey.get(key)!.push(idx);
+    });
+    for (const [k, indices] of byKey.entries()) {
+      const label = /^(?:part|task|section)\b/i.test(k) ? k : `Part ${k}`;
+      groups.push({ key: k, label, indices });
+    }
+    return groups;
+  }, [isAptisGrammarVocab, questions]);
+
+  const draftStorageKey = `zopa_exam_draft_rw_${exam.id}`;
+
+  const [examMode, setExamMode] = useState<'strict' | 'practice'>('strict');
+  const isStrictMode = examMode === 'strict';
+
+  const [activePartKey, setActivePartKey] = useState<string>(() => partGroups[0]?.key || '1');
+  const [activeQuestionIdx, setActiveQuestionIdx] = useState<number>(0);
+  const [answers, setAnswers] = useState<Record<string, string>>(() => {
+    try {
+      const raw = localStorage.getItem(draftStorageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { answers?: Record<string, string> };
+        if (parsed.answers && typeof parsed.answers === 'object') return parsed.answers;
+      }
+    } catch {
+      // ignore draft read errors
+    }
+    return {};
+  });
+  const [reorderState, setReorderState] = useState<Record<string, string[]>>(() => {
+    const init: Record<string, string[]> = {};
+    questions.forEach((q, idx) => {
+      const qid = String(q.id || `q${idx + 1}`);
+      if (q.item_type === 'reorder' && Array.isArray(q.jumbled_sentences)) {
+        init[qid] = (q.jumbled_sentences as string[]).map((s) => sanitizeExamText(s));
+      }
+    });
+    return init;
+  });
+  const [flagged, setFlagged] = useState<Record<string, boolean>>(() => {
+    try {
+      const raw = localStorage.getItem(draftStorageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { flagged?: Record<string, boolean> };
+        if (parsed.flagged && typeof parsed.flagged === 'object') return parsed.flagged;
+      }
+    } catch {
+      // ignore
+    }
+    return {};
+  });
+  const [lastSavedAt, setLastSavedAt] = useState<string>('');
+  const [activeRubric, setActiveRubric] = useState<'TA' | 'CC' | 'LR' | 'GR'>('TA');
+  const [highlightedWords, setHighlightedWords] = useState<Record<string, string>>({});
+  const [highlightColor, setHighlightColor] = useState<'amber' | 'emerald' | 'rose'>('amber');
+  const [lookupWord, setLookupWord] = useState<VocabLookupInfo | null>(null);
+  const [remainingSec, setRemainingSec] = useState<number>(() => Math.max(60, (exam.duration_mins || 45) * 60));
+  const [elapsedSec, setElapsedSec] = useState<number>(0);
+  const [aiEvalMap, setAiEvalMap] = useState<Record<string, AiEvalResponse>>({});
+  const [aiBusyId, setAiBusyId] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [result, setResult] = useState<SubmitResponse | null>(null);
+  const [activeEvidenceId, setActiveEvidenceId] = useState<string>('');
+
+  const [splitPct, setSplitPct] = useState<number>(50);
+  const [isDesktop, setIsDesktop] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+  );
+  const [isDraggingSplit, setIsDraggingSplit] = useState(false);
+  const splitContainerRef = useRef<HTMLDivElement | null>(null);
+  const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
+
+  // Enforce Strict Exam Isolation via zopaBus (hides Zopa & pauses aurora animations in strict mode)
+  useEffect(() => {
+    zopaBus.setStrictExam(isStrictMode);
+    return () => {
+      zopaBus.setStrictExam(false);
+    };
+  }, [isStrictMode]);
+
+  // Autosave answers & review flags locally while attempt is in progress
+  useEffect(() => {
+    if (result) return;
+    if (Object.keys(answers).length === 0 && Object.keys(flagged).length === 0) return;
+    try {
+      localStorage.setItem(draftStorageKey, JSON.stringify({ answers, flagged, savedAt: Date.now() }));
+      const now = new Date();
+      setLastSavedAt(
+        `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+      );
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [answers, flagged, draftStorageKey, result]);
+
+  useEffect(() => {
+    const onResize = () => setIsDesktop(window.innerWidth >= 1024);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  useEffect(() => {
+    if (!isDraggingSplit) return;
+    const onMove = (ev: PointerEvent) => {
+      const box = splitContainerRef.current?.getBoundingClientRect();
+      if (!box || box.width <= 0) return;
+      const pct = ((ev.clientX - box.left) / box.width) * 100;
+      setSplitPct(Math.max(28, Math.min(72, pct)));
+    };
+    const onUp = () => setIsDraggingSplit(false);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+    };
+  }, [isDraggingSplit]);
+
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      setElapsedSec((p) => p + 1);
+      setRemainingSec((p) => (p > 0 ? p - 1 : 0));
+    }, 1000);
+    return () => {
+      window.clearInterval(t);
+      zopaAudio.stopAll();
+    };
+  }, [exam.id]);
+
+  // Clear floating study aids whenever entering Strict mode
+  useEffect(() => {
+    if (isStrictMode) {
+      setLookupWord(null);
+    }
+  }, [isStrictMode]);
+
+  // Normalize reading paragraphs
+  const paragraphs = useMemo(() => {
+    if (Array.isArray(content.paragraphs)) {
+      return (content.paragraphs as Array<string | { id?: string; label?: string; text?: string }>)
+        .map((p, idx) =>
+          typeof p === 'string'
+            ? {
+                id: `p${idx + 1}`,
+                label:
+                  renderer === 'aptis_reading_parts'
+                    ? idx === 0
+                      ? 'Introduction'
+                      : `Paragraph ${idx}`
+                    : `Đoạn ${idx + 1}`,
+                text: sanitizeExamText(p),
+              }
+            : {
+                id: String(p.id || `p${idx + 1}`),
+                label: sanitizeExamText(p.label || `Đoạn ${idx + 1}`),
+                text: sanitizeExamText(p.text || ''),
+              }
+        )
+        .filter((p) => p.text.trim().length > 0);
+    }
+    const single = sanitizeExamText(content.passage || content.text || content.article || '').trim();
+    if (single) {
+      return single
+        .split(/\n{2,}/)
+        .map((txt, idx) => ({
+          id: `p${idx + 1}`,
+          label: `Đoạn ${idx + 1}`,
+          text: txt.trim(),
+        }))
+        .filter((p) => p.text.length > 0);
+    }
+    if (Array.isArray(content.passages)) {
+      return (content.passages as Array<{ id?: string; title?: string; text?: string; paragraphs?: string[] }>)
+        .map((ps, idx) => ({
+          id: String(ps.id || `p${idx + 1}`),
+          label: sanitizeExamText(ps.title || `Passage ${idx + 1}`),
+          text: sanitizeExamText(ps.paragraphs ? ps.paragraphs.join('\n\n') : String(ps.text || '')),
+        }))
+        .filter((p) => p.text.trim().length > 0);
+    }
+    return [];
+  }, [content, renderer]);
+
+  const activePartIndex = useMemo(
+    () => Math.max(0, partGroups.findIndex((g) => g.key === activePartKey)),
+    [partGroups, activePartKey]
+  );
+
+  const displayedParagraphs = useMemo(() => {
+    if (partGroups.length > 1 && paragraphs.length === partGroups.length) {
+      const target = paragraphs[activePartIndex];
+      return target ? [target] : paragraphs;
+    }
+    return paragraphs;
+  }, [paragraphs, partGroups.length, activePartIndex]);
+
+  const activeGroup = useMemo(
+    () => partGroups.find((g) => g.key === activePartKey) || partGroups[0],
+    [partGroups, activePartKey]
+  );
+
+  const visibleIndices = useMemo(() => {
+    if (!activeGroup || partGroups.length <= 1) {
+      return questions.map((_, i) => i);
+    }
+    return activeGroup.indices;
+  }, [activeGroup, partGroups.length, questions]);
+
+  const activeWritingQuestion = useMemo(() => {
+    const idx = visibleIndices[0] ?? 0;
+    return questions[idx];
+  }, [visibleIndices, questions]);
+
+  const cambridgePart7Storyboard = useMemo(() => {
+    if (!isCambridge || activePartKey !== '7') return null;
+    const found = visibleIndices
+      .map((i) => questions[i])
+      .find((q) => Boolean(q?.storyboard_svg));
+    return found?.storyboard_svg ? String(found.storyboard_svg) : null;
+  }, [isCambridge, activePartKey, visibleIndices, questions]);
+
+  // Determine honestly whether an authentic reading passage / writing stimulus exists
+  const hasCambridgeStimulus =
+    renderer === 'cambridge_a2_rw' &&
+    ((activePartKey === '1' && Boolean(content.part1_stimulus)) ||
+      (activePartKey === '2' && Boolean(content.part2_stimulus)) ||
+      (activePartKey === '3' && Boolean(content.part3_passage)) ||
+      (activePartKey === '4' && Boolean(content.part4_passage)) ||
+      (activePartKey === '5' && Boolean(content.part5_passage)) ||
+      Boolean(cambridgePart7Storyboard));
+
+  const hasAptisPeopleStimulus =
+    renderer === 'aptis_reading_parts' && activePartKey === '3' && Boolean(content.people);
+
+  const hasPassage =
+    isPureWriting ||
+    Boolean(content.visual_html) ||
+    Boolean(content.chart_spec) ||
+    Boolean(content.chart) ||
+    hasCambridgeStimulus ||
+    hasAptisPeopleStimulus ||
+    displayedParagraphs.length > 0;
+
+  const handleWordClick = async (rawToken: string) => {
+    if (isStrictMode) return;
+    const clean = rawToken.replace(/[^A-Za-z'-]/g, '');
+    if (!clean || clean.length < 2) return;
+    void zopaAudio.playWord(clean, 'UK');
+    try {
+      const info = await apiGet<VocabLookupInfo>(`/api/vocab/lookup/${encodeURIComponent(clean)}`);
+      setLookupWord({ ...info, word: info.word || clean });
+    } catch {
+      setLookupWord({ word: clean, meaning_vi: 'Nhấn nghe phát âm từ điển.' });
+    }
+  };
+
+  const renderClickableText = (text: string, paraKey: string) => {
+    if (isStrictMode) {
+      return <span>{text}</span>;
+    }
+    const tokens = String(text || '').split(/(\s+)/);
+    return tokens.map((tok, idx) => {
+      if (/^\s+$/.test(tok)) return tok;
+      const key = `${paraKey}-${idx}`;
+      const hl = highlightedWords[key];
+      const hlClass =
+        hl === 'amber'
+          ? 'bg-amber-200/80 dark:bg-amber-500/30 rounded px-0.5'
+          : hl === 'emerald'
+            ? 'bg-emerald-200/80 dark:bg-emerald-500/30 rounded px-0.5'
+            : hl === 'rose'
+              ? 'bg-rose-200/80 dark:bg-rose-500/30 rounded px-0.5'
+              : 'hover:bg-indigo-100/70 dark:hover:bg-indigo-900/40 rounded px-0.5';
+      return (
+        <span
+          key={key}
+          onClick={(e) => {
+            if (e.altKey || e.shiftKey) {
+              setHighlightedWords((prev) => {
+                const next = { ...prev };
+                if (next[key]) delete next[key];
+                else next[key] = highlightColor;
+                return next;
+              });
+            } else {
+              void handleWordClick(tok);
+            }
+          }}
+          className={`cursor-pointer ${hlClass}`}
+          title="Bấm để tra từ · Shift+Click để tô sáng"
+        >
+          {tok}
+        </span>
+      );
+    });
+  };
+
+  const handleReorderMove = (qid: string, idx: number, dir: -1 | 1) => {
+    if (result) return;
+    setReorderState((prev) => {
+      const list = [...(prev[qid] || [])];
+      const nextIdx = idx + dir;
+      if (nextIdx < 0 || nextIdx >= list.length) return prev;
+      [list[idx], list[nextIdx]] = [list[nextIdx], list[idx]];
+      setAnswers((aPrev) => ({ ...aPrev, [qid]: list.join('|') }));
+      return { ...prev, [qid]: list };
+    });
+  };
+
+  const handleAiEvaluateWriting = async (q: ExamQuestion, qid: string) => {
+    if (isStrictMode && !result) return;
+    const essay = (answers[qid] || '').trim();
+    if (essay.length < 15) {
+      setSubmitError('Hãy viết ít nhất vài câu tiếng Anh trước khi chấm AI Red-Pen!');
+      return;
+    }
+    setAiBusyId(qid);
+    setSubmitError(null);
+    zopaBus.setAiState('thinking');
+    try {
+      const res = await apiPost<AiEvalResponse>('/api/ai/evaluate', {
+        mode: 'writing',
+        text: essay,
+        task_type: String(q.task_type || (Number(q.number) === 1 ? 'task1' : 'task2')),
+        prompt: sanitizeExamText(q.question || content.prompt || ''),
+      });
+      setAiEvalMap((prev) => ({ ...prev, [qid]: res }));
+      zopaBus.emitEvent('ai_reply', { examId: exam.id, qid });
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Lỗi chấm bài AI.');
+    } finally {
+      setAiBusyId(null);
+      zopaBus.setAiState('idle');
+    }
+  };
+
+  const handleSubmit = async () => {
+    if (submitting) return;
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      const firstAiBand =
+        Object.values(aiEvalMap).find((e) => typeof e.band_overall === 'number')?.band_overall ?? null;
+      const combinedNotes = Object.values(answers).join('\n\n').trim();
+      const res = await apiPost<SubmitResponse>(`/api/exams/${exam.id}/submit`, {
+        answers,
+        duration_sec: elapsedSec,
+        ai_score: firstAiBand,
+        notes: isPureWriting ? combinedNotes : '',
+        merged_exam_ids: [],
+        subset_ids: [],
+        attempt_id: '',
+      });
+      setResult(res);
+      try {
+        localStorage.removeItem(draftStorageKey);
+      } catch {
+        // ignore
+      }
+      zopaBus.emitEvent('lesson_complete', {
+        examId: exam.id,
+        examType,
+        skill,
+        score: res.score_raw,
+        max: res.max_score,
+      });
+      onSubmitted?.();
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Lỗi nộp bài thi.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const scrollToQuestion = useCallback(
+    (qIdx: number, partKey?: string) => {
+      const targetPart = partKey || partGroups.find((g) => g.indices.includes(qIdx))?.key;
+      if (targetPart) setActivePartKey(targetPart);
+      setActiveQuestionIdx(qIdx);
+      const q = questions[qIdx];
+      const qid = String(q?.id || `q${qIdx + 1}`);
+      window.setTimeout(() => {
+        cardRefs.current[qid]?.scrollIntoView({ behavior: 'auto', block: 'center' });
+      }, 20);
+    },
+    [partGroups, questions]
+  );
+
+  const handleSelectPart = (partKey: string) => {
+    setActivePartKey(partKey);
+    const grp = partGroups.find((g) => g.key === partKey);
+    if (grp && grp.indices.length > 0) {
+      setActiveQuestionIdx(grp.indices[0]);
+    }
+  };
+
+  const answeredCount = questions.filter((q, idx) => {
+    const qid = String(q.id || `q${idx + 1}`);
+    return Boolean((answers[qid] || '').trim());
+  }).length;
+
+  const resultMap = useMemo(() => {
+    const map = new Map<string, GradedItem>();
+    for (const item of result?.item_results || []) {
+      map.set(String(item.id), item);
+    }
+    return map;
+  }, [result]);
+
+  const rubricText: Record<'TA' | 'CC' | 'LR' | 'GR', string> = {
+    TA: 'Task Achievement / Response: Trả lời đủ tất cả ý của đề, có Overview rõ (Task 1) hoặc quan điểm xuyên suốt (Task 2).',
+    CC: 'Coherence & Cohesion: Chia đoạn mạch lạc, câu chủ đề rõ, sử dụng từ nối tự nhiên (However, Furthermore, Consequently).',
+    LR: 'Lexical Resource: Paraphrase khéo léo, dùng collocations học thuật chính xác, tránh lặp từ.',
+    GR: 'Grammatical Range & Accuracy: Kết hợp câu phức, mệnh đề quan hệ, câu điều kiện, ít lỗi ngữ pháp.',
+  };
+
+  const partStartNum = (visibleIndices[0] ?? 0) + 1;
+  const partEndNum = (visibleIndices[visibleIndices.length - 1] ?? 0) + 1;
+
+  // Distinct header styling per exam system (ETS TOEIC navy, IDP IELTS white/red, British Council Aptis coral, Cambridge clean)
+  const headerClass = isToeic
+    ? 'border-b border-[#1d3b6e] bg-[#0f2347] text-white'
+    : 'border-b border-slate-200 bg-white text-slate-900 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100';
+
+  let lastAptisVocabTaskIdx = -1;
+
+  return (
+    <div className="flex min-h-screen flex-col bg-[#F5F7FC] text-slate-900 dark:bg-[#0F172A] dark:text-slate-100">
+      {/* Top Distraction-Free Exam Header tailored per Examination Board */}
+      <header className={`sticky top-0 z-30 flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 ${headerClass}`}>
+        <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              zopaBus.setStrictExam(false);
+              onExit();
+            }}
+            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-bold ${
+              isToeic
+                ? 'border-white/25 bg-white/10 text-white hover:bg-white/20'
+                : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+            }`}
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>Thoát</span>
+          </button>
+
+          {isIelts ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded bg-[#d11f35] px-2 py-0.5 font-sans text-xs font-black tracking-tight text-white">
+                IELTS
+              </span>
+              <span
+                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold ${
+                  ieltsTrack === 'general-training'
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                    : 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300'
+                }`}
+              >
+                {ieltsTrack === 'general-training' ? 'General Training' : 'Academic'}
+              </span>
+              <div className="hidden text-xs text-slate-600 sm:block dark:text-slate-300">
+                <span className="font-semibold text-slate-900 dark:text-white">IDP Split-Pane</span>
+                <span className="mx-1.5 text-slate-300">·</span>
+                <span className="font-mono">{formatTimer(remainingSec)} remaining</span>
+              </div>
+            </div>
+          ) : isToeic ? (
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <span className="rounded bg-white px-2 py-0.5 font-sans text-xs font-black tracking-tight text-[#0f2347]">
+                ETS · TOEIC
+              </span>
+              <span className="rounded-full border border-sky-300/30 bg-sky-400/15 px-2.5 py-0.5 text-[11px] font-bold text-sky-100">
+                {isPureWriting ? 'Speaking & Writing' : 'Listening & Reading'}
+              </span>
+              <h1 className="max-w-xs truncate text-sm font-bold text-white sm:max-w-md">{cleanExamTitle}</h1>
+            </div>
+          ) : isAptis ? (
+            <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+              <div className="grid grid-cols-2 gap-0.5" aria-hidden="true">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#1d2d5c] dark:bg-indigo-400" />
+                <span className="h-1.5 w-1.5 rounded-full bg-[#1d2d5c] dark:bg-indigo-400" />
+                <span className="h-1.5 w-1.5 rounded-full bg-[#1d2d5c] dark:bg-indigo-400" />
+                <span className="h-1.5 w-1.5 rounded-full bg-[#1d2d5c] dark:bg-indigo-400" />
+              </div>
+              <span className="text-[10px] font-black uppercase leading-none tracking-tight text-[#1d2d5c] dark:text-slate-200">
+                BRITISH COUNCIL
+              </span>
+              <span className="text-base font-black tracking-tight text-[#e11d48]">Aptis</span>
+              <span className="hidden truncate text-xs font-semibold text-slate-600 sm:inline dark:text-slate-300">
+                · {isAptisGrammarVocab ? 'Core Grammar & Vocabulary' : cleanExamTitle}
+              </span>
+            </div>
+          ) : (
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <span className="rounded-md bg-rose-600 px-2.5 py-0.5 text-[11px] font-extrabold text-white">
+                {isCambridge ? cambridgeLevel : examType}
+              </span>
+              <h1 className="max-w-xs truncate text-sm font-bold text-slate-900 sm:max-w-md dark:text-white">
+                {cleanExamTitle}
+              </h1>
+            </div>
+          )}
+          <span className={`hidden rounded-full px-2.5 py-0.5 text-[10px] font-bold sm:inline-flex ${tierBadge.cls}`}>
+            {tierBadge.label}
+          </span>
+          <span
+            className={`hidden rounded-full px-2 py-0.5 font-mono text-[10px] font-bold md:inline-flex ${
+              isToeic
+                ? 'bg-white/15 text-sky-100'
+                : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+            }`}
+          >
+            {verifiedQuestionCount} câu xác thực
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Strict vs Practice Mode Toggle */}
+          <div
+            className={`inline-flex rounded-lg border p-0.5 text-[11px] font-bold ${
+              isToeic
+                ? 'border-white/20 bg-white/10'
+                : 'border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-800'
+            }`}
+            role="group"
+            aria-label="Chế độ phòng thi"
+          >
+            <button
+              type="button"
+              onClick={() => setExamMode('strict')}
+              className={`rounded-md px-2.5 py-1 ${
+                isStrictMode
+                  ? isToeic
+                    ? 'bg-white text-[#0f2347]'
+                    : 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                  : isToeic
+                    ? 'text-sky-100 hover:text-white'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300'
+              }`}
+            >
+              Thi thật (Strict)
+            </button>
+            <button
+              type="button"
+              onClick={() => setExamMode('practice')}
+              className={`rounded-md px-2.5 py-1 ${
+                !isStrictMode
+                  ? 'bg-indigo-600 text-white'
+                  : isToeic
+                    ? 'text-sky-100 hover:text-white'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300'
+              }`}
+            >
+              Luyện tập (Practice)
+            </button>
+          </div>
+
+          {!isPureWriting && !isStrictMode && hasPassage && (
+            <div className="hidden items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-slate-700 sm:flex dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+              <Highlighter className="h-3.5 w-3.5 text-amber-500" />
+              {(['amber', 'emerald', 'rose'] as const).map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setHighlightColor(c)}
+                  className={`h-3.5 w-3.5 rounded-full border ${
+                    c === 'amber' ? 'bg-amber-300' : c === 'emerald' ? 'bg-emerald-300' : 'bg-rose-300'
+                  } ${highlightColor === c ? 'ring-2 ring-indigo-500' : 'opacity-70'}`}
+                  title="Chọn màu Shift+Click tô sáng"
+                />
+              ))}
+              {Object.keys(highlightedWords).length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setHighlightedWords({})}
+                  className="ml-1 text-[10px] font-bold text-slate-500 hover:text-rose-600"
+                >
+                  Xóa
+                </button>
+              )}
+            </div>
+          )}
+
+          <span
+            className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 font-mono text-xs font-bold ${
+              isToeic
+                ? 'border-white/20 bg-white/10 text-white'
+                : 'border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+            }`}
+          >
+            <Clock className="h-3.5 w-3.5 opacity-80" />
+            {formatTimer(remainingSec)}
+          </span>
+        </div>
+      </header>
+
+      {isAptis && <div className="h-1 w-full bg-[#e11d48]" />}
+
+      {/* Compact Context Strip (NO duplicate part tabs — navigation lives cleanly in the single bottom dock) */}
+      <div className="border-b border-slate-200 bg-[#f6f5f0] px-4 py-2 dark:border-slate-800 dark:bg-slate-900/90">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-extrabold text-slate-900 sm:text-sm dark:text-white">
+              {activeGroup?.label || 'Part 1'}
+              {isCambridge && CAMBRIDGE_PART_LABELS[activePartKey]
+                ? ` — ${CAMBRIDGE_PART_LABELS[activePartKey].split('·')[1]?.trim()}`
+                : ''}
+            </span>
+            <span className="hidden text-xs text-slate-500 sm:inline dark:text-slate-400">·</span>
+            <p className="text-xs text-slate-600 dark:text-slate-400">
+              {isPureWriting
+                ? 'Đọc kỹ yêu cầu đề bài bên trái và soạn bài viết hoàn chỉnh ở khung bên phải.'
+                : isAptisGrammarVocab
+                  ? activePartKey === 'sec1-grammar'
+                    ? 'Hoàn thành 25 câu Ngữ pháp (Grammar).'
+                    : 'Hoàn thành 25 câu Từ vựng theo 5 dạng bài chính thức.'
+                  : hasPassage && questions.length > 0
+                    ? `Đọc đoạn văn và trả lời câu hỏi ${partStartNum}–${partEndNum}.`
+                    : `Hoàn thành các câu hỏi ${partStartNum}–${partEndNum}.`}
+            </p>
+          </div>
+          {isAptisGrammarVocab && activePartKey === 'sec2-vocab' && (
+            <div className="flex flex-wrap items-center gap-1">
+              {APTIS_VOCAB_SUBGROUPS.map((sg, sIdx) => {
+                const targetQIdx = visibleIndices[sIdx * 5];
+                return (
+                  <button
+                    key={sg.key}
+                    type="button"
+                    disabled={targetQIdx === undefined}
+                    onClick={() => targetQIdx !== undefined && scrollToQuestion(targetQIdx, 'sec2-vocab')}
+                    className="rounded-full border border-rose-200 bg-white px-2.5 py-0.5 text-[10px] font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-40 dark:border-rose-800 dark:bg-slate-800 dark:text-rose-300"
+                  >
+                    {sg.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Practice-only Word Dictionary Banner (strictly suppressed in Strict mode) */}
+      {!isStrictMode && lookupWord && (
+        <div className="mx-4 mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2 text-xs dark:border-indigo-800 dark:bg-indigo-950/60">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-extrabold text-indigo-900 dark:text-white">{lookupWord.word}</span>
+            {(lookupWord.ipa || lookupWord.ipa_uk) && (
+              <span className="font-mono text-indigo-700 dark:text-indigo-300">/{lookupWord.ipa || lookupWord.ipa_uk}/</span>
+            )}
+            <span className="text-slate-700 dark:text-slate-200">{lookupWord.meaning_vi || lookupWord.definition_en}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void zopaAudio.playWord(lookupWord.word, 'UK')}
+              className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 font-bold text-indigo-700 shadow-sm dark:bg-slate-800 dark:text-indigo-300"
+            >
+              <Volume2 className="h-3.5 w-3.5" />
+              <span>Nghe</span>
+            </button>
+            <button type="button" onClick={() => setLookupWord(null)} className="text-slate-500 hover:text-slate-800">
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {submitError && (
+        <div className="mx-4 mt-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
+          {submitError}
+        </div>
+      )}
+
+      {result && (
+        <div className="mx-4 mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 dark:border-emerald-800 dark:bg-emerald-950/40">
+          <div className="flex items-center gap-3">
+            <CheckCircle2 className="h-6 w-6 text-emerald-600 dark:text-emerald-400" />
+            <div>
+              <div className="text-sm font-extrabold text-slate-900 dark:text-white">
+                {result.score_raw !== null
+                  ? `Kết quả: ${result.score_raw}/${result.max_score ?? questions.length} câu đúng`
+                  : 'Đã nộp bài thi Writing / Tự luận (+50 XP)'}
+              </div>
+              <p className="text-xs text-slate-600 dark:text-slate-300">
+                Xem giải thích chi tiết từng câu bên dưới.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setResult(null);
+              setAnswers({});
+              setFlagged({});
+              try {
+                localStorage.removeItem(draftStorageKey);
+              } catch {
+                // ignore
+              }
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            <span>Làm lại</span>
+          </button>
+        </div>
+      )}
+
+      {/* Main Workspace: Split-Pane when hasPassage === true, Centered --surface-paper sheet when !hasPassage */}
+      <div ref={splitContainerRef} className="flex flex-1 flex-col lg:min-h-0 lg:flex-row">
+        {hasPassage && (
+          <>
+            {/* LEFT PANE: Reading Passage / Prompt / Visual Stimulus */}
+            <section
+              style={isDesktop ? { width: `${splitPct}%` } : undefined}
+              className="surface-paper zopa-scrollbar shrink-0 space-y-4 border-b border-t-0 border-l-0 border-slate-200 p-5 lg:max-h-[calc(100vh-11.5rem)] lg:overflow-y-auto lg:border-b-0 lg:p-6 dark:border-slate-800"
+            >
+              <div className="flex items-center justify-between border-b border-slate-200/80 pb-2 dark:border-slate-800">
+                <div className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                  <BookOpen className="h-4 w-4" />
+                  <span>
+                    {examType} · {isPureWriting ? 'Đề bài Writing' : activeGroup?.label || skill.toUpperCase()}
+                  </span>
+                </div>
+                {!isStrictMode && !isPureWriting && (
+                  <span className="text-[11px] text-slate-400">Bấm từ để tra · Shift+Click tô sáng</span>
+                )}
+              </div>
+
+              {Boolean(content.title) && (
+                <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                  {sanitizeExamText(content.title)}
+                </h2>
+              )}
+
+              {Boolean(content.visual_html) && (
+                <div
+                  className="overflow-hidden rounded-xl border border-slate-200 bg-white p-2 text-slate-900"
+                  dangerouslySetInnerHTML={{ __html: String(content.visual_html) }}
+                />
+              )}
+
+              {(Boolean(content.chart_spec) || Boolean(content.chart)) && (
+                <SvgChartView spec={content.chart_spec || content.chart} />
+              )}
+
+              {/* Cambridge A2/B1 specific passages & Part 7 Storyboard */}
+              {renderer === 'cambridge_a2_rw' && (
+                <div className="space-y-3 text-sm leading-relaxed text-slate-800 dark:text-slate-200">
+                  {activePartKey === '1' && Boolean(content.part1_stimulus) && (
+                    <div className="whitespace-pre-line rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-900">
+                      {sanitizeExamText(content.part1_stimulus)}
+                    </div>
+                  )}
+                  {activePartKey === '2' && Boolean(content.part2_stimulus) && (
+                    <div className="whitespace-pre-line rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-900">
+                      {sanitizeExamText(content.part2_stimulus)}
+                    </div>
+                  )}
+                  {activePartKey === '3' && Boolean(content.part3_passage) && (
+                    <div className="whitespace-pre-line rounded-xl border border-slate-200 bg-slate-50 p-4 leading-7 dark:border-slate-800 dark:bg-slate-900">
+                      {renderClickableText(sanitizeExamText(content.part3_passage), 'cam-p3')}
+                    </div>
+                  )}
+                  {activePartKey === '4' && Boolean(content.part4_passage) && (
+                    <div className="whitespace-pre-line rounded-xl border border-slate-200 bg-slate-50 p-4 leading-7 dark:border-slate-800 dark:bg-slate-900">
+                      {renderClickableText(sanitizeExamText(content.part4_passage), 'cam-p4')}
+                    </div>
+                  )}
+                  {activePartKey === '5' && Boolean(content.part5_passage) && (
+                    <div className="whitespace-pre-line rounded-xl border border-slate-200 bg-slate-50 p-4 leading-7 dark:border-slate-800 dark:bg-slate-900">
+                      {sanitizeExamText(content.part5_passage)}
+                    </div>
+                  )}
+                  {cambridgePart7Storyboard && (
+                    <div className="space-y-2">
+                      <div className="text-xs font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">
+                        Part 7 · Picture Storyboard (3 Khung tranh)
+                      </div>
+                      <div
+                        className="overflow-hidden rounded-xl border border-slate-200 bg-white p-2"
+                        dangerouslySetInnerHTML={{ __html: cambridgePart7Storyboard }}
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Aptis Reading Part 3 */}
+              {hasAptisPeopleStimulus && (
+                <div className="space-y-3">
+                  {Object.entries(content.people as Record<string, string>).map(([name, opinion]) => (
+                    <div
+                      key={name}
+                      className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-sm dark:border-slate-800 dark:bg-slate-900"
+                    >
+                      <div className="mb-1 font-bold text-indigo-700 dark:text-indigo-300">{name}</div>
+                      <p className="leading-relaxed text-slate-700 dark:text-slate-200">
+                        {renderClickableText(sanitizeExamText(opinion), `aptis-p-${name}`)}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Writing Task Stimulus */}
+              {isPureWriting && activeWritingQuestion && (
+                <div className="space-y-3 text-sm leading-relaxed text-slate-800 dark:text-slate-200">
+                  {Boolean(content.prompt) && (
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs dark:border-slate-800 dark:bg-slate-900">
+                      {sanitizeExamText(content.prompt)}
+                    </div>
+                  )}
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 font-medium dark:border-slate-800 dark:bg-slate-900">
+                    {sanitizeExamText(activeWritingQuestion.question || '')}
+                  </div>
+                  {Boolean(activeWritingQuestion.chart_svg) && (
+                    <div
+                      className="overflow-x-auto rounded-xl border border-slate-200 bg-white p-2 text-slate-900"
+                      dangerouslySetInnerHTML={{ __html: String(activeWritingQuestion.chart_svg) }}
+                    />
+                  )}
+                  {Array.isArray(activeWritingQuestion.bullets) && (
+                    <ul className="list-disc space-y-1 pl-5 text-xs">
+                      {(activeWritingQuestion.bullets as string[]).map((b, i) => (
+                        <li key={i}>{sanitizeExamText(b)}</li>
+                      ))}
+                    </ul>
+                  )}
+                  {Boolean(activeWritingQuestion.chart_spec) && (
+                    <SvgChartView spec={activeWritingQuestion.chart_spec} />
+                  )}
+                  {Boolean(activeWritingQuestion.figure_url) && (
+                    <img
+                      src={String(activeWritingQuestion.figure_url)}
+                      alt={String(activeWritingQuestion.figure_alt || 'Writing Task figure')}
+                      className="w-full rounded-xl border border-slate-200 object-contain"
+                    />
+                  )}
+                  {Array.isArray(activeWritingQuestion.photos) && (
+                    <div className="space-y-2">
+                      {(activeWritingQuestion.photos as Array<{ url: string; credit?: string }>).map((p, i) => (
+                        <img
+                          key={i}
+                          src={p.url}
+                          alt={`Prompt ${i + 1}`}
+                          className="max-h-56 w-full rounded-xl object-cover"
+                        />
+                      ))}
+                    </div>
+                  )}
+                  {Array.isArray(activeWritingQuestion.keywords) && (
+                    <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-100 p-2.5 text-xs dark:bg-slate-900">
+                      <span className="font-bold text-slate-700 dark:text-slate-300">Từ bắt buộc:</span>
+                      {(activeWritingQuestion.keywords as string[]).map((kw) => (
+                        <span
+                          key={kw}
+                          className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 font-mono font-bold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                        >
+                          {kw}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {Boolean(activeWritingQuestion.email_body) && (
+                    <div className="space-y-1 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs dark:border-slate-800 dark:bg-slate-900">
+                      <div className="font-mono text-slate-500">From: {String(activeWritingQuestion.email_from || '')}</div>
+                      <div className="font-bold">Subject: {String(activeWritingQuestion.email_subject || '')}</div>
+                      <p className="whitespace-pre-line pt-1 text-slate-700 dark:text-slate-200">
+                        {sanitizeExamText(activeWritingQuestion.email_body)}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Reading Paragraphs */}
+              {!isPureWriting && renderer !== 'cambridge_a2_rw' && !hasAptisPeopleStimulus && displayedParagraphs.length > 0 && (
+                <div className="space-y-4 text-[15px] leading-7 text-slate-800 dark:text-slate-200">
+                  {displayedParagraphs.map((p) => (
+                    <div
+                      key={p.id}
+                      id={`evid-${p.id}`}
+                      className={`rounded-lg p-1.5 ${
+                        activeEvidenceId && activeEvidenceId === p.id
+                          ? 'bg-amber-100/70 ring-2 ring-amber-400 dark:bg-amber-950/40'
+                          : ''
+                      }`}
+                    >
+                      {p.label && (
+                        <div className="mb-1 text-xs font-extrabold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                          {p.label}
+                        </div>
+                      )}
+                      <p className="whitespace-pre-line">{renderClickableText(p.text, p.id)}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            {/* INTERACTIVE DRAGGABLE HORIZONTAL RESIZE HANDLE */}
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Kéo để thay đổi kích thước khung đề bài và câu hỏi"
+              aria-valuemin={28}
+              aria-valuemax={72}
+              aria-valuenow={Math.round(splitPct)}
+              tabIndex={0}
+              onPointerDown={(e) => {
+                e.preventDefault();
+                setIsDraggingSplit(true);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'ArrowLeft') {
+                  e.preventDefault();
+                  setSplitPct((p) => Math.max(28, p - 3));
+                } else if (e.key === 'ArrowRight') {
+                  e.preventDefault();
+                  setSplitPct((p) => Math.min(72, p + 3));
+                }
+              }}
+              className={`relative hidden w-2.5 shrink-0 cursor-col-resize select-none items-center justify-center border-x border-slate-200 bg-slate-100 hover:bg-indigo-100 lg:flex dark:border-slate-800 dark:bg-slate-900 dark:hover:bg-indigo-950/60 ${
+                isDraggingSplit ? 'bg-indigo-200 dark:bg-indigo-900' : ''
+              }`}
+              title="Kéo trái/phải để thay đổi tỷ lệ 2 khung"
+            >
+              <span className="z-10 flex h-8 w-7 items-center justify-center rounded border border-slate-400 bg-white text-slate-700 shadow-sm dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
+                <ArrowLeftRight className="h-3.5 w-3.5" />
+              </span>
+            </div>
+          </>
+        )}
+
+        {/* QUESTION SHEET: Centered --surface-paper when !hasPassage, Right Split-Pane otherwise */}
+        <section
+          className={`zopa-scrollbar flex-1 p-4 sm:p-6 ${
+            hasPassage
+              ? 'surface-paper border-0 lg:max-h-[calc(100vh-11.5rem)] lg:overflow-y-auto'
+              : 'mx-auto w-full max-w-4xl py-6'
+          }`}
+        >
+          <div className={hasPassage ? 'space-y-3.5' : 'surface-paper space-y-4 rounded-2xl p-5 shadow-sm sm:p-7'}>
+            {!hasPassage && (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3 dark:border-slate-800">
+                <div>
+                  <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                    {isAptisGrammarVocab ? 'Aptis ESOL · Core Grammar & Vocabulary' : `${examType} · Phiếu trả lời`}
+                  </div>
+                  <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
+                    {activeGroup?.label || cleanExamTitle}
+                  </h2>
+                </div>
+                <span className="rounded-full bg-slate-100 px-3 py-1 font-mono text-xs font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                  {answeredCount}/{questions.length} đã trả lời
+                </span>
+              </div>
+            )}
+
+            {isPureWriting && !isStrictMode && (
+              <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-900">
+                <div className="flex flex-wrap items-center gap-1.5 font-mono text-xs">
+                  <span className="text-slate-500">Rubric:</span>
+                  {(['TA', 'CC', 'LR', 'GR'] as const).map((k) => (
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={() => setActiveRubric(k)}
+                      className={`rounded-full px-2.5 py-0.5 font-bold ${
+                        activeRubric === k
+                          ? 'bg-indigo-600 text-white'
+                          : 'bg-white text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                      }`}
+                    >
+                      {k}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-[11px] text-slate-600 dark:text-slate-300">{rubricText[activeRubric]}</p>
+              </div>
+            )}
+
+            {visibleIndices.map((idx, posInGroup) => {
+              const q = questions[idx];
+              if (!q) return null;
+              const qid = String(q.id || `q${idx + 1}`);
+              const opts = (q.options || q.choices || []).map((o) => sanitizeExamText(o));
+              const val = answers[qid] || '';
+              const graded = resultMap.get(qid);
+              const itemType = String(q.item_type || '');
+              const isWritingField = itemType === 'writing_prompt' || isPureWriting;
+              const minWords = Number(q.min_words || (Array.isArray(q.word_range) ? q.word_range[0] : 0) || 0);
+              const aiRep = aiEvalMap[qid];
+              const isActiveQ = activeQuestionIdx === idx;
+              const cleanPrompt = sanitizeExamText(q.question || q.prompt || q.stem || '');
+              const isTfng =
+                opts.length > 0 &&
+                opts.length <= 4 &&
+                opts.every((o) => o.length <= 20) &&
+                (cleanPrompt.includes('TRUE') ||
+                  ['TRUE', 'FALSE', 'NOT GIVEN', 'YES', 'NO'].includes(String(opts[0]).toUpperCase()));
+
+              // Aptis Section 2 Vocabulary subgroup banner
+              let vocabSubgroupBanner: (typeof APTIS_VOCAB_SUBGROUPS)[number] | null = null;
+              if (isAptisGrammarVocab && activePartKey === 'sec2-vocab') {
+                const tIdx = resolveAptisVocabTaskIndex(q, posInGroup);
+                if (tIdx !== lastAptisVocabTaskIdx) {
+                  lastAptisVocabTaskIdx = tIdx;
+                  vocabSubgroupBanner = APTIS_VOCAB_SUBGROUPS[tIdx] || null;
+                }
+              }
+
+              return (
+                <React.Fragment key={qid}>
+                  {vocabSubgroupBanner && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50/70 px-4 py-2.5 dark:border-rose-900/60 dark:bg-rose-950/30">
+                      <div>
+                        <div className="font-mono text-[11px] font-extrabold uppercase tracking-wider text-[#e11d48]">
+                          {vocabSubgroupBanner.title}
+                        </div>
+                        <div className="text-xs text-slate-600 dark:text-slate-300">{vocabSubgroupBanner.desc}</div>
+                      </div>
+                      <span className="rounded-full bg-white px-2.5 py-0.5 font-mono text-[10px] font-bold text-rose-700 shadow-xs dark:bg-slate-900 dark:text-rose-300">
+                        {vocabSubgroupBanner.label}
+                      </span>
+                    </div>
+                  )}
+
+                  <div
+                    ref={(el) => {
+                      cardRefs.current[qid] = el;
+                    }}
+                    onClick={() => setActiveQuestionIdx(idx)}
+                    className={`space-y-3 rounded-xl border p-4 transition-colors ${
+                      isActiveQ
+                        ? 'border-sky-500/80 bg-white ring-1 ring-sky-500/30 dark:border-sky-500 dark:bg-slate-900'
+                        : 'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900/60'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-start gap-2.5">
+                        <span
+                          className={`inline-flex h-6 min-w-[1.6rem] shrink-0 items-center justify-center rounded border px-1.5 font-mono text-xs font-extrabold ${
+                            isActiveQ
+                              ? 'border-sky-600 bg-sky-50 text-sky-700 dark:border-sky-400 dark:bg-sky-950 dark:text-sky-300'
+                              : 'border-slate-300 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                          }`}
+                        >
+                          {idx + 1}
+                        </span>
+                        {!isPureWriting && (
+                          <p className="text-sm font-medium leading-relaxed text-slate-900 dark:text-white">
+                            {cleanPrompt}
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        {(!isStrictMode || Boolean(result)) && Boolean(q.evidence_id) && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const evId = String(q.evidence_id);
+                              setActiveEvidenceId(evId);
+                              document.getElementById(`evid-${evId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                            }}
+                            className="rounded-md bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700 hover:bg-amber-100 dark:bg-amber-950/60 dark:text-amber-300"
+                          >
+                            Dẫn chứng
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setFlagged((prev) => ({ ...prev, [qid]: !prev[qid] }));
+                          }}
+                          className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold ${
+                            flagged[qid]
+                              ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                              : 'text-slate-400 hover:text-amber-600'
+                          }`}
+                          title="Đánh dấu xem lại"
+                        >
+                          <Flag className="h-3 w-3" />
+                          <span className="hidden sm:inline">Review</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {Boolean(q.storyboard_svg) && !cambridgePart7Storyboard && (
+                      <div
+                        className="overflow-hidden rounded-xl border border-slate-200 bg-white p-2"
+                        dangerouslySetInnerHTML={{ __html: String(q.storyboard_svg) }}
+                      />
+                    )}
+
+                    {/* Reorder Question (Aptis Reading Part 2) */}
+                    {itemType === 'reorder' ? (
+                      <div className="space-y-2">
+                        {Boolean(q.anchor_sentence) && (
+                          <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-2.5 text-xs font-semibold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">
+                            {sanitizeExamText(q.anchor_sentence)}
+                          </div>
+                        )}
+                        {(reorderState[qid] || []).map((sent, si) => (
+                          <div
+                            key={si}
+                            className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs dark:border-slate-700 dark:bg-slate-800/50"
+                          >
+                            <span className="flex-1 text-slate-800 dark:text-slate-100">
+                              <strong className="mr-1 font-mono text-indigo-600 dark:text-indigo-400">#{si + 1}</strong>
+                              {sent}
+                            </span>
+                            <div className="flex shrink-0 items-center gap-1">
+                              <button
+                                type="button"
+                                disabled={si === 0 || Boolean(result)}
+                                onClick={() => handleReorderMove(qid, si, -1)}
+                                className="rounded border border-slate-200 bg-white p-1 hover:border-indigo-400 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900"
+                              >
+                                <ArrowUp className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={si === (reorderState[qid]?.length || 0) - 1 || Boolean(result)}
+                                onClick={() => handleReorderMove(qid, si, 1)}
+                                className="rounded border border-slate-200 bg-white p-1 hover:border-indigo-400 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900"
+                              >
+                                <ArrowDown className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : isWritingField ? (
+                      <div className="space-y-2.5">
+                        <div className="flex items-center justify-between font-mono text-xs">
+                          <span className="font-bold text-slate-600 dark:text-slate-300">Bài viết của bạn</span>
+                          <span className={countWords(val) >= minWords ? 'font-bold text-emerald-600' : 'text-amber-600'}>
+                            Words: {countWords(val)} {minWords > 0 ? `(min ${minWords})` : ''}
+                          </span>
+                        </div>
+                        <textarea
+                          rows={minWords > 0 && minWords <= 30 ? 4 : 11}
+                          value={val}
+                          disabled={Boolean(result)}
+                          onChange={(e) => setAnswers((prev) => ({ ...prev, [qid]: e.target.value }))}
+                          placeholder="Nhập bài viết tiếng Anh tại đây..."
+                          className="w-full rounded-lg border border-slate-300 bg-white p-3 text-sm leading-relaxed text-slate-900 focus:border-sky-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                        />
+                        {(!isStrictMode || Boolean(result)) && (
+                          <button
+                            type="button"
+                            onClick={() => void handleAiEvaluateWriting(q, qid)}
+                            disabled={aiBusyId === qid || val.trim().length < 15}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-indigo-700 disabled:opacity-50"
+                          >
+                            {aiBusyId === qid ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+                            <span>Chấm điểm AI &amp; Red-Pen Clinic</span>
+                          </button>
+                        )}
+
+                        {aiRep && (!isStrictMode || Boolean(result)) && (
+                          <div className="space-y-2 rounded-lg border border-indigo-200 bg-indigo-50/70 p-3 text-xs dark:border-indigo-900 dark:bg-indigo-950/30">
+                            <div className="flex items-center justify-between font-bold text-indigo-800 dark:text-indigo-200">
+                              <span>{aiRep.engine || 'AI Examiner'}</span>
+                              <span className="font-mono text-sm text-emerald-600 dark:text-emerald-400">
+                                Band {aiRep.band_overall ?? '—'}
+                              </span>
+                            </div>
+                            {aiRep.examiner_summary_vi && <p className="text-slate-700 dark:text-slate-200">{aiRep.examiner_summary_vi}</p>}
+                            {aiRep.inline_errors && aiRep.inline_errors.length > 0 && (
+                              <div className="space-y-1 border-t border-indigo-200/70 pt-2 dark:border-indigo-800">
+                                {aiRep.inline_errors.map((err, ei) => (
+                                  <div key={ei} className="text-slate-700 dark:text-slate-300">
+                                    <span className="line-through text-rose-500">{err.matched}</span> →{' '}
+                                    <span className="font-bold text-emerald-600">{err.replacement}</span>: {err.explanation_vi}
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    ) : isTfng ? (
+                      <div className="space-y-2 pl-1">
+                        {opts.map((opt) => {
+                          const active = val === opt;
+                          return (
+                            <label
+                              key={opt}
+                              className={`flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold ${
+                                active
+                                  ? 'bg-sky-50 text-sky-900 dark:bg-sky-950/50 dark:text-sky-100'
+                                  : 'text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800/50'
+                              }`}
+                            >
+                              <input
+                                type="radio"
+                                name={`q-${qid}`}
+                                value={opt}
+                                checked={active}
+                                disabled={Boolean(result)}
+                                onChange={() => setAnswers((prev) => ({ ...prev, [qid]: opt }))}
+                                className="h-4 w-4 accent-sky-600"
+                              />
+                              <span>{opt}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    ) : opts.length > 0 ? (
+                      <div className="space-y-1.5">
+                        {opts.map((opt, oi) => {
+                          const active = val === opt;
+                          const isCorrectOpt = Boolean(graded && sanitizeExamText(graded.correct_answer) === opt);
+                          return (
+                            <button
+                              key={oi}
+                              type="button"
+                              disabled={Boolean(result)}
+                              onClick={() => setAnswers((prev) => ({ ...prev, [qid]: opt }))}
+                              className={`flex w-full items-start gap-2.5 rounded-lg border p-2.5 text-left text-xs sm:text-sm ${
+                                graded && isCorrectOpt
+                                  ? 'border-emerald-500 bg-emerald-50 font-semibold text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200'
+                                  : graded && active && !graded.is_correct
+                                    ? 'border-rose-500 bg-rose-50 text-rose-900 dark:bg-rose-950/40 dark:text-rose-200'
+                                    : active
+                                      ? 'border-sky-500 bg-sky-50 font-semibold text-sky-900 dark:bg-sky-950/50 dark:text-sky-100'
+                                      : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200'
+                              }`}
+                            >
+                              <span className="font-mono text-xs font-extrabold text-slate-500 dark:text-slate-400">
+                                {String.fromCharCode(65 + oi)}.
+                              </span>
+                              <span>{opt}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <input
+                        type="text"
+                        value={val}
+                        disabled={Boolean(result)}
+                        onChange={(e) => setAnswers((prev) => ({ ...prev, [qid]: e.target.value }))}
+                        placeholder={itemType === 'open_cloze' ? 'Điền 1 từ duy nhất...' : `Nhập đáp án (${idx + 1})...`}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-slate-900 focus:border-sky-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                      />
+                    )}
+
+                    {/* Post-Submit Explanations ONLY (zero answers/hints leaked in Strict Mode before submit) */}
+                    {graded && (
+                      <div
+                        className={`rounded-lg border px-3 py-2 text-xs ${
+                          graded.is_correct
+                            ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200'
+                            : 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-200'
+                        }`}
+                      >
+                        <div className="flex items-center gap-1.5 font-bold">
+                          {graded.is_correct ? <CheckCircle2 className="h-3.5 w-3.5" /> : <XCircle className="h-3.5 w-3.5" />}
+                          <span>
+                            {graded.is_correct
+                              ? 'Chính xác!'
+                              : `Đáp án đúng: ${sanitizeExamText(graded.correct_answer) || 'Xem giải thích'}`}
+                          </span>
+                        </div>
+                        {graded.explanation_vi && (
+                          <p className="mt-1 text-slate-700 dark:text-slate-300">
+                            {sanitizeExamText(graded.explanation_vi)}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </React.Fragment>
+              );
+            })}
+          </div>
+        </section>
+      </div>
+
+      {/* SINGLE COMPACT STICKY QUESTION NAVIGATOR (Answered/Review/Current + Prev/Next + Autosave + Submit) */}
+      <footer className="sticky bottom-0 z-30 border-t border-slate-200 bg-white px-4 py-2 dark:border-slate-800 dark:bg-slate-900">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-1 flex-wrap items-center gap-x-4 gap-y-2 overflow-x-auto">
+            {partGroups.map((grp) => {
+              const isAct = grp.key === activePartKey;
+              const grpAnswered = grp.indices.filter((qIdx) => {
+                const qid = String(questions[qIdx]?.id || `q${qIdx + 1}`);
+                return Boolean((answers[qid] || '').trim());
+              }).length;
+
+              if (!isAct && partGroups.length > 1) {
+                return (
+                  <button
+                    key={grp.key}
+                    type="button"
+                    onClick={() => handleSelectPart(grp.key)}
+                    className="inline-flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  >
+                    <span className="font-extrabold">{grp.label}</span>
+                    <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                      {grpAnswered}/{grp.indices.length}
+                    </span>
+                  </button>
+                );
+              }
+
+              return (
+                <div key={grp.key} className="flex flex-wrap items-center gap-1.5">
+                  <span className="mr-1 text-xs font-extrabold text-slate-900 dark:text-white">{grp.label}</span>
+                  {grp.indices.map((qIdx) => {
+                    const q = questions[qIdx];
+                    const qid = String(q?.id || `q${qIdx + 1}`);
+                    const isAns = Boolean((answers[qid] || '').trim());
+                    const isFlg = Boolean(flagged[qid]);
+                    const isCurrent = activeQuestionIdx === qIdx;
+                    const gr = resultMap.get(qid);
+
+                    let cls =
+                      'border-slate-200 bg-white text-slate-700 hover:border-sky-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300';
+                    if (gr) {
+                      cls = gr.is_correct
+                        ? 'border-emerald-600 bg-emerald-600 text-white'
+                        : 'border-rose-600 bg-rose-600 text-white';
+                    } else if (isFlg) {
+                      cls = 'border-amber-500 bg-amber-500 text-white';
+                    } else if (isAns) {
+                      cls = 'border-emerald-600 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200';
+                    }
+                    if (isCurrent) {
+                      cls += ' ring-2 ring-sky-600 border-sky-600 font-extrabold';
+                    }
+
+                    return (
+                      <button
+                        key={qid}
+                        type="button"
+                        onClick={() => scrollToQuestion(qIdx, grp.key)}
+                        className={`relative h-7 min-w-[1.75rem] rounded border px-1.5 font-mono text-xs font-bold ${cls}`}
+                        title={`Câu ${qIdx + 1}${isFlg ? ' (Xem lại)' : isAns ? ' (Đã trả lời)' : ' (Chưa làm)'}`}
+                      >
+                        {qIdx + 1}
+                        {isAns && !gr && !isFlg && (
+                          <span className="absolute bottom-0.5 left-1 right-1 h-0.5 rounded-full bg-emerald-600" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            {lastSavedAt && !result && (
+              <span className="hidden items-center gap-1 font-mono text-[11px] text-emerald-600 md:inline-flex dark:text-emerald-400">
+                <Save className="h-3 w-3" />
+                Lưu {lastSavedAt}
+              </span>
+            )}
+
+            {questions.length > 1 && (
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  disabled={activeQuestionIdx <= 0}
+                  onClick={() => scrollToQuestion(Math.max(0, activeQuestionIdx - 1))}
+                  aria-label="Câu trước"
+                  className="flex h-8 w-8 items-center justify-center rounded-md border border-slate-300 bg-slate-100 text-slate-700 hover:bg-slate-200 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  disabled={activeQuestionIdx >= questions.length - 1}
+                  onClick={() => scrollToQuestion(Math.min(questions.length - 1, activeQuestionIdx + 1))}
+                  aria-label="Câu tiếp theo"
+                  className="flex h-8 w-8 items-center justify-center rounded-md border border-slate-300 bg-slate-100 text-slate-700 hover:bg-slate-200 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                >
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
+
+            <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
+              {answeredCount}/{questions.length}
+            </span>
+
+            <button
+              type="button"
+              onClick={handleSubmit}
+              disabled={submitting || Boolean(result)}
+              aria-label="Nộp bài thi"
+              className="inline-flex h-8 items-center gap-1.5 rounded-md bg-slate-900 px-3.5 text-xs font-extrabold text-white hover:bg-indigo-600 disabled:opacity-50 dark:bg-indigo-600 dark:hover:bg-indigo-500"
+            >
+              {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : result ? <Check className="h-3.5 w-3.5" /> : <Send className="h-3.5 w-3.5" />}
+              <span>{result ? 'Đã nộp' : 'Nộp bài'}</span>
+            </button>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+};
+
+export default ReadingWritingRoom;

@@ -1,0 +1,462 @@
+{
+  "generated_at": "2026-12-05T05:59:30.678848+00:00",
+  "total_storybooks": 76,
+  "stories": [
+    {
+      "id": 85,
+      "title": "The Happy Prince and Other Tales",
+      "cefr": "B2",
+      "category": "Fables & Fairy Tales"
+    },
+    {
+      "id": 86,
+      "title": "Alice's Adventures in Wonderland",
+      "cefr": "B1",
+      "category": "Fantasy & Adventure"
+    },
+    {
+      "id": 87,
+      "title": "Through the Looking-Glass",
+      "cefr": "B2",
+      "category": "Fantasy & Adventure"
+    },
+    {
+      "id": 88,
+      "title": "Aesop's Fables (Jones Translation)",
+      "cefr": "A2",
+      "category": "A2 Short Stories"
+    },
+    {
+      "id": 89,
+      "title": "The Gift of the Magi & O. Henry Stories",
+      "cefr": "B2",
+      "category": "Classic Novels"
+    },
+    {
+      "id": 90,
+      "title": "Hans Christian Andersen's Fairy Tales",
+      "cefr": "B1",
+      "category": "Fables & Fairy Tales"
+    },
+    {
+      "id": 91,
+      "title": "Peter Pan",
+      "cefr": "B1",
+      "category": "Fantasy & Adventure"
+    },
+    {
+      "id": 92,
+      "title": "The Wonderful Wizard of Oz",
+      "cefr": "B1",
+      "category": "Fantasy & Adventure"
+    },
+    {
+      "id": 93,
+      "title": "Just So Stories",
+      "cefr": "B1",
+      "category": "Fables & Fairy Tales"
+    },
+    {
+      "id": 94,
+      "title": "The Jungle Book",
+      "cefr": "B2",
+      "category": "Fantasy & Adventure"
+    },
+    {
+      "id": 95,
+      "title": "Grimms' Fairy Tales",
+      "cefr": "B1",
+      "category": "Fables & Fairy Tales"
+    },
+    {
+      "id": 96,
+      "title": "The Adventures of Sherlock Holmes",
+      "cefr": "C1",
+      "category": "Detective & Mystery"
+    },
+    {
+      "id": 97,
+      "title": "Adventures of Huckleberry Finn",
+      "cefr": "B2",
+      "category": "Classic Novels"
+    },
+    {
+      "id": 98,
+      "title": "The Call of the Wild",
+      "cefr": "B2",
+      "category": "Fantasy & Adventure"
+    },
+    {
+      "id": 99,
+      "title": "The Adventures of Tom Sawyer",
+      "cefr": "B2",
+      "category": "Fantasy & Adventure"
+    },
+    {
+      "id": 100,
+      "title": "Strange Case of Dr Jekyll and Mr Hyde",
+      "cefr": "C1",
+      "category": "Detective & Mystery"
+    },
+    {
+      "id": 101,
+      "title": "A Christmas Carol",
+      "cefr": "B2",
+      "category": "Classic Novels"
+    },
+    {
+      "id": 102,
+      "title": "White Fang",
+      "cefr": "B2",
+      "category": "Fantasy & Adventure"
+    },
+    {
+      "id": 103,
+      "title": "Treasure Island",
+      "cefr": "B2",
+      "category": "Fantasy & Adventure"
+    },
+    {
+      "id": 104,
+      "title": "The Time Machine",
+      "cefr": "B2",
+      "category": "Sci-Fi & Gothic"
+    },
+    {
+      "id": 105,
+      "title": "The Invisible Man",
+      "cefr": "B2",
+      "category": "Sci-Fi & Gothic"
+    },
+    {
+      "id": 106,
+      "title": "The War of the Worlds",
+      "cefr": "C1",
+      "category": "Sci-Fi & Gothic"
+    },
+    {
+      "id": 107,
+      "title": "Frankenstein",
+      "cefr": "C1",
+      "category": "Sci-Fi & Gothic"
+    },
+    {
+      "id": 108,
+      "title": "The Yellow Wallpaper",
+      "cefr": "B2",
+      "category": "Classic Novels"
+    },
+    {
+      "id": 109,
+      "title": "The Picture of Dorian Gray",
+      "cefr": "C1",
+      "category": "Classic Novels"
+    },
+    {
+      "id": 110,
+      "title": "Great Expectations",
+      "cefr": "C1",
+      "category": "Classic Novels"
+    },
+    {
+      "id": 111,
+      "title": "Leviathan / Classic Essays",
+      "cefr": "C2",
+      "category": "Philosophy & Literature"
+    },
+    {
+      "id": 112,
+      "title": "Dracula",
+      "cefr": "C1",
+      "category": "Sci-Fi & Gothic"
+    },
+    {
+      "id": 113,
+      "title": "Meditations (Marcus Aurelius)",
+      "cefr": "C1",
+      "category": "Philosophy & Literature"
+    },
+    {
+      "id": 114,
+      "title": "The Republic (Plato)",
+      "cefr": "C2",
+      "category": "Philosophy & Literature"
+    },
+    {
+      "id": 115,
+      "title": "The Secret Garden",
+      "cefr": "B1",
+      "category": "Classic Novels"
+    },
+    {
+      "id": 116,
+      "title": "Little Women",
+      "cefr": "B2",
+      "category": "Classic Novels"
+    },
+    {
+      "id": 117,
+      "title": "Emma",
+      "cefr": "C1",
+      "category": "Classic Novels"
+    },
+    {
+      "id": 118,
+      "title": "Robinson Crusoe",
+      "cefr": "B2",
+      "category": "Fantasy & Adventure"
+    },
+    {
+      "id": 119,
+      "title": "Gulliver's Travels",
+      "cefr": "B2",
+      "category": "Fantasy & Adventure"
+    },
+    {
+      "id": 120,
+      "title": "A Study in Scarlet",
+      "cefr": "B2",
+      "category": "Detective & Mystery"
+    },
+    {
+      "id": 121,
+      "title": "Jane Eyre",
+      "cefr": "C1",
+      "category": "Classic Novels"
+    },
+    {
+      "id": 122,
+      "title": "Wuthering Heights",
+      "cefr": "C1",
+      "category": "Classic Novels"
+    },
+    {
+      "id": 123,
+      "title": "The Hound of the Baskervilles",
+      "cefr": "C1",
+      "category": "Classic Novels"
+    },
+    {
+      "id": 124,
+      "title": "Pride and Prejudice",
+      "cefr": "C1",
+      "category": "Classic Novels"
+    },
+    {
+      "id": 125,
+      "title": "The Turn of the Screw",
+      "cefr": "C1",
+      "category": "Detective & Mystery"
+    },
+    {
+      "id": 126,
+      "title": "The Strange Case of Dr. Jekyll (Alt)",
+      "cefr": "C1",
+      "category": "Detective & Mystery"
+    },
+    {
+      "id": 127,
+      "title": "The Wind in the Willows",
+      "cefr": "B1",
+      "category": "Fables & Fairy Tales"
+    },
+    {
+      "id": 128,
+      "title": "The Works of Edgar Allan Poe Vol. 1",
+      "cefr": "C1",
+      "category": "Detective & Mystery"
+    },
+    {
+      "id": 129,
+      "title": "Around the World in Eighty Days",
+      "cefr": "B2",
+      "category": "Fantasy & Adventure"
+    },
+    {
+      "id": 130,
+      "title": "Anne of Green Gables",
+      "cefr": "B1",
+      "category": "Classic Novels"
+    },
+    {
+      "id": 131,
+      "title": "The Sign of the Four",
+      "cefr": "B2",
+      "category": "Detective & Mystery"
+    },
+    {
+      "id": 132,
+      "title": "Twenty Thousand Leagues under the Seas",
+      "cefr": "B2",
+      "category": "Sci-Fi & Gothic"
+    },
+    {
+      "id": 133,
+      "title": "The Memoirs of Sherlock Holmes",
+      "cefr": "C1",
+      "category": "Detective & Mystery"
+    },
+    {
+      "id": 134,
+      "title": "The Works of Edgar Allan Poe Vol. 2",
+      "cefr": "C1",
+      "category": "Detective & Mystery"
+    },
+    {
+      "id": 135,
+      "title": "Leaves of Grass (Prose Preface & Selections)",
+      "cefr": "C2",
+      "category": "Philosophy & Literature"
+    },
+    {
+      "id": 136,
+      "title": "Walden",
+      "cefr": "C2",
+      "category": "Philosophy & Literature"
+    },
+    {
+      "id": 137,
+      "title": "Mosses from an Old Manse",
+      "cefr": "C1",
+      "category": "Classic Novels"
+    },
+    {
+      "id": 138,
+      "title": "A Journey to the Centre of the Earth",
+      "cefr": "B2",
+      "category": "Sci-Fi & Gothic"
+    },
+    {
+      "id": 139,
+      "title": "Summer (Classic Edition)",
+      "cefr": "B2",
+      "category": "Classic Novels"
+    },
+    {
+      "id": 140,
+      "title": "The Return of Sherlock Holmes",
+      "cefr": "C1",
+      "category": "Detective & Mystery"
+    },
+    {
+      "id": 141,
+      "title": "Mina's First Day at Sunshine School",
+      "cefr": "A1",
+      "category": "A1 Graded Readers"
+    },
+    {
+      "id": 142,
+      "title": "A Picnic in Green Park",
+      "cefr": "A1",
+      "category": "A1 Graded Readers"
+    },
+    {
+      "id": 143,
+      "title": "The Little Baker on Oak Street",
+      "cefr": "A1",
+      "category": "A1 Graded Readers"
+    },
+    {
+      "id": 144,
+      "title": "Where Is My Blue Hat?",
+      "cefr": "A1",
+      "category": "A1 Graded Readers"
+    },
+    {
+      "id": 145,
+      "title": "Rainy Day at the Zoo",
+      "cefr": "A1",
+      "category": "A1 Graded Readers"
+    },
+    {
+      "id": 146,
+      "title": "Grandma's Tiny Garden",
+      "cefr": "A1",
+      "category": "A1 Graded Readers"
+    },
+    {
+      "id": 159,
+      "title": "Pip the Sunny Duckling",
+      "cefr": "A1",
+      "category": "Preschool"
+    },
+    {
+      "id": 160,
+      "title": "Milo's Rainbow Kite",
+      "cefr": "A1",
+      "category": "Preschool"
+    },
+    {
+      "id": 161,
+      "title": "Choo-Choo Red Train",
+      "cefr": "A1",
+      "category": "Preschool"
+    },
+    {
+      "id": 162,
+      "title": "Goodnight, Moon Bear",
+      "cefr": "A1",
+      "category": "Preschool"
+    },
+    {
+      "id": 163,
+      "title": "Five Apples for Picnic",
+      "cefr": "A1",
+      "category": "Preschool"
+    },
+    {
+      "id": 164,
+      "title": "Bloop the Blue Whale",
+      "cefr": "A1",
+      "category": "Preschool"
+    },
+    {
+      "id": 165,
+      "title": "Bella the Blue Butterfly",
+      "cefr": "A1",
+      "category": "Preschool"
+    },
+    {
+      "id": 166,
+      "title": "Eli Elephant's Big Umbrella",
+      "cefr": "A1",
+      "category": "Preschool"
+    },
+    {
+      "id": 167,
+      "title": "Lantern Boats on Perfume River",
+      "cefr": "A2",
+      "category": "A2 Short Stories"
+    },
+    {
+      "id": 168,
+      "title": "The Old Bicycle Shop on Elm Lane",
+      "cefr": "A2",
+      "category": "A2 Short Stories"
+    },
+    {
+      "id": 169,
+      "title": "A Winter Postcard from Kyoto",
+      "cefr": "A2",
+      "category": "A2 Short Stories"
+    },
+    {
+      "id": 170,
+      "title": "The Lighthouse Keeper's Striped Cat",
+      "cefr": "A2",
+      "category": "A2 Short Stories"
+    },
+    {
+      "id": 171,
+      "title": "The Clockmaker's Wooden Songbird",
+      "cefr": "A2",
+      "category": "A2 Short Stories"
+    },
+    {
+      "id": 172,
+      "title": "The Weekend Book Cart",
+      "cefr": "A2",
+      "category": "A2 Short Stories"
+    }
+  ]
+}

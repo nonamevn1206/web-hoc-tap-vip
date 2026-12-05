@@ -1,0 +1,119 @@
+{
+  "version": "1.0.0",
+  "generated_at": "2026-12-05T06:03:57.919300+00:00",
+  "default_unknown_disposition": "PRESERVE",
+  "categories": [
+    {
+      "id": "PERSISTENT_USER_DATA",
+      "disposition": "PRESERVE",
+      "scope": "users, auth, exams, placement, SRS, notes, Zopa"
+    },
+    {
+      "id": "PENDING_SYNC_DATA",
+      "disposition": "PRESERVE",
+      "scope": "offline sync queues and pending writes"
+    },
+    {
+      "id": "USER_SAVED_MEDIA",
+      "disposition": "PRESERVE",
+      "scope": "learner recordings and user-saved media"
+    },
+    {
+      "id": "USER_OFFLINE_DOWNLOADS",
+      "disposition": "PRESERVE",
+      "scope": "learner-selected offline packs"
+    },
+    {
+      "id": "SHARED_EDUCATIONAL_RESOURCES",
+      "disposition": "PRESERVE",
+      "scope": "verified curriculum media, IPA, dictionary"
+    },
+    {
+      "id": "REBUILDABLE_CACHE",
+      "disposition": "DISPOSABLE",
+      "scope": "rebuildable image/audio/media cache"
+    },
+    {
+      "id": "TEMPORARY_FILES",
+      "disposition": "DISPOSABLE",
+      "scope": "expired zopalish_tmp_*/omni_tmp_*/conversion buffers"
+    },
+    {
+      "id": "OBSOLETE_BUILD_CACHE",
+      "disposition": "DISPOSABLE",
+      "scope": "superseded SW caches & obsolete build artifacts"
+    },
+    {
+      "id": "RECOVERY_BACKUPS",
+      "disposition": "PRESERVE",
+      "scope": "data/backups and recovery snapshots"
+    }
+  ],
+  "web": {
+    "allowlisted_caches": [
+      "zopa-cache-temp-v1",
+      "zopa-cache-images-v1",
+      "zopa-cache-audio-v1",
+      "zopa-cache-media-v1",
+      "obsolete zopalish-aurora-v* / zopalish-next-v*"
+    ],
+    "allowlisted_web_storage": [
+      "expired zopa_tmp_* only"
+    ],
+    "multi_tab_lock": "BroadcastChannel('zopa-storage-care-lock')",
+    "adaptive_cap_mb": {
+      "min": 150,
+      "default": 200,
+      "max": 300
+    },
+    "temp_ttl_hours": 24,
+    "media_lru_days": {
+      "min": 7,
+      "default": 14,
+      "max": 30
+    }
+  },
+  "backend": {
+    "scheduler_mode": "startup_and_low_frequency_catchup_no_paid_cron",
+    "concurrency_guard": "asyncio.Lock",
+    "allowlisted_tmp_prefixes": [
+      "zopalish_tmp_",
+      "omni_tmp_",
+      "zopa_conv_",
+      "zopalish_conv_"
+    ],
+    "temp_ttl_hours": 24,
+    "max_files_per_run": 500,
+    "shared_media_dedupe": "dry_run_sha256_reference_preserving",
+    "protected_zones": [
+      "data/*.db (SQLite / CloudUserDB)",
+      "data/backups/ & Zopalish_Cloud/",
+      "uploads/ (learner media)",
+      "web_portal/ & frontend_next/dist/",
+      "docs/ manifests & active referenced media",
+      ".cache/dev_jwt_secret.key & .env"
+    ]
+  },
+  "android": {
+    "allowlisted_cache_subdirs": [
+      "zopa_temp_cache",
+      "zopa_image_cache",
+      "zopa_audio_cache",
+      "zopa_media_cache",
+      "zopa_obsolete_assets"
+    ],
+    "cap_mb": {
+      "min": 300,
+      "default": 400,
+      "max": 500
+    },
+    "temp_ttl_hours": 24,
+    "pause_condition": "isExamOrRecordingActive == true",
+    "protected_zones": [
+      "filesDir",
+      "databases/",
+      "shared_prefs/",
+      "app_webview/"
+    ]
+  }
+}

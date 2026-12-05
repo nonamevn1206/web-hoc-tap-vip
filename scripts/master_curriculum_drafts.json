@@ -1,0 +1,1517 @@
+[
+  {
+    "id": "master-draft-pk3",
+    "grade": "PK3",
+    "outline_id": "Z05-PK3-03",
+    "topic": "Animals",
+    "source": "Existing Zopalish curriculum_units_v05.csv outline only; independent examples",
+    "status": "review_required",
+    "release_blockers": [
+      "age/grade and curriculum alignment review",
+      "verified image and audio coverage",
+      "teacher linguistic review"
+    ],
+    "vocabulary": [
+      {
+        "word": "cat",
+        "meaning_vi": "con mèo"
+      },
+      {
+        "word": "dog",
+        "meaning_vi": "con chó"
+      },
+      {
+        "word": "bird",
+        "meaning_vi": "con chim"
+      },
+      {
+        "word": "fish",
+        "meaning_vi": "con cá"
+      }
+    ],
+    "grammar": {
+      "structure": "It is a cat.",
+      "explanation_vi": "Chỉ con vật và nói It is a/an + tên."
+    },
+    "reading": "A cat sits. A bird flies. A fish swims.",
+    "dialogue": "Teacher: Look at the cat.\nChild: A cat!",
+    "speaking": "Point to a picture and name the animal.",
+    "writing": "Trace the word cat with an adult.",
+    "questions": [
+      {
+        "skill": "reading",
+        "prompt": "Which animal swims?",
+        "answer": "fish",
+        "options": [
+          "fish",
+          "cat",
+          "dog",
+          "bird"
+        ],
+        "explanation_vi": "Đối chiếu với bài đọc hoặc phần kiến thức bên trên."
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của cat là gì?",
+        "answer": "con mèo",
+        "options": [
+          "con mèo",
+          "con chó",
+          "con chim",
+          "con cá"
+        ],
+        "explanation_vi": "cat = con mèo"
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của dog là gì?",
+        "answer": "con chó",
+        "options": [
+          "con mèo",
+          "con chó",
+          "con chim",
+          "con cá"
+        ],
+        "explanation_vi": "dog = con chó"
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của bird là gì?",
+        "answer": "con chim",
+        "options": [
+          "con mèo",
+          "con chó",
+          "con chim",
+          "con cá"
+        ],
+        "explanation_vi": "bird = con chim"
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của fish là gì?",
+        "answer": "con cá",
+        "options": [
+          "con mèo",
+          "con chó",
+          "con chim",
+          "con cá"
+        ],
+        "explanation_vi": "fish = con cá"
+      }
+    ]
+  },
+  {
+    "id": "master-draft-pk4",
+    "grade": "PK4",
+    "outline_id": "Z05-PK4-03",
+    "topic": "Shapes",
+    "source": "Existing Zopalish curriculum_units_v05.csv outline only; independent examples",
+    "status": "review_required",
+    "release_blockers": [
+      "age/grade and curriculum alignment review",
+      "verified image and audio coverage",
+      "teacher linguistic review"
+    ],
+    "vocabulary": [
+      {
+        "word": "circle",
+        "meaning_vi": "hình tròn"
+      },
+      {
+        "word": "square",
+        "meaning_vi": "hình vuông"
+      },
+      {
+        "word": "triangle",
+        "meaning_vi": "hình tam giác"
+      },
+      {
+        "word": "rectangle",
+        "meaning_vi": "hình chữ nhật"
+      }
+    ],
+    "grammar": {
+      "structure": "It is a circle.",
+      "explanation_vi": "Gọi tên hình và tìm đồ vật có hình tương ứng."
+    },
+    "reading": "A wheel is round. A square has four equal sides.",
+    "dialogue": "Teacher: What shape is the wheel?\nChild: A circle.",
+    "speaking": "Find something round and say its shape.",
+    "writing": "Draw a circle and a square.",
+    "questions": [
+      {
+        "skill": "reading",
+        "prompt": "Which shape has three sides?",
+        "answer": "triangle",
+        "options": [
+          "triangle",
+          "circle",
+          "square",
+          "rectangle"
+        ],
+        "explanation_vi": "Đối chiếu với bài đọc hoặc phần kiến thức bên trên."
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của circle là gì?",
+        "answer": "hình tròn",
+        "options": [
+          "hình tròn",
+          "hình vuông",
+          "hình tam giác",
+          "hình chữ nhật"
+        ],
+        "explanation_vi": "circle = hình tròn"
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của square là gì?",
+        "answer": "hình vuông",
+        "options": [
+          "hình tròn",
+          "hình vuông",
+          "hình tam giác",
+          "hình chữ nhật"
+        ],
+        "explanation_vi": "square = hình vuông"
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của triangle là gì?",
+        "answer": "hình tam giác",
+        "options": [
+          "hình tròn",
+          "hình vuông",
+          "hình tam giác",
+          "hình chữ nhật"
+        ],
+        "explanation_vi": "triangle = hình tam giác"
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của rectangle là gì?",
+        "answer": "hình chữ nhật",
+        "options": [
+          "hình tròn",
+          "hình vuông",
+          "hình tam giác",
+          "hình chữ nhật"
+        ],
+        "explanation_vi": "rectangle = hình chữ nhật"
+      }
+    ]
+  },
+  {
+    "id": "master-draft-pk5",
+    "grade": "PK5",
+    "outline_id": "Z05-PK5-02",
+    "topic": "Home",
+    "source": "Existing Zopalish curriculum_units_v05.csv outline only; independent examples",
+    "status": "review_required",
+    "release_blockers": [
+      "age/grade and curriculum alignment review",
+      "verified image and audio coverage",
+      "teacher linguistic review"
+    ],
+    "vocabulary": [
+      {
+        "word": "box",
+        "meaning_vi": "cái hộp"
+      },
+      {
+        "word": "chair",
+        "meaning_vi": "cái ghế"
+      },
+      {
+        "word": "in",
+        "meaning_vi": "ở trong"
+      },
+      {
+        "word": "on",
+        "meaning_vi": "ở trên"
+      }
+    ],
+    "grammar": {
+      "structure": "The toy is in the box.",
+      "explanation_vi": "In là ở trong, on là ở trên bề mặt."
+    },
+    "reading": "A toy is in a box. The box is on a chair.",
+    "dialogue": "Adult: Where is the toy?\nChild: In the box.",
+    "speaking": "Put a toy on a chair and describe it.",
+    "writing": "Draw a toy in a box.",
+    "questions": [
+      {
+        "skill": "reading",
+        "prompt": "Where is the toy?",
+        "answer": "in the box",
+        "options": [
+          "in the box",
+          "under a bed",
+          "on the floor",
+          "outside"
+        ],
+        "explanation_vi": "Đối chiếu với bài đọc hoặc phần kiến thức bên trên."
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của box là gì?",
+        "answer": "cái hộp",
+        "options": [
+          "cái hộp",
+          "cái ghế",
+          "ở trong",
+          "ở trên"
+        ],
+        "explanation_vi": "box = cái hộp"
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của chair là gì?",
+        "answer": "cái ghế",
+        "options": [
+          "cái hộp",
+          "cái ghế",
+          "ở trong",
+          "ở trên"
+        ],
+        "explanation_vi": "chair = cái ghế"
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của in là gì?",
+        "answer": "ở trong",
+        "options": [
+          "cái hộp",
+          "cái ghế",
+          "ở trong",
+          "ở trên"
+        ],
+        "explanation_vi": "in = ở trong"
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của on là gì?",
+        "answer": "ở trên",
+        "options": [
+          "cái hộp",
+          "cái ghế",
+          "ở trong",
+          "ở trên"
+        ],
+        "explanation_vi": "on = ở trên"
+      }
+    ]
+  },
+  {
+    "id": "master-draft-g01",
+    "grade": "G01",
+    "outline_id": "Z05-G01-02",
+    "topic": "School things",
+    "source": "Existing Zopalish curriculum_units_v05.csv outline only; independent examples",
+    "status": "review_required",
+    "release_blockers": [
+      "age/grade and curriculum alignment review",
+      "verified image and audio coverage",
+      "teacher linguistic review"
+    ],
+    "vocabulary": [
+      {
+        "word": "pen",
+        "meaning_vi": "bút mực"
+      },
+      {
+        "word": "book",
+        "meaning_vi": "quyển sách"
+      },
+      {
+        "word": "bag",
+        "meaning_vi": "cặp sách"
+      },
+      {
+        "word": "eraser",
+        "meaning_vi": "cục tẩy"
+      }
+    ],
+    "grammar": {
+      "structure": "a pen / an eraser",
+      "explanation_vi": "Dùng a trước âm phụ âm, an trước âm nguyên âm."
+    },
+    "reading": "I have a book and an eraser. My bag is blue.",
+    "dialogue": "An: What is this?\nMai: It is a pen.",
+    "speaking": "Name two things in your school bag.",
+    "writing": "Write a pen and an eraser.",
+    "questions": [
+      {
+        "skill": "reading",
+        "prompt": "Choose the correct phrase.",
+        "answer": "an eraser",
+        "options": [
+          "an eraser",
+          "a eraser",
+          "an pen",
+          "an book"
+        ],
+        "explanation_vi": "Đối chiếu với bài đọc hoặc phần kiến thức bên trên."
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của pen là gì?",
+        "answer": "bút mực",
+        "options": [
+          "bút mực",
+          "quyển sách",
+          "cặp sách",
+          "cục tẩy"
+        ],
+        "explanation_vi": "pen = bút mực"
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của book là gì?",
+        "answer": "quyển sách",
+        "options": [
+          "bút mực",
+          "quyển sách",
+          "cặp sách",
+          "cục tẩy"
+        ],
+        "explanation_vi": "book = quyển sách"
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của bag là gì?",
+        "answer": "cặp sách",
+        "options": [
+          "bút mực",
+          "quyển sách",
+          "cặp sách",
+          "cục tẩy"
+        ],
+        "explanation_vi": "bag = cặp sách"
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của eraser là gì?",
+        "answer": "cục tẩy",
+        "options": [
+          "bút mực",
+          "quyển sách",
+          "cặp sách",
+          "cục tẩy"
+        ],
+        "explanation_vi": "eraser = cục tẩy"
+      }
+    ]
+  },
+  {
+    "id": "master-draft-g02",
+    "grade": "G02",
+    "outline_id": "Z05-G02-02",
+    "topic": "My day",
+    "source": "Existing Zopalish curriculum_units_v05.csv outline only; independent examples",
+    "status": "review_required",
+    "release_blockers": [
+      "age/grade and curriculum alignment review",
+      "verified image and audio coverage",
+      "teacher linguistic review"
+    ],
+    "vocabulary": [
+      {
+        "word": "wake up",
+        "meaning_vi": "thức dậy"
+      },
+      {
+        "word": "breakfast",
+        "meaning_vi": "bữa sáng"
+      },
+      {
+        "word": "school",
+        "meaning_vi": "trường học"
+      },
+      {
+        "word": "sleep",
+        "meaning_vi": "ngủ"
+      }
+    ],
+    "grammar": {
+      "structure": "I wake up at six.",
+      "explanation_vi": "Dùng hiện tại đơn nói thói quen hằng ngày."
+    },
+    "reading": "I wake up at six. I eat breakfast at seven. I walk to school.",
+    "dialogue": "Nam: When do you wake up?\nLinh: At six.",
+    "speaking": "Say three things you do every morning.",
+    "writing": "Write two sentences about your day.",
+    "questions": [
+      {
+        "skill": "reading",
+        "prompt": "When does the narrator eat breakfast?",
+        "answer": "at seven",
+        "options": [
+          "at seven",
+          "at six",
+          "at eight",
+          "at nine"
+        ],
+        "explanation_vi": "Đối chiếu với bài đọc hoặc phần kiến thức bên trên."
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của wake up là gì?",
+        "answer": "thức dậy",
+        "options": [
+          "thức dậy",
+          "bữa sáng",
+          "trường học",
+          "ngủ"
+        ],
+        "explanation_vi": "wake up = thức dậy"
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của breakfast là gì?",
+        "answer": "bữa sáng",
+        "options": [
+          "thức dậy",
+          "bữa sáng",
+          "trường học",
+          "ngủ"
+        ],
+        "explanation_vi": "breakfast = bữa sáng"
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của school là gì?",
+        "answer": "trường học",
+        "options": [
+          "thức dậy",
+          "bữa sáng",
+          "trường học",
+          "ngủ"
+        ],
+        "explanation_vi": "school = trường học"
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của sleep là gì?",
+        "answer": "ngủ",
+        "options": [
+          "thức dậy",
+          "bữa sáng",
+          "trường học",
+          "ngủ"
+        ],
+        "explanation_vi": "sleep = ngủ"
+      }
+    ]
+  },
+  {
+    "id": "master-draft-g03",
+    "grade": "G03",
+    "outline_id": "Z05-G03-04",
+    "topic": "House",
+    "source": "Existing Zopalish curriculum_units_v05.csv outline only; independent examples",
+    "status": "review_required",
+    "release_blockers": [
+      "age/grade and curriculum alignment review",
+      "verified image and audio coverage",
+      "teacher linguistic review"
+    ],
+    "vocabulary": [
+      {
+        "word": "kitchen",
+        "meaning_vi": "nhà bếp"
+      },
+      {
+        "word": "bedroom",
+        "meaning_vi": "phòng ngủ"
+      },
+      {
+        "word": "window",
+        "meaning_vi": "cửa sổ"
+      },
+      {
+        "word": "garden",
+        "meaning_vi": "khu vườn"
+      }
+    ],
+    "grammar": {
+      "structure": "There is / There are",
+      "explanation_vi": "There is với danh từ số ít; there are với danh từ số nhiều."
+    },
+    "reading": "There is a kitchen next to the living room. There are two windows in my bedroom.",
+    "dialogue": "Hoa: Is there a garden?\nAn: Yes, there is.",
+    "speaking": "Describe two rooms in your home.",
+    "writing": "Write three sentences using there is/are.",
+    "questions": [
+      {
+        "skill": "reading",
+        "prompt": "How many bedroom windows are there?",
+        "answer": "two",
+        "options": [
+          "two",
+          "one",
+          "three",
+          "four"
+        ],
+        "explanation_vi": "Đối chiếu với bài đọc hoặc phần kiến thức bên trên."
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của kitchen là gì?",
+        "answer": "nhà bếp",
+        "options": [
+          "nhà bếp",
+          "phòng ngủ",
+          "cửa sổ",
+          "khu vườn"
+        ],
+        "explanation_vi": "kitchen = nhà bếp"
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của bedroom là gì?",
+        "answer": "phòng ngủ",
+        "options": [
+          "nhà bếp",
+          "phòng ngủ",
+          "cửa sổ",
+          "khu vườn"
+        ],
+        "explanation_vi": "bedroom = phòng ngủ"
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của window là gì?",
+        "answer": "cửa sổ",
+        "options": [
+          "nhà bếp",
+          "phòng ngủ",
+          "cửa sổ",
+          "khu vườn"
+        ],
+        "explanation_vi": "window = cửa sổ"
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của garden là gì?",
+        "answer": "khu vườn",
+        "options": [
+          "nhà bếp",
+          "phòng ngủ",
+          "cửa sổ",
+          "khu vườn"
+        ],
+        "explanation_vi": "garden = khu vườn"
+      }
+    ]
+  },
+  {
+    "id": "master-draft-g04",
+    "grade": "G04",
+    "outline_id": "Z05-G04-01",
+    "topic": "Daily schedule",
+    "source": "Existing Zopalish curriculum_units_v05.csv outline only; independent examples",
+    "status": "review_required",
+    "release_blockers": [
+      "age/grade and curriculum alignment review",
+      "verified image and audio coverage",
+      "teacher linguistic review"
+    ],
+    "vocabulary": [
+      {
+        "word": "morning",
+        "meaning_vi": "buổi sáng"
+      },
+      {
+        "word": "lesson",
+        "meaning_vi": "tiết học"
+      },
+      {
+        "word": "lunch",
+        "meaning_vi": "bữa trưa"
+      },
+      {
+        "word": "afternoon",
+        "meaning_vi": "buổi chiều"
+      }
+    ],
+    "grammar": {
+      "structure": "at + time / in the morning",
+      "explanation_vi": "At dùng với giờ cụ thể; in the morning với buổi."
+    },
+    "reading": "My first lesson starts at eight. We have lunch at eleven thirty. In the afternoon, I play badminton.",
+    "dialogue": "Lan: What time is lunch?\nMinh: At eleven thirty.",
+    "speaking": "Tell a partner your school timetable.",
+    "writing": "Write a short timetable using at and in.",
+    "questions": [
+      {
+        "skill": "reading",
+        "prompt": "What happens in the afternoon?",
+        "answer": "badminton",
+        "options": [
+          "badminton",
+          "lunch",
+          "first lesson",
+          "breakfast"
+        ],
+        "explanation_vi": "Đối chiếu với bài đọc hoặc phần kiến thức bên trên."
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của morning là gì?",
+        "answer": "buổi sáng",
+        "options": [
+          "buổi sáng",
+          "tiết học",
+          "bữa trưa",
+          "buổi chiều"
+        ],
+        "explanation_vi": "morning = buổi sáng"
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của lesson là gì?",
+        "answer": "tiết học",
+        "options": [
+          "buổi sáng",
+          "tiết học",
+          "bữa trưa",
+          "buổi chiều"
+        ],
+        "explanation_vi": "lesson = tiết học"
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của lunch là gì?",
+        "answer": "bữa trưa",
+        "options": [
+          "buổi sáng",
+          "tiết học",
+          "bữa trưa",
+          "buổi chiều"
+        ],
+        "explanation_vi": "lunch = bữa trưa"
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của afternoon là gì?",
+        "answer": "buổi chiều",
+        "options": [
+          "buổi sáng",
+          "tiết học",
+          "bữa trưa",
+          "buổi chiều"
+        ],
+        "explanation_vi": "afternoon = buổi chiều"
+      }
+    ]
+  },
+  {
+    "id": "master-draft-g05",
+    "grade": "G05",
+    "outline_id": "Z05-G05-02",
+    "topic": "Holiday plans",
+    "source": "Existing Zopalish curriculum_units_v05.csv outline only; independent examples",
+    "status": "review_required",
+    "release_blockers": [
+      "age/grade and curriculum alignment review",
+      "verified image and audio coverage",
+      "teacher linguistic review"
+    ],
+    "vocabulary": [
+      {
+        "word": "visit",
+        "meaning_vi": "thăm"
+      },
+      {
+        "word": "museum",
+        "meaning_vi": "bảo tàng"
+      },
+      {
+        "word": "ticket",
+        "meaning_vi": "vé"
+      },
+      {
+        "word": "journey",
+        "meaning_vi": "chuyến đi"
+      }
+    ],
+    "grammar": {
+      "structure": "be going to + verb",
+      "explanation_vi": "Nói kế hoạch đã định; chia am/is/are theo chủ ngữ."
+    },
+    "reading": "Next Sunday, my family is going to visit a museum. We are going to buy tickets online and take the bus.",
+    "dialogue": "Kim: How are you going to travel?\nMai: We are going to take the bus.",
+    "speaking": "Describe a plan for next weekend.",
+    "writing": "Write four sentences about a holiday plan.",
+    "questions": [
+      {
+        "skill": "reading",
+        "prompt": "How will the family travel?",
+        "answer": "by bus",
+        "options": [
+          "by bus",
+          "by train",
+          "by boat",
+          "by bicycle"
+        ],
+        "explanation_vi": "Đối chiếu với bài đọc hoặc phần kiến thức bên trên."
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của visit là gì?",
+        "answer": "thăm",
+        "options": [
+          "thăm",
+          "bảo tàng",
+          "vé",
+          "chuyến đi"
+        ],
+        "explanation_vi": "visit = thăm"
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của museum là gì?",
+        "answer": "bảo tàng",
+        "options": [
+          "thăm",
+          "bảo tàng",
+          "vé",
+          "chuyến đi"
+        ],
+        "explanation_vi": "museum = bảo tàng"
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của ticket là gì?",
+        "answer": "vé",
+        "options": [
+          "thăm",
+          "bảo tàng",
+          "vé",
+          "chuyến đi"
+        ],
+        "explanation_vi": "ticket = vé"
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của journey là gì?",
+        "answer": "chuyến đi",
+        "options": [
+          "thăm",
+          "bảo tàng",
+          "vé",
+          "chuyến đi"
+        ],
+        "explanation_vi": "journey = chuyến đi"
+      }
+    ]
+  },
+  {
+    "id": "master-draft-g06",
+    "grade": "G06",
+    "outline_id": "Z05-G06-04",
+    "topic": "Neighbourhood",
+    "source": "Existing Zopalish curriculum_units_v05.csv outline only; independent examples",
+    "status": "review_required",
+    "release_blockers": [
+      "age/grade and curriculum alignment review",
+      "verified image and audio coverage",
+      "teacher linguistic review"
+    ],
+    "vocabulary": [
+      {
+        "word": "quiet",
+        "meaning_vi": "yên tĩnh"
+      },
+      {
+        "word": "busy",
+        "meaning_vi": "đông đúc"
+      },
+      {
+        "word": "nearby",
+        "meaning_vi": "gần đây"
+      },
+      {
+        "word": "market",
+        "meaning_vi": "chợ"
+      }
+    ],
+    "grammar": {
+      "structure": "quieter than / more crowded than",
+      "explanation_vi": "Tính từ ngắn thêm -er; nhiều tính từ dài dùng more."
+    },
+    "reading": "Oak Street is quieter than River Street. River Street has a large market, so it is more crowded at weekends. Both streets have bus stops.",
+    "dialogue": "Vy: Which street is quieter?\nTom: Oak Street.",
+    "speaking": "Compare two places near your home.",
+    "writing": "Write a paragraph comparing two streets.",
+    "questions": [
+      {
+        "skill": "reading",
+        "prompt": "Which street has a large market?",
+        "answer": "River Street",
+        "options": [
+          "River Street",
+          "Oak Street",
+          "both",
+          "neither"
+        ],
+        "explanation_vi": "Đối chiếu với bài đọc hoặc phần kiến thức bên trên."
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của quiet là gì?",
+        "answer": "yên tĩnh",
+        "options": [
+          "yên tĩnh",
+          "đông đúc",
+          "gần đây",
+          "chợ"
+        ],
+        "explanation_vi": "quiet = yên tĩnh"
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của busy là gì?",
+        "answer": "đông đúc",
+        "options": [
+          "yên tĩnh",
+          "đông đúc",
+          "gần đây",
+          "chợ"
+        ],
+        "explanation_vi": "busy = đông đúc"
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của nearby là gì?",
+        "answer": "gần đây",
+        "options": [
+          "yên tĩnh",
+          "đông đúc",
+          "gần đây",
+          "chợ"
+        ],
+        "explanation_vi": "nearby = gần đây"
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của market là gì?",
+        "answer": "chợ",
+        "options": [
+          "yên tĩnh",
+          "đông đúc",
+          "gần đây",
+          "chợ"
+        ],
+        "explanation_vi": "market = chợ"
+      }
+    ]
+  },
+  {
+    "id": "master-draft-g07",
+    "grade": "G07",
+    "outline_id": "Z05-G07-02",
+    "topic": "Community service",
+    "source": "Existing Zopalish curriculum_units_v05.csv outline only; independent examples",
+    "status": "review_required",
+    "release_blockers": [
+      "age/grade and curriculum alignment review",
+      "verified image and audio coverage",
+      "teacher linguistic review"
+    ],
+    "vocabulary": [
+      {
+        "word": "volunteer",
+        "meaning_vi": "tình nguyện viên"
+      },
+      {
+        "word": "donate",
+        "meaning_vi": "quyên góp"
+      },
+      {
+        "word": "collect",
+        "meaning_vi": "thu gom"
+      },
+      {
+        "word": "repair",
+        "meaning_vi": "sửa chữa"
+      }
+    ],
+    "grammar": {
+      "structure": "past simple",
+      "explanation_vi": "Dùng quá khứ đơn kể việc đã hoàn thành. Chú ý động từ bất quy tắc."
+    },
+    "reading": "Last Saturday, our class collected used books. We sorted them and donated thirty books to a community reading room. Two volunteers repaired damaged covers.",
+    "dialogue": "Nhi: What did your class collect?\nBen: Used books.",
+    "speaking": "Talk about a time you helped someone.",
+    "writing": "Write a short account of a volunteer activity.",
+    "questions": [
+      {
+        "skill": "reading",
+        "prompt": "What did the volunteers repair?",
+        "answer": "book covers",
+        "options": [
+          "book covers",
+          "bicycles",
+          "windows",
+          "computers"
+        ],
+        "explanation_vi": "Đối chiếu với bài đọc hoặc phần kiến thức bên trên."
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của volunteer là gì?",
+        "answer": "tình nguyện viên",
+        "options": [
+          "tình nguyện viên",
+          "quyên góp",
+          "thu gom",
+          "sửa chữa"
+        ],
+        "explanation_vi": "volunteer = tình nguyện viên"
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của donate là gì?",
+        "answer": "quyên góp",
+        "options": [
+          "tình nguyện viên",
+          "quyên góp",
+          "thu gom",
+          "sửa chữa"
+        ],
+        "explanation_vi": "donate = quyên góp"
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của collect là gì?",
+        "answer": "thu gom",
+        "options": [
+          "tình nguyện viên",
+          "quyên góp",
+          "thu gom",
+          "sửa chữa"
+        ],
+        "explanation_vi": "collect = thu gom"
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của repair là gì?",
+        "answer": "sửa chữa",
+        "options": [
+          "tình nguyện viên",
+          "quyên góp",
+          "thu gom",
+          "sửa chữa"
+        ],
+        "explanation_vi": "repair = sửa chữa"
+      }
+    ]
+  },
+  {
+    "id": "master-draft-g08",
+    "grade": "G08",
+    "outline_id": "Z05-G08-03",
+    "topic": "Teen life",
+    "source": "Existing Zopalish curriculum_units_v05.csv outline only; independent examples",
+    "status": "review_required",
+    "release_blockers": [
+      "age/grade and curriculum alignment review",
+      "verified image and audio coverage",
+      "teacher linguistic review"
+    ],
+    "vocabulary": [
+      {
+        "word": "routine",
+        "meaning_vi": "thói quen"
+      },
+      {
+        "word": "deadline",
+        "meaning_vi": "hạn chót"
+      },
+      {
+        "word": "balance",
+        "meaning_vi": "cân bằng"
+      },
+      {
+        "word": "interrupt",
+        "meaning_vi": "làm gián đoạn"
+      }
+    ],
+    "grammar": {
+      "structure": "independent clause + and/but/so + independent clause",
+      "explanation_vi": "Dùng and bổ sung, but tương phản, so chỉ kết quả."
+    },
+    "reading": "I used to check messages while doing homework, but it interrupted my concentration. Now I silence my phone, so I finish difficult tasks more easily. I still make time to talk to friends.",
+    "dialogue": "Mai: Why do you silence your phone?\nAn: It helps me concentrate.",
+    "speaking": "Discuss how to balance study and relaxation.",
+    "writing": "Write a paragraph using and, but and so.",
+    "questions": [
+      {
+        "skill": "reading",
+        "prompt": "Why does the narrator silence the phone?",
+        "answer": "to concentrate",
+        "options": [
+          "to concentrate",
+          "to save money",
+          "to call friends",
+          "to play music"
+        ],
+        "explanation_vi": "Đối chiếu với bài đọc hoặc phần kiến thức bên trên."
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của routine là gì?",
+        "answer": "thói quen",
+        "options": [
+          "thói quen",
+          "hạn chót",
+          "cân bằng",
+          "làm gián đoạn"
+        ],
+        "explanation_vi": "routine = thói quen"
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của deadline là gì?",
+        "answer": "hạn chót",
+        "options": [
+          "thói quen",
+          "hạn chót",
+          "cân bằng",
+          "làm gián đoạn"
+        ],
+        "explanation_vi": "deadline = hạn chót"
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của balance là gì?",
+        "answer": "cân bằng",
+        "options": [
+          "thói quen",
+          "hạn chót",
+          "cân bằng",
+          "làm gián đoạn"
+        ],
+        "explanation_vi": "balance = cân bằng"
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của interrupt là gì?",
+        "answer": "làm gián đoạn",
+        "options": [
+          "thói quen",
+          "hạn chót",
+          "cân bằng",
+          "làm gián đoạn"
+        ],
+        "explanation_vi": "interrupt = làm gián đoạn"
+      }
+    ]
+  },
+  {
+    "id": "master-draft-g09",
+    "grade": "G09",
+    "outline_id": "Z05-G09-03",
+    "topic": "Study skills",
+    "source": "Existing Zopalish curriculum_units_v05.csv outline only; independent examples",
+    "status": "review_required",
+    "release_blockers": [
+      "age/grade and curriculum alignment review",
+      "verified image and audio coverage",
+      "teacher linguistic review"
+    ],
+    "vocabulary": [
+      {
+        "word": "prioritise",
+        "meaning_vi": "ưu tiên"
+      },
+      {
+        "word": "review",
+        "meaning_vi": "ôn lại"
+      },
+      {
+        "word": "strategy",
+        "meaning_vi": "chiến lược"
+      },
+      {
+        "word": "distraction",
+        "meaning_vi": "sự xao nhãng"
+      }
+    ],
+    "grammar": {
+      "structure": "how/what/where + to-infinitive",
+      "explanation_vi": "Dùng từ để hỏi + to V sau know, decide, learn để nói cách hoặc lựa chọn."
+    },
+    "reading": "Before an exam, Duy decides what to revise first. He identifies topics he finds difficult and schedules short review sessions. Instead of rereading every page, he attempts questions and checks his mistakes.",
+    "dialogue": "Linh: How do you decide what to revise?\nDuy: I start with my weakest topics.",
+    "speaking": "Explain how to organise a study session.",
+    "writing": "Write instructions on how to prepare for a test.",
+    "questions": [
+      {
+        "skill": "reading",
+        "prompt": "What does Duy do instead of rereading every page?",
+        "answer": "attempts questions",
+        "options": [
+          "attempts questions",
+          "copies the book",
+          "skips revision",
+          "studies only easy topics"
+        ],
+        "explanation_vi": "Đối chiếu với bài đọc hoặc phần kiến thức bên trên."
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của prioritise là gì?",
+        "answer": "ưu tiên",
+        "options": [
+          "ưu tiên",
+          "ôn lại",
+          "chiến lược",
+          "sự xao nhãng"
+        ],
+        "explanation_vi": "prioritise = ưu tiên"
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của review là gì?",
+        "answer": "ôn lại",
+        "options": [
+          "ưu tiên",
+          "ôn lại",
+          "chiến lược",
+          "sự xao nhãng"
+        ],
+        "explanation_vi": "review = ôn lại"
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của strategy là gì?",
+        "answer": "chiến lược",
+        "options": [
+          "ưu tiên",
+          "ôn lại",
+          "chiến lược",
+          "sự xao nhãng"
+        ],
+        "explanation_vi": "strategy = chiến lược"
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của distraction là gì?",
+        "answer": "sự xao nhãng",
+        "options": [
+          "ưu tiên",
+          "ôn lại",
+          "chiến lược",
+          "sự xao nhãng"
+        ],
+        "explanation_vi": "distraction = sự xao nhãng"
+      }
+    ]
+  },
+  {
+    "id": "master-draft-g10",
+    "grade": "G10",
+    "outline_id": "Z05-G10-02",
+    "topic": "Environment",
+    "source": "Existing Zopalish curriculum_units_v05.csv outline only; independent examples",
+    "status": "review_required",
+    "release_blockers": [
+      "age/grade and curriculum alignment review",
+      "verified image and audio coverage",
+      "teacher linguistic review"
+    ],
+    "vocabulary": [
+      {
+        "word": "waste",
+        "meaning_vi": "rác thải"
+      },
+      {
+        "word": "recycle",
+        "meaning_vi": "tái chế"
+      },
+      {
+        "word": "separate",
+        "meaning_vi": "phân loại"
+      },
+      {
+        "word": "resource",
+        "meaning_vi": "tài nguyên"
+      }
+    ],
+    "grammar": {
+      "structure": "be + past participle",
+      "explanation_vi": "Câu bị động nhấn mạnh đối tượng chịu tác động; chia be theo thì."
+    },
+    "reading": "At a school recycling station, paper and plastic are separated into different containers. The collected materials are taken to a sorting facility. Students also learn why reducing waste is more useful than recycling unnecessary packaging.",
+    "dialogue": "Lan: How is paper collected?\nMinh: It is placed in a separate container.",
+    "speaking": "Explain how waste is handled at your school.",
+    "writing": "Describe a process using four passive sentences.",
+    "questions": [
+      {
+        "skill": "reading",
+        "prompt": "Why do students learn about reducing waste?",
+        "answer": "to avoid unnecessary packaging",
+        "options": [
+          "to avoid unnecessary packaging",
+          "to mix materials",
+          "to buy more plastic",
+          "to close the station"
+        ],
+        "explanation_vi": "Đối chiếu với bài đọc hoặc phần kiến thức bên trên."
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của waste là gì?",
+        "answer": "rác thải",
+        "options": [
+          "rác thải",
+          "tái chế",
+          "phân loại",
+          "tài nguyên"
+        ],
+        "explanation_vi": "waste = rác thải"
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của recycle là gì?",
+        "answer": "tái chế",
+        "options": [
+          "rác thải",
+          "tái chế",
+          "phân loại",
+          "tài nguyên"
+        ],
+        "explanation_vi": "recycle = tái chế"
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của separate là gì?",
+        "answer": "phân loại",
+        "options": [
+          "rác thải",
+          "tái chế",
+          "phân loại",
+          "tài nguyên"
+        ],
+        "explanation_vi": "separate = phân loại"
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của resource là gì?",
+        "answer": "tài nguyên",
+        "options": [
+          "rác thải",
+          "tái chế",
+          "phân loại",
+          "tài nguyên"
+        ],
+        "explanation_vi": "resource = tài nguyên"
+      }
+    ]
+  },
+  {
+    "id": "master-draft-g11",
+    "grade": "G11",
+    "outline_id": "Z05-G11-02",
+    "topic": "Generation gap",
+    "source": "Existing Zopalish curriculum_units_v05.csv outline only; independent examples",
+    "status": "review_required",
+    "release_blockers": [
+      "age/grade and curriculum alignment review",
+      "verified image and audio coverage",
+      "teacher linguistic review"
+    ],
+    "vocabulary": [
+      {
+        "word": "perspective",
+        "meaning_vi": "góc nhìn"
+      },
+      {
+        "word": "compromise",
+        "meaning_vi": "sự thỏa hiệp"
+      },
+      {
+        "word": "responsibility",
+        "meaning_vi": "trách nhiệm"
+      },
+      {
+        "word": "boundary",
+        "meaning_vi": "giới hạn"
+      }
+    ],
+    "grammar": {
+      "structure": "should / must / might + base verb",
+      "explanation_vi": "Should là lời khuyên, must là nghĩa vụ mạnh, might là khả năng."
+    },
+    "reading": "A disagreement about screen time does not always mean that family members have opposing values. Parents might worry about sleep, whereas teenagers may value social contact. Both sides should explain their reasons and agree on clear boundaries.",
+    "dialogue": "Minh: Must we stop using phones at dinner?\nDad: We should agree on a rule that works for everyone.",
+    "speaking": "Suggest a fair compromise for a family disagreement.",
+    "writing": "Write a balanced paragraph about family rules.",
+    "questions": [
+      {
+        "skill": "reading",
+        "prompt": "What does the text recommend?",
+        "answer": "agreeing on clear boundaries",
+        "options": [
+          "agreeing on clear boundaries",
+          "avoiding all conversation",
+          "removing every rule",
+          "ignoring sleep"
+        ],
+        "explanation_vi": "Đối chiếu với bài đọc hoặc phần kiến thức bên trên."
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của perspective là gì?",
+        "answer": "góc nhìn",
+        "options": [
+          "góc nhìn",
+          "sự thỏa hiệp",
+          "trách nhiệm",
+          "giới hạn"
+        ],
+        "explanation_vi": "perspective = góc nhìn"
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của compromise là gì?",
+        "answer": "sự thỏa hiệp",
+        "options": [
+          "góc nhìn",
+          "sự thỏa hiệp",
+          "trách nhiệm",
+          "giới hạn"
+        ],
+        "explanation_vi": "compromise = sự thỏa hiệp"
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của responsibility là gì?",
+        "answer": "trách nhiệm",
+        "options": [
+          "góc nhìn",
+          "sự thỏa hiệp",
+          "trách nhiệm",
+          "giới hạn"
+        ],
+        "explanation_vi": "responsibility = trách nhiệm"
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của boundary là gì?",
+        "answer": "giới hạn",
+        "options": [
+          "góc nhìn",
+          "sự thỏa hiệp",
+          "trách nhiệm",
+          "giới hạn"
+        ],
+        "explanation_vi": "boundary = giới hạn"
+      }
+    ]
+  },
+  {
+    "id": "master-draft-g12",
+    "grade": "G12",
+    "outline_id": "Z05-G12-03",
+    "topic": "Sustainability",
+    "source": "Existing Zopalish curriculum_units_v05.csv outline only; independent examples",
+    "status": "review_required",
+    "release_blockers": [
+      "age/grade and curriculum alignment review",
+      "verified image and audio coverage",
+      "teacher linguistic review"
+    ],
+    "vocabulary": [
+      {
+        "word": "durability",
+        "meaning_vi": "độ bền"
+      },
+      {
+        "word": "consumption",
+        "meaning_vi": "sự tiêu thụ"
+      },
+      {
+        "word": "trade-off",
+        "meaning_vi": "sự đánh đổi"
+      },
+      {
+        "word": "maintenance",
+        "meaning_vi": "bảo trì"
+      }
+    ],
+    "grammar": {
+      "structure": "Although + clause, main clause / because + clause",
+      "explanation_vi": "Although thể hiện nhượng bộ; because giải thích nguyên nhân."
+    },
+    "reading": "Although a durable product may cost more initially, its long service life can reduce replacement costs. However, sustainability also depends on production methods, repairability and patterns of consumption. A meaningful comparison should therefore consider the whole life cycle rather than only the purchase price.",
+    "dialogue": "Ha: Should buyers focus only on price?\nLe: No. They should consider how long a product lasts and whether it can be repaired.",
+    "speaking": "Evaluate a trade-off between cost and durability.",
+    "writing": "Write an argument comparing disposable and repairable products.",
+    "questions": [
+      {
+        "skill": "reading",
+        "prompt": "What does the passage recommend comparing?",
+        "answer": "the whole life cycle",
+        "options": [
+          "the whole life cycle",
+          "only the initial price",
+          "only packaging colour",
+          "only advertising"
+        ],
+        "explanation_vi": "Đối chiếu với bài đọc hoặc phần kiến thức bên trên."
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của durability là gì?",
+        "answer": "độ bền",
+        "options": [
+          "độ bền",
+          "sự tiêu thụ",
+          "sự đánh đổi",
+          "bảo trì"
+        ],
+        "explanation_vi": "durability = độ bền"
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của consumption là gì?",
+        "answer": "sự tiêu thụ",
+        "options": [
+          "độ bền",
+          "sự tiêu thụ",
+          "sự đánh đổi",
+          "bảo trì"
+        ],
+        "explanation_vi": "consumption = sự tiêu thụ"
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của trade-off là gì?",
+        "answer": "sự đánh đổi",
+        "options": [
+          "độ bền",
+          "sự tiêu thụ",
+          "sự đánh đổi",
+          "bảo trì"
+        ],
+        "explanation_vi": "trade-off = sự đánh đổi"
+      },
+      {
+        "skill": "vocabulary",
+        "prompt": "Nghĩa của maintenance là gì?",
+        "answer": "bảo trì",
+        "options": [
+          "độ bền",
+          "sự tiêu thụ",
+          "sự đánh đổi",
+          "bảo trì"
+        ],
+        "explanation_vi": "maintenance = bảo trì"
+      }
+    ]
+  }
+]

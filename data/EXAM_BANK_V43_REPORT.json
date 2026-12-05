@@ -1,0 +1,19 @@
+{
+  "generated_at": "2026-12-04T08:17:30.109864+00:00",
+  "v43_inserted": 165,
+  "v43_by_type": {
+    "IELTS": 40,
+    "TOEIC": 50,
+    "APTIS": 50,
+    "CAMBRIDGE": 25
+  },
+  "ultra_exam_bank_total_verified": {
+    "APTIS": 150,
+    "CAMBRIDGE": 75,
+    "IELTS": 72,
+    "TOEIC": 86
+  },
+  "cc0_photos_used": 36,
+  "neural_speech_used": 80,
+  "integrity_check": "ok"
+}

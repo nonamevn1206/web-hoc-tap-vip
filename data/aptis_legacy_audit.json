@@ -1,0 +1,709 @@
+{
+  "legacy_aptis_count": 45,
+  "legacy_valid_strict": 44,
+  "legacy_broken_count": 1,
+  "practice_aptis_count": 6,
+  "issue_summary": {
+    "legacy_not_in_practice_override": 40,
+    "q7_duplicate_prompt_options": 1,
+    "practice_q7_duplicate_prompt_options": 1
+  },
+  "rows": [
+    {
+      "id": 27,
+      "slug": "aptis-grammar-core-50",
+      "exam_type": "APTIS",
+      "skill": "grammar_vocab",
+      "title": "Aptis General & Advanced: Core Grammar Mastery (50 Câu)",
+      "question_count": 50,
+      "format": "",
+      "source": "curriculum_db",
+      "issues": [
+        "legacy_not_in_practice_override"
+      ],
+      "valid_strict": true
+    },
+    {
+      "id": 28,
+      "slug": "aptis-vocab-precision-50",
+      "exam_type": "APTIS",
+      "skill": "grammar_vocab",
+      "title": "Aptis Vocabulary Precision: Synonyms, Collocations & Pairs (50 Câu)",
+      "question_count": 50,
+      "format": "",
+      "source": "curriculum_db",
+      "issues": [
+        "legacy_not_in_practice_override"
+      ],
+      "valid_strict": true
+    },
+    {
+      "id": 29,
+      "slug": "aptis-reading-cohesion-25",
+      "exam_type": "APTIS",
+      "skill": "reading",
+      "title": "Aptis Reading Full Practice (Parts 1–4 — 25 Câu)",
+      "question_count": 25,
+      "format": "",
+      "source": "curriculum_db",
+      "issues": [
+        "legacy_not_in_practice_override"
+      ],
+      "valid_strict": true
+    },
+    {
+      "id": 30,
+      "slug": "aptis-listening-inference-25",
+      "exam_type": "APTIS",
+      "skill": "listening",
+      "title": "Aptis Listening Practice: Monologues & Attitude (25 Câu)",
+      "question_count": 25,
+      "format": "",
+      "source": "curriculum_db",
+      "issues": [
+        "legacy_not_in_practice_override"
+      ],
+      "valid_strict": true
+    },
+    {
+      "id": 31,
+      "slug": "aptis-writing-club-forum",
+      "exam_type": "APTIS",
+      "skill": "writing",
+      "title": "Aptis Writing: Email Câu Lạc Bộ & Tranh Luận Forum (Part 3–4)",
+      "question_count": 0,
+      "format": "",
+      "source": "curriculum_db",
+      "issues": [
+        "legacy_not_in_practice_override"
+      ],
+      "valid_strict": true
+    },
+    {
+      "id": 32,
+      "slug": "aptis-speaking-compare-opinion",
+      "exam_type": "APTIS",
+      "skill": "speaking",
+      "title": "Aptis Speaking: So Sánh Hai Trải Nghiệm & Thảo Luận 2 Phút",
+      "question_count": 0,
+      "format": "",
+      "source": "curriculum_db",
+      "issues": [
+        "legacy_not_in_practice_override"
+      ],
+      "valid_strict": true
+    },
+    {
+      "id": 164,
+      "slug": "aptis-mega-gv-01",
+      "exam_type": "APTIS",
+      "skill": "grammar_vocab",
+      "title": "APTIS Core Grammar & Vocabulary Pack #1",
+      "question_count": 50,
+      "format": "",
+      "source": "curriculum_db",
+      "issues": [
+        "legacy_not_in_practice_override"
+      ],
+      "valid_strict": true
+    },
+    {
+      "id": 165,
+      "slug": "aptis-mega-gv-02",
+      "exam_type": "APTIS",
+      "skill": "grammar_vocab",
+      "title": "APTIS Core Grammar & Vocabulary Pack #2",
+      "question_count": 50,
+      "format": "",
+      "source": "curriculum_db",
+      "issues": [
+        "legacy_not_in_practice_override"
+      ],
+      "valid_strict": true
+    },
+    {
+      "id": 166,
+      "slug": "aptis-mega-gv-03",
+      "exam_type": "APTIS",
+      "skill": "grammar_vocab",
+      "title": "APTIS Core Grammar & Vocabulary Pack #3",
+      "question_count": 50,
+      "format": "",
+      "source": "curriculum_db",
+      "issues": [
+        "legacy_not_in_practice_override"
+      ],
+      "valid_strict": true
+    },
+    {
+      "id": 167,
+      "slug": "aptis-mega-gv-04",
+      "exam_type": "APTIS",
+      "skill": "grammar_vocab",
+      "title": "APTIS Core Grammar & Vocabulary Pack #4",
+      "question_count": 50,
+      "format": "",
+      "source": "curriculum_db",
+      "issues": [
+        "legacy_not_in_practice_override"
+      ],
+      "valid_strict": true
+    },
+    {
+      "id": 168,
+      "slug": "aptis-mega-gv-05",
+      "exam_type": "APTIS",
+      "skill": "grammar_vocab",
+      "title": "APTIS Core Grammar & Vocabulary Pack #5",
+      "question_count": 50,
+      "format": "",
+      "source": "curriculum_db",
+      "issues": [
+        "legacy_not_in_practice_override"
+      ],
+      "valid_strict": true
+    },
+    {
+      "id": 169,
+      "slug": "aptis-mega-gv-06",
+      "exam_type": "APTIS",
+      "skill": "grammar_vocab",
+      "title": "APTIS Core Grammar & Vocabulary Pack #6",
+      "question_count": 50,
+      "format": "",
+      "source": "curriculum_db",
+      "issues": [
+        "legacy_not_in_practice_override"
+      ],
+      "valid_strict": true
+    },
+    {
+      "id": 170,
+      "slug": "aptis-mega-read-01",
+      "exam_type": "APTIS",
+      "skill": "reading",
+      "title": "APTIS Reading Full Practice #1: Community Tool Library",
+      "question_count": 25,
+      "format": "",
+      "source": "curriculum_db",
+      "issues": [
+        "legacy_not_in_practice_override"
+      ],
+      "valid_strict": true
+    },
+    {
+      "id": 171,
+      "slug": "aptis-mega-read-02",
+      "exam_type": "APTIS",
+      "skill": "reading",
+      "title": "APTIS Reading Full Practice #2: Night Trains Return to Europe",
+      "question_count": 25,
+      "format": "",
+      "source": "curriculum_db",
+      "issues": [
+        "legacy_not_in_practice_override"
+      ],
+      "valid_strict": true
+    },
+    {
+      "id": 172,
+      "slug": "aptis-mega-read-03",
+      "exam_type": "APTIS",
+      "skill": "reading",
+      "title": "APTIS Reading Full Practice #3: Urban Rooftop Apiaries",
+      "question_count": 25,
+      "format": "",
+      "source": "curriculum_db",
+      "issues": [
+        "legacy_not_in_practice_override"
+      ],
+      "valid_strict": true
+    },
+    {
+      "id": 173,
+      "slug": "aptis-mega-read-04",
+      "exam_type": "APTIS",
+      "skill": "reading",
+      "title": "APTIS Reading Full Practice #4: Why Handwritten Notes Stick",
+      "question_count": 25,
+      "format": "",
+      "source": "curriculum_db",
+      "issues": [
+        "legacy_not_in_practice_override"
+      ],
+      "valid_strict": true
+    },
+    {
+      "id": 174,
+      "slug": "aptis-mega-listen-01",
+      "exam_type": "APTIS",
+      "skill": "listening",
+      "title": "APTIS Listening Full Practice #1",
+      "question_count": 25,
+      "format": "",
+      "source": "curriculum_db",
+      "issues": [
+        "legacy_not_in_practice_override"
+      ],
+      "valid_strict": true
+    },
+    {
+      "id": 175,
+      "slug": "aptis-mega-listen-02",
+      "exam_type": "APTIS",
+      "skill": "listening",
+      "title": "APTIS Listening Full Practice #2",
+      "question_count": 25,
+      "format": "",
+      "source": "curriculum_db",
+      "issues": [
+        "legacy_not_in_practice_override"
+      ],
+      "valid_strict": true
+    },
+    {
+      "id": 176,
+      "slug": "aptis-mega-listen-03",
+      "exam_type": "APTIS",
+      "skill": "listening",
+      "title": "APTIS Listening Full Practice #3",
+      "question_count": 25,
+      "format": "",
+      "source": "curriculum_db",
+      "issues": [
+        "legacy_not_in_practice_override"
+      ],
+      "valid_strict": true
+    },
+    {
+      "id": 177,
+      "slug": "aptis-mega-listen-04",
+      "exam_type": "APTIS",
+      "skill": "listening",
+      "title": "APTIS Listening Full Practice #4",
+      "question_count": 25,
+      "format": "",
+      "source": "curriculum_db",
+      "issues": [
+        "legacy_not_in_practice_override"
+      ],
+      "valid_strict": true
+    },
+    {
+      "id": 178,
+      "slug": "aptis-mega-writing-01",
+      "exam_type": "APTIS",
+      "skill": "writing",
+      "title": "APTIS Writing Interactive Pack #1",
+      "question_count": 20,
+      "format": "",
+      "source": "curriculum_db",
+      "issues": [
+        "legacy_not_in_practice_override"
+      ],
+      "valid_strict": true
+    },
+    {
+      "id": 179,
+      "slug": "aptis-mega-writing-02",
+      "exam_type": "APTIS",
+      "skill": "writing",
+      "title": "APTIS Writing Interactive Pack #2",
+      "question_count": 20,
+      "format": "",
+      "source": "curriculum_db",
+      "issues": [
+        "legacy_not_in_practice_override"
+      ],
+      "valid_strict": true
+    },
+    {
+      "id": 180,
+      "slug": "aptis-mega-speaking-03",
+      "exam_type": "APTIS",
+      "skill": "speaking",
+      "title": "APTIS Speaking Interactive Pack #3",
+      "question_count": 20,
+      "format": "",
+      "source": "curriculum_db",
+      "issues": [
+        "legacy_not_in_practice_override"
+      ],
+      "valid_strict": true
+    },
+    {
+      "id": 181,
+      "slug": "aptis-mega-speaking-04",
+      "exam_type": "APTIS",
+      "skill": "speaking",
+      "title": "APTIS Speaking Interactive Pack #4",
+      "question_count": 20,
+      "format": "",
+      "source": "curriculum_db",
+      "issues": [
+        "legacy_not_in_practice_override"
+      ],
+      "valid_strict": true
+    },
+    {
+      "id": 231,
+      "slug": "aptis-official-gv-1",
+      "exam_type": "APTIS",
+      "skill": "grammar_vocab",
+      "title": "Aptis ESOL Core Grammar & Vocabulary #1 (Official 50 Qs)",
+      "question_count": 50,
+      "format": "",
+      "source": "curriculum_db",
+      "issues": [
+        "legacy_not_in_practice_override"
+      ],
+      "valid_strict": true
+    },
+    {
+      "id": 232,
+      "slug": "aptis-official-reading-1",
+      "exam_type": "APTIS",
+      "skill": "reading",
+      "title": "Aptis ESOL Official Reading 4 Parts #1 (35 mins)",
+      "question_count": 20,
+      "format": "",
+      "source": "curriculum_db",
+      "issues": [
+        "legacy_not_in_practice_override"
+      ],
+      "valid_strict": true
+    },
+    {
+      "id": 233,
+      "slug": "aptis-official-writing-1",
+      "exam_type": "APTIS",
+      "skill": "writing",
+      "title": "Aptis ESOL Official Writing 4 Parts #1 (50 mins)",
+      "question_count": 5,
+      "format": "",
+      "source": "curriculum_db",
+      "issues": [
+        "legacy_not_in_practice_override"
+      ],
+      "valid_strict": true
+    },
+    {
+      "id": 234,
+      "slug": "aptis-official-speaking-1",
+      "exam_type": "APTIS",
+      "skill": "speaking",
+      "title": "Aptis ESOL Official Speaking 4 Parts #1 (12 mins)",
+      "question_count": 4,
+      "format": "",
+      "source": "curriculum_db",
+      "issues": [
+        "legacy_not_in_practice_override"
+      ],
+      "valid_strict": true
+    },
+    {
+      "id": 235,
+      "slug": "aptis-official-gv-2",
+      "exam_type": "APTIS",
+      "skill": "grammar_vocab",
+      "title": "Aptis ESOL Core Grammar & Vocabulary #2 (Official 50 Qs)",
+      "question_count": 50,
+      "format": "",
+      "source": "curriculum_db",
+      "issues": [
+        "legacy_not_in_practice_override"
+      ],
+      "valid_strict": true
+    },
+    {
+      "id": 236,
+      "slug": "aptis-official-reading-2",
+      "exam_type": "APTIS",
+      "skill": "reading",
+      "title": "Aptis ESOL Official Reading 4 Parts #2 (35 mins)",
+      "question_count": 20,
+      "format": "",
+      "source": "curriculum_db",
+      "issues": [
+        "legacy_not_in_practice_override"
+      ],
+      "valid_strict": true
+    },
+    {
+      "id": 237,
+      "slug": "aptis-official-writing-2",
+      "exam_type": "APTIS",
+      "skill": "writing",
+      "title": "Aptis ESOL Official Writing 4 Parts #2 (50 mins)",
+      "question_count": 5,
+      "format": "",
+      "source": "curriculum_db",
+      "issues": [
+        "legacy_not_in_practice_override"
+      ],
+      "valid_strict": true
+    },
+    {
+      "id": 238,
+      "slug": "aptis-official-speaking-2",
+      "exam_type": "APTIS",
+      "skill": "speaking",
+      "title": "Aptis ESOL Official Speaking 4 Parts #2 (12 mins)",
+      "question_count": 4,
+      "format": "",
+      "source": "curriculum_db",
+      "issues": [
+        "legacy_not_in_practice_override"
+      ],
+      "valid_strict": true
+    },
+    {
+      "id": 377,
+      "slug": "aptis-hf-gv-core-02",
+      "exam_type": "APTIS",
+      "skill": "grammar_vocab",
+      "title": "Aptis ESOL Grammar & Vocabulary Core #6 (A2-B1)",
+      "question_count": 50,
+      "format": "",
+      "source": "curriculum_db",
+      "issues": [
+        "legacy_not_in_practice_override"
+      ],
+      "valid_strict": true
+    },
+    {
+      "id": 378,
+      "slug": "aptis-hf-gv-adv-03",
+      "exam_type": "APTIS",
+      "skill": "grammar_vocab",
+      "title": "Aptis ESOL Advanced Grammar & Collocations #7 (C1)",
+      "question_count": 50,
+      "format": "",
+      "source": "curriculum_db",
+      "issues": [
+        "legacy_not_in_practice_override"
+      ],
+      "valid_strict": true
+    },
+    {
+      "id": 379,
+      "slug": "aptis-hf-gv-master-04",
+      "exam_type": "APTIS",
+      "skill": "grammar_vocab",
+      "title": "Aptis ESOL C2 Nuance & Register Mastery #8",
+      "question_count": 50,
+      "format": "",
+      "source": "curriculum_db",
+      "issues": [
+        "legacy_not_in_practice_override"
+      ],
+      "valid_strict": true
+    },
+    {
+      "id": 380,
+      "slug": "aptis-hf-read-pack-05",
+      "exam_type": "APTIS",
+      "skill": "reading",
+      "title": "Aptis ESOL Reading Part 1-4 Full Pack #9 (Belebele)",
+      "question_count": 45,
+      "format": "",
+      "source": "curriculum_db",
+      "issues": [
+        "legacy_not_in_practice_override"
+      ],
+      "valid_strict": true
+    },
+    {
+      "id": 381,
+      "slug": "aptis-hf-read-pack-06",
+      "exam_type": "APTIS",
+      "skill": "reading",
+      "title": "Aptis ESOL Reading Academic Synthesis #10 (RACE)",
+      "question_count": 45,
+      "format": "",
+      "source": "curriculum_db",
+      "issues": [
+        "legacy_not_in_practice_override"
+      ],
+      "valid_strict": true
+    },
+    {
+      "id": 382,
+      "slug": "aptis-hf-read-starter-07",
+      "exam_type": "APTIS",
+      "skill": "reading",
+      "title": "Aptis ESOL Starter Reading #11 (A1-A2)",
+      "question_count": 35,
+      "format": "",
+      "source": "curriculum_db",
+      "issues": [
+        "legacy_not_in_practice_override"
+      ],
+      "valid_strict": true
+    },
+    {
+      "id": 383,
+      "slug": "aptis-hf-list-pack-08",
+      "exam_type": "APTIS",
+      "skill": "listening",
+      "title": "Aptis ESOL Listening Inference & Monologues #12",
+      "question_count": 45,
+      "format": "",
+      "source": "curriculum_db",
+      "issues": [
+        "legacy_not_in_practice_override"
+      ],
+      "valid_strict": true
+    },
+    {
+      "id": 384,
+      "slug": "aptis-hf-list-pack-09",
+      "exam_type": "APTIS",
+      "skill": "listening",
+      "title": "Aptis ESOL Listening Everyday Exchanges #13",
+      "question_count": 40,
+      "format": "",
+      "source": "curriculum_db",
+      "issues": [
+        "legacy_not_in_practice_override"
+      ],
+      "valid_strict": true
+    },
+    {
+      "id": 533,
+      "slug": "zopalish-aptis-writing-repair-club",
+      "exam_type": "APTIS",
+      "skill": "writing",
+      "title": "Saturday Repair Club · Aptis General Writing",
+      "question_count": 11,
+      "format": "aptis_writing_fields",
+      "source": "curriculum_db",
+      "issues": [],
+      "valid_strict": true
+    },
+    {
+      "id": 534,
+      "slug": "zopalish-aptis-core-01",
+      "exam_type": "APTIS",
+      "skill": "grammar_vocab",
+      "title": "Aptis General · Grammar & Vocabulary",
+      "question_count": 50,
+      "format": "aptis_core_groups",
+      "source": "curriculum_db",
+      "issues": [],
+      "valid_strict": true
+    },
+    {
+      "id": 535,
+      "slug": "zopalish-aptis-reading-tool-library",
+      "exam_type": "APTIS",
+      "skill": "reading",
+      "title": "The tool library · Aptis General Reading",
+      "question_count": 21,
+      "format": "aptis_reading_parts",
+      "source": "curriculum_db",
+      "issues": [
+        "q7_duplicate_prompt_options"
+      ],
+      "valid_strict": false
+    },
+    {
+      "id": 536,
+      "slug": "aptis-v05-listening-information-1",
+      "exam_type": "APTIS",
+      "skill": "listening",
+      "title": "A change of meeting place",
+      "question_count": 1,
+      "format": "aptis_audio_drill",
+      "source": "curriculum_db",
+      "issues": [],
+      "valid_strict": true
+    },
+    {
+      "id": 537,
+      "slug": "zopalish-aptis-listening-community",
+      "exam_type": "APTIS",
+      "skill": "listening",
+      "title": "Community voices · Aptis General Listening",
+      "question_count": 25,
+      "format": "aptis_listening_component",
+      "source": "curriculum_db",
+      "issues": [],
+      "valid_strict": true
+    },
+    {
+      "id": 533,
+      "slug": "zopalish-aptis-writing-repair-club",
+      "exam_type": "APTIS",
+      "skill": "writing",
+      "title": "Saturday Repair Club · Aptis General Writing",
+      "question_count": 11,
+      "format": "aptis_writing_fields",
+      "source": "aptis_practice_sqlite",
+      "issues": [],
+      "valid_strict": true
+    },
+    {
+      "id": 534,
+      "slug": "zopalish-aptis-core-01",
+      "exam_type": "APTIS",
+      "skill": "grammar_vocab",
+      "title": "Aptis General · Grammar & Vocabulary",
+      "question_count": 50,
+      "format": "aptis_core_groups",
+      "source": "aptis_practice_sqlite",
+      "issues": [],
+      "valid_strict": true
+    },
+    {
+      "id": 535,
+      "slug": "zopalish-aptis-reading-tool-library",
+      "exam_type": "APTIS",
+      "skill": "reading",
+      "title": "The tool library · Aptis General Reading",
+      "question_count": 21,
+      "format": "aptis_reading_parts",
+      "source": "aptis_practice_sqlite",
+      "issues": [
+        "q7_duplicate_prompt_options"
+      ],
+      "valid_strict": false
+    },
+    {
+      "id": 536,
+      "slug": "aptis-v05-listening-information-1",
+      "exam_type": "APTIS",
+      "skill": "listening",
+      "title": "A change of meeting place",
+      "question_count": 1,
+      "format": "aptis_audio_drill",
+      "source": "aptis_practice_sqlite",
+      "issues": [],
+      "valid_strict": true
+    },
+    {
+      "id": 537,
+      "slug": "zopalish-aptis-listening-community",
+      "exam_type": "APTIS",
+      "skill": "listening",
+      "title": "Community voices · Aptis General Listening",
+      "question_count": 25,
+      "format": "aptis_listening_component",
+      "source": "aptis_practice_sqlite",
+      "issues": [],
+      "valid_strict": true
+    },
+    {
+      "id": 538,
+      "slug": "zopalish-aptis-speaking-shared-spaces",
+      "exam_type": "APTIS",
+      "skill": "speaking",
+      "title": "Shared spaces · Aptis General Speaking",
+      "question_count": 10,
+      "format": "aptis_recorded_speaking",
+      "source": "aptis_practice_sqlite",
+      "issues": [],
+      "valid_strict": true
+    }
+  ]
+}

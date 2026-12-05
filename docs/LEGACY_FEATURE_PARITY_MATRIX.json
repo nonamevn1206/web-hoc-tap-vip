@@ -1,0 +1,418 @@
+{
+  "schema_version": "1.1.0",
+  "generated_at": "2026-12-05T03:20:00Z",
+  "scope": "Zopalish V2 through V5.7 Legacy Portal (web_portal/) -> Zopalish Next (frontend_next/ + backend/)",
+  "shell_architecture": {
+    "desktop_sidebar": {
+      "breakpoint": ">= 1024px (lg+)",
+      "expanded_width_px": 256,
+      "collapsed_width_px": 76,
+      "storage_keys": [
+        "zopa_sidebar_collapsed_v1",
+        "zopa_distraction_free_v1"
+      ],
+      "strict_exam_hidden": true,
+      "groups_count": 9,
+      "admin_group_gated": "isAdmin === true"
+    },
+    "top_bar": {
+      "non_duplicated": true,
+      "controls": [
+        "sidebar_collapse_toggle",
+        "mobile_drawer_trigger",
+        "contextual_back_and_breadcrumb",
+        "command_palette_ctrl_k",
+        "distraction_free_toggle",
+        "notifications_popover",
+        "reduced_motion_toggle",
+        "accent_uk_us_toggle",
+        "theme_light_dark_toggle",
+        "age_profile_quick_switcher",
+        "user_profile_button"
+      ]
+    }
+  },
+  "features": [
+    {
+      "id": "PARITY-SHELL-001",
+      "legacy_version": "V2-V5.7",
+      "legacy_module": "web_portal/js/app.js + web_portal/js/router.js",
+      "feature_name": "Application Shell, Brand Logo, Hash Routing & RBAC Admin Control Plane",
+      "ui_route": "#home, #admin, #settings",
+      "components": [
+        "frontend_next/src/App.tsx",
+        "frontend_next/src/components/Layout.tsx",
+        "frontend_next/src/components/ZopalishLogo.tsx",
+        "frontend_next/src/pages/AdminConsolePage.tsx"
+      ],
+      "api_endpoints": [
+        "/api/auth/me",
+        "/api/admin/analytics-summary",
+        "/api/admin/deployment-center",
+        "/api/admin/users",
+        "/api/admin/ai-config",
+        "/api/admin/storage-diagnostics",
+        "/api/admin/content/workflow",
+        "/api/admin/audit-log"
+      ],
+      "parity_status": "PARITY_COMPLETE_ENHANCED",
+      "notes": "Restored collapsible 9-group desktop sidebar (256px/76px), original ZopalishLogo suite, distraction-free workspace toggle, compact non-duplicated top bar with contextual breadcrumbs, mobile bottom dock + 9-group drawer, and strict isAdmin gating with 7 live-backed Admin Control Plane modules."
+    },
+    {
+      "id": "PARITY-HOME-001",
+      "legacy_version": "V2-V5.7",
+      "legacy_module": "web_portal/js/dashboard.js + web_portal/js/editorial_home.js",
+      "feature_name": "Learner Dashboard, Daily Quests, Quick Resume & Age Tracks",
+      "ui_route": "#home",
+      "components": [
+        "frontend_next/src/pages/HomePage.tsx",
+        "frontend_next/src/components/Layout.tsx"
+      ],
+      "api_endpoints": [
+        "/api/dashboard",
+        "/api/companion/state",
+        "/api/study/log"
+      ],
+      "parity_status": "PARITY_COMPLETE_ENHANCED",
+      "notes": "Soft Aurora Glass hero, safe greeting (never exposes user_g_*), 4 age profiles (Mầm non, Tiểu học, THCS-THPT, Đại học & Luyện thi), 7-day cadence strip, CEFR scale, 4 balanced recommendation cards, and live Zopa companion preview."
+    },
+    {
+      "id": "PARITY-PLACEMENT-001",
+      "legacy_version": "V2-V5.7",
+      "legacy_module": "web_portal/js/app.js + backend/server.py (Quick Placement)",
+      "feature_name": "Adaptive 3-Pathway Placement Studio (Quick Adaptive, 6-Skill Comprehensive, Preschool Readiness)",
+      "ui_route": "#placement, #home, #roadmap",
+      "components": [
+        "frontend_next/src/components/PlacementTestStudio.tsx",
+        "frontend_next/src/pages/HomePage.tsx",
+        "frontend_next/src/pages/RoadmapPage.tsx"
+      ],
+      "api_endpoints": [
+        "/api/placement/adaptive/start",
+        "/api/placement/adaptive/answer",
+        "/api/placement/adaptive/finish",
+        "/api/placement/full-4skills",
+        "/api/placement/full-4skills/submit",
+        "/api/placement/preschool/submit",
+        "/api/placement/draft",
+        "/api/placement/latest",
+        "/api/placement/history"
+      ],
+      "parity_status": "PARITY_COMPLETE_ENHANCED",
+      "notes": "Zero fake initial B1 level (unassessed starts empty), 42-item adaptive bank with B2 ceiling cap for short quizzes, 6-skill comprehensive placement with draft autosave + mic speaking, and non-CEFR 0.65x preschool readiness."
+    },
+    {
+      "id": "PARITY-ROADMAP-001",
+      "legacy_version": "V4-V5.7",
+      "legacy_module": "web_portal/js/tracks.js",
+      "feature_name": "Personalized Study Roadmap (30/40/90/180/Custom Days)",
+      "ui_route": "#roadmap",
+      "components": [
+        "frontend_next/src/pages/RoadmapPage.tsx"
+      ],
+      "api_endpoints": [
+        "/api/roadmap",
+        "/api/roadmap/personalized",
+        "/api/roadmap/{dayNumber}/toggle"
+      ],
+      "parity_status": "PARITY_COMPLETE_ENHANCED",
+      "notes": "Multi-horizon roadmap (30/40/90/180/custom days) grounded in real placement results, weak topics, SRS cards, and writing error journal signals with per-user day completion toggles."
+    },
+    {
+      "id": "PARITY-PRESCHOOL-001",
+      "legacy_version": "V4-V5.7",
+      "legacy_module": "web_portal/js/tracks.js + web_portal/js/sfx.js",
+      "feature_name": "Preschool World (Letters, Phonics 0.65x, Stroke Tracing, Melodies & Real Wildlife Media)",
+      "ui_route": "#preschool",
+      "components": [
+        "frontend_next/src/pages/PreschoolWorldPage.tsx",
+        "frontend_next/src/components/RealMediaExplorer.tsx",
+        "frontend_next/src/lib/melodyPlayer.ts",
+        "frontend_next/src/lib/audio.ts"
+      ],
+      "api_endpoints": [
+        "/api/audio/word/{word}",
+        "/api/audio/tts",
+        "/api/media/real-library",
+        "/api/games/save/little_explorers"
+      ],
+      "parity_status": "PARITY_COMPLETE_ENHANCED",
+      "notes": "52 uppercase/lowercase letters, slow 0.65x pronunciation, CVC phonics, counting, tracing canvas, polyphonic WebAudio melodies, plus verified real wildlife/environmental photos & authentic non-TTS recordings via RealMediaExplorer."
+    },
+    {
+      "id": "PARITY-K12-001",
+      "legacy_version": "V3-V5.7",
+      "legacy_module": "web_portal/js/modules_v12.js + web_portal/js/tracks.js",
+      "feature_name": "K12 Global Success Academy (Grades 1-12), Revision Packs & Real Media Enrichment",
+      "ui_route": "#k12",
+      "components": [
+        "frontend_next/src/pages/K12AcademyPage.tsx",
+        "frontend_next/src/components/RealMediaExplorer.tsx"
+      ],
+      "api_endpoints": [
+        "/api/k12/curriculum",
+        "/api/k12/lesson/{slug}",
+        "/api/k12/semesters",
+        "/api/k12/semesters/{slug}",
+        "/api/ultra/k12-revision",
+        "/api/media/real-library"
+      ],
+      "parity_status": "PARITY_COMPLETE_ENHANCED",
+      "notes": "Full K12 Global Success Units, semester outlines, CEFR A1-C2 pathways, interactive quizzes, and RealMediaExplorer enrichment."
+    },
+    {
+      "id": "PARITY-DICT-SRS-001",
+      "legacy_version": "V2-V5.7",
+      "legacy_module": "web_portal/js/vocab_srs.js + web_portal/js/client_vault.js",
+      "feature_name": "261k+ Dictionary, SM-2 SRS Flashcards, OCR Scanner & Lookup History",
+      "ui_route": "#vocab_grammar?tab=dict, #vocab_grammar?tab=srs, #vocab_grammar?tab=ocr",
+      "components": [
+        "frontend_next/src/pages/VocabGrammarPage.tsx",
+        "frontend_next/src/components/SearchModal.tsx"
+      ],
+      "api_endpoints": [
+        "/api/dictionary/search",
+        "/api/dictionary/word/{word}",
+        "/api/search",
+        "/api/vocab/lookup/{word}",
+        "/api/vocab/stats",
+        "/api/srs/decks",
+        "/api/srs/cards",
+        "/api/srs/due",
+        "/api/srs/add",
+        "/api/srs/review",
+        "/api/ocr/scan",
+        "/api/notes"
+      ],
+      "parity_status": "PARITY_COMPLETE_ENHANCED",
+      "notes": "FTS5 grouped headwords, UK/US audio, Quizlet-style 3D flip flashcards, SM-2 spaced repetition, camera/text OCR scan, and Ctrl+K command palette."
+    },
+    {
+      "id": "PARITY-GRAMMAR-001",
+      "legacy_version": "V2-V5.7",
+      "legacy_module": "web_portal/js/grammar.js",
+      "feature_name": "Grammar Academy (60 CEFR A1-C2 Modules & Drills)",
+      "ui_route": "#vocab_grammar?tab=grammar",
+      "components": [
+        "frontend_next/src/pages/VocabGrammarPage.tsx"
+      ],
+      "api_endpoints": [
+        "/api/grammar",
+        "/api/grammar/{id}"
+      ],
+      "parity_status": "PARITY_COMPLETE",
+      "notes": "Structured grammar explanations in Vietnamese with interactive practice drills."
+    },
+    {
+      "id": "PARITY-IPA-001",
+      "legacy_version": "V3-V5.7",
+      "legacy_module": "web_portal/js/ipa_lab.js",
+      "feature_name": "44-Phoneme IPA Studio & Articulation Lab",
+      "ui_route": "#pronunciation",
+      "components": [
+        "frontend_next/src/pages/PronunciationStudioPage.tsx"
+      ],
+      "api_endpoints": [
+        "/api/ipa/phonemes",
+        "/api/ipa/breakdown/{word}",
+        "/api/ipa/batch",
+        "/api/audio/word/{word}"
+      ],
+      "parity_status": "PARITY_COMPLETE_ENHANCED",
+      "notes": "All 44 IPA phonemes, minimal pairs discrimination quiz, animated sagittal vocal-tract diagrams, and MediaRecorder playback comparison."
+    },
+    {
+      "id": "PARITY-WRITING-AI-001",
+      "legacy_version": "V4-V5.7",
+      "legacy_module": "web_portal/js/ultra_studios.js",
+      "feature_name": "Writing Academy, Sentence Transformations, ESP, Error Journal & AI Tutor",
+      "ui_route": "#writing, #writing?tab=esp, #writing?tab=transform, #ai_tutor",
+      "components": [
+        "frontend_next/src/pages/WritingAiTutorPage.tsx"
+      ],
+      "api_endpoints": [
+        "/api/ultra/writing-academy",
+        "/api/ultra/transformations",
+        "/api/ultra/knowledge",
+        "/api/writing/batch-grade",
+        "/api/writing/error-journal",
+        "/api/ai/check-errors",
+        "/api/ai/evaluate"
+      ],
+      "parity_status": "PARITY_COMPLETE_ENHANCED",
+      "notes": "Foundation-Level 5 guided writing, batch grading with Retry Incorrect Only, 1,188 sentence transformations, Knowledge/ESP tracks, Error Journal, and Red-Pen AI Tutor."
+    },
+    {
+      "id": "PARITY-STORIES-001",
+      "legacy_version": "V3-V5.7",
+      "legacy_module": "web_portal/js/immersion.js",
+      "feature_name": "Bilingual Story & Book Library (LingQ Reader)",
+      "ui_route": "#stories",
+      "components": [
+        "frontend_next/src/pages/StoryLibraryPage.tsx"
+      ],
+      "api_endpoints": [
+        "/api/immersion/stories",
+        "/api/immersion/stories/{id}",
+        "/api/vocab/lookup/{word}",
+        "/api/notes",
+        "/api/srs/add"
+      ],
+      "parity_status": "PARITY_COMPLETE_ENHANCED",
+      "notes": "Page-turn and continuous scroll reader modes, semantic illustrations, click-to-lookup word inspector, bookmarks, and comprehension quizzes."
+    },
+    {
+      "id": "PARITY-MUSIC-001",
+      "legacy_version": "V4-V5.7",
+      "legacy_module": "web_portal/js/music_studio.js",
+      "feature_name": "Music & Karaoke Studio + Timing Calibration Editor",
+      "ui_route": "#music",
+      "components": [
+        "frontend_next/src/pages/MusicStudioPage.tsx"
+      ],
+      "api_endpoints": [
+        "/api/music/tracks",
+        "/api/music/tracks/{id}",
+        "/api/music/audio-stream",
+        "/api/music/import",
+        "/api/music/meta",
+        "/api/immersion/music/{id}/timing"
+      ],
+      "parity_status": "PARITY_COMPLETE_ENHANCED",
+      "notes": "82 tracks with integer ms lyric sync, Apple Music Lyrics stage, Vinyl fallback, A-B loop, Calibration Editor, Fill-Blanks, Dictation, and Sing-Along."
+    },
+    {
+      "id": "PARITY-VIDEO-PODCAST-001",
+      "legacy_version": "V3-V5.7",
+      "legacy_module": "web_portal/js/youtube.js + web_portal/js/immersion.js",
+      "feature_name": "Video Studio (58/42 Split Player + Dictation/Shadowing) & Podcast Studio",
+      "ui_route": "#video, #video?mode=dictation, #video?mode=shadowing, #podcasts",
+      "components": [
+        "frontend_next/src/pages/VideoPodcastPage.tsx"
+      ],
+      "api_endpoints": [
+        "/api/youtube/videos",
+        "/api/youtube/lesson/{id}",
+        "/api/youtube/import",
+        "/api/immersion/podcasts",
+        "/api/immersion/podcasts/{id}",
+        "/api/vocab/lookup"
+      ],
+      "parity_status": "PARITY_COMPLETE_ENHANCED",
+      "notes": "58/42 desktop split (left 16:9 YouTube player + compact controls + active subtitle; right LiquidSegmentedControl practice stage with Watch/Fill-Blanks/Dictation/Shadowing/Full Transcript/Vocab), 2,950+ catalog videos, 83 podcasts, A-B loop, and SSRF-guarded YouTube import."
+    },
+    {
+      "id": "PARITY-EXAMS-001",
+      "legacy_version": "V2-V5.7",
+      "legacy_module": "web_portal/js/exams.js + web_portal/js/aptis_speaking.js",
+      "feature_name": "Exam Center (IELTS, TOEIC, Aptis ESOL, Cambridge) + Strict Exam Mode",
+      "ui_route": "#ielts, #toeic, #aptis, #cambridge",
+      "components": [
+        "frontend_next/src/pages/ExamAcademyPage.tsx",
+        "frontend_next/src/components/ListeningRoom.tsx",
+        "frontend_next/src/components/ReadingWritingRoom.tsx",
+        "frontend_next/src/components/SpeakingRoom.tsx"
+      ],
+      "api_endpoints": [
+        "/api/exams",
+        "/api/exams/{id}",
+        "/api/exams/{id}/submit",
+        "/api/exams/attempts/start",
+        "/api/exams/attempts/{id}/autosave",
+        "/api/exams/attempts/{id}/finish",
+        "/api/ai/evaluate"
+      ],
+      "parity_status": "PARITY_COMPLETE_ENHANCED",
+      "notes": "Distinct #ielts, #toeic, #aptis, #cambridge routes, split-pane Reading/Writing, Listening Room, 7-state Speaking FSM, per-user attempt isolation, and auto-hidden sidebar/mascot in strictExam."
+    },
+    {
+      "id": "PARITY-GAMES-ARENA-001",
+      "legacy_version": "V3-V5.7",
+      "legacy_module": "web_portal/js/game_world.js + web_portal/js/game_arcade.js + web_portal/js/social_lms.js",
+      "feature_name": "Game World (8 Modes + Sandboxed MIT Games) & Live Vocab Arena",
+      "ui_route": "#games, #arena",
+      "components": [
+        "frontend_next/src/pages/GameWorldPage.tsx",
+        "frontend_next/src/pages/ArenaPage.tsx",
+        "frontend_next/src/games/WordOdysseyCanvas.tsx",
+        "frontend_next/src/games/TypingRushCanvas.tsx",
+        "frontend_next/src/games/SentenceArchitectGame.tsx",
+        "frontend_next/src/games/MiniGamesHub.tsx",
+        "frontend_next/src/games/SandboxedGameHost.tsx"
+      ],
+      "api_endpoints": [
+        "/api/games/world-data",
+        "/api/games/stats",
+        "/api/games/sentences",
+        "/api/games/round",
+        "/api/games/complete",
+        "/api/games/save/{gameId}",
+        "/api/vocab/arena",
+        "/api/arena/rooms"
+      ],
+      "parity_status": "PARITY_COMPLETE_ENHANCED",
+      "notes": "Steam-style Aurora hub, Word Odyssey, Typing Rush, Sentence Architect, English Life, vendored MIT sandboxed games, and live/bot 2-player Arena."
+    },
+    {
+      "id": "PARITY-GAMES-EXT-001",
+      "requirement_id": "R-033",
+      "legacy_version": "V5.6-V5.7",
+      "legacy_module": "docs/GAME_INTEGRATION_REPORT.md + docs/REQUIREMENTS.csv (R-033)",
+      "feature_name": "Additional External OSS Game Imports",
+      "ui_route": "#games",
+      "components": [
+        "frontend_next/src/games/SandboxedGameHost.tsx"
+      ],
+      "api_endpoints": [],
+      "parity_status": "DEFERRED_BY_OWNER",
+      "notes": "R-033: Existing playable MIT sandboxed games, Word Odyssey, Typing Rush, Sentence Architect, English Life, and Vocab Arena remain preserved and verified; importing additional new external OSS games is explicitly DEFERRED_BY_OWNER to the next release."
+    },
+    {
+      "id": "PARITY-COMPANION-001",
+      "legacy_version": "V4-V5.7",
+      "legacy_module": "web_portal/js/mascot_bot.js",
+      "feature_name": "True 3D WebGL Zopa Dolphin Companion, GLB Export & 60/40 Living Underwater Sanctuary",
+      "ui_route": "#companion",
+      "components": [
+        "frontend_next/src/lib/zopa3dModel.ts",
+        "frontend_next/src/components/ZopaDolphinRig.tsx",
+        "frontend_next/src/components/ZopaAquariumWorld.tsx",
+        "frontend_next/src/components/ZopaCompanion.tsx",
+        "frontend_next/src/pages/ZopaRoomPage.tsx",
+        "frontend_next/src/lib/zopaBus.ts"
+      ],
+      "api_endpoints": [
+        "/api/companion/state",
+        "/api/companion/event",
+        "/api/companion/customize",
+        "/api/media/dolphin-sounds",
+        "/api/ai/mascot-chat"
+      ],
+      "parity_status": "PARITY_COMPLETE_ENHANCED",
+      "notes": "Real-time Three.js WebGL 9-bone SkinnedMesh dolphin with exported .glb asset, 9 3D bone-attached accessories, 23 expressions, 360-degree interactive aquarium with raycast objects, authentic NOAA/Wikimedia dolphin vocals, 5s WebM capture, 60/40 split ZopaRoomPage, and automatic hiding during strictExam."
+    },
+    {
+      "id": "PARITY-PROFILE-001",
+      "legacy_version": "V2-V5.7",
+      "legacy_module": "web_portal/js/app.js + web_portal/js/analytics.js + web_portal/js/skin_engine.js + web_portal/js/custom_bg.js",
+      "feature_name": "Profile, Auth, Notebook, Achievements, Theme & Accessibility Settings",
+      "ui_route": "#settings, #notebook, #achievements",
+      "components": [
+        "frontend_next/src/pages/ProfileSettingsPage.tsx",
+        "frontend_next/src/components/AuroraBackground.tsx"
+      ],
+      "api_endpoints": [
+        "/api/auth/login",
+        "/api/auth/register",
+        "/api/auth/me",
+        "/api/settings",
+        "/api/notes",
+        "/api/notes/{id}",
+        "/api/writing/error-journal",
+        "/api/dashboard"
+      ],
+      "parity_status": "PARITY_COMPLETE_ENHANCED",
+      "notes": "Per-user isolated auth, Soft Aurora Light/Dark theme, UK/US accent, Font Scale, Reduced Motion, Zopa display controls, Notebook CRUD, and Achievements."
+    }
+  ]
+}

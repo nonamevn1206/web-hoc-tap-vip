@@ -1,0 +1,431 @@
+{
+  "generated_at": "2026-12-05T06:04:02.699026+00:00",
+  "files_scanned": 120,
+  "counts_by_area": {
+    "backend": {
+      "files_scanned": 49,
+      "total_matches": 34,
+      "direct_references": 20,
+      "guarded_or_comments": 14
+    },
+    "frontend_next_src": {
+      "files_scanned": 47,
+      "total_matches": 10,
+      "direct_references": 4,
+      "guarded_or_comments": 6
+    },
+    "android_app": {
+      "files_scanned": 24,
+      "total_matches": 5,
+      "direct_references": 4,
+      "guarded_or_comments": 1
+    }
+  },
+  "owned_files_direct_local_violations": 0,
+  "owned_files_direct_violations_detail": [],
+  "render_runtime_verification": {
+    "render_ollama_blocked_ai_engine": true,
+    "render_ollama_blocked_admin_routes": true,
+    "render_detect_ollama_blocked": true,
+    "render_ssrf_localhost_blocked": true,
+    "eval_fallback_engine": "deterministic_fallback",
+    "eval_fallback_notice": "AI đám mây chưa cấu hình — dùng phản hồi học thuật chuẩn hóa cục bộ",
+    "chat_fallback_engine": "deterministic_fallback",
+    "chat_fallback_notice": "AI đám mây chưa cấu hình — dùng phản hồi học thuật chuẩn hóa cục bộ",
+    "all_checks_passed": true
+  },
+  "findings": [
+    {
+      "area": "backend",
+      "file": "backend/admin_console_routes.py",
+      "line": 142,
+      "rule": "ollama_ref",
+      "classification": "gated_config_field",
+      "snippet": "{\"offline\", \"groq\", \"openrouter\", \"hf\", \"gemini\", \"openai\", \"ollama\"}"
+    },
+    {
+      "area": "backend",
+      "file": "backend/admin_console_routes.py",
+      "line": 397,
+      "rule": "loopback_host",
+      "classification": "guarded_or_security_check",
+      "snippet": "Loopback (`localhost` / `127.0.0.1` / `::1`) is allowed ONLY when `allow_local_ollama=True`."
+    },
+    {
+      "area": "backend",
+      "file": "backend/admin_console_routes.py",
+      "line": 424,
+      "rule": "loopback_host",
+      "classification": "guarded_or_security_check",
+      "snippet": "is_local_name = hostname in (\"localhost\", \"localhost.localdomain\") or hostname.endswith(\".localhost\")"
+    },
+    {
+      "area": "backend",
+      "file": "backend/admin_console_routes.py",
+      "line": 429,
+      "rule": "loopback_host",
+      "classification": "guarded_or_security_check",
+      "snippet": "detail=\"Loopback/localhost URLs are only permitted for local Ollama in trusted dev mode.\","
+    },
+    {
+      "area": "backend",
+      "file": "backend/admin_console_routes.py",
+      "line": 429,
+      "rule": "ollama_ref",
+      "classification": "guarded_or_security_check",
+      "snippet": "detail=\"Loopback/localhost URLs are only permitted for local Ollama in trusted dev mode.\","
+    },
+    {
+      "area": "backend",
+      "file": "backend/admin_console_routes.py",
+      "line": 655,
+      "rule": "ollama_ref",
+      "classification": "guarded_or_security_check",
+      "snippet": "allow_local = requested_provider == \"ollama\" and _is_trusted_local_dev_ollama()"
+    },
+    {
+      "area": "backend",
+      "file": "backend/ai_engine.py",
+      "line": 6,
+      "rule": "loopback_host",
+      "classification": "guarded_or_security_check",
+      "snippet": "- When `HOST_PLATFORM=render` (or not `local`), local Ollama, loopback (`127.0.0.1`),"
+    },
+    {
+      "area": "backend",
+      "file": "backend/ai_engine.py",
+      "line": 6,
+      "rule": "ollama_ref",
+      "classification": "guarded_or_security_check",
+      "snippet": "- When `HOST_PLATFORM=render` (or not `local`), local Ollama, loopback (`127.0.0.1`),"
+    },
+    {
+      "area": "backend",
+      "file": "backend/ai_engine.py",
+      "line": 7,
+      "rule": "local_port",
+      "classification": "guarded_or_security_check",
+      "snippet": "local dev ports (`8088/8089/8090`), and Windows drive paths are strictly blocked."
+    },
+    {
+      "area": "backend",
+      "file": "backend/ai_engine.py",
+      "line": 51,
+      "rule": "loopback_host",
+      "classification": "guarded_or_security_check",
+      "snippet": "_LOCAL_FORBIDDEN_HOSTS: frozenset[str] = frozenset({\"localhost\", \"127.0.0.1\", \"::1\", \"0.0.0.0\"})"
+    },
+    {
+      "area": "backend",
+      "file": "backend/ai_engine.py",
+      "line": 52,
+      "rule": "local_port",
+      "classification": "guarded_or_security_check",
+      "snippet": "_LOCAL_DEV_PORTS: frozenset[int] = frozenset({8088, 8089, 8090, 11434})"
+    },
+    {
+      "area": "backend",
+      "file": "backend/ai_engine.py",
+      "line": 131,
+      "rule": "loopback_host",
+      "classification": "guarded_or_security_check",
+      "snippet": "if host in _LOCAL_FORBIDDEN_HOSTS or host.endswith(\".localhost\"):"
+    },
+    {
+      "area": "backend",
+      "file": "backend/ai_engine.py",
+      "line": 671,
+      "rule": "loopback_host",
+      "classification": "guarded_or_security_check",
+      "snippet": "Never calls localhost/local Ollama when HOST_PLATFORM != 'local'."
+    },
+    {
+      "area": "backend",
+      "file": "backend/ai_engine.py",
+      "line": 671,
+      "rule": "ollama_ref",
+      "classification": "guarded_or_security_check",
+      "snippet": "Never calls localhost/local Ollama when HOST_PLATFORM != 'local'."
+    },
+    {
+      "area": "backend",
+      "file": "backend/harvester.py",
+      "line": 3,
+      "rule": "windows_drive_path",
+      "classification": "direct_reference",
+      "snippet": "Populates E:/OmniEnglish_AI/data/omni_english.db from:"
+    },
+    {
+      "area": "backend",
+      "file": "backend/harvester.py",
+      "line": 4,
+      "rule": "windows_drive_path",
+      "classification": "direct_reference",
+      "snippet": "1. E:/OmniEnglish_AI/database.db (261,470+ real vocab + 23 verified transcripts + 54 grammar + 20 exam_sets)"
+    },
+    {
+      "area": "backend",
+      "file": "backend/server.py",
+      "line": 124,
+      "rule": "loopback_host",
+      "classification": "direct_reference",
+      "snippet": "\"ollama_url\": \"http://localhost:11434\","
+    },
+    {
+      "area": "backend",
+      "file": "backend/server.py",
+      "line": 124,
+      "rule": "local_port",
+      "classification": "direct_reference",
+      "snippet": "\"ollama_url\": \"http://localhost:11434\","
+    },
+    {
+      "area": "backend",
+      "file": "backend/server.py",
+      "line": 366,
+      "rule": "loopback_host",
+      "classification": "direct_reference",
+      "snippet": "\"http://127.0.0.1:8090\","
+    },
+    {
+      "area": "backend",
+      "file": "backend/server.py",
+      "line": 366,
+      "rule": "local_port",
+      "classification": "direct_reference",
+      "snippet": "\"http://127.0.0.1:8090\","
+    },
+    {
+      "area": "backend",
+      "file": "backend/server.py",
+      "line": 367,
+      "rule": "loopback_host",
+      "classification": "direct_reference",
+      "snippet": "\"http://localhost:8090\","
+    },
+    {
+      "area": "backend",
+      "file": "backend/server.py",
+      "line": 367,
+      "rule": "local_port",
+      "classification": "direct_reference",
+      "snippet": "\"http://localhost:8090\","
+    },
+    {
+      "area": "backend",
+      "file": "backend/server.py",
+      "line": 368,
+      "rule": "loopback_host",
+      "classification": "direct_reference",
+      "snippet": "\"http://127.0.0.1:8089\","
+    },
+    {
+      "area": "backend",
+      "file": "backend/server.py",
+      "line": 368,
+      "rule": "local_port",
+      "classification": "direct_reference",
+      "snippet": "\"http://127.0.0.1:8089\","
+    },
+    {
+      "area": "backend",
+      "file": "backend/server.py",
+      "line": 369,
+      "rule": "loopback_host",
+      "classification": "direct_reference",
+      "snippet": "\"http://localhost:8089\","
+    },
+    {
+      "area": "backend",
+      "file": "backend/server.py",
+      "line": 369,
+      "rule": "local_port",
+      "classification": "direct_reference",
+      "snippet": "\"http://localhost:8089\","
+    },
+    {
+      "area": "backend",
+      "file": "backend/server.py",
+      "line": 370,
+      "rule": "loopback_host",
+      "classification": "direct_reference",
+      "snippet": "\"http://127.0.0.1:8080\","
+    },
+    {
+      "area": "backend",
+      "file": "backend/server.py",
+      "line": 371,
+      "rule": "loopback_host",
+      "classification": "direct_reference",
+      "snippet": "\"http://localhost:8080\","
+    },
+    {
+      "area": "backend",
+      "file": "backend/server.py",
+      "line": 375,
+      "rule": "loopback_host",
+      "classification": "direct_reference",
+      "snippet": "allow_origin_regex=r\"^https?://(localhost|127\\.0\\.0\\.1)(:\\d+)?$\","
+    },
+    {
+      "area": "backend",
+      "file": "backend/server.py",
+      "line": 6911,
+      "rule": "ollama_ref",
+      "classification": "direct_reference",
+      "snippet": "@app.get(\"/api/ai/ollama-models\")"
+    },
+    {
+      "area": "backend",
+      "file": "backend/server.py",
+      "line": 6912,
+      "rule": "loopback_host",
+      "classification": "direct_reference",
+      "snippet": "async def get_ollama_models(request: Request, url: str = Query(\"http://localhost:11434\")) -> dict[str, Any]:"
+    },
+    {
+      "area": "backend",
+      "file": "backend/server.py",
+      "line": 6912,
+      "rule": "local_port",
+      "classification": "direct_reference",
+      "snippet": "async def get_ollama_models(request: Request, url: str = Query(\"http://localhost:11434\")) -> dict[str, Any]:"
+    },
+    {
+      "area": "backend",
+      "file": "backend/server.py",
+      "line": 9210,
+      "rule": "loopback_host",
+      "classification": "direct_reference",
+      "snippet": "uvicorn.run(app, host=\"0.0.0.0\", port=port, proxy_headers=True, forwarded_allow_ips=\"*\")"
+    },
+    {
+      "area": "backend",
+      "file": "backend/v21_mega_content_builder.py",
+      "line": 17,
+      "rule": "windows_drive_path",
+      "classification": "direct_reference",
+      "snippet": "DB_PATH = r\"E:\\OmniEnglish_AI\\data\\omni_english.db\""
+    },
+    {
+      "area": "frontend_next_src",
+      "file": "frontend_next/src/lib/audio.ts",
+      "line": 70,
+      "rule": "loopback_host",
+      "classification": "direct_reference",
+      "snippet": "const parsed = new URL(url, typeof window !== 'undefined' ? window.location.origin : 'http://localhost');"
+    },
+    {
+      "area": "frontend_next_src",
+      "file": "frontend_next/src/pages/AdminConsolePage.tsx",
+      "line": 1158,
+      "rule": "ollama_ref",
+      "classification": "gated_config_field",
+      "snippet": "if (aiProvider === 'ollama') {"
+    },
+    {
+      "area": "frontend_next_src",
+      "file": "frontend_next/src/pages/AdminConsolePage.tsx",
+      "line": 3248,
+      "rule": "ollama_ref",
+      "classification": "gated_config_field",
+      "snippet": "<option value=\"ollama\">ollama (Local Dev LLM)</option>"
+    },
+    {
+      "area": "frontend_next_src",
+      "file": "frontend_next/src/pages/AdminConsolePage.tsx",
+      "line": 3259,
+      "rule": "ollama_ref",
+      "classification": "gated_config_field",
+      "snippet": "Ollama Endpoint URL"
+    },
+    {
+      "area": "frontend_next_src",
+      "file": "frontend_next/src/pages/AdminConsolePage.tsx",
+      "line": 3265,
+      "rule": "loopback_host",
+      "classification": "guarded_or_security_check",
+      "snippet": "placeholder=\"http://localhost:11434\""
+    },
+    {
+      "area": "frontend_next_src",
+      "file": "frontend_next/src/pages/AdminConsolePage.tsx",
+      "line": 3265,
+      "rule": "local_port",
+      "classification": "guarded_or_security_check",
+      "snippet": "placeholder=\"http://localhost:11434\""
+    },
+    {
+      "area": "frontend_next_src",
+      "file": "frontend_next/src/pages/AdminConsolePage.tsx",
+      "line": 3272,
+      "rule": "ollama_ref",
+      "classification": "gated_config_field",
+      "snippet": "Ollama Model"
+    },
+    {
+      "area": "frontend_next_src",
+      "file": "frontend_next/src/pages/ArenaPage.tsx",
+      "line": 121,
+      "rule": "local_port",
+      "classification": "direct_reference",
+      "snippet": "window.location.port === '8090'"
+    },
+    {
+      "area": "frontend_next_src",
+      "file": "frontend_next/src/pages/ArenaPage.tsx",
+      "line": 122,
+      "rule": "local_port",
+      "classification": "direct_reference",
+      "snippet": "? `${window.location.hostname}:8089`"
+    },
+    {
+      "area": "frontend_next_src",
+      "file": "frontend_next/src/pages/VideoPodcastPage.tsx",
+      "line": 607,
+      "rule": "loopback_host",
+      "classification": "direct_reference",
+      "snippet": "if (/^(file|ftp|javascript|data):/i.test(trimmed) || /(127\\.0\\.0\\.1|localhost|169\\.254\\.|10\\.|192\\.168\\.)/i.test(trimmed)) {"
+    },
+    {
+      "area": "android_app",
+      "file": "android_app/.idea/workspace.xml",
+      "line": 16,
+      "rule": "windows_drive_path",
+      "classification": "direct_reference",
+      "snippet": "<component name=\"ExecutionTargetManager\" SELECTED_TARGET=\"device_and_snapshot_combo_box_target[LocalEmulator::path=C:\\Users\\ASUS\\.android\\avd\\Medium_Phone.avd]\""
+    },
+    {
+      "area": "android_app",
+      "file": "android_app/.idea/workspace.xml",
+      "line": 40,
+      "rule": "windows_drive_path",
+      "classification": "direct_reference",
+      "snippet": "\"last_opened_file_path\": \"E:/OmniEnglish_AI/android_app\","
+    },
+    {
+      "area": "android_app",
+      "file": "android_app/app/src/main/java/com/omnienglish/app/MainActivity.kt",
+      "line": 700,
+      "rule": "loopback_host",
+      "classification": "guarded_or_security_check",
+      "snippet": "BuildConfig.DEBUG && (targetUrl.contains(\"10.0.2.2\") || targetUrl.contains(\"127.0.0.1\"))"
+    },
+    {
+      "area": "android_app",
+      "file": "android_app/app/src/main/res/xml/network_security_config.xml",
+      "line": 19,
+      "rule": "loopback_host",
+      "classification": "direct_reference",
+      "snippet": "<domain includeSubdomains=\"true\">localhost</domain>"
+    },
+    {
+      "area": "android_app",
+      "file": "android_app/app/src/main/res/xml/network_security_config.xml",
+      "line": 20,
+      "rule": "loopback_host",
+      "classification": "direct_reference",
+      "snippet": "<domain includeSubdomains=\"true\">127.0.0.1</domain>"
+    }
+  ]
+}

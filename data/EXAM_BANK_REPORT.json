@@ -1,0 +1,14 @@
+{
+  "generated_at": "2026-12-04T07:43:27.057005+00:00",
+  "v41_quarantined_rows": 634,
+  "v42_verified_rows": 218,
+  "v42_verified_by_type": {
+    "CAMBRIDGE": 50,
+    "IELTS": 32,
+    "TOEIC": 36,
+    "APTIS": 100
+  },
+  "sapi_speech_wavs": 28,
+  "cc0_real_photos": 5,
+  "integrity_check": "ok"
+}

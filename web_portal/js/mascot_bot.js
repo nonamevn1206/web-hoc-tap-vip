@@ -299,6 +299,7 @@
 
   function matchLocalVoiceRoute(transcript) {
     for (const rule of VOICE_ROUTE_RULES) {
+      if (rule.route === 'pricing' && !window.MONETIZATION_ENABLED) continue;
       if (rule.re.test(transcript)) return rule;
     }
     return null;
