@@ -505,9 +505,9 @@ async def _synthesize_edge_with_fallback(text: str, norm_accent: str, preferred_
             candidates.append(v)
 
     last_err: Exception | None = None
-    for idx, cand_voice in enumerate(candidates):
+    for idx, cand_voice in enumerate(candidates[:2]):
         try:
-            timeout_sec = 4.5 if idx == 0 else 4.0
+            timeout_sec = 4.0 if idx == 0 else 3.0
             audio_bytes = await asyncio.wait_for(
                 _synthesize_edge_tts_ram(text, cand_voice, norm_rate),
                 timeout=timeout_sec,
@@ -521,6 +521,8 @@ async def _synthesize_edge_with_fallback(text: str, norm_accent: str, preferred_
             }
         except Exception as exc:
             last_err = exc
+            if isinstance(exc, (TimeoutError, asyncio.TimeoutError)):
+                break
             continue
 
     # Last-resort local Windows SAPI WAV fallback so audio still plays cleanly

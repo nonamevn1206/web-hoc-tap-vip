@@ -1721,7 +1721,7 @@ export const Layout: React.FC<LayoutProps> = ({
                 <div className="mx-auto max-w-[1440px]">
                   <div className="aurora-glass-pill flex h-14 items-center justify-between gap-2 px-2.5 sm:px-3.5">
                     {/* Left: Sidebar/Drawer Toggle + Contextual Back & Breadcrumb */}
-                    <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
+                    <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2 overflow-hidden">
                       {/* Desktop Sidebar Collapse / Restore Toggle */}
                       <button
                         type="button"
@@ -1775,31 +1775,31 @@ export const Layout: React.FC<LayoutProps> = ({
                       {/* Contextual Breadcrumb: Group › Current Page */}
                       <nav
                         aria-label="Đường dẫn trang hiện tại"
-                        className="flex min-w-0 items-center gap-1 text-xs"
+                        className="flex min-w-0 max-w-full items-center gap-1 overflow-hidden text-xs"
                       >
                         {activeRoute === 'admin' ? (
-                          <span className="truncate rounded-full bg-rose-500/12 px-2.5 py-1 font-extrabold text-rose-700 dark:bg-rose-500/20 dark:text-rose-200">
+                          <span className="max-w-full truncate rounded-full bg-rose-500/12 px-2.5 py-1 font-extrabold text-rose-700 dark:bg-rose-500/20 dark:text-rose-200">
                             Quản trị hệ thống
                           </span>
                         ) : (
                           <>
-                            <span className="hidden truncate font-semibold text-[#52607D] md:inline dark:text-slate-400">
+                            <span className="hidden truncate font-semibold text-[#52607D] xl:inline dark:text-slate-400">
                               {activeGroup.title}
                             </span>
                             {activeGroup.id !== 'home' && (
-                              <ChevronRight className="hidden h-3.5 w-3.5 shrink-0 text-slate-400 md:inline" />
+                              <ChevronRight className="hidden h-3.5 w-3.5 shrink-0 text-slate-400 xl:inline" />
                             )}
                             {activeGroup.id !== 'home' ? (
                               <span
                                 aria-current="page"
-                                className="truncate rounded-full bg-white/85 px-2.5 py-1 font-extrabold text-[#202C49] shadow-sm ring-1 ring-slate-200/70 dark:bg-slate-800/85 dark:text-white dark:ring-slate-700"
+                                className="max-w-full truncate rounded-full bg-white/85 px-2.5 py-1 font-extrabold text-[#202C49] shadow-sm ring-1 ring-slate-200/70 dark:bg-slate-800/85 dark:text-white dark:ring-slate-700"
                               >
                                 {activeItem.label}
                               </span>
                             ) : (
                               <span
                                 aria-current="page"
-                                className="truncate rounded-full bg-white/85 px-2.5 py-1 font-extrabold text-[#202C49] shadow-sm ring-1 ring-slate-200/70 md:hidden dark:bg-slate-800/85 dark:text-white dark:ring-slate-700"
+                                className="max-w-full truncate rounded-full bg-white/85 px-2.5 py-1 font-extrabold text-[#202C49] shadow-sm ring-1 ring-slate-200/70 md:hidden dark:bg-slate-800/85 dark:text-white dark:ring-slate-700"
                               >
                                 {activeItem.label}
                               </span>

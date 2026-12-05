@@ -113,7 +113,7 @@ JWT_ALGO = "HS256"
 GUEST_COOKIE_NAME = "zopa_sid"
 AUTH_COOKIE_NAME = "zopa_auth"
 LOGGED_OUT_COOKIE_NAME = "zopa_logged_out"
-RELEASE_TAG = "ZOPALISH-V19.1-20261205"
+RELEASE_TAG = "ZOPALISH-V19.2-20261205"
 
 _REVOKED_JTI_RAM: dict[str, int] = {}
 _LOGIN_FAIL_BUCKETS: dict[str, list[float]] = {}
@@ -4925,6 +4925,7 @@ async def list_music_tracks(
             d["review_state"] = rev_state
             d["timing_source"] = t_src
             d["license_type"] = lic_type
+            d["local_audio_url"] = str(raw_lyr.get("local_audio_url") or "") if isinstance(raw_lyr, dict) else ""
             d["preview_en"] = lyr[0].get("en", "") if lyr and isinstance(lyr[0], dict) else ""
             out.append(d)
         return out
@@ -5105,7 +5106,11 @@ def _available_exam_sql(conn: sqlite3.Connection) -> str:
     if _ro_has_schema(conn, "ultrabank"):
         ultra_clause = " OR EXISTS (SELECT 1 FROM ultrabank.exam_sets u WHERE u.slug=exam_sets.slug AND u.content_json=exam_sets.content_json AND u.questions_json=exam_sets.questions_json)"
     legacy_excl = "exam_sets.id NOT IN (178,179,180,181,216,217,218,219,220,367,368,369,370,376,377,378,379) AND "
-    quarantine_json = "COALESCE(json_extract(exam_sets.content_json, '$.quarantined_v52'), 0) <> 1 AND COALESCE(json_extract(exam_sets.content_json, '$.quarantined'), 0) <> 1 AND "
+    quarantine_json = (
+        "COALESCE(json_extract(exam_sets.content_json, '$.quarantined_v52'), 0) <> 1 "
+        "AND COALESCE(json_extract(exam_sets.content_json, '$.quarantined'), 0) <> 1 "
+        "AND COALESCE(json_extract(exam_sets.content_json, '$.incomplete_needs_stimulus'), 0) <> 1 AND "
+    )
     rev_state_clause = "COALESCE(exam_sets.review_state, 'verified') = 'verified' AND " if "review_state" in _ro_columns(conn, "exam_sets") else ""
     release = (
         legacy_excl
@@ -5970,6 +5975,169 @@ def _normalize_exam_listening_media(item: dict[str, Any]) -> dict[str, Any]:
         content["max_plays"] = 2 if is_aptis_strict else 99
 
     return item
+
+
+def _extract_exam_transcript_for_part(content: dict[str, Any], questions: list[Any], part: int | None = None) -> str:
+    """Extract clean transcript text from an exam set (filtered to a specific part if given)."""
+    chunks: list[str] = []
+    recs = content.get("recordings")
+    if isinstance(recs, list) and recs:
+        for r in recs:
+            if not isinstance(r, dict):
+                continue
+            r_part = r.get("part") or r.get("task") or r.get("number")
+            if part is not None and r_part is not None:
+                m = re.search(r"(\d+)", str(r_part))
+                if m and int(m.group(1)) != part:
+                    continue
+            t = str(r.get("transcript") or r.get("text") or "").strip()
+            if t:
+                chunks.append(t)
+
+    if not chunks:
+        raw_tr = content.get("transcript") or content.get("audio_script") or content.get("segments") or content.get("listening_script")
+        if isinstance(raw_tr, list):
+            for seg in raw_tr:
+                if isinstance(seg, dict):
+                    s_part = seg.get("part") or seg.get("task") or seg.get("number")
+                    if part is not None and s_part is not None:
+                        m = re.search(r"(\d+)", str(s_part))
+                        if m and int(m.group(1)) != part:
+                            continue
+                    spk = str(seg.get("speaker") or "").strip()
+                    txt = str(seg.get("text") or "").strip()
+                    if txt:
+                        chunks.append(f"{spk}: {txt}" if spk and not re.search(r"\bpart\s*\d+", spk, re.I) else txt)
+                elif isinstance(seg, str) and seg.strip():
+                    chunks.append(seg.strip())
+        elif isinstance(raw_tr, str) and raw_tr.strip():
+            chunks.append(raw_tr.strip())
+
+    if not chunks and isinstance(content.get("parts"), list):
+        for p in content["parts"]:
+            if not isinstance(p, dict):
+                continue
+            p_num = p.get("part") or p.get("number")
+            if part is not None and p_num is not None:
+                m = re.search(r"(\d+)", str(p_num))
+                if m and int(m.group(1)) != part:
+                    continue
+            t = str(p.get("transcript") or p.get("script") or p.get("audio_script") or "").strip()
+            if t:
+                chunks.append(t)
+
+    if not chunks and questions:
+        for q in questions[:6]:
+            if isinstance(q, dict):
+                ap = str(q.get("audio_prompt") or q.get("transcript") or "").strip()
+                if ap:
+                    chunks.append(ap)
+
+    joined = re.sub(r"\s+", " ", " ".join(chunks)).strip()
+    return joined
+
+
+def _split_tts_chunks(text: str, chunk_limit: int = 700, max_chunks: int = 3) -> list[str]:
+    clean = re.sub(r"\s+", " ", (text or "")).strip()
+    if not clean:
+        return []
+    out: list[str] = []
+    cur = clean
+    while cur and len(out) < max_chunks:
+        if len(cur) <= chunk_limit:
+            out.append(cur)
+            break
+        cut = cur[:chunk_limit]
+        split_at = max(cut.rfind(". "), cut.rfind("? "), cut.rfind("! "))
+        if split_at < int(chunk_limit * 0.45):
+            split_at = cut.rfind(" ")
+        if split_at <= 0:
+            split_at = chunk_limit
+        out.append(cur[: split_at + 1].strip())
+        cur = cur[split_at + 1 :].strip()
+    return out
+
+
+@app.get("/api/exams/listening-audio/{exam_id}")
+async def get_exam_listening_audio(
+    exam_id: int,
+    part: int | None = Query(None, ge=1, le=20),
+    accent: str = Query("", max_length=16),
+) -> Response:
+    def _load(conn: sqlite3.Connection) -> dict[str, Any] | None:
+        row = conn.execute("SELECT id, exam_type, title, content_json, questions_json FROM exam_sets WHERE id = ?", (exam_id,)).fetchone()
+        if not row and _ro_has_schema(conn, "ultrabank"):
+            row = conn.execute("SELECT id, exam_type, title, content_json, questions_json FROM ultrabank.exam_sets WHERE id = ?", (exam_id,)).fetchone()
+        return dict(row) if row else None
+
+    row = await run_ro_db(_load, exam_catalog=True)
+    if not row:
+        raise HTTPException(status_code=404, detail="Exam set not found")
+
+    try:
+        content = json.loads(row.get("content_json") or "{}")
+    except Exception:
+        content = {}
+    try:
+        questions = json.loads(row.get("questions_json") or "[]")
+    except Exception:
+        questions = []
+    if not isinstance(content, dict):
+        content = {}
+    if not isinstance(questions, list):
+        questions = []
+
+    transcript = _extract_exam_transcript_for_part(content, questions, part=part)
+    if not transcript:
+        raise HTTPException(status_code=404, detail="Transcript unavailable for exam audio synthesis")
+
+    resolved_acc = accent.strip().upper() if accent.strip() else str(content.get("accent") or ("US" if "TOEIC" in str(row.get("exam_type") or "").upper() else "UK")).upper()
+    resolved_acc = "US" if resolved_acc in ("US", "EN-US") else "UK"
+    chunks = _split_tts_chunks(transcript, chunk_limit=420, max_chunks=2)
+    cache_key = hashlib.sha256(f"v19.2|{exam_id}|{part or 0}|{resolved_acc}|{'|'.join(chunks)}".encode("utf-8")).hexdigest()[:24]
+    cache_dir = PROJECT_ROOT / "data" / "tmp" / "exam_tts_cache"
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    mp3_cache = cache_dir / f"{cache_key}.mp3"
+    wav_cache = cache_dir / f"{cache_key}.wav"
+
+    audio_bytes: bytes = b""
+    out_mime = "audio/mpeg"
+    if mp3_cache.is_file() and mp3_cache.stat().st_size > 256:
+        audio_bytes = mp3_cache.read_bytes()
+    elif wav_cache.is_file() and wav_cache.stat().st_size > 256:
+        audio_bytes = wav_cache.read_bytes()
+        out_mime = "audio/wav"
+    else:
+        parts_bytes: list[bytes] = []
+        parts_mimes: list[str] = []
+        for ch_text in chunks:
+            meta_res = await audio_engine.synthesize_tts_with_meta(text=ch_text, accent=resolved_acc)
+            b = bytes(meta_res.get("bytes") or b"")
+            m = str(meta_res.get("mime_type") or "audio/mpeg")
+            if b:
+                parts_bytes.append(b)
+                parts_mimes.append(m)
+            # Never raw-concatenate RIFF/WAV headers if local SAPI fallback triggered
+            if m != "audio/mpeg":
+                break
+        if not parts_bytes:
+            raise HTTPException(status_code=503, detail="Unable to synthesize exam audio")
+        out_mime = parts_mimes[0]
+        audio_bytes = b"".join(parts_bytes) if out_mime == "audio/mpeg" else parts_bytes[0]
+        try:
+            (wav_cache if out_mime == "audio/wav" else mp3_cache).write_bytes(audio_bytes)
+        except Exception:
+            pass
+
+    return Response(
+        content=audio_bytes,
+        media_type=out_mime,
+        headers={
+            "Cache-Control": "public, max-age=86400",
+            "X-Exam-Audio-Matched": "transcript",
+            "X-Accent-Resolved": resolved_acc,
+        },
+    )
 
 
 @app.get("/api/exams/{exam_id}")
@@ -9933,6 +10101,12 @@ if (NEXT_DIST_DIR / "index.html").is_file():
     dist_arcade_dir = NEXT_DIST_DIR / "assets" / "arcade"
     if dist_arcade_dir.is_dir():
         app.mount("/assets/arcade", StaticFiles(directory=str(dist_arcade_dir)), name="zopalish_dist_arcade")
+
+    dist_vocals_dir = NEXT_DIST_DIR / "assets" / "music_vocals"
+    if not dist_vocals_dir.is_dir():
+        dist_vocals_dir = PROJECT_ROOT / "frontend_next" / "public" / "assets" / "music_vocals"
+    if dist_vocals_dir.is_dir():
+        app.mount("/assets/music_vocals", StaticFiles(directory=str(dist_vocals_dir)), name="zopalish_pd_vocals")
 
 if WEB_DIR.exists():
     if not (NEXT_DIST_DIR / "index.html").is_file():
