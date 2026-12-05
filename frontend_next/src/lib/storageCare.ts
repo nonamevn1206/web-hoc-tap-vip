@@ -109,8 +109,8 @@ export const DISPOSABLE_CATEGORIES: StorageCategoryId[] = [
 ];
 
 export const ACTIVE_SW_CACHES: readonly string[] = [
+  'zopalish-root-v2',
   'zopalish-aurora-v61',
-  'zopalish-next-v1',
 ];
 
 export const ALLOWLISTED_DISPOSABLE_CACHES: readonly string[] = [
@@ -362,7 +362,7 @@ export function classifyCacheName(cacheName: string): {
     return {
       category: 'USER_OFFLINE_DOWNLOADS',
       disposition: 'PRESERVE',
-      reason: 'User offline downloads (preserved)',
+      reason: 'User offline downloads / OCR language packs (preserved)',
     };
   }
   if (name.startsWith('zopa-saved-media-')) {

@@ -32,7 +32,7 @@ from backend.cloud_user_db import cloud_db
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 JWT_ALGO = "HS256"
-SESSION_COOKIE_NAMES = ("zopa_session", "zopa_token", "access_token")
+SESSION_COOKIE_NAMES = ("zopa_auth", "zopa_session", "zopa_token", "access_token")
 GUEST_COOKIE_NAME = "zopa_sid"
 
 PRIMARY_OWNER_ADMIN_EMAIL = (
@@ -247,6 +247,15 @@ async def require_admin_strict(request: Request) -> dict[str, Any]:
         )
 
     sub = str(decoded.get("sub") or "").strip()
+    jti = str(decoded.get("jti") or "").strip()
+    srv = sys.modules.get("backend.server") or sys.modules.get("server")
+    if jti and srv is not None and hasattr(srv, "_is_token_revoked"):
+        if await srv._is_token_revoked(jti):
+            raise HTTPException(
+                status_code=401,
+                detail="Session has been revoked. Please sign in again.",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
     clean_uid = re.sub(r"[^A-Za-z0-9_\-\.]", "", sub)[:64]
     if not clean_uid or clean_uid == "guest" or clean_uid.startswith("g_"):
         raise HTTPException(

@@ -8,6 +8,7 @@
     <link rel="icon" type="image/png" sizes="192x192" href="/assets/brand/icon-192.png" />
     <link rel="alternate icon" href="/assets/brand/favicon.ico" />
     <link rel="apple-touch-icon" href="/assets/brand/icon-192.png" />
+    <link rel="manifest" href="/manifest.json" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -18,6 +19,18 @@
       (function () {
         var t = localStorage.getItem('zopa_next_theme') || 'light';
         if (t === 'dark') document.documentElement.classList.add('dark');
+        if ('serviceWorker' in navigator) {
+          window.addEventListener('load', function () {
+            navigator.serviceWorker.getRegistrations().then(function (regs) {
+              regs.forEach(function (reg) {
+                if (reg.scope && reg.scope.indexOf('/next') !== -1) {
+                  reg.unregister().catch(function () {});
+                }
+              });
+            }).catch(function () {});
+            navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {});
+          });
+        }
       })();
     </script>
   </head>

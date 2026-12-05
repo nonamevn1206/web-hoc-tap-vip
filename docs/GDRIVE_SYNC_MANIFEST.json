@@ -1,0 +1,986 @@
+{
+  "generated_at_utc": "2026-12-05T07:02:09.909591+00:00",
+  "owner_drive_account": "dobietday12062007@gmail.com",
+  "workstation_oauth_authorized": true,
+  "cloud_tree": {
+    "owner_account": "dobietday12062007@gmail.com",
+    "root_folder_name": "ZOPALISH_CLOUD",
+    "root_folder_id": "197Prw0azxdcxBczCFGCcmATPk0-fB2LT",
+    "root_action": "reused",
+    "top_level_folder_count": 32,
+    "folders": {
+      "01_DATABASE_SNAPSHOTS": {
+        "id": "1HbKjhxya8URCFN_HM1BSTMwTMapQlB7G",
+        "action": "created",
+        "local_bucket": "databases",
+        "subfolders": {}
+      },
+      "02_USER_DB_EXPORTS": {
+        "id": "1FpebR87jQUx1znMT1PT0VCOucg0s8mpZ",
+        "action": "created",
+        "local_bucket": "user_exports",
+        "subfolders": {}
+      },
+      "03_EXAM_BANKS": {
+        "id": "14lW6ZD4MPufz6xMoYtIO2H5xYAdRzRS0",
+        "action": "created",
+        "local_bucket": "exam_packs",
+        "subfolders": {}
+      },
+      "04_EXAM_QUARANTINE": {
+        "id": "1nVeU-qsaq99XHNYuK366dlOLPZlxab6y",
+        "action": "created",
+        "local_bucket": "exam_packs",
+        "subfolders": {}
+      },
+      "05_CURRICULUM_PACKS": {
+        "id": "14-alb4_NpZT8-5GRCevzJWFcVR0p-g6L",
+        "action": "created",
+        "local_bucket": "databases",
+        "subfolders": {}
+      },
+      "06_VOCAB_DICTIONARIES": {
+        "id": "1nIwFRDqlx8Szln_j61gs_zdoasVwW9uR",
+        "action": "created",
+        "local_bucket": "databases",
+        "subfolders": {}
+      },
+      "07_PRESCHOOL_ASSETS": {
+        "id": "1nZEVoBbWL3qTTA6wXyIhPhPK1sVfewdm",
+        "action": "created",
+        "local_bucket": "media",
+        "subfolders": {}
+      },
+      "08_STORY_ILLUSTRATIONS": {
+        "id": "1sk8KFhZa3vDrcPqchdIukukkogaUiW3I",
+        "action": "created",
+        "local_bucket": "media",
+        "subfolders": {
+          "stories": "1s7HWIDu2_oDvOBMfPvivLrGFlt4uI0JB",
+          "animals": "1YxDi0zrqcdrRBTrOynSddn4ZDRySMFOJ",
+          "environment": "12nMlnrgV3E3Vs1AxqI7r-4PNbavPm7Bg",
+          "textures": "1ia7acfIlyjEqFkfmlwA979bhuFPASb7e"
+        }
+      },
+      "09_TOEIC_EXAM_MEDIA": {
+        "id": "1NnLBzx0UyhB4P3X0u35dtUM1AJd2NdKD",
+        "action": "created",
+        "local_bucket": "media",
+        "subfolders": {
+          "toeic_part1": "1irBhdg481yfi4G-73tERvCa2Jdd9jZkl",
+          "exam_stimuli": "1KCTLkQC53PvaN5_s8pcHjgmu8La5Xhee",
+          "textures": "1XbflT6uHMNBrUVAYTWWQYsnVZHNqQ_oh"
+        }
+      },
+      "10_AUDIO_TTS_CACHE": {
+        "id": "1se3NfQLp7JvKEp8BEA5SHACks-WTHvt9",
+        "action": "created",
+        "local_bucket": "media",
+        "subfolders": {
+          "dolphin_vocals": "1_b4i1diV3zKV0zYNAdTH2YuYnQNkJlhP",
+          "animal_sounds": "1XAZhoNEb4ySjaCfNug5bKRUmlgzP4_6x",
+          "environmental_sounds": "1bcao4vJGf6nN482Xe0nJi1FNpXm405br",
+          "tts_ipa": "1nVsedD39FK0wX8aYkQTM6Df6Ha12GWqM",
+          "exam_listening": "1Omy32I5xPfSjsdyYn3p-YVIaBn_uA-wO"
+        }
+      },
+      "11_MUSIC_KARAOKE_PACKS": {
+        "id": "1pQoIlTrB0bKuWi7f4XitMHB4jPUMAaEX",
+        "action": "created",
+        "local_bucket": "media",
+        "subfolders": {}
+      },
+      "12_VIDEO_TRANSCRIPTS": {
+        "id": "1WU3xQTHosNM1VOu_INu0vrpLXmyM_TX6",
+        "action": "created",
+        "local_bucket": "exam_packs",
+        "subfolders": {}
+      },
+      "13_GAME_WORLDS": {
+        "id": "1PpZmy1G1tygii8Etk8HdlOYdb7BkfQQN",
+        "action": "created",
+        "local_bucket": "media",
+        "subfolders": {
+          "3d_models": "1VpksKD10ez3pUXxARZPEOTDIBnN4DjiQ",
+          "textures": "1hXUkq2UX-wGAtFtx_8N1SASkbN2x5Jor",
+          "arcade_bundles": "1O4hlFb29XnHytbKCFN2K5W8sQ5mbYi5r",
+          "scenarios": "1Qn8-jnsZCFmMNPB1C1eCGS_yxU5a5GMg"
+        }
+      },
+      "14_ZOPA_COMPANION_ART": {
+        "id": "1k_udcUjFYjimoajml26YpyjVaxQ0s33t",
+        "action": "created",
+        "local_bucket": "media",
+        "subfolders": {
+          "3d_models": "1yHZJtNikU3zlEmIvKT4YZxCOVrfqYudJ",
+          "textures": "19ngIJD32agvKJsu7D6fWO9p07rBUzI00",
+          "rigs": "1UL7ynmotLhm3bkqvhIlNcol94Jf0Kj_Q",
+          "sanctuaries": "1YVLWT6YUdBDoHWqDe-T5frjWyuxLjfOk",
+          "accessories": "1mft1x2bH4-yIooeLhMp20um4bs2luMto"
+        }
+      },
+      "15_ANDROID_RELEASES": {
+        "id": "1pjQtZLXwcARgCiJlCGsbIbObPuBCcZ6o",
+        "action": "created",
+        "local_bucket": "backups",
+        "subfolders": {}
+      },
+      "16_FRONTEND_DIST_BUNDLES": {
+        "id": "1aJ1vZzePRfo8S6xwWoPO64IvxqyQdvu-",
+        "action": "created",
+        "local_bucket": "backups",
+        "subfolders": {}
+      },
+      "17_AUDIT_AND_MANIFESTS": {
+        "id": "1l4rLrMS2UiW2QJpf7SsbMG36ZZ1hocf8",
+        "action": "created",
+        "local_bucket": "manifests",
+        "subfolders": {}
+      },
+      "18_BACKUP_ARCHIVES": {
+        "id": "1vf7qkOicS1j-pqMotHYwp-PbLUPx2xO_",
+        "action": "created",
+        "local_bucket": "backups",
+        "subfolders": {}
+      },
+      "19_RECOVERY_CHECKPOINTS": {
+        "id": "181uveHvs_mY7fIe83pSH1L0KlfkSy9Tm",
+        "action": "created",
+        "local_bucket": "backups",
+        "subfolders": {}
+      },
+      "20_KNOWLEDGE_INBOX": {
+        "id": "1ZeE-FtM62UzJbxFwzyfu-FYRRqSjaxw8",
+        "action": "created",
+        "local_bucket": "databases",
+        "subfolders": {
+          "incoming": "1EVM1dduiRie-ZQNs68yPy7Wu-PFXcSWg",
+          "parsed": "1gUxzNkQpEk-1tvCi1UNsLlZJlkvhmdGc",
+          "quarantine": "1Mxz7yyTD7APubagNFS-wUBNXbbsb87iN",
+          "checkpoints": "1qI3WZ-Lmibb62BJpkf8dJCV57n_ufpSk"
+        }
+      },
+      "21_KNOWLEDGE_PARSED_INDEX": {
+        "id": "1Z8ZFyhupcnmnUvCRfINnpvMIrwjJi6oB",
+        "action": "created",
+        "local_bucket": "databases",
+        "subfolders": {}
+      },
+      "22_KNOWLEDGE_QUARANTINE": {
+        "id": "1k6XyF17M_FBslmm9S9HImMdkQcJLwlP1",
+        "action": "created",
+        "local_bucket": "manifests",
+        "subfolders": {}
+      },
+      "23_EXAM_BLUEPRINTS": {
+        "id": "1gxAr0uuttetQMSYNsM6yCYB_DpX7l2UI",
+        "action": "created",
+        "local_bucket": "exam_packs",
+        "subfolders": {
+          "ielts": "1F4igjTt2i4_L9ahBZ22q1DfgfTfSwLll",
+          "toeic": "1Y1w8jIq-dOEkTVAJ29AAxxWm6IcKtCGn",
+          "aptis": "1hAyN1jiJuKgw9JqSTgWZ2NArKQng7Mfs",
+          "cambridge": "1i8TW96FRpBhE2aHhSEiZMo7AXxCBhxn1",
+          "k12": "12UenwPdVJSGZ43UGJmI4Do-intUx1VSr"
+        }
+      },
+      "24_OFFLINE_LEARNER_PACKS": {
+        "id": "1JZtdym-vwhD7TvuuuPsgzEdbflhS3SLp",
+        "action": "created",
+        "local_bucket": "exam_packs",
+        "subfolders": {
+          "manifests": "1hEbWF5yWlxsQgIgcpQPZv2tdudMUk7Fm",
+          "vocab": "1oz5K-yGdtBJZFUkK0ov2ldZ9M8B8wuDM",
+          "listening": "193uy3MWOuz-26EaTzIc2GvHjO1W9Z4xL",
+          "reading": "177hzMKgrxSxEpcX_0xvd6LQ55AvObNiq",
+          "games": "1Dg9X54pQLL5Yd_Elq0RGeFmJn0uYkAgr"
+        }
+      },
+      "25_SYNC_QUEUE_LEDGERS": {
+        "id": "1aAM56NpUBWrHX6keT1ri_9kCuOKjBnNS",
+        "action": "created",
+        "local_bucket": "user_exports",
+        "subfolders": {}
+      },
+      "26_PLACEMENT_DIAGNOSTICS": {
+        "id": "1Qtp_n1J2sUQ5cppg-f3fKvpL0ZdlXYPz",
+        "action": "created",
+        "local_bucket": "user_exports",
+        "subfolders": {}
+      },
+      "27_PERSONALIZED_ROADMAPS": {
+        "id": "14cxfV_MX6-hNufJj-xjRSlPeK8HLrbH0",
+        "action": "created",
+        "local_bucket": "user_exports",
+        "subfolders": {}
+      },
+      "28_STORAGE_CARE_TELEMETRY": {
+        "id": "1_LW_j6mUHQGXPJkq1Ho9-SYelTIN2mg8",
+        "action": "created",
+        "local_bucket": "manifests",
+        "subfolders": {}
+      },
+      "29_SECURITY_AUDIT_LOGS": {
+        "id": "1lDuz3MIW-q61Z2gJNAH_g0Y4bGBQzHll",
+        "action": "created",
+        "local_bucket": "manifests",
+        "subfolders": {}
+      },
+      "30_TELEMETRY_AND_METRICS": {
+        "id": "1-BjxFYkQWpB8sVhLki8FPvFia4bzfhVS",
+        "action": "created",
+        "local_bucket": "manifests",
+        "subfolders": {}
+      },
+      "31_RENDER_RELEASE_BUNDLES": {
+        "id": "1i5FVcV2eMXbhjpdnY28UfSWOtVE0usbk",
+        "action": "created",
+        "local_bucket": "backups",
+        "subfolders": {}
+      },
+      "32_RESOURCE_COVERAGE_REPORTS": {
+        "id": "1gVRtw3JfH0wP4KCAGnlhB_zYxSf9qMfy",
+        "action": "created",
+        "local_bucket": "manifests",
+        "subfolders": {}
+      }
+    }
+  },
+  "upload_summary": {
+    "bundles": {
+      "verified_images_bundle": {
+        "path": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\scratch\\gdrive_staging\\zopalish_verified_images_bundle.zip",
+        "entries": 389,
+        "bytes": 96554739,
+        "md5": "760da017c6004dc4d4642bbb1fe7939b",
+        "sha256": "5949719FD3AB8048F119A958CFA47C207363D5C3506395E273FEFD5C314BC037"
+      },
+      "verified_audio_bundle": {
+        "path": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\scratch\\gdrive_staging\\zopalish_verified_audio_bundle.zip",
+        "entries": 261,
+        "bytes": 32149182,
+        "md5": "b1a6d926b1e3714973c6aafe9a1dc483",
+        "sha256": "51DE1AC131FD435259ADDC66D0E9807EBF13AA75E289AEBEBBF94D9997DC19C8"
+      },
+      "cc0_3d_glbs_bundle": {
+        "path": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\scratch\\gdrive_staging\\zopalish_cc0_3d_world_glbs.zip",
+        "entries": 29,
+        "bytes": 1141627,
+        "md5": "aa04ba6b0f0f3baf398d9f4cccdd94e1",
+        "sha256": "9103484A741ABB885A9C32A10C8F68E348D08315ABDF8929598FE04C784D3B34"
+      },
+      "offline_packs_manifest": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\scratch\\gdrive_staging\\offline_packs_manifest.json",
+      "exam_blueprints_manifest": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\scratch\\gdrive_staging\\exam_blueprints_manifest.json",
+      "recovery_snapshot": {
+        "path": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\scratch\\gdrive_staging\\zopalish_cloud_recovery_snapshot_20261205.zip",
+        "entries": 177,
+        "bytes": 37733122,
+        "md5": "4c6f9573dafbfe862021fad033775bae",
+        "sha256": "9570AFB09511AB83A5A7BE4DAA662719FE52D66EA4599F9AF715BF7EA61B00CB"
+      }
+    },
+    "uploaded_count": 44,
+    "total_bytes_uploaded": 340396794,
+    "all_size_matched": true,
+    "all_roundtrip_sha256_matched": true,
+    "uploads": [
+      {
+        "name": "omni_english.db",
+        "target_folder": "01_DATABASE_SNAPSHOTS",
+        "target_folder_id": "1HbKjhxya8URCFN_HM1BSTMwTMapQlB7G",
+        "file_id": "13wjj9HiXDxS1C6f7pJ4WO4o7udngMpaH",
+        "web_view_link": "https://drive.google.com/file/d/13wjj9HiXDxS1C6f7pJ4WO4o7udngMpaH/view?usp=drivesdk",
+        "action": "reused_size_or_checksum_match",
+        "bytes": 95809536,
+        "drive_size": 95809536,
+        "size_matched": true,
+        "local_md5": "3d674eb801537d98ada65ad268841438",
+        "drive_md5": "not_exposed_by_cli",
+        "md5_matched": null,
+        "local_sha256": "A65E583B6DBCF0195FD94DB267B1C68CB456F4844C893A4DA1C5BC265EE93803"
+      },
+      {
+        "name": "ultra_exam_bank.sqlite",
+        "target_folder": "01_DATABASE_SNAPSHOTS",
+        "target_folder_id": "1HbKjhxya8URCFN_HM1BSTMwTMapQlB7G",
+        "file_id": "1Jd1QvCkjMUm8g5vGWbptVl6IqYNkRhuu",
+        "web_view_link": "https://drive.google.com/file/d/1Jd1QvCkjMUm8g5vGWbptVl6IqYNkRhuu/view?usp=drivesdk",
+        "action": "reused_size_or_checksum_match",
+        "bytes": 19865600,
+        "drive_size": 19865600,
+        "size_matched": true,
+        "local_md5": "3a0c92f97414601de616d1b595fe37c6",
+        "drive_md5": "not_exposed_by_cli",
+        "md5_matched": null,
+        "local_sha256": "DF9D314E94F3FFDA462930FFB744AF5A4179ED30C622E77107A083B821FB1ECF"
+      },
+      {
+        "name": "ultra_curriculum.sqlite",
+        "target_folder": "01_DATABASE_SNAPSHOTS",
+        "target_folder_id": "1HbKjhxya8URCFN_HM1BSTMwTMapQlB7G",
+        "file_id": "1GIpIiZ0xXH7sGTnFL39VBUIOcfNITZBV",
+        "web_view_link": "https://drive.google.com/file/d/1GIpIiZ0xXH7sGTnFL39VBUIOcfNITZBV/view?usp=drivesdk",
+        "action": "reused_size_or_checksum_match",
+        "bytes": 6012928,
+        "drive_size": 6012928,
+        "size_matched": true,
+        "local_md5": "1d1f68d4f224a9489ff08bc8fd639b50",
+        "drive_md5": "not_exposed_by_cli",
+        "md5_matched": null,
+        "local_sha256": "113AD092FC631526F13B15D2D148A5EB564F4591FB114487D8B702A70C60BDB3"
+      },
+      {
+        "name": "aptis_practice.sqlite",
+        "target_folder": "01_DATABASE_SNAPSHOTS",
+        "target_folder_id": "1HbKjhxya8URCFN_HM1BSTMwTMapQlB7G",
+        "file_id": "19v3jaskUiTRIwFntNhZ55s6rsI3cj-BN",
+        "web_view_link": "https://drive.google.com/file/d/19v3jaskUiTRIwFntNhZ55s6rsI3cj-BN/view?usp=drivesdk",
+        "action": "reused_size_or_checksum_match",
+        "bytes": 258048,
+        "drive_size": 258048,
+        "size_matched": true,
+        "local_md5": "dacc7e665369e4183f8d6465f136b7c4",
+        "drive_md5": "not_exposed_by_cli",
+        "md5_matched": null,
+        "local_sha256": "9B8373E0013B6D341A72E1E21C96093A9669A8CD35445E028367DE638C8811CF"
+      },
+      {
+        "name": "resource_registry.sqlite",
+        "target_folder": "01_DATABASE_SNAPSHOTS",
+        "target_folder_id": "1HbKjhxya8URCFN_HM1BSTMwTMapQlB7G",
+        "file_id": "1zaJMn5hK1U6KPLtnLh3CisQhG4fovta4",
+        "web_view_link": "https://drive.google.com/file/d/1zaJMn5hK1U6KPLtnLh3CisQhG4fovta4/view?usp=drivesdk",
+        "action": "reused_size_or_checksum_match",
+        "bytes": 1482752,
+        "drive_size": 1482752,
+        "size_matched": true,
+        "local_md5": "43ad18672e1683e5c747b64e80730979",
+        "drive_md5": "not_exposed_by_cli",
+        "md5_matched": null,
+        "local_sha256": "83E5D727E5A1F36C99B6476BE647D95F5C22E82E5448D80CAD9B9D04E1E97348"
+      },
+      {
+        "name": "knowledge_engine.sqlite",
+        "target_folder": "01_DATABASE_SNAPSHOTS",
+        "target_folder_id": "1HbKjhxya8URCFN_HM1BSTMwTMapQlB7G",
+        "file_id": "1IfB1xWgCE8Ho_zhEqbi4uXPQgr8jV99y",
+        "web_view_link": "https://drive.google.com/file/d/1IfB1xWgCE8Ho_zhEqbi4uXPQgr8jV99y/view?usp=drivesdk",
+        "action": "reused_size_or_checksum_match",
+        "bytes": 65536,
+        "drive_size": 65536,
+        "size_matched": true,
+        "local_md5": "fa00bf6daa1ed9f055226e2450b49c12",
+        "drive_md5": "not_exposed_by_cli",
+        "md5_matched": null,
+        "local_sha256": "88F2737455F685BEB3876369BCC54463A992A6FFD2892D0D6F08B6DDB2829DAF"
+      },
+      {
+        "name": "EXAM_BANK_INTEGRITY_REPORT.md",
+        "target_folder": "04_EXAM_QUARANTINE",
+        "target_folder_id": "1nVeU-qsaq99XHNYuK366dlOLPZlxab6y",
+        "file_id": "1sVX1P4cIdlQ1fUNsBPJqn0AwjIMztBWw",
+        "web_view_link": "https://docs.google.com/document/d/1sVX1P4cIdlQ1fUNsBPJqn0AwjIMztBWw/edit?usp=drivesdk&ouid=116841502258821908563&rtpof=true&sd=true",
+        "action": "reused_size_or_checksum_match",
+        "bytes": 6897,
+        "drive_size": 6897,
+        "size_matched": true,
+        "local_md5": "7111242d99aff19ba3c9ab6f6b99ca71",
+        "drive_md5": "not_exposed_by_cli",
+        "md5_matched": null,
+        "local_sha256": "822C90B24AF3873F40B60F4F474B11DDAB3FAE1C7159ED276CEB420F771C5FCD"
+      },
+      {
+        "name": "EXAM_DUPLICATE_GROUPS.csv",
+        "target_folder": "04_EXAM_QUARANTINE",
+        "target_folder_id": "1nVeU-qsaq99XHNYuK366dlOLPZlxab6y",
+        "file_id": "1D_Smvet3MNyJdGKfsjAoMG8OiLQWVHfi",
+        "web_view_link": "https://docs.google.com/spreadsheets/d/1D_Smvet3MNyJdGKfsjAoMG8OiLQWVHfi/edit?usp=drivesdk&ouid=116841502258821908563&rtpof=true&sd=true",
+        "action": "reused_size_or_checksum_match",
+        "bytes": 121846,
+        "drive_size": 121846,
+        "size_matched": true,
+        "local_md5": "b3d98aa7aaf90bd7c3b5a693d9feba32",
+        "drive_md5": "not_exposed_by_cli",
+        "md5_matched": null,
+        "local_sha256": "40120AFEF566B830E57B7F796C99A5F2BD572EC7A89257CE86ACFF0B593B287F"
+      },
+      {
+        "name": "EXAM_QUARANTINE_REPORT.csv",
+        "target_folder": "04_EXAM_QUARANTINE",
+        "target_folder_id": "1nVeU-qsaq99XHNYuK366dlOLPZlxab6y",
+        "file_id": "1-MOE-oRIyNEdVc76UU8KzOyAOflgJ2ph",
+        "web_view_link": "https://docs.google.com/spreadsheets/d/1-MOE-oRIyNEdVc76UU8KzOyAOflgJ2ph/edit?usp=drivesdk&ouid=116841502258821908563&rtpof=true&sd=true",
+        "action": "reused_size_or_checksum_match",
+        "bytes": 165157,
+        "drive_size": 165157,
+        "size_matched": true,
+        "local_md5": "6abfe308c8b2c58ce30d130770e3b25b",
+        "drive_md5": "not_exposed_by_cli",
+        "md5_matched": null,
+        "local_sha256": "143980605F23AD4A6C8BE6B4BF0C6125B96F85F3704A7EF2D22E716DE36BC4A4"
+      },
+      {
+        "name": "EXAM_FORMAT_VALIDATION.csv",
+        "target_folder": "04_EXAM_QUARANTINE",
+        "target_folder_id": "1nVeU-qsaq99XHNYuK366dlOLPZlxab6y",
+        "file_id": "1jV0aWloiK8Tpxb60ornzbgdFMXAzwTL5",
+        "web_view_link": "https://docs.google.com/spreadsheets/d/1jV0aWloiK8Tpxb60ornzbgdFMXAzwTL5/edit?usp=drivesdk&ouid=116841502258821908563&rtpof=true&sd=true",
+        "action": "reused_size_or_checksum_match",
+        "bytes": 105795,
+        "drive_size": 105795,
+        "size_matched": true,
+        "local_md5": "53cb9203c793dc509f1dc03cbfd6d0b9",
+        "drive_md5": "not_exposed_by_cli",
+        "md5_matched": null,
+        "local_sha256": "F70730A0F09A1C6E7A19ED731E322BB356BC23E6F2962D3ABB23F53B0BD068DA"
+      },
+      {
+        "name": "vocab_vi_overlay.sqlite.gz",
+        "target_folder": "06_VOCAB_DICTIONARIES",
+        "target_folder_id": "1nIwFRDqlx8Szln_j61gs_zdoasVwW9uR",
+        "file_id": "14mo90f5GqfFfvLq2d6GY8rTTxOC6CrAc",
+        "web_view_link": "https://drive.google.com/file/d/14mo90f5GqfFfvLq2d6GY8rTTxOC6CrAc/view?usp=drivesdk",
+        "action": "reused_size_or_checksum_match",
+        "bytes": 33127496,
+        "drive_size": 33127496,
+        "size_matched": true,
+        "local_md5": "02eca5d533444c03ca4c35bfbb474f65",
+        "drive_md5": "not_exposed_by_cli",
+        "md5_matched": null,
+        "local_sha256": "D6F790D47B955CCFC37F619F031FF66317C0770CEB453A26B14CDB33FCFC62A7"
+      },
+      {
+        "name": "preschool_catalog.json",
+        "target_folder": "07_PRESCHOOL_ASSETS",
+        "target_folder_id": "1nZEVoBbWL3qTTA6wXyIhPhPK1sVfewdm",
+        "file_id": "1sfVNHUmrvtSJV8JdJb9IOWBUmVaoqRsy",
+        "web_view_link": "https://drive.google.com/file/d/1sfVNHUmrvtSJV8JdJb9IOWBUmVaoqRsy/view?usp=drivesdk",
+        "action": "reused_size_or_checksum_match",
+        "bytes": 1744556,
+        "drive_size": 1744556,
+        "size_matched": true,
+        "local_md5": "3133d110f6fa60abd34e6c58eed8f4a0",
+        "drive_md5": "not_exposed_by_cli",
+        "md5_matched": null,
+        "local_sha256": "80EDC1035B2FB1FD754014F44DCF66D234ECB925C6BE3EFDC299B66C20C806C0"
+      },
+      {
+        "name": "real_media_catalog.json",
+        "target_folder": "08_STORY_ILLUSTRATIONS",
+        "target_folder_id": "1sk8KFhZa3vDrcPqchdIukukkogaUiW3I",
+        "file_id": "1IDpUiVZ4rqv5EBbeq2P7jDjqytz-G3Rr",
+        "web_view_link": "https://drive.google.com/file/d/1IDpUiVZ4rqv5EBbeq2P7jDjqytz-G3Rr/view?usp=drivesdk",
+        "action": "reused_size_or_checksum_match",
+        "bytes": 851026,
+        "drive_size": 851026,
+        "size_matched": true,
+        "local_md5": "ea26ad6d3afa821b17b9f2816c383f03",
+        "drive_md5": "not_exposed_by_cli",
+        "md5_matched": null,
+        "local_sha256": "535EB1261607ADF9A81730B1AB5DC233213C3B1F0412F61BE3345149E4395D94"
+      },
+      {
+        "name": "zopalish_verified_images_bundle.zip",
+        "target_folder": "08_STORY_ILLUSTRATIONS",
+        "target_folder_id": "1sk8KFhZa3vDrcPqchdIukukkogaUiW3I",
+        "file_id": "1KFRzz_Ka2SFjWTeYrfgJlMJIhtPo107f",
+        "web_view_link": "https://drive.google.com/file/d/1KFRzz_Ka2SFjWTeYrfgJlMJIhtPo107f/view?usp=drivesdk",
+        "action": "reused_size_or_checksum_match",
+        "bytes": 96554739,
+        "drive_size": 96554739,
+        "size_matched": true,
+        "local_md5": "760da017c6004dc4d4642bbb1fe7939b",
+        "drive_md5": "not_exposed_by_cli",
+        "md5_matched": null,
+        "local_sha256": "5949719FD3AB8048F119A958CFA47C207363D5C3506395E273FEFD5C314BC037"
+      },
+      {
+        "name": "animal_dog.jpeg",
+        "target_folder": "08_STORY_ILLUSTRATIONS/animals",
+        "target_folder_id": "1YxDi0zrqcdrRBTrOynSddn4ZDRySMFOJ",
+        "file_id": "1H-YJBm-YPZaGo4uI5R3S-13Oluhx1GUs",
+        "web_view_link": "https://drive.google.com/file/d/1H-YJBm-YPZaGo4uI5R3S-13Oluhx1GUs/view?usp=drivesdk",
+        "action": "reused_size_or_checksum_match",
+        "bytes": 977940,
+        "drive_size": 977940,
+        "size_matched": true,
+        "local_md5": "3cc69922ee568927f7931ccfceeb0b3d",
+        "drive_md5": "not_exposed_by_cli",
+        "md5_matched": null,
+        "local_sha256": "1CDA8A722958D54D9D6659BE538A0E98877C8E80C20B9ED9DD7A5EF3A7FF8FD1"
+      },
+      {
+        "name": "env_school_desk.jpeg",
+        "target_folder": "08_STORY_ILLUSTRATIONS/environment",
+        "target_folder_id": "12nMlnrgV3E3Vs1AxqI7r-4PNbavPm7Bg",
+        "file_id": "1SD8Jjif0UfT-QCZPp_pXdYVW7DM8b1Sk",
+        "web_view_link": "https://drive.google.com/file/d/1SD8Jjif0UfT-QCZPp_pXdYVW7DM8b1Sk/view?usp=drivesdk",
+        "action": "reused_size_or_checksum_match",
+        "bytes": 320263,
+        "drive_size": 320263,
+        "size_matched": true,
+        "local_md5": "43c469e444d130f5d7a812283c3a203a",
+        "drive_md5": "not_exposed_by_cli",
+        "md5_matched": null,
+        "local_sha256": "7066F251E7B2F7F651C5CB4AEC24DC79B03C43546AE5708A90E8548AB1B6D393"
+      },
+      {
+        "name": "env_household_door.jpeg",
+        "target_folder": "08_STORY_ILLUSTRATIONS/environment",
+        "target_folder_id": "12nMlnrgV3E3Vs1AxqI7r-4PNbavPm7Bg",
+        "file_id": "1pbNlvWgnfIJV4PQCJHfsGPci2be3UcSg",
+        "web_view_link": "https://drive.google.com/file/d/1pbNlvWgnfIJV4PQCJHfsGPci2be3UcSg/view?usp=drivesdk",
+        "action": "reused_size_or_checksum_match",
+        "bytes": 360096,
+        "drive_size": 360096,
+        "size_matched": true,
+        "local_md5": "4725c12e86dcdf497c8a3b450fc4a05f",
+        "drive_md5": "not_exposed_by_cli",
+        "md5_matched": null,
+        "local_sha256": "008C0F359C881B945AF9720710C4FB18C9963A0919F4334AD7413F400DFC7C5A"
+      },
+      {
+        "name": "zopalish_verified_audio_bundle.zip",
+        "target_folder": "10_AUDIO_TTS_CACHE",
+        "target_folder_id": "1se3NfQLp7JvKEp8BEA5SHACks-WTHvt9",
+        "file_id": "14k2IZJ44jWyQnKboEVZOfgspoEvUfkom",
+        "web_view_link": "https://drive.google.com/file/d/14k2IZJ44jWyQnKboEVZOfgspoEvUfkom/view?usp=drivesdk",
+        "action": "reused_size_or_checksum_match",
+        "bytes": 32149182,
+        "drive_size": 32149182,
+        "size_matched": true,
+        "local_md5": "b1a6d926b1e3714973c6aafe9a1dc483",
+        "drive_md5": "not_exposed_by_cli",
+        "md5_matched": null,
+        "local_sha256": "51DE1AC131FD435259ADDC66D0E9807EBF13AA75E289AEBEBBF94D9997DC19C8"
+      },
+      {
+        "name": "dolphin_bottlenose.ogg",
+        "target_folder": "10_AUDIO_TTS_CACHE/dolphin_vocals",
+        "target_folder_id": "1_b4i1diV3zKV0zYNAdTH2YuYnQNkJlhP",
+        "file_id": "1RBT6Rg3r3dgKX_a_GQFI4cEMBy6pgcFy",
+        "web_view_link": "https://drive.google.com/file/d/1RBT6Rg3r3dgKX_a_GQFI4cEMBy6pgcFy/view?usp=drivesdk",
+        "action": "reused_size_or_checksum_match",
+        "bytes": 175813,
+        "drive_size": 175813,
+        "size_matched": true,
+        "local_md5": "8e1ecdd9be166d7bc4d4512f4c0d2555",
+        "drive_md5": "not_exposed_by_cli",
+        "md5_matched": null,
+        "local_sha256": "4E28897B410180D854E6C5EA0DCAB4954C66FC6BE862E969F18D47EE8B0F12C0"
+      },
+      {
+        "name": "zopa_dolphin_rigged.glb",
+        "target_folder": "14_ZOPA_COMPANION_ART/3d_models",
+        "target_folder_id": "1yHZJtNikU3zlEmIvKT4YZxCOVrfqYudJ",
+        "file_id": "17546mDlngt4gvXfbK8W6DQnITKPKaVHS",
+        "web_view_link": "https://drive.google.com/file/d/17546mDlngt4gvXfbK8W6DQnITKPKaVHS/view?usp=drivesdk",
+        "action": "reused_size_or_checksum_match",
+        "bytes": 1363404,
+        "drive_size": 1363404,
+        "size_matched": true,
+        "local_md5": "7ebd26a2e6be833c893c37745fdf8b5f",
+        "drive_md5": "not_exposed_by_cli",
+        "md5_matched": null,
+        "local_sha256": "3F4B0177DB028CE7EFAAAEF2EF18081BF18A9D3F984D5485B5E0576FC1A9CAB5"
+      },
+      {
+        "name": "zopalish_cc0_3d_world_glbs.zip",
+        "target_folder": "14_ZOPA_COMPANION_ART/3d_models",
+        "target_folder_id": "1yHZJtNikU3zlEmIvKT4YZxCOVrfqYudJ",
+        "file_id": "1rIs6r1Vm__gOEWsXsSp0w8W1yO-JYerr",
+        "web_view_link": "https://drive.google.com/file/d/1rIs6r1Vm__gOEWsXsSp0w8W1yO-JYerr/view?usp=drivesdk",
+        "action": "reused_size_or_checksum_match",
+        "bytes": 1141627,
+        "drive_size": 1141627,
+        "size_matched": true,
+        "local_md5": "aa04ba6b0f0f3baf398d9f4cccdd94e1",
+        "drive_md5": "not_exposed_by_cli",
+        "md5_matched": null,
+        "local_sha256": "9103484A741ABB885A9C32A10C8F68E348D08315ABDF8929598FE04C784D3B34"
+      },
+      {
+        "name": "Zopalish-Android.apk",
+        "target_folder": "15_ANDROID_RELEASES",
+        "target_folder_id": "1pjQtZLXwcARgCiJlCGsbIbObPuBCcZ6o",
+        "file_id": "1kEx1LXblQBtJvsKRWADUx0okKJ_CygP2",
+        "web_view_link": "https://drive.google.com/file/d/1kEx1LXblQBtJvsKRWADUx0okKJ_CygP2/view?usp=drivesdk",
+        "action": "reused_size_or_checksum_match",
+        "bytes": 7037252,
+        "drive_size": 7037252,
+        "size_matched": true,
+        "local_md5": "6668188ee8f54bfe667d5c4915508a59",
+        "drive_md5": "not_exposed_by_cli",
+        "md5_matched": null,
+        "local_sha256": "CB67417560D8ECA07770C1C938FC5B2C65DC2DED73B3228D377DA54EA5F7D020"
+      },
+      {
+        "name": "ANDROID_BUILD_REPORT.md",
+        "target_folder": "15_ANDROID_RELEASES",
+        "target_folder_id": "1pjQtZLXwcARgCiJlCGsbIbObPuBCcZ6o",
+        "file_id": "14oaZBuoQC0zSJ3JIwaZOGpJ1oaKmDoEm",
+        "web_view_link": "https://docs.google.com/document/d/14oaZBuoQC0zSJ3JIwaZOGpJ1oaKmDoEm/edit?usp=drivesdk&ouid=116841502258821908563&rtpof=true&sd=true",
+        "action": "uploaded",
+        "bytes": 7649,
+        "drive_size": 7649,
+        "size_matched": true,
+        "local_md5": "75d032fcac99776c56d8c6d3bd5c4ae8",
+        "drive_md5": "not_exposed_by_cli",
+        "md5_matched": null,
+        "local_sha256": "0DEDF758EB71976364979CF6522444A725EB6D0351D83F919A6F41C91D7A3C1D"
+      },
+      {
+        "name": "MEDIA_PROVENANCE_MANIFEST.json",
+        "target_folder": "17_AUDIT_AND_MANIFESTS",
+        "target_folder_id": "1l4rLrMS2UiW2QJpf7SsbMG36ZZ1hocf8",
+        "file_id": "1RnG4zHl7QpP5BFDUbo1e8pmgb4n7MHKb",
+        "web_view_link": "https://drive.google.com/file/d/1RnG4zHl7QpP5BFDUbo1e8pmgb4n7MHKb/view?usp=drivesdk",
+        "action": "uploaded",
+        "bytes": 850398,
+        "drive_size": 850398,
+        "size_matched": true,
+        "local_md5": "65f5deb983811080aeffa74440f49063",
+        "drive_md5": "not_exposed_by_cli",
+        "md5_matched": null,
+        "local_sha256": "B18372C3A201080863DAA790DC2213987EFF6FF343FF3F1D7A710F4232847CEC"
+      },
+      {
+        "name": "ASSET_QUALITY_MANIFEST.json",
+        "target_folder": "17_AUDIT_AND_MANIFESTS",
+        "target_folder_id": "1l4rLrMS2UiW2QJpf7SsbMG36ZZ1hocf8",
+        "file_id": "1CrTQ8HQ30CXgNHv5XBkauf0DNKP6kpuY",
+        "web_view_link": "https://drive.google.com/file/d/1CrTQ8HQ30CXgNHv5XBkauf0DNKP6kpuY/view?usp=drivesdk",
+        "action": "uploaded",
+        "bytes": 356679,
+        "drive_size": 356679,
+        "size_matched": true,
+        "local_md5": "f0ddc2be49ecc295092ea1f5b29045ab",
+        "drive_md5": "not_exposed_by_cli",
+        "md5_matched": null,
+        "local_sha256": "2432FF5464A8094BD0A57DC941A5E4E523E9DC17BF9719D8E6A812456CE0328F"
+      },
+      {
+        "name": "ZOPA_ASSET_LICENSE_MANIFEST.json",
+        "target_folder": "17_AUDIT_AND_MANIFESTS",
+        "target_folder_id": "1l4rLrMS2UiW2QJpf7SsbMG36ZZ1hocf8",
+        "file_id": "1ybpG60mvfh89pdolpVLwLJoRrQAJx5oo",
+        "web_view_link": "https://drive.google.com/file/d/1ybpG60mvfh89pdolpVLwLJoRrQAJx5oo/view?usp=drivesdk",
+        "action": "uploaded",
+        "bytes": 22504,
+        "drive_size": 22504,
+        "size_matched": true,
+        "local_md5": "24901be8c19f23a4192f5150b42b2cbc",
+        "drive_md5": "not_exposed_by_cli",
+        "md5_matched": null,
+        "local_sha256": "F727C82FD793736C194C1646EDDE7F8C65E0C553026856898369EA5A14B5172D"
+      },
+      {
+        "name": "FINAL_ACCEPTANCE_REPORT.md",
+        "target_folder": "17_AUDIT_AND_MANIFESTS",
+        "target_folder_id": "1l4rLrMS2UiW2QJpf7SsbMG36ZZ1hocf8",
+        "file_id": "1GCxBaooYmxq2NyX3kC0DCvnImEVNQ9no",
+        "web_view_link": "https://docs.google.com/document/d/1GCxBaooYmxq2NyX3kC0DCvnImEVNQ9no/edit?usp=drivesdk&ouid=116841502258821908563&rtpof=true&sd=true",
+        "action": "uploaded",
+        "bytes": 27916,
+        "drive_size": 27916,
+        "size_matched": true,
+        "local_md5": "232502325b6e6878382e6b2a46049410",
+        "drive_md5": "not_exposed_by_cli",
+        "md5_matched": null,
+        "local_sha256": "804E1B62DA811F065DE2A3E378F4B9BA61A61FBEEEBF15382DBCB3FF18B0D5D6"
+      },
+      {
+        "name": "REQUIREMENTS.csv",
+        "target_folder": "17_AUDIT_AND_MANIFESTS",
+        "target_folder_id": "1l4rLrMS2UiW2QJpf7SsbMG36ZZ1hocf8",
+        "file_id": "11PY_I7q_yVy00lRITaMzXeQPxdgFdWAQ",
+        "web_view_link": "https://docs.google.com/spreadsheets/d/11PY_I7q_yVy00lRITaMzXeQPxdgFdWAQ/edit?usp=drivesdk&ouid=116841502258821908563&rtpof=true&sd=true",
+        "action": "uploaded",
+        "bytes": 25908,
+        "drive_size": 25908,
+        "size_matched": true,
+        "local_md5": "711952f7ba36ad9bb944946346ccb02b",
+        "drive_md5": "not_exposed_by_cli",
+        "md5_matched": null,
+        "local_sha256": "D2BD1E303F6573AC4B1150AA72017199113FBFD5C55D4045D086EA85323F48F4"
+      },
+      {
+        "name": "DEPLOYMENT_REPORT.md",
+        "target_folder": "17_AUDIT_AND_MANIFESTS",
+        "target_folder_id": "1l4rLrMS2UiW2QJpf7SsbMG36ZZ1hocf8",
+        "file_id": "15E9_1a3dDlD-UDKOpsndti1ilJlpjy8Q",
+        "web_view_link": "https://docs.google.com/document/d/15E9_1a3dDlD-UDKOpsndti1ilJlpjy8Q/edit?usp=drivesdk&ouid=116841502258821908563&rtpof=true&sd=true",
+        "action": "uploaded",
+        "bytes": 9383,
+        "drive_size": 9383,
+        "size_matched": true,
+        "local_md5": "71e462451b66b716b4b3cb0b066713e4",
+        "drive_md5": "not_exposed_by_cli",
+        "md5_matched": null,
+        "local_sha256": "6BE5B68EA0539829A3E7B5FE6AAE13EA1E73AF2A871038507A15731E946F3CB6"
+      },
+      {
+        "name": "SECURITY_TEST_REPORT.md",
+        "target_folder": "17_AUDIT_AND_MANIFESTS",
+        "target_folder_id": "1l4rLrMS2UiW2QJpf7SsbMG36ZZ1hocf8",
+        "file_id": "1cVOjYmCc9Ne6j4JS6fX6AN3lYUityiFZ",
+        "web_view_link": "https://docs.google.com/document/d/1cVOjYmCc9Ne6j4JS6fX6AN3lYUityiFZ/edit?usp=drivesdk&ouid=116841502258821908563&rtpof=true&sd=true",
+        "action": "uploaded",
+        "bytes": 7749,
+        "drive_size": 7749,
+        "size_matched": true,
+        "local_md5": "7997128597c6c52f3032b47711c028c0",
+        "drive_md5": "not_exposed_by_cli",
+        "md5_matched": null,
+        "local_sha256": "D87EAC24BDEC25C7D749339D0F866AD5D0467EDF4FC7559826AC1D1AE6C70FAC"
+      },
+      {
+        "name": "zopalish_cloud_recovery_snapshot_20261205.zip",
+        "target_folder": "19_RECOVERY_CHECKPOINTS",
+        "target_folder_id": "181uveHvs_mY7fIe83pSH1L0KlfkSy9Tm",
+        "file_id": "19jE-JnpTDj_HeOa4HvaCnLcgOA4UFNHp",
+        "web_view_link": "https://drive.google.com/file/d/19jE-JnpTDj_HeOa4HvaCnLcgOA4UFNHp/view?usp=drivesdk",
+        "action": "uploaded",
+        "bytes": 37733122,
+        "drive_size": 37733122,
+        "size_matched": true,
+        "local_md5": "4c6f9573dafbfe862021fad033775bae",
+        "drive_md5": "not_exposed_by_cli",
+        "md5_matched": null,
+        "local_sha256": "9570AFB09511AB83A5A7BE4DAA662719FE52D66EA4599F9AF715BF7EA61B00CB"
+      },
+      {
+        "name": "exam_blueprints_manifest.json",
+        "target_folder": "23_EXAM_BLUEPRINTS",
+        "target_folder_id": "1gxAr0uuttetQMSYNsM6yCYB_DpX7l2UI",
+        "file_id": "1BH3FfsjHQNeHfD6kNN8VkCvvt5ONe_p1",
+        "web_view_link": "https://drive.google.com/file/d/1BH3FfsjHQNeHfD6kNN8VkCvvt5ONe_p1/view?usp=drivesdk",
+        "action": "uploaded",
+        "bytes": 14365,
+        "drive_size": 14365,
+        "size_matched": true,
+        "local_md5": "1f3048d0d9c612b7d101ce64d1b3f066",
+        "drive_md5": "not_exposed_by_cli",
+        "md5_matched": null,
+        "local_sha256": "934150DFDE8AADC7051776E32F0D170369FB2F55D3A95BD0AAC31C170964A4F7"
+      },
+      {
+        "name": "EXAM_CONTENT_MANIFEST.json",
+        "target_folder": "23_EXAM_BLUEPRINTS",
+        "target_folder_id": "1gxAr0uuttetQMSYNsM6yCYB_DpX7l2UI",
+        "file_id": "1iUXuF9Q-FMACPNRY-qCjrATFnNbxeq8G",
+        "web_view_link": "https://drive.google.com/file/d/1iUXuF9Q-FMACPNRY-qCjrATFnNbxeq8G/view?usp=drivesdk",
+        "action": "uploaded",
+        "bytes": 1507241,
+        "drive_size": 1507241,
+        "size_matched": true,
+        "local_md5": "2ace4eb51edbb3ac2d3c9897fbecbdc6",
+        "drive_md5": "not_exposed_by_cli",
+        "md5_matched": null,
+        "local_sha256": "C1F4890DC61C63C1CD659A5B675E1A52064E6CDC6044AC0D1D7D0A919F6FBFF2"
+      },
+      {
+        "name": "offline_packs_manifest.json",
+        "target_folder": "24_OFFLINE_LEARNER_PACKS/manifests",
+        "target_folder_id": "1hEbWF5yWlxsQgIgcpQPZv2tdudMUk7Fm",
+        "file_id": "1kMmcP4PmiuBJeiwHlVOQ_pIab-tJ9EeM",
+        "web_view_link": "https://drive.google.com/file/d/1kMmcP4PmiuBJeiwHlVOQ_pIab-tJ9EeM/view?usp=drivesdk",
+        "action": "uploaded",
+        "bytes": 12250,
+        "drive_size": 12250,
+        "size_matched": true,
+        "local_md5": "07c5da3217eb541f53b5b62a13a68533",
+        "drive_md5": "not_exposed_by_cli",
+        "md5_matched": null,
+        "local_sha256": "68B479CF7A4B92C5D824BD16E169DD70EDDBEE85D77E7569AD21F70B2CA4CCEB"
+      },
+      {
+        "name": "AUTOMATIC_STORAGE_POLICY.json",
+        "target_folder": "28_STORAGE_CARE_TELEMETRY",
+        "target_folder_id": "1_LW_j6mUHQGXPJkq1Ho9-SYelTIN2mg8",
+        "file_id": "1OALBBKgVJqtPurnlqeuRe6mQx9xWu-Lp",
+        "web_view_link": "https://drive.google.com/file/d/1OALBBKgVJqtPurnlqeuRe6mQx9xWu-Lp/view?usp=drivesdk",
+        "action": "uploaded",
+        "bytes": 3220,
+        "drive_size": 3220,
+        "size_matched": true,
+        "local_md5": "1fa8461b9c7d9c4aee37268598c9f0d8",
+        "drive_md5": "not_exposed_by_cli",
+        "md5_matched": null,
+        "local_sha256": "016B5F28F74AE01B89F930E11AE532B306402D5E37C286DC9FA33BB9CB18BB02"
+      },
+      {
+        "name": "STORAGE_CLEANUP_REPORT.md",
+        "target_folder": "28_STORAGE_CARE_TELEMETRY",
+        "target_folder_id": "1_LW_j6mUHQGXPJkq1Ho9-SYelTIN2mg8",
+        "file_id": "1v_iwVjfEVUR7jRCsD_ZZRIzXOqrzee1J",
+        "web_view_link": "https://docs.google.com/document/d/1v_iwVjfEVUR7jRCsD_ZZRIzXOqrzee1J/edit?usp=drivesdk&ouid=116841502258821908563&rtpof=true&sd=true",
+        "action": "uploaded",
+        "bytes": 14398,
+        "drive_size": 14398,
+        "size_matched": true,
+        "local_md5": "5a456958b93e5f0632b4237f3d335ba9",
+        "drive_md5": "not_exposed_by_cli",
+        "md5_matched": null,
+        "local_sha256": "DC8863F8E620E23A560D8421962975616D1ED8832AE709D5ED7A06B0B872475F"
+      },
+      {
+        "name": "STORAGE_CLEANUP_PLAN.csv",
+        "target_folder": "28_STORAGE_CARE_TELEMETRY",
+        "target_folder_id": "1_LW_j6mUHQGXPJkq1Ho9-SYelTIN2mg8",
+        "file_id": "15rm9BrYD-RhuKjTH1xBIU0SYfr1uoPg2",
+        "web_view_link": "https://docs.google.com/spreadsheets/d/15rm9BrYD-RhuKjTH1xBIU0SYfr1uoPg2/edit?usp=drivesdk&ouid=116841502258821908563&rtpof=true&sd=true",
+        "action": "uploaded",
+        "bytes": 13809,
+        "drive_size": 13809,
+        "size_matched": true,
+        "local_md5": "fba78f3b1ac49267713a4db95573780c",
+        "drive_md5": "not_exposed_by_cli",
+        "md5_matched": null,
+        "local_sha256": "FBF6B8A0A4FA326692C944CFBC6F49E3B95F28346E8183C726AF6F2A187497B3"
+      },
+      {
+        "name": "Dockerfile",
+        "target_folder": "31_RENDER_RELEASE_BUNDLES",
+        "target_folder_id": "1i5FVcV2eMXbhjpdnY28UfSWOtVE0usbk",
+        "file_id": "1tUft8BUrubxiv3wodUGeVlYlV7x6rLtP",
+        "web_view_link": "https://drive.google.com/file/d/1tUft8BUrubxiv3wodUGeVlYlV7x6rLtP/view?usp=drivesdk",
+        "action": "uploaded",
+        "bytes": 1179,
+        "drive_size": 1179,
+        "size_matched": true,
+        "local_md5": "cbc95654e83923e7282f26049fe4d1a7",
+        "drive_md5": "not_exposed_by_cli",
+        "md5_matched": null,
+        "local_sha256": "1CAA28145525BF71DEDC026950853A25015A37424DF8D98D1D85B3ABA09C3A5C"
+      },
+      {
+        "name": "render.yaml",
+        "target_folder": "31_RENDER_RELEASE_BUNDLES",
+        "target_folder_id": "1i5FVcV2eMXbhjpdnY28UfSWOtVE0usbk",
+        "file_id": "1Mttg33NTts4ARM_kgzTlNs8_J5KQh9pT",
+        "web_view_link": "https://drive.google.com/file/d/1Mttg33NTts4ARM_kgzTlNs8_J5KQh9pT/view?usp=drivesdk",
+        "action": "uploaded",
+        "bytes": 748,
+        "drive_size": 748,
+        "size_matched": true,
+        "local_md5": "fb770bd21acd8b334e336ca10e3f8417",
+        "drive_md5": "not_exposed_by_cli",
+        "md5_matched": null,
+        "local_sha256": "74B22C2A7151160989735EFCEAB035279B3503FC7675965EB2005C7674043E81"
+      },
+      {
+        "name": "requirements.txt",
+        "target_folder": "31_RENDER_RELEASE_BUNDLES",
+        "target_folder_id": "1i5FVcV2eMXbhjpdnY28UfSWOtVE0usbk",
+        "file_id": "1nCPGQ1n8g5ebRUpYhCzGtcmXjSDD3_j-",
+        "web_view_link": "https://drive.google.com/file/d/1nCPGQ1n8g5ebRUpYhCzGtcmXjSDD3_j-/view?usp=drivesdk",
+        "action": "uploaded",
+        "bytes": 272,
+        "drive_size": 272,
+        "size_matched": true,
+        "local_md5": "61765deacc6b839df025e548b493fead",
+        "drive_md5": "not_exposed_by_cli",
+        "md5_matched": null,
+        "local_sha256": "43A209DCCD0D02FC4920E11D9D2D664E60B6F14B129CF1687331E218B0C5C618"
+      },
+      {
+        "name": "ANIMAL_MEDIA_COVERAGE.csv",
+        "target_folder": "32_RESOURCE_COVERAGE_REPORTS",
+        "target_folder_id": "1gVRtw3JfH0wP4KCAGnlhB_zYxSf9qMfy",
+        "file_id": "1sxGZjxc5s_YJWGaB2EidB1Feq_uvMT5V",
+        "web_view_link": "https://docs.google.com/spreadsheets/d/1sxGZjxc5s_YJWGaB2EidB1Feq_uvMT5V/edit?usp=drivesdk&ouid=116841502258821908563&rtpof=true&sd=true",
+        "action": "uploaded",
+        "bytes": 31640,
+        "drive_size": 31640,
+        "size_matched": true,
+        "local_md5": "ac16913777e6f9c6ebf3c8a67bb5a9e1",
+        "drive_md5": "not_exposed_by_cli",
+        "md5_matched": null,
+        "local_sha256": "10B9747B16EC9C94FA74683A5DF6B41DDB8FE32C189C8709B7E75D3DE0B63A42"
+      },
+      {
+        "name": "ANIMAL_VIDEO_VALIDATION.csv",
+        "target_folder": "32_RESOURCE_COVERAGE_REPORTS",
+        "target_folder_id": "1gVRtw3JfH0wP4KCAGnlhB_zYxSf9qMfy",
+        "file_id": "1oxsp1pBKiX4jMkpOk1VHJUB2-GvIcQcZ",
+        "web_view_link": "https://docs.google.com/spreadsheets/d/1oxsp1pBKiX4jMkpOk1VHJUB2-GvIcQcZ/edit?usp=drivesdk&ouid=116841502258821908563&rtpof=true&sd=true",
+        "action": "uploaded",
+        "bytes": 51152,
+        "drive_size": 51152,
+        "size_matched": true,
+        "local_md5": "8435c26bc6e491b7506f988bb0f3bac8",
+        "drive_md5": "not_exposed_by_cli",
+        "md5_matched": null,
+        "local_sha256": "FC75806BF8948D5F4A6905AE777BA37171FAF686E9D5993BC539C8A552627D78"
+      },
+      {
+        "name": "PRESCHOOL_K12_MEDIA_AUDIT.md",
+        "target_folder": "32_RESOURCE_COVERAGE_REPORTS",
+        "target_folder_id": "1gVRtw3JfH0wP4KCAGnlhB_zYxSf9qMfy",
+        "file_id": "11MwJk3i-rKtITzrlmEcH82i4XKuwM3Wq",
+        "web_view_link": "https://docs.google.com/document/d/11MwJk3i-rKtITzrlmEcH82i4XKuwM3Wq/edit?usp=drivesdk&ouid=116841502258821908563&rtpof=true&sd=true",
+        "action": "uploaded",
+        "bytes": 3279,
+        "drive_size": 3279,
+        "size_matched": true,
+        "local_md5": "088a33ca0b355bf911898be7839f806d",
+        "drive_md5": "not_exposed_by_cli",
+        "md5_matched": null,
+        "local_sha256": "37FB19751A68967B362CD4EC47D70D6ED56919337A63486B0E4B0F12AA528B9C"
+      },
+      {
+        "name": "EDUCATIONAL_SOURCE_REGISTRY.json",
+        "target_folder": "32_RESOURCE_COVERAGE_REPORTS",
+        "target_folder_id": "1gVRtw3JfH0wP4KCAGnlhB_zYxSf9qMfy",
+        "file_id": "1_7VGSJ1QS5WR1gQFuNKMmlOXsvoUVQ34",
+        "web_view_link": "https://drive.google.com/file/d/1_7VGSJ1QS5WR1gQFuNKMmlOXsvoUVQ34/view?usp=drivesdk",
+        "action": "uploaded",
+        "bytes": 4444,
+        "drive_size": 4444,
+        "size_matched": true,
+        "local_md5": "b4aa80a5e3ddd0e2f6c8d5826008e8ec",
+        "drive_md5": "not_exposed_by_cli",
+        "md5_matched": null,
+        "local_sha256": "6809715EBDD7D36EB14E7C37FC0706F7E615E7CA55BDBCCBB2B2BD5FAA2BF4B4"
+      }
+    ],
+    "roundtrip_verifications": [
+      {
+        "name": "omni_english.db",
+        "file_id": "13wjj9HiXDxS1C6f7pJ4WO4o7udngMpaH",
+        "bytes": 95809536,
+        "sha256": "A65E583B6DBCF0195FD94DB267B1C68CB456F4844C893A4DA1C5BC265EE93803",
+        "roundtrip_sha256_matched": true
+      },
+      {
+        "name": "real_media_catalog.json",
+        "file_id": "1IDpUiVZ4rqv5EBbeq2P7jDjqytz-G3Rr",
+        "bytes": 851026,
+        "sha256": "535EB1261607ADF9A81730B1AB5DC233213C3B1F0412F61BE3345149E4395D94",
+        "roundtrip_sha256_matched": true
+      },
+      {
+        "name": "dolphin_bottlenose.ogg",
+        "file_id": "1RBT6Rg3r3dgKX_a_GQFI4cEMBy6pgcFy",
+        "bytes": 175813,
+        "sha256": "4E28897B410180D854E6C5EA0DCAB4954C66FC6BE862E969F18D47EE8B0F12C0",
+        "roundtrip_sha256_matched": true
+      },
+      {
+        "name": "Zopalish-Android.apk",
+        "file_id": "1kEx1LXblQBtJvsKRWADUx0okKJ_CygP2",
+        "bytes": 7037252,
+        "sha256": "CB67417560D8ECA07770C1C938FC5B2C65DC2DED73B3228D377DA54EA5F7D020",
+        "roundtrip_sha256_matched": true
+      },
+      {
+        "name": "zopalish_cloud_recovery_snapshot_20261205.zip",
+        "file_id": "19jE-JnpTDj_HeOa4HvaCnLcgOA4UFNHp",
+        "bytes": 37733122,
+        "sha256": "9570AFB09511AB83A5A7BE4DAA662719FE52D66EA4599F9AF715BF7EA61B00CB",
+        "roundtrip_sha256_matched": true
+      }
+    ]
+  }
+}

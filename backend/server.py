@@ -55,7 +55,7 @@ from fastapi import (
     WebSocketDisconnect,
 )
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, RedirectResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from youtube_transcript_api import YouTubeTranscriptApi
@@ -111,6 +111,144 @@ def _resolve_jwt_secret() -> str:
 JWT_SECRET = _resolve_jwt_secret()
 JWT_ALGO = "HS256"
 GUEST_COOKIE_NAME = "zopa_sid"
+AUTH_COOKIE_NAME = "zopa_auth"
+LOGGED_OUT_COOKIE_NAME = "zopa_logged_out"
+RELEASE_TAG = "UNIFIED-ROOT-AUTH-OCR-20261205"
+
+_REVOKED_JTI_RAM: dict[str, int] = {}
+_LOGIN_FAIL_BUCKETS: dict[str, list[float]] = {}
+
+
+def _is_guest_uid(uid: str) -> bool:
+    clean = (uid or "").strip()
+    return (not clean) or clean == "guest" or clean.startswith("g_")
+
+
+async def _is_token_revoked(jti: str) -> bool:
+    clean = (jti or "").strip()
+    if not clean:
+        return False
+    now_ts = int(time.time())
+    exp_cached = _REVOKED_JTI_RAM.get(clean)
+    if exp_cached is not None:
+        if exp_cached == 0 or exp_cached >= now_ts - 60:
+            return True
+    try:
+        if not cloud_db._initialized:
+            await cloud_db.init()
+        row = await cloud_db.query_one("SELECT jti FROM revoked_tokens WHERE jti = ?", (clean,))
+        if row:
+            _REVOKED_JTI_RAM[clean] = now_ts + 86400
+            return True
+    except Exception:
+        pass
+    return False
+
+
+async def _revoke_token(jti: str, user_id: str = "", exp: int = 0) -> None:
+    clean = (jti or "").strip()
+    if not clean:
+        return
+    now_ts = int(time.time())
+    _REVOKED_JTI_RAM[clean] = exp or (now_ts + 30 * 86400)
+    try:
+        if not cloud_db._initialized:
+            await cloud_db.init()
+        await cloud_db.execute(
+            "INSERT INTO revoked_tokens(jti, user_id, expires_at, revoked_at) VALUES (?, ?, ?, ?) ON CONFLICT(jti) DO NOTHING",
+            (clean, user_id[:64], int(exp or 0), datetime.now(timezone.utc).isoformat()),
+        )
+        await cloud_db.execute(
+            "UPDATE auth_sessions SET revoked = 1 WHERE token_jti = ?",
+            (clean,),
+        )
+    except Exception:
+        pass
+
+
+def _extract_raw_jwt(request: Request) -> tuple[str, str]:
+    """Return `(token, source)` checking Authorization Bearer first, then `zopa_auth` cookie."""
+    auth = request.headers.get("Authorization", "").strip()
+    if auth.lower().startswith("bearer "):
+        tok = auth[7:].strip()
+        if tok:
+            return tok, "bearer"
+    ck = (request.cookies.get(AUTH_COOKIE_NAME) or "").strip()
+    if ck:
+        return ck, "cookie"
+    return "", ""
+
+
+def _is_https_request(request: Request) -> bool:
+    proto = (request.headers.get("x-forwarded-proto") or request.url.scheme or "").lower()
+    return proto.startswith("https")
+
+
+def _set_auth_cookie(response: Response, token: str, request: Request, remember: bool = True) -> None:
+    max_age = 30 * 86400 if remember else None
+    secure = _is_https_request(request)
+    response.set_cookie(
+        key=AUTH_COOKIE_NAME,
+        value=token,
+        httponly=True,
+        samesite="lax",
+        secure=secure,
+        path="/",
+        max_age=max_age,
+    )
+    response.delete_cookie(key=LOGGED_OUT_COOKIE_NAME, path="/")
+
+
+def _clear_auth_cookies(response: Response, request: Request, *, set_logged_out: bool = True) -> None:
+    for ck in (AUTH_COOKIE_NAME, GUEST_COOKIE_NAME, "zopa_session", "zopa_token", "access_token"):
+        response.delete_cookie(key=ck, path="/")
+        response.delete_cookie(key=ck, path="/next")
+    if set_logged_out:
+        response.set_cookie(
+            key=LOGGED_OUT_COOKIE_NAME,
+            value="1",
+            httponly=True,
+            samesite="lax",
+            secure=_is_https_request(request),
+            path="/",
+            max_age=7 * 86400,
+        )
+
+
+def _check_login_rate_limit(request: Request, username: str) -> None:
+    ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "local")).split(",")[0].strip()
+    key = f"{ip}:{username.strip().lower()[:40]}"
+    now = time.monotonic()
+    recent = [t for t in _LOGIN_FAIL_BUCKETS.get(key, []) if now - t < 300.0]
+    _LOGIN_FAIL_BUCKETS[key] = recent
+    if len(recent) >= 12:
+        raise HTTPException(
+            status_code=429,
+            detail="Quá nhiều lần đăng nhập sai. Vui lòng thử lại sau ít phút.",
+        )
+
+
+def _record_login_failure(request: Request, username: str) -> None:
+    ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "local")).split(",")[0].strip()
+    key = f"{ip}:{username.strip().lower()[:40]}"
+    now = time.monotonic()
+    recent = [t for t in _LOGIN_FAIL_BUCKETS.get(key, []) if now - t < 300.0]
+    recent.append(now)
+    _LOGIN_FAIL_BUCKETS[key] = recent
+
+
+def _clear_login_failures(request: Request, username: str) -> None:
+    ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "local")).split(",")[0].strip()
+    _LOGIN_FAIL_BUCKETS.pop(f"{ip}:{username.strip().lower()[:40]}", None)
+
+
+def _require_not_revoked_bearer(request: Request) -> None:
+    if getattr(getattr(request, "state", None), "token_invalid", False):
+        raise HTTPException(
+            status_code=401,
+            detail="Phiên đăng nhập đã hết hạn hoặc đã đăng xuất. Vui lòng đăng nhập lại.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
 
 # Concurrency controls for 200+ async users
 _RO_DB_SEMAPHORE = asyncio.Semaphore(32)
@@ -400,31 +538,77 @@ def _verify_guest_cookie(raw_cookie: str) -> str | None:
 async def zopa_identity_middleware(request: Request, call_next):
     uid: str | None = None
     is_auth = False
+    token_invalid = False
+    token_jti = ""
+    token_exp = 0
     mint_cookie: str | None = None
+    path = request.url.path or "/"
+    explicit_logged_out = request.cookies.get(LOGGED_OUT_COOKIE_NAME) == "1"
 
-    auth = request.headers.get("Authorization", "").strip()
-    if auth.lower().startswith("bearer "):
-        token = auth[7:].strip()
-        if token:
-            try:
-                decoded = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGO])
-                sub = str(decoded.get("sub") or "").strip()
-                if sub:
-                    uid = _sanitize_uid(sub)
-                    is_auth = True
-            except Exception:
-                uid = None
+    raw_tok, tok_source = _extract_raw_jwt(request)
+    if raw_tok:
+        try:
+            decoded = jwt.decode(raw_tok, JWT_SECRET, algorithms=[JWT_ALGO])
+            sub = str(decoded.get("sub") or "").strip()
+            jti = str(decoded.get("jti") or "").strip()
+            exp_val = int(decoded.get("exp") or 0)
+            if jti and await _is_token_revoked(jti):
+                token_invalid = True
+            elif sub and not _is_guest_uid(sub):
+                uid = _sanitize_uid(sub)
+                is_auth = True
+                token_jti = jti
+                token_exp = exp_val
+            else:
+                token_invalid = True
+        except Exception:
+            if tok_source == "bearer":
+                token_invalid = True
+            elif path.startswith("/api/auth/") or not explicit_logged_out:
+                token_invalid = True
 
+    is_signed_out = False
     if not uid:
         cookie_gid = _verify_guest_cookie(request.cookies.get(GUEST_COOKIE_NAME, ""))
-        if cookie_gid:
+        if cookie_gid and not explicit_logged_out:
             uid = cookie_gid
-        else:
+        elif not explicit_logged_out and (
+            path == "/api/session/whoami"
+            or (request.method in ("POST", "PUT", "PATCH", "DELETE") and not path.startswith("/api/auth/"))
+        ):
             uid = f"g_{secrets.token_hex(12)}"
             mint_cookie = _sign_guest_cookie(uid)
+        else:
+            is_signed_out = True
+            uid = "guest"
 
     request.state.resolved_uid = uid
     request.state.is_authenticated = is_auth
+    request.state.is_signed_out = is_signed_out
+    request.state.token_invalid = token_invalid
+    request.state.token_jti = token_jti
+    request.state.token_exp = token_exp
+
+    if (
+        token_invalid
+        and tok_source == "bearer"
+        and path.startswith("/api/")
+        and path not in (
+            "/api/auth/me",
+            "/api/auth/login",
+            "/api/auth/register",
+            "/api/auth/logout",
+            "/api/auth/guest",
+            "/api/auth/forgot-password",
+            "/api/auth/reset-password",
+            "/api/version",
+        )
+    ):
+        return JSONResponse(
+            status_code=401,
+            content={"detail": "Phiên đăng nhập không hợp lệ hoặc đã đăng xuất."},
+        )
+
     response = await call_next(request)
     if mint_cookie:
         response.set_cookie(
@@ -432,6 +616,7 @@ async def zopa_identity_middleware(request: Request, call_next):
             value=mint_cookie,
             httponly=True,
             samesite="lax",
+            secure=_is_https_request(request),
             path="/",
             max_age=2592000,
         )
@@ -441,14 +626,17 @@ async def zopa_identity_middleware(request: Request, call_next):
 # ---------------------------------------------------------------------------
 # Auth & User Identity Helpers
 # ---------------------------------------------------------------------------
-def _create_jwt(user_id: str, username: str, role: str = "student") -> str:
+def _create_jwt(user_id: str, username: str, role: str = "student", remember: bool = True) -> str:
     now = datetime.now(timezone.utc)
+    ttl = timedelta(days=30) if remember else timedelta(hours=12)
     payload = {
         "sub": user_id,
         "username": username,
         "role": role,
+        "jti": secrets.token_hex(16),
+        "typ": "access",
         "iat": int(now.timestamp()),
-        "exp": int((now + timedelta(days=30)).timestamp()),
+        "exp": int((now + ttl).timestamp()),
     }
     return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGO)
 
@@ -633,11 +821,11 @@ async def _sanitize_user(user: dict[str, Any]) -> dict[str, Any]:
 
 
 async def require_admin(request: Request) -> dict[str, Any]:
-    auth = request.headers.get("Authorization", "").strip()
-    if not auth.lower().startswith("bearer "):
+    _require_not_revoked_bearer(request)
+    if not getattr(getattr(request, "state", None), "is_authenticated", False):
         raise HTTPException(status_code=403, detail="Yêu cầu đăng nhập Quản trị viên (Admin).")
     uid = resolve_user_id(request)
-    if not uid or uid == "guest":
+    if _is_guest_uid(uid):
         raise HTTPException(status_code=403, detail="Yêu cầu quyền Quản trị viên (Admin).")
     user = await cloud_db.query_one("SELECT * FROM users WHERE id = ?", (uid,))
     if not user or str(user.get("role") or "") != "admin":
@@ -653,24 +841,23 @@ def _sanitize_uid(raw: str) -> str:
 def resolve_user_id(request: Request) -> str:
     """
     Strictly server-derived identity:
-      1. Verified Bearer JWT `sub`
-      2. Verified HMAC-signed HttpOnly `zopa_sid` guest session cookie (set by middleware)
-    NEVER trusts spoofable query params (`?client_uid=`) or `X-Zopa-Client-Uid` headers.
+      1. Middleware-verified authenticated JWT (`request.state.resolved_uid`)
+      2. Valid non-revoked Bearer JWT `sub` or `zopa_auth` HttpOnly cookie
+      3. Verified HMAC-signed HttpOnly `zopa_sid` guest session cookie
+    NEVER trusts spoofable query params or headers.
     """
-    auth = request.headers.get("Authorization", "").strip()
-    if auth.lower().startswith("bearer "):
-        token = auth[7:].strip()
-        if token:
-            try:
-                decoded = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGO])
-                sub = str(decoded.get("sub") or "").strip()
-                if sub:
-                    return _sanitize_uid(sub)
-            except Exception:
-                pass
     state_uid = getattr(getattr(request, "state", None), "resolved_uid", "")
-    if state_uid:
+    if state_uid and not getattr(getattr(request, "state", None), "token_invalid", False):
         return str(state_uid)
+    raw_tok, _ = _extract_raw_jwt(request)
+    if raw_tok and not getattr(getattr(request, "state", None), "token_invalid", False):
+        try:
+            decoded = jwt.decode(raw_tok, JWT_SECRET, algorithms=[JWT_ALGO])
+            sub = str(decoded.get("sub") or "").strip()
+            if sub and not _is_guest_uid(sub):
+                return _sanitize_uid(sub)
+        except Exception:
+            pass
     cookie_gid = _verify_guest_cookie(request.cookies.get(GUEST_COOKIE_NAME, ""))
     if cookie_gid:
         return cookie_gid
@@ -1147,6 +1334,12 @@ class AdminPromoEnginePayload(BaseModel):
 class LoginPayload(BaseModel):
     username: str = Field(..., min_length=1, max_length=80)
     password: str = Field(..., min_length=1, max_length=128)
+    remember: bool = True
+
+
+class ChangePasswordPayload(BaseModel):
+    current_password: str = Field(..., min_length=1, max_length=128)
+    new_password: str = Field(..., min_length=6, max_length=128)
 
 
 class CloudSyncPayload(BaseModel):
@@ -1333,8 +1526,9 @@ async def health_check() -> dict[str, Any]:
     return {
         "status": "ok",
         "service": "zopalish",
-        "version": "15.0.0-unified",
+        "version": "15.1.0-root",
         "build_id": BUILD_ID,
+        "release_tag": RELEASE_TAG,
         "cloud_backend": cloud_db.backend,
         "monetization_enabled": MONETIZATION_ENABLED,
     }
@@ -1358,8 +1552,9 @@ async def get_system_storage_status(request: Request) -> dict[str, Any]:
 async def get_api_version() -> dict[str, Any]:
     return {
         "service": "zopalish",
-        "version": "15.0.0-unified",
+        "version": "15.1.0-root",
         "build_id": BUILD_ID,
+        "release_tag": RELEASE_TAG,
         "monetization_enabled": MONETIZATION_ENABLED,
     }
 
@@ -1382,7 +1577,7 @@ async def readiness_check() -> dict[str, Any]:
     layers_info = await asyncio.to_thread(db_registry.inspect_db_layers, False)
     return {
         "status": "ready" if layers_info["ready"] else "degraded",
-        "version": "15.0.0-unified",
+        "version": "15.1.0-root",
         "cloud_backend": cloud_db.backend,
         "monetization_enabled": MONETIZATION_ENABLED,
         **layers_info,
@@ -1462,7 +1657,7 @@ async def get_db_proof() -> dict[str, Any]:
 # Auth, Placement & Cloud Sync
 # ---------------------------------------------------------------------------
 @app.post("/api/auth/register")
-async def auth_register(payload: RegisterPayload) -> dict[str, Any]:
+async def auth_register(payload: RegisterPayload, request: Request, response: Response) -> dict[str, Any]:
     uname = re.sub(r"[^A-Za-z0-9_\-\.]", "", payload.username.strip().lower())
     if len(uname) < 2 or uname == "guest":
         raise HTTPException(status_code=400, detail="Tên đăng nhập không hợp lệ.")
@@ -1500,22 +1695,205 @@ async def auth_register(payload: RegisterPayload) -> dict[str, Any]:
     user = await cloud_db.query_one("SELECT * FROM users WHERE id = ?", (uid,))
     assert user is not None
     safe_user = await _sanitize_user(user)
-    token = _create_jwt(uid, uname, role)
-    return {"ok": True, "token": token, "user": safe_user}
+    safe_user["is_guest"] = False
+    token = _create_jwt(uid, uname, role, remember=True)
+    _set_auth_cookie(response, token, request, remember=True)
+    guest_sid = _verify_guest_cookie(request.cookies.get(GUEST_COOKIE_NAME, ""))
+    return {
+        "ok": True,
+        "token": token,
+        "auth_state": "AUTHENTICATED_USER",
+        "is_authenticated": True,
+        "is_guest": False,
+        "has_guest_progress": bool(guest_sid),
+        "user": safe_user,
+    }
 
 
 @app.post("/api/auth/login")
-async def auth_login(payload: LoginPayload) -> dict[str, Any]:
+async def auth_login(payload: LoginPayload, request: Request, response: Response) -> dict[str, Any]:
     uname = payload.username.strip().lower()
+    _check_login_rate_limit(request, uname)
     user = await cloud_db.query_one(
         "SELECT * FROM users WHERE lower(username) = ? OR (email != '' AND lower(email) = ?)",
         (uname, uname),
     )
     if not user or not await _verify_password(payload.password, str(user.get("password_hash") or "")):
+        _record_login_failure(request, uname)
         raise HTTPException(status_code=401, detail="Sai tên đăng nhập, email hoặc mật khẩu.")
+    _clear_login_failures(request, uname)
     safe_user = await _sanitize_user(user)
-    token = _create_jwt(str(user["id"]), str(user["username"]), str(user.get("role") or "student"))
-    return {"ok": True, "token": token, "user": safe_user}
+    safe_user["is_guest"] = False
+    role = str(user.get("role") or "student")
+    token = _create_jwt(str(user["id"]), str(user["username"]), role, remember=bool(payload.remember))
+    _set_auth_cookie(response, token, request, remember=bool(payload.remember))
+    guest_sid = _verify_guest_cookie(request.cookies.get(GUEST_COOKIE_NAME, ""))
+    auth_state = "ADMIN" if role == "admin" else "AUTHENTICATED_USER"
+    return {
+        "ok": True,
+        "token": token,
+        "auth_state": auth_state,
+        "is_authenticated": True,
+        "is_guest": False,
+        "has_guest_progress": bool(guest_sid),
+        "user": safe_user,
+    }
+
+
+@app.post("/api/auth/logout")
+async def auth_logout(request: Request, response: Response) -> dict[str, Any]:
+    jti = str(getattr(getattr(request, "state", None), "token_jti", "") or "").strip()
+    uid = str(getattr(getattr(request, "state", None), "resolved_uid", "") or "").strip()
+    exp = int(getattr(getattr(request, "state", None), "token_exp", 0) or 0)
+    raw_tok, _ = _extract_raw_jwt(request)
+    if not jti and raw_tok:
+        try:
+            decoded = jwt.decode(raw_tok, JWT_SECRET, algorithms=[JWT_ALGO])
+            jti = str(decoded.get("jti") or "").strip()
+            uid = str(decoded.get("sub") or uid).strip()
+            exp = int(decoded.get("exp") or 0)
+        except Exception:
+            pass
+    if jti:
+        await _revoke_token(jti, uid, exp)
+    _clear_auth_cookies(response, request, set_logged_out=True)
+    return {"ok": True, "auth_state": "SIGNED_OUT", "is_authenticated": False, "is_guest": False}
+
+
+@app.post("/api/auth/guest")
+async def auth_start_guest(request: Request, response: Response) -> dict[str, Any]:
+    gid = _verify_guest_cookie(request.cookies.get(GUEST_COOKIE_NAME, ""))
+    if not gid:
+        gid = f"g_{secrets.token_hex(12)}"
+    user = await cloud_db.ensure_user(gid)
+    safe_user = await _sanitize_user(user)
+    safe_user["is_guest"] = True
+    safe_user["display_name"] = "Khách — Chưa đăng nhập"
+    safe_user["username"] = ""
+    response.delete_cookie(key=AUTH_COOKIE_NAME, path="/")
+    response.delete_cookie(key=LOGGED_OUT_COOKIE_NAME, path="/")
+    response.set_cookie(
+        key=GUEST_COOKIE_NAME,
+        value=_sign_guest_cookie(gid),
+        httponly=True,
+        samesite="lax",
+        secure=_is_https_request(request),
+        path="/",
+        max_age=2592000,
+    )
+    return {
+        "ok": True,
+        "auth_state": "GUEST",
+        "is_authenticated": False,
+        "is_guest": True,
+        "user": safe_user,
+    }
+
+
+@app.post("/api/auth/change-password")
+async def auth_change_password(
+    payload: ChangePasswordPayload, request: Request, response: Response
+) -> dict[str, Any]:
+    _require_not_revoked_bearer(request)
+    if not getattr(getattr(request, "state", None), "is_authenticated", False):
+        raise HTTPException(status_code=401, detail="Bạn cần đăng nhập để đổi mật khẩu.")
+    uid = resolve_user_id(request)
+    user = await cloud_db.query_one("SELECT * FROM users WHERE id = ?", (uid,))
+    if not user or not await _verify_password(payload.current_password, str(user.get("password_hash") or "")):
+        raise HTTPException(status_code=401, detail="Mật khẩu hiện tại không đúng.")
+    new_hash = await _hash_password(payload.new_password)
+    await cloud_db.execute("UPDATE users SET password_hash = ? WHERE id = ?", (new_hash, uid))
+    old_jti = str(getattr(getattr(request, "state", None), "token_jti", "") or "").strip()
+    old_exp = int(getattr(getattr(request, "state", None), "token_exp", 0) or 0)
+    if old_jti:
+        await _revoke_token(old_jti, uid, old_exp)
+    role = str(user.get("role") or "student")
+    new_tok = _create_jwt(uid, str(user["username"]), role, remember=True)
+    _set_auth_cookie(response, new_tok, request, remember=True)
+    return {"ok": True, "token": new_tok, "message_vi": "Đã đổi mật khẩu và làm mới phiên bảo mật."}
+
+
+@app.post("/api/auth/migrate-guest")
+async def auth_migrate_guest_progress(request: Request, response: Response) -> dict[str, Any]:
+    _require_not_revoked_bearer(request)
+    if not getattr(getattr(request, "state", None), "is_authenticated", False):
+        raise HTTPException(status_code=401, detail="Bạn cần đăng nhập tài khoản chính thức trước khi đồng bộ dữ liệu Khách.")
+    uid = resolve_user_id(request)
+    gid = _verify_guest_cookie(request.cookies.get(GUEST_COOKIE_NAME, ""))
+    if not gid or gid == uid:
+        return {"ok": True, "migrated_counts": {"srs": 0, "notes": 0, "exams": 0}, "message_vi": "Không có dữ liệu Khách cục bộ để chuyển."}
+
+    migrated = {"srs": 0, "notes": 0, "exams": 0}
+    target_deck = await cloud_db.query_one("SELECT id FROM user_decks WHERE user_id = ? ORDER BY id ASC LIMIT 1", (uid,))
+    target_deck_id = int(target_deck["id"]) if target_deck else 1
+    for card in await cloud_db.query_all("SELECT * FROM srs_cards WHERE user_id = ?", (gid,)):
+        exists = await cloud_db.query_one(
+            "SELECT id FROM srs_cards WHERE user_id = ? AND word = ?",
+            (uid, str(card.get("word") or "")),
+        )
+        if not exists:
+            await cloud_db.execute(
+                """
+                INSERT INTO srs_cards(user_id, deck_id, vocab_id, word, ease_factor, interval, repetitions, next_review_date, status)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    uid,
+                    target_deck_id,
+                    int(card.get("vocab_id") or 0),
+                    str(card.get("word") or ""),
+                    float(card.get("ease_factor") or 2.5),
+                    int(card.get("interval") or 0),
+                    int(card.get("repetitions") or 0),
+                    str(card.get("next_review_date") or date.today().isoformat()),
+                    str(card.get("status") or "learning"),
+                ),
+            )
+            migrated["srs"] += 1
+
+    for note in await cloud_db.query_all("SELECT * FROM user_notes WHERE user_id = ?", (gid,)):
+        exists = await cloud_db.query_one(
+            "SELECT id FROM user_notes WHERE user_id = ? AND word_or_title = ?",
+            (uid, str(note.get("word_or_title") or "")),
+        )
+        if not exists:
+            await cloud_db.execute(
+                "INSERT INTO user_notes(user_id, word_or_title, content, tags, updated_at) VALUES (?, ?, ?, ?, ?)",
+                (
+                    uid,
+                    str(note.get("word_or_title") or ""),
+                    str(note.get("content") or ""),
+                    str(note.get("tags") or ""),
+                    str(note.get("updated_at") or datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+                ),
+            )
+            migrated["notes"] += 1
+
+    for att in await cloud_db.query_all("SELECT * FROM exam_attempts WHERE user_id = ?", (gid,)):
+        await cloud_db.execute(
+            """
+            INSERT INTO exam_attempts(user_id, exam_id, title, score, total_questions, duration_sec, detail_json, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                uid,
+                int(att.get("exam_id") or 0),
+                str(att.get("title") or ""),
+                float(att.get("score") or 0.0),
+                int(att.get("total_questions") or 0),
+                int(att.get("duration_sec") or 0),
+                str(att.get("detail_json") or "{}"),
+                str(att.get("created_at") or datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+            ),
+        )
+        migrated["exams"] += 1
+
+    response.delete_cookie(key=GUEST_COOKIE_NAME, path="/")
+    return {
+        "ok": True,
+        "migrated_counts": migrated,
+        "message_vi": f"Đã chuyển an toàn {migrated['srs']} thẻ từ vựng, {migrated['notes']} ghi chú, {migrated['exams']} bài thi (không ghi đè tiến độ hiện có).",
+    }
 
 
 @app.get("/api/auth/google/start")
@@ -1588,7 +1966,9 @@ async def auth_google_callback(
             return RedirectResponse("/?oauth_error=google_no_profile", status_code=302)
         _, jwt_tok = await _upsert_social_user(provider="google", provider_id=sub, email=email, name=name)
         q = urlencode({"oauth_token": jwt_tok, "oauth_provider": "google"})
-        return RedirectResponse(f"/?{q}", status_code=302)
+        redir = RedirectResponse(f"/?{q}", status_code=302)
+        _set_auth_cookie(redir, jwt_tok, request, remember=True)
+        return redir
     except Exception:
         return RedirectResponse("/?oauth_error=google_exchange_error", status_code=302)
 
@@ -1696,7 +2076,8 @@ async def auth_google(payload: GoogleAuthPayload) -> dict[str, Any]:
         raise HTTPException(status_code=502, detail=f"Lỗi xác thực Google: {exc}") from exc
 
     safe_user, token = await _upsert_social_user(provider="google", provider_id=google_sub, email=email, name=name)
-    return {"ok": True, "token": token, "user": safe_user}
+    safe_user["is_guest"] = False
+    return {"ok": True, "token": token, "auth_state": "AUTHENTICATED_USER", "is_authenticated": True, "is_guest": False, "user": safe_user}
 
 
 def _send_reset_email(recipient: str, code: str) -> None:
@@ -1759,14 +2140,55 @@ async def auth_reset_password(payload: ResetPasswordPayload) -> dict[str, Any]:
 
 @app.get("/api/auth/me")
 async def auth_me(request: Request) -> dict[str, Any]:
-    uid = resolve_user_id(request)
+    oauth_cfg = await _get_oauth_config()
+    google_enabled = bool(oauth_cfg["google_client_id"] and oauth_cfg["google_client_secret"])
+    is_auth = bool(getattr(getattr(request, "state", None), "is_authenticated", False))
+    is_signed_out = bool(getattr(getattr(request, "state", None), "is_signed_out", False))
+    token_invalid = bool(getattr(getattr(request, "state", None), "token_invalid", False))
+    uid = str(getattr(getattr(request, "state", None), "resolved_uid", "") or resolve_user_id(request))
+
+    if token_invalid or is_signed_out or (not is_auth and not _verify_guest_cookie(request.cookies.get(GUEST_COOKIE_NAME, ""))):
+        return {
+            "user": None,
+            "auth_state": "SIGNED_OUT",
+            "is_authenticated": False,
+            "is_guest": False,
+            "google_oauth_enabled": google_enabled,
+            "cloud": cloud_db.get_status(),
+        }
+
     user = await cloud_db.ensure_user(uid)
     safe_user = await _sanitize_user(user)
-    return {"user": safe_user, "is_guest": uid == "guest", "cloud": cloud_db.get_status()}
+    if _is_guest_uid(uid) or not is_auth:
+        safe_user["is_guest"] = True
+        safe_user["display_name"] = "Khách — Chưa đăng nhập"
+        safe_user["username"] = ""
+        return {
+            "user": safe_user,
+            "auth_state": "GUEST",
+            "is_authenticated": False,
+            "is_guest": True,
+            "google_oauth_enabled": google_enabled,
+            "cloud": cloud_db.get_status(),
+        }
+
+    safe_user["is_guest"] = False
+    role = str(safe_user.get("role") or "student")
+    return {
+        "user": safe_user,
+        "auth_state": "ADMIN" if role == "admin" else "AUTHENTICATED_USER",
+        "is_authenticated": True,
+        "is_guest": False,
+        "google_oauth_enabled": google_enabled,
+        "cloud": cloud_db.get_status(),
+    }
 
 
 @app.post("/api/auth/cloud-sync")
 async def auth_cloud_sync(payload: CloudSyncPayload, request: Request) -> dict[str, Any]:
+    _require_not_revoked_bearer(request)
+    if not getattr(getattr(request, "state", None), "is_authenticated", False):
+        raise HTTPException(status_code=401, detail="Chế độ Khách chưa đồng bộ Cloud. Hãy đăng nhập hoặc đăng ký.")
     uid = resolve_user_id(request)
     return await cloud_db.merge_cloud_sync(uid, payload.model_dump())
 
@@ -3512,6 +3934,7 @@ async def list_srs_cards(
     deck_id: int | None = Query(None),
     limit: int = Query(100, ge=1, le=500),
 ) -> dict[str, Any]:
+    _require_not_revoked_bearer(request)
     uid = resolve_user_id(request)
     await cloud_db.ensure_user(uid)
     if deck_id:
@@ -3530,6 +3953,7 @@ async def list_srs_cards(
 
 @app.post("/api/srs/add")
 async def add_srs_card(payload: SrsAddPayload, request: Request) -> dict[str, Any]:
+    _require_not_revoked_bearer(request)
     uid = resolve_user_id(request)
     await cloud_db.ensure_user(uid)
     deck_id = payload.deck_id
@@ -6809,65 +7233,110 @@ async def ocr_scan(
     file: UploadFile | None = File(None),
     extracted_text: str = Form(""),
 ) -> dict[str, Any]:
+    _require_not_revoked_bearer(request)
     uid = resolve_user_id(request)
     settings = await _get_user_settings(uid)
 
+    try:
+        from backend.ocr_vocab_analyzer import analyze_ocr_text_and_match_vocab
+    except ImportError:
+        from ocr_vocab_analyzer import analyze_ocr_text_and_match_vocab
+
     client_text = (extracted_text or "").strip()
     if client_text:
-        raw_tokens = re.findall(r"[A-Za-z][A-Za-z'\-]{2,24}", client_text)
-        seen_t: set[str] = set()
-        tokens: list[str] = []
-        for tok in raw_tokens:
-            low = tok.lower().strip("-'")
-            if len(low) >= 3 and low not in seen_t:
-                seen_t.add(low)
-                tokens.append(low)
-            if len(tokens) >= 60:
-                break
         res: dict[str, Any] = {
             "ok": True,
             "filename": file.filename if file else "camera_ocr.txt",
             "byte_size": len(client_text.encode("utf-8")),
             "ocr_mode": "browser_tesseract_ram",
             "extracted_text": client_text,
-            "tokens": tokens,
+            "tokens": [],
             "matched_vocab": [],
-            "notice_vi": f"Đã quét {len(tokens)} từ tiếng Anh và đối chiếu trực tiếp với kho 261k+ từ.",
+            "notice_vi": "",
         }
     else:
         if file is None:
             raise HTTPException(status_code=400, detail="Cần chọn ảnh hoặc cung cấp văn bản OCR.")
-        image_bytes = await file.read()  # Pure RAM bytes, zero disk write
+        image_bytes = await file.read()  # Pure RAM bytes, zero permanent write
         if len(image_bytes) > 10 * 1024 * 1024:
             raise HTTPException(status_code=413, detail="Ảnh vượt quá giới hạn 10 MB.")
-        res = await ai_engine.ocr_extract_bytes(image_bytes=image_bytes, filename=file.filename or "scan.jpg", settings=settings)
+        res = await ai_engine.ocr_extract_bytes(
+            image_bytes=image_bytes,
+            filename=file.filename or "scan.jpg",
+            settings=settings,
+        )
 
-    tokens = res.get("tokens") or []
-    matched_vocab: list[dict[str, Any]] = []
-    if tokens:
-        def _match(conn: sqlite3.Connection) -> list[dict[str, Any]]:
-            placeholders = ",".join("?" for _ in tokens)
-            rows = conn.execute(
-                f"SELECT * FROM vocab WHERE lower(word) IN ({placeholders}) ORDER BY CASE WHEN meaning_vi != '' THEN 0 WHEN meaning_en != '' THEN 1 ELSE 2 END, enriched DESC, id ASC",
-                tokens,
-            ).fetchall()
-            seen_w: set[str] = set()
-            matched: list[dict[str, Any]] = []
-            for r in rows:
-                lw = str(r["word"]).lower()
-                if lw not in seen_w:
-                    seen_w.add(lw)
-                    matched.append(_serialize_vocab(r))
-            return matched
+    final_text = str(res.get("extracted_text") or "").strip()
+    overlay_path = PROJECT_ROOT / "data" / "vocab_vi_overlay.sqlite"
+    analysis: dict[str, Any] = {
+        "sentences": [],
+        "tokens": [],
+        "matched_vocab": [],
+        "dictionary_total_entries": 0,
+    }
+    if final_text:
+        analysis = await run_ro_db(
+            lambda conn: analyze_ocr_text_and_match_vocab(
+                conn,
+                final_text,
+                _serialize_vocab,
+                overlay_path=overlay_path,
+                max_items=80,
+            )
+        )
+    else:
+        cnt_row = await run_ro_db(lambda conn: conn.execute("SELECT COUNT(*) FROM vocab").fetchone())
+        analysis["dictionary_total_entries"] = int(cnt_row[0]) if cnt_row else 0
 
-        matched_vocab = await run_ro_db(_match)
-
+    matched_vocab = analysis["matched_vocab"]
+    res["tokens"] = analysis["tokens"]
+    res["sentences"] = analysis["sentences"]
+    res["dictionary_total_entries"] = analysis["dictionary_total_entries"]
     res["matched_vocab"] = matched_vocab
     res["words"] = matched_vocab
     res["matches"] = matched_vocab
-    res["text"] = res.get("extracted_text", "")
-    res["raw_text"] = res.get("extracted_text", "")
+    res["text"] = final_text
+    res["raw_text"] = final_text
+    if final_text:
+        res["notice_vi"] = (
+            f"Đã phân tích {len(analysis['sentences'])} câu, khớp {len(matched_vocab)} mục từ vựng/cụm từ "
+            f"với từ điển ({analysis['dictionary_total_entries']:,} mục thực tế)."
+        )
     return res
+
+
+@app.post("/api/ocr/analyze-document")
+async def ocr_analyze_document(request: Request) -> dict[str, Any]:
+    """Optional opt-in document structure & practice exercise generator strictly isolated per user."""
+    _require_not_revoked_bearer(request)
+    uid = resolve_user_id(request)
+    body = await request.json()
+    text = str((body or {}).get("extracted_text") or (body or {}).get("text") or "").strip()
+    if not text:
+        raise HTTPException(status_code=400, detail="Cần văn bản OCR hợp lệ trước khi phân tích tài liệu.")
+
+    try:
+        from backend.ocr_vocab_analyzer import analyze_document_structure, analyze_ocr_text_and_match_vocab
+    except ImportError:
+        from ocr_vocab_analyzer import analyze_document_structure, analyze_ocr_text_and_match_vocab
+
+    overlay_path = PROJECT_ROOT / "data" / "vocab_vi_overlay.sqlite"
+    vocab_res = await run_ro_db(
+        lambda conn: analyze_ocr_text_and_match_vocab(
+            conn,
+            text,
+            _serialize_vocab,
+            overlay_path=overlay_path,
+            max_items=60,
+        )
+    )
+    doc_analysis = analyze_document_structure(text, vocab_res["matched_vocab"])
+    doc_analysis["user_id"] = uid
+    doc_analysis["matched_vocab_count"] = len(vocab_res["matched_vocab"])
+    doc_analysis["dictionary_total_entries"] = vocab_res["dictionary_total_entries"]
+    doc_analysis["sentence_count"] = len(vocab_res.get("sentences") or [])
+    doc_analysis["word_count"] = len(re.findall(r"[A-Za-zÀ-ỹ0-9'-]+", text))
+    return doc_analysis
 
 
 @app.get("/api/settings")
@@ -7200,6 +7669,7 @@ async def like_community_post(post_id: int) -> dict[str, Any]:
 
 @app.get("/api/notes")
 async def list_notes(request: Request) -> dict[str, Any]:
+    _require_not_revoked_bearer(request)
     uid = resolve_user_id(request)
     rows = await cloud_db.query_all("SELECT * FROM user_notes WHERE user_id = ? ORDER BY updated_at DESC, id DESC LIMIT 200", (uid,))
     return {"notes": rows, "count": len(rows)}
@@ -7207,6 +7677,7 @@ async def list_notes(request: Request) -> dict[str, Any]:
 
 @app.post("/api/notes")
 async def save_note(payload: NoteCreatePayload, request: Request) -> dict[str, Any]:
+    _require_not_revoked_bearer(request)
     uid = resolve_user_id(request)
     await cloud_db.ensure_user(uid)
     now_s = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -7234,6 +7705,7 @@ async def save_note(payload: NoteCreatePayload, request: Request) -> dict[str, A
 
 @app.delete("/api/notes/{note_id}")
 async def delete_note(note_id: int, request: Request) -> dict[str, Any]:
+    _require_not_revoked_bearer(request)
     uid = resolve_user_id(request)
     await cloud_db.execute("DELETE FROM user_notes WHERE id = ? AND user_id = ?", (note_id, uid))
     return {"ok": True, "id": note_id}
@@ -9180,24 +9652,67 @@ async def ws_arena_multiplayer_room(websocket: WebSocket, code: str) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Static Web Portal Mount
+# Single Official Root Application Mount (+ Legacy /next/ Redirects)
 # ---------------------------------------------------------------------------
 NEXT_DIST_DIR = PROJECT_ROOT / "frontend_next" / "dist"
+NO_CACHE_HEADERS = {"Cache-Control": "no-cache, no-store, must-revalidate"}
+
 if (NEXT_DIST_DIR / "index.html").is_file():
+    @app.get("/")
+    def serve_root_index() -> FileResponse:
+        return FileResponse(str(NEXT_DIST_DIR / "index.html"), headers=NO_CACHE_HEADERS)
+
+    @app.get("/sw.js")
+    def serve_root_sw() -> Response:
+        sw_path = NEXT_DIST_DIR / "sw.js"
+        if not sw_path.is_file():
+            sw_path = PROJECT_ROOT / "frontend_next" / "public" / "sw.js"
+        if sw_path.is_file():
+            return FileResponse(str(sw_path), media_type="application/javascript", headers=NO_CACHE_HEADERS)
+        raise HTTPException(status_code=404, detail="Service Worker not found")
+
+    @app.get("/manifest.json")
+    def serve_root_manifest() -> FileResponse:
+        mf = NEXT_DIST_DIR / "manifest.json"
+        if not mf.is_file():
+            mf = PROJECT_ROOT / "frontend_next" / "public" / "manifest.json"
+        if mf.is_file():
+            return FileResponse(str(mf), media_type="application/manifest+json", headers=NO_CACHE_HEADERS)
+        raise HTTPException(status_code=404, detail="Manifest not found")
+
     @app.get("/next")
-    def serve_next_index() -> FileResponse:
-        return FileResponse(str(NEXT_DIST_DIR / "index.html"))
+    @app.get("/next/")
+    def redirect_legacy_next_root(request: Request) -> RedirectResponse:
+        qs = f"?{request.url.query}" if request.url.query else ""
+        return RedirectResponse(url=f"/{qs}", status_code=302)
+
+    @app.get("/next/{rest:path}")
+    def redirect_legacy_next_subpath(rest: str, request: Request) -> RedirectResponse:
+        clean = (rest or "").lstrip("/")
+        if clean.startswith(("app-assets/", "assets/", "games/")):
+            qs = f"?{request.url.query}" if request.url.query else ""
+            return RedirectResponse(url=f"/{clean}{qs}", status_code=302)
+        qs = f"?{request.url.query}" if request.url.query else ""
+        return RedirectResponse(url=f"/{qs}", status_code=302)
+
+    app_assets_dir = NEXT_DIST_DIR / "app-assets"
+    if app_assets_dir.is_dir():
+        app.mount("/app-assets", StaticFiles(directory=str(app_assets_dir)), name="zopalish_app_assets")
 
     next_games_dir = NEXT_DIST_DIR / "games"
     if next_games_dir.is_dir():
         app.mount("/games", StaticFiles(directory=str(next_games_dir), html=True), name="zopalish_next_games")
 
-    app.mount("/next", StaticFiles(directory=str(NEXT_DIST_DIR), html=True), name="zopalish_next")
+    dist_zopa_dir = NEXT_DIST_DIR / "assets" / "zopa"
+    web_zopa_dir = WEB_DIR / "assets" / "zopa"
+    if dist_zopa_dir.is_dir() and not web_zopa_dir.is_dir():
+        app.mount("/assets/zopa", StaticFiles(directory=str(dist_zopa_dir)), name="zopalish_dist_zopa")
 
 if WEB_DIR.exists():
-    @app.get("/")
-    def serve_index() -> FileResponse:
-        return FileResponse(str(WEB_DIR / "index.html"))
+    if not (NEXT_DIST_DIR / "index.html").is_file():
+        @app.get("/")
+        def serve_index() -> FileResponse:
+            return FileResponse(str(WEB_DIR / "index.html"), headers=NO_CACHE_HEADERS)
 
     stage_audio = WEB_DIR / "assets/aptis-audio"
     if stage_audio.is_dir():

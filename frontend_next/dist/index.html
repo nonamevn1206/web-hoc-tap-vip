@@ -4,10 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Zopalish — Không gian học tiếng Anh Soft Aurora</title>
-    <link rel="icon" type="image/svg+xml" href="./assets/brand/favicon.svg" />
-    <link rel="icon" type="image/png" sizes="192x192" href="./assets/brand/icon-192.png" />
-    <link rel="alternate icon" href="./assets/brand/favicon.ico" />
-    <link rel="apple-touch-icon" href="./assets/brand/icon-192.png" />
+    <link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/assets/brand/icon-192.png" />
+    <link rel="alternate icon" href="/assets/brand/favicon.ico" />
+    <link rel="apple-touch-icon" href="/assets/brand/icon-192.png" />
+    <link rel="manifest" href="/manifest.json" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -18,12 +19,24 @@
       (function () {
         var t = localStorage.getItem('zopa_next_theme') || 'light';
         if (t === 'dark') document.documentElement.classList.add('dark');
+        if ('serviceWorker' in navigator) {
+          window.addEventListener('load', function () {
+            navigator.serviceWorker.getRegistrations().then(function (regs) {
+              regs.forEach(function (reg) {
+                if (reg.scope && reg.scope.indexOf('/next') !== -1) {
+                  reg.unregister().catch(function () {});
+                }
+              });
+            }).catch(function () {});
+            navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {});
+          });
+        }
       })();
     </script>
-    <script type="module" crossorigin src="./assets/index-B1YPMeiK.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-BbE3bRMv.css">
+    <script type="module" crossorigin src="/app-assets/index-DBTlzBi1.js"></script>
+    <link rel="stylesheet" crossorigin href="/app-assets/index-CUXCHcf6.css">
   </head>
   <body class="font-sans antialiased bg-[#F5F7FC] text-[#202C49] dark:bg-[#0F172A] dark:text-[#F1F5F9] selection:bg-indigo-500/20">
-    <div id="root"></div>
+    <div id="root"></div>
   </body>
 </html>

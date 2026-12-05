@@ -35,6 +35,8 @@ export type SpeakingPhase =
   | 'COMPLETED'
   | 'ERROR';
 
+export type AuthState = 'SIGNED_OUT' | 'GUEST' | 'AUTHENTICATED_USER' | 'ADMIN';
+
 export interface UserProfile {
   id: string;
   username: string;
@@ -51,6 +53,7 @@ export interface UserProfile {
   last_study_date?: string;
   avatar_url?: string;
   is_guest?: boolean;
+  auth_state?: AuthState;
 }
 
 export interface AudioRecording {

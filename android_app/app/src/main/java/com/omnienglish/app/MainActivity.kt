@@ -952,7 +952,8 @@ class MainActivity : AppCompatActivity() {
     private fun normalizeServerUrlInput(raw: String): String {
         val trimmed = raw.trim()
         if (trimmed.isEmpty()) return ""
-        return if (trimmed.endsWith("/next")) "$trimmed/" else trimmed
+        return trimmed
+            .replace(Regex("/next/?$"), "/")
     }
 
     private fun saveDebugServerUrl(url: String?) {
@@ -1022,7 +1023,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
-        const val DEFAULT_SERVER_URL = "https://zopalish.id.vn/next/"
+        const val DEFAULT_SERVER_URL = "https://zopalish.id.vn/"
         private const val PRODUCTION_HOST = "zopalish.id.vn"
 
         internal const val PREFS_NAME = "omni_english_prefs"

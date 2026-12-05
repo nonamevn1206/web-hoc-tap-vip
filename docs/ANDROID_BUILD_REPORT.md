@@ -1,6 +1,6 @@
 # Zopalish — Android Hybrid Wrapper Build & Release Report
 
-- **Audited Date (UTC):** `2026-12-05T05:53:19Z`
+- **Audited Date (UTC):** `2026-12-05T07:41:00Z`
 - **Android Project Root:** [`android_app/`](file:///E:/Zopalish_ULTRA/android_app)
 - **Gradle Module Config:** [`android_app/app/build.gradle.kts`](file:///E:/Zopalish_ULTRA/android_app/app/build.gradle.kts)
 - **Main WebView Activity:** [`android_app/app/src/main/java/com/omnienglish/app/MainActivity.kt`](file:///E:/Zopalish_ULTRA/android_app/app/src/main/java/com/omnienglish/app/MainActivity.kt)
@@ -17,12 +17,12 @@
   ```powershell
   C:\Users\ASUS\.gradle\wrapper\dists\gradle-8.13-bin\5xuhj0ry160q40clulazy9h7d\gradle-8.13\bin\gradle.bat assembleDebug --no-daemon
   ```
-- **Build Result:** `BUILD SUCCESSFUL in 37s` (exit code `0`, `37 actionable tasks: 4 executed, 33 up-to-date`, compiling Kotlin with `StorageCareManager.kt` + updated `MainActivity.kt` `OmniAndroidBridge` offline/sync hooks).
+- **Build Result:** `BUILD SUCCESSFUL in 54s` (exit code `0`, `37 actionable tasks: 13 executed, 24 up-to-date`, compiling Kotlin with `StorageCareManager.kt` + updated `MainActivity.kt` `OmniAndroidBridge` offline/sync hooks, targeting root domain `https://zopalish.id.vn/`).
 
 | Artifact | Exists | Size (Bytes) | SHA-256 | Metadata / Notes |
 |---|---|---:|---|---|
-| [`android_app/app/build/outputs/apk/debug/app-debug.apk`](file:///E:/Zopalish_ULTRA/android_app/app/build/outputs/apk/debug/app-debug.apk) | `true` | `7,037,252` (~`6.71 MB`) | `CB67417560D8ECA07770C1C938FC5B2C65DC2DED73B3228D377DA54EA5F7D020` | Includes `StorageCareManager.kt` & `OmniAndroidBridge` storage-care + offline-sync/pack hooks (`notifyPendingSyncCount`, `getOfflinePackStorageStatus`); `com.omnienglish.app`, `debug`, `versionCode: 3`, `versionName: "2.1.0"` |
-| [`android_app/Zopalish-Android.apk`](file:///E:/Zopalish_ULTRA/android_app/Zopalish-Android.apk) | `true` | `7,037,252` (~`6.71 MB`) | `CB67417560D8ECA07770C1C938FC5B2C65DC2DED73B3228D377DA54EA5F7D020` | Exact binary copy of `app-debug.apk` |
+| [`android_app/app/build/outputs/apk/debug/app-debug.apk`](file:///E:/Zopalish_ULTRA/android_app/app/build/outputs/apk/debug/app-debug.apk) | `true` | `7,037,244` (~`6.71 MB`) | `972719f77d3600f8479ac1459197b3545e7881494c921b0fd9536a8f2b3a0992` | Includes `StorageCareManager.kt` & `OmniAndroidBridge` storage-care + offline-sync/pack hooks, targeting official root domain `https://zopalish.id.vn/`; `com.omnienglish.app`, `debug`, `versionCode: 3`, `versionName: "2.1.0"` |
+| [`android_app/Zopalish-Android.apk`](file:///E:/Zopalish_ULTRA/android_app/Zopalish-Android.apk) | `true` | `7,037,244` (~`6.71 MB`) | `972719f77d3600f8479ac1459197b3545e7881494c921b0fd9536a8f2b3a0992` | Exact binary copy of `app-debug.apk` |
 
 > [!NOTE]
 > `android_app/` is excluded by `.dockerignore` and `*.apk` is ignored by `.gitignore`, so the APK is not committed to GitHub and is not packaged inside the Render Docker container.
@@ -40,9 +40,9 @@ Observed directly from `android_app/app/build.gradle.kts`, `MainActivity.kt`, `s
 - **Build Type & Signing Config:**
   - `debug`: `isDebuggable = true`, uses standard Android debug signing key (`validateSigningDebug` task active).
   - `release`: `isMinifyEnabled = false`, no `signingConfigs.release` keystore block is configured yet in `build.gradle.kts`.
-- **Target Endpoint (`DEFAULT_SERVER_URL`):** `https://zopalish.id.vn/next/` (identical in `BuildConfig.DEFAULT_SERVER_URL`, `MainActivity.DEFAULT_SERVER_URL`, and `strings.xml` `server_url_hint`; `PRODUCTION_HOST = "zopalish.id.vn"`).
+- **Target Endpoint (`DEFAULT_SERVER_URL`):** `https://zopalish.id.vn/` (identical in `BuildConfig.DEFAULT_SERVER_URL`, `MainActivity.DEFAULT_SERVER_URL`, and `strings.xml` `server_url_hint`; `PRODUCTION_HOST = "zopalish.id.vn"`, normalizing legacy `/next/` inputs to `/`).
 - **Local Dev vs Production Separation:**
-  - In release builds (`!BuildConfig.DEBUG`), `MainActivity.getServerUrl()` (L886–897) unconditionally returns `DEFAULT_SERVER_URL` (`https://zopalish.id.vn/next/`), ignoring saved debug overrides and `debug_server_url` Intent extras.
+  - In release builds (`!BuildConfig.DEBUG`), `MainActivity.getServerUrl()` (L886–897) unconditionally returns `DEFAULT_SERVER_URL` (`https://zopalish.id.vn/`), ignoring saved debug overrides and `debug_server_url` Intent extras.
   - Cleartext HTTP is disabled globally (`android:usesCleartextTraffic="false"` and `<base-config cleartextTrafficPermitted="false">` + `zopalish.id.vn` HTTPS-only); cleartext is permitted only for loopback hosts (`10.0.2.2`, `localhost`, `127.0.0.1`) in `network_security_config.xml` for optional debug overrides.
 
 ---
