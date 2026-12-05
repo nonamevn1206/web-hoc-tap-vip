@@ -212,7 +212,7 @@ const DEFAULT_ROOM_STATE: CompanionRoomState = {
     next_tier_min_pts: 50,
   },
   current_mood: 'floating',
-  equipped_accessory: 'aurora_scarf',
+  equipped_accessory: 'aurora_headphones',
   room_theme: 'aurora_lagoon',
   unlocked_accessories: ['aurora_scarf', 'pearl_shell'],
   accessories_catalog: FALLBACK_ACCESSORIES_CATALOG,

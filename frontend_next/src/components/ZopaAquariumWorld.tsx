@@ -2,8 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import {
   BookOpen,
   Camera,
@@ -341,35 +339,6 @@ function createCausticTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-/**
- * Normalizes a loaded GLTF scene to a target max dimension, resting its base at y=0 (or centered).
- */
-function normalizeGLTFModel(
-  root: THREE.Object3D,
-  targetSize: number,
-  alignBaseY = false
-): THREE.Group {
-  const wrapper = new THREE.Group();
-  root.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(root);
-  const size = new THREE.Vector3();
-  const center = new THREE.Vector3();
-  box.getSize(size);
-  box.getCenter(center);
-
-  const maxDim = Math.max(size.x, size.y, size.z) || 1;
-  const scale = targetSize / maxDim;
-  root.scale.multiplyScalar(scale);
-
-  root.position.set(
-    -center.x * scale,
-    alignBaseY ? -box.min.y * scale : -center.y * scale,
-    -center.z * scale
-  );
-  wrapper.add(root);
-  return wrapper;
-}
-
 function disposeObject3DResources(root: THREE.Object3D): void {
   const geometries = new Set<THREE.BufferGeometry>();
   const materials = new Set<THREE.Material>();
@@ -564,31 +533,6 @@ function buildLanternNook3D(): {
 
   return { group, lanternBulb, lanternLight, propMount };
 }
-
-interface AnimatedFishInstance {
-  pivot: THREE.Group;
-  mixer: THREE.AnimationMixer | null;
-  radiusX: number;
-  radiusZ: number;
-  baseY: number;
-  speed: number;
-  phase: number;
-}
-
-const CC0_FISH_SPECS: Array<{ file: string; size: number; speed: number; baseY: number; rx: number; rz: number }> = [
-  { file: 'Clownfish.glb', size: 0.42, speed: 0.34, baseY: 0.55, rx: 2.35, rz: 1.55 },
-  { file: 'BlueTang.glb', size: 0.48, speed: -0.31, baseY: 0.72, rx: 2.65, rz: 1.75 },
-  { file: 'ButterflyFish.glb', size: 0.44, speed: 0.29, baseY: 0.18, rx: 2.15, rz: 1.45 },
-  { file: 'YellowTang.glb', size: 0.46, speed: -0.36, baseY: -0.25, rx: 2.55, rz: 1.65 },
-  { file: 'MandarinFish.glb', size: 0.40, speed: 0.27, baseY: -0.55, rx: 1.95, rz: 1.35 },
-  { file: 'MoorishIdol.glb', size: 0.50, speed: -0.26, baseY: 0.88, rx: 2.85, rz: 1.85 },
-  { file: 'RoyalGramma.glb', size: 0.38, speed: 0.39, baseY: 0.05, rx: 2.40, rz: 1.50 },
-  { file: 'Puffer.glb', size: 0.44, speed: -0.22, baseY: -0.40, rx: 2.75, rz: 1.70 },
-  { file: 'CoralGrouper.glb', size: 0.52, speed: 0.24, baseY: -0.68, rx: 3.05, rz: 1.95 },
-  { file: 'Clownfish.glb', size: 0.36, speed: -0.38, baseY: 0.42, rx: 1.85, rz: 1.25 },
-  { file: 'BlueTang.glb', size: 0.42, speed: 0.33, baseY: 0.96, rx: 2.95, rz: 1.60 },
-  { file: 'Manta_ray.glb', size: 1.38, speed: 0.14, baseY: 1.32, rx: 3.60, rz: 2.20 },
-];
 
 export const ZopaAquariumWorld: React.FC<ZopaAquariumWorldProps> = ({
   nickname,
@@ -1024,7 +968,39 @@ export const ZopaAquariumWorld: React.FC<ZopaAquariumWorldProps> = ({
     const scene = new THREE.Scene();
     const initTheme = propsRef.current.activeTheme;
     scene.background = new THREE.Color(initTheme.fogHex);
-    scene.fog = new THREE.FogExp2(initTheme.fogHex, 0.082);
+
+    // Load crisp Pixar underwater sanctuary backdrops directly onto Three.js scene.background
+    const bgTexLoader = new THREE.TextureLoader();
+    const bgTexCache = new Map<string, THREE.Texture>();
+    let currentBgUrl = '';
+    const applyThemeBackdrop = (url: string) => {
+      if (!url || url === currentBgUrl) return;
+      currentBgUrl = url;
+      const cached = bgTexCache.get(url);
+      if (cached) {
+        scene.background = cached;
+        return;
+      }
+      bgTexLoader.load(
+        url,
+        (tex) => {
+          if (sceneDisposed) {
+            tex.dispose();
+            return;
+          }
+          tex.colorSpace = THREE.SRGBColorSpace;
+          bgTexCache.set(url, tex);
+          if (currentBgUrl === url) {
+            scene.background = tex;
+          }
+        },
+        undefined,
+        () => {
+          // Keep clean fogHex color on offline failure
+        }
+      );
+    };
+    applyThemeBackdrop(initTheme.artworkUrl);
 
     const rect = stage.getBoundingClientRect();
     const w0 = Math.max(320, rect.width || 680);
@@ -1063,13 +1039,16 @@ export const ZopaAquariumWorld: React.FC<ZopaAquariumWorldProps> = ({
     rimDir.position.set(-3.2, 2.2, -3.5);
     scene.add(rimDir);
 
-    // Caustic Seabed Plane
+    // Subtle Transparent Seabed Hit-Plane + Caustic Shimmer (keeps full Pixar backdrop visible)
     const causticTex = createCausticTexture();
     const seabedMat = new THREE.MeshStandardMaterial({
       color: initTheme.sandHex,
       map: causticTex,
-      roughness: 0.80,
+      transparent: true,
+      opacity: 0.14,
+      roughness: 0.85,
       metalness: 0.05,
+      depthWrite: false,
     });
     const seabed = new THREE.Mesh(new THREE.CircleGeometry(14, 48), seabedMat);
     seabed.rotation.x = -Math.PI / 2;
@@ -1098,194 +1077,28 @@ export const ZopaAquariumWorld: React.FC<ZopaAquariumWorldProps> = ({
       shafts.push(cone);
     }
 
-    // Interactive 3D Environmental Anchors
+    // Interactive Hit Anchors (backed cleanly by Pixar Sanctuary Artwork; bulky procedural shells hidden)
     const clamObj = buildPearlClam3D();
     clamObj.group.position.set(-2.45, -1.35, -0.2);
+    clamObj.group.visible = false;
     scene.add(clamObj.group);
 
     const bookObj = buildCoralLibraryAnchor3D();
     bookObj.group.position.set(2.45, -1.68, -0.25);
     bookObj.group.rotation.y = -0.38;
+    bookObj.group.visible = false;
     scene.add(bookObj.group);
 
     const nookObj = buildLanternNook3D();
     nookObj.group.position.set(0, -1.62, -2.15);
+    nookObj.group.visible = false;
     scene.add(nookObj.group);
 
-    // GLTF-Loaded CC0 Quaternius Assets Group (tracked for clean disposal)
-    const gltfPropsGroup = new THREE.Group();
-    gltfPropsGroup.name = 'cc0_quaternius_props';
-    scene.add(gltfPropsGroup);
-
-    const animatedFish: AnimatedFishInstance[] = [];
+    const animatedFish: never[] = [];
     const swayingPlants: Array<{ obj: THREE.Object3D; phase: number; baseRotZ: number }> = [];
-    const gltfLoader = new GLTFLoader();
-    const gltfCache = new Map<string, Promise<GLTF>>();
-
-    const loadGLTF = (filename: string): Promise<GLTF> => {
-      const existing = gltfCache.get(filename);
-      if (existing) return existing;
-      const p = gltfLoader.loadAsync(`/assets/zopa/glb/${filename}`);
-      gltfCache.set(filename, p);
-      return p;
-    };
-
-    // 1. Load CC0 Quaternius Fish School + AnimationMixers
-    CC0_FISH_SPECS.forEach((spec, idx) => {
-      loadGLTF(spec.file)
-        .then((gltf) => {
-          if (sceneDisposed) return;
-          const clonedScene = SkeletonUtils.clone(gltf.scene);
-          const normalized = normalizeGLTFModel(clonedScene, spec.size, false);
-          const pivot = new THREE.Group();
-          pivot.name = `cc0_fish_${spec.file}_${idx}`;
-          pivot.add(normalized);
-          gltfPropsGroup.add(pivot);
-
-          let mixer: THREE.AnimationMixer | null = null;
-          if (gltf.animations && gltf.animations.length > 0) {
-            mixer = new THREE.AnimationMixer(clonedScene);
-            const swimClip =
-              gltf.animations.find((c) => /Swimming_Normal|Armature\|Swim/i.test(c.name)) ||
-              gltf.animations[0];
-            const action = mixer.clipAction(swimClip);
-            action.timeScale = 0.85 + (idx % 4) * 0.12;
-            action.play();
-            mixer.update((idx * 0.37) % 1.5);
-          }
-
-          animatedFish.push({
-            pivot,
-            mixer,
-            radiusX: spec.rx,
-            radiusZ: spec.rz,
-            baseY: spec.baseY,
-            speed: spec.speed,
-            phase: idx * 0.72,
-          });
-        })
-        .catch(() => {
-          // Non-fatal if an individual GLB fails offline
-        });
-    });
-
-    // 2. Load CC0 Quaternius Underwater Library Props (Bookshelf, Book_Open, Book2, Book3, Potion)
-    const loadLibraryAssets = async () => {
-      const specs: Array<{
-        file: string;
-        size: number;
-        pos: [number, number, number];
-        rotY: number;
-      }> = [
-        { file: 'Bookshelf.glb', size: 1.38, pos: [0, 0.02, -0.14], rotY: 0 },
-        { file: 'Book_Open.glb', size: 0.42, pos: [-0.46, 0.22, 0.44], rotY: 0.32 },
-        { file: 'Book2.glb', size: 0.32, pos: [0.44, 0.02, 0.38], rotY: -0.25 },
-        { file: 'Book3.glb', size: 0.30, pos: [0.46, 0.16, 0.38], rotY: 0.15 },
-        { file: 'Potion1_Filled.glb', size: 0.24, pos: [-0.62, 0.02, 0.26], rotY: 0.2 },
-      ];
-      for (const s of specs) {
-        try {
-          const gltf = await loadGLTF(s.file);
-          if (sceneDisposed) return;
-          const clone = gltf.scene.clone(true);
-          const norm = normalizeGLTFModel(clone, s.size, true);
-          norm.position.set(...s.pos);
-          norm.rotation.y = s.rotY;
-          bookObj.shelfMount.add(norm);
-        } catch {
-          // Skip missing offline asset
-        }
-      }
-    };
-    void loadLibraryAssets();
-
-    // 3. Load CC0 Quaternius Rocks, Aquatic Plants, Crystals, Treasure Chest, Crown & Star
-    const loadEnvironmentAndProps = async () => {
-      const rockPlacements: Array<{ file: string; size: number; pos: [number, number, number]; rotY: number }> = [
-        { file: 'Rock_1.glb', size: 1.05, pos: [-2.48, -1.72, -0.22], rotY: 0.4 },
-        { file: 'Rock_2.glb', size: 0.85, pos: [-3.25, -1.72, -1.10], rotY: 1.2 },
-        { file: 'Rock_3.glb', size: 0.95, pos: [3.25, -1.72, -1.25], rotY: -0.7 },
-        { file: 'Rock_1.glb', size: 0.72, pos: [1.65, -1.70, -1.85], rotY: 2.1 },
-        { file: 'Rock_2.glb', size: 0.78, pos: [-1.25, -1.70, -2.35], rotY: 0.8 },
-      ];
-      for (const r of rockPlacements) {
-        try {
-          const gltf = await loadGLTF(r.file);
-          if (sceneDisposed) return;
-          const norm = normalizeGLTFModel(gltf.scene.clone(true), r.size, true);
-          norm.position.set(...r.pos);
-          norm.rotation.y = r.rotY;
-          gltfPropsGroup.add(norm);
-        } catch {
-          // Ignore offline asset
-        }
-      }
-
-      const plantPlacements: Array<{ file: string; size: number; pos: [number, number, number]; rotY: number }> = [
-        { file: 'Plant_1.glb', size: 0.92, pos: [-3.45, -1.70, -1.55], rotY: 0.3 },
-        { file: 'Plant_2.glb', size: 1.15, pos: [-3.05, -1.70, -2.05], rotY: 1.1 },
-        { file: 'Plant_3.glb', size: 0.98, pos: [3.45, -1.70, -1.45], rotY: -0.6 },
-        { file: 'Plant_1.glb', size: 0.86, pos: [2.95, -1.70, -2.25], rotY: 2.0 },
-        { file: 'Plant_2.glb', size: 1.08, pos: [-1.45, -1.70, -2.75], rotY: 0.5 },
-        { file: 'Plant_3.glb', size: 1.02, pos: [1.35, -1.70, -2.65], rotY: -1.2 },
-      ];
-      for (let i = 0; i < plantPlacements.length; i++) {
-        const pl = plantPlacements[i];
-        try {
-          const gltf = await loadGLTF(pl.file);
-          if (sceneDisposed) return;
-          const norm = normalizeGLTFModel(gltf.scene.clone(true), pl.size, true);
-          norm.position.set(...pl.pos);
-          norm.rotation.y = pl.rotY;
-          gltfPropsGroup.add(norm);
-          swayingPlants.push({ obj: norm, phase: i * 0.9, baseRotZ: (i % 2 === 0 ? 1 : -1) * 0.04 });
-        } catch {
-          // Ignore offline asset
-        }
-      }
-
-      // Glowing Crystals + Star + Treasure Chest
-      const accentSpecs: Array<{
-        file: string;
-        size: number;
-        pos: [number, number, number];
-        rotY: number;
-        emissiveHex?: number;
-        parent?: THREE.Object3D;
-      }> = [
-        { file: 'Crystal1.glb', size: 0.62, pos: [-0.72, 0.02, 0.22], rotY: 0.4, emissiveHex: 0x38bdf8, parent: nookObj.propMount },
-        { file: 'Crystal2.glb', size: 0.58, pos: [0.74, 0.02, 0.20], rotY: -0.5, emissiveHex: 0xa78bfa, parent: nookObj.propMount },
-        { file: 'Crystal3.glb', size: 0.52, pos: [-2.85, -1.68, 0.52], rotY: 0.9, emissiveHex: 0x2dd4bf },
-        { file: 'Star.glb', size: 0.28, pos: [0, 0.78, 0.08], rotY: 0.15, emissiveHex: 0xfbbf24, parent: nookObj.propMount },
-        { file: 'Chest_gold.glb', size: 0.68, pos: [-1.35, -1.68, 1.05], rotY: 0.55 },
-        { file: 'Crown.glb', size: 0.26, pos: [-1.35, -1.22, 1.05], rotY: 0.25 },
-      ];
-      for (const ac of accentSpecs) {
-        try {
-          const gltf = await loadGLTF(ac.file);
-          if (sceneDisposed) return;
-          const clone = gltf.scene.clone(true);
-          if (ac.emissiveHex) {
-            clone.traverse((child) => {
-              const mesh = child as THREE.Mesh;
-              if (mesh.isMesh && mesh.material) {
-                const mat = (mesh.material as THREE.MeshStandardMaterial).clone();
-                mat.emissive = new THREE.Color(ac.emissiveHex);
-                mat.emissiveIntensity = 0.55;
-                mesh.material = mat;
-              }
-            });
-          }
-          const norm = normalizeGLTFModel(clone, ac.size, true);
-          norm.position.set(...ac.pos);
-          norm.rotation.y = ac.rotY;
-          (ac.parent || gltfPropsGroup).add(norm);
-        } catch {
-          // Ignore offline asset
-        }
-      }
-    };
-    void loadEnvironmentAndProps();
+    void animatedFish;
+    void swayingPlants;
+    // Note: Colliding dark low-poly Quaternius fish and boxy reef props removed in favor of luminous Pixar backdrops.
 
     // 3D Rising Bubbles
     const bubbleMat = new THREE.MeshPhysicalMaterial({
@@ -1422,10 +1235,7 @@ export const ZopaAquariumWorld: React.FC<ZopaAquariumWorldProps> = ({
       const sw = swimRef.current;
       const th = p.activeTheme;
 
-      if (scene.fog instanceof THREE.FogExp2) {
-        scene.fog.color.lerp(new THREE.Color(th.fogHex), 0.08);
-        (scene.background as THREE.Color).lerp(new THREE.Color(th.fogHex), 0.08);
-      }
+      applyThemeBackdrop(th.artworkUrl);
       seabedMat.color.lerp(new THREE.Color(th.sandHex), 0.08);
       hemiLight.color.lerp(new THREE.Color(th.ambientHex), 0.08);
       rimDir.color.lerp(new THREE.Color(th.rimHex), 0.08);
@@ -1537,25 +1347,6 @@ export const ZopaAquariumWorld: React.FC<ZopaAquariumWorldProps> = ({
           sw.roll *= Math.exp(-dt * 4);
         }
 
-        // Animate CC0 Quaternius fish school + skeletal AnimationMixers
-        for (const f of animatedFish) {
-          const ft = elapsed * f.speed + f.phase;
-          const nx = Math.cos(ft) * f.radiusX;
-          const nz = Math.sin(ft) * f.radiusZ;
-          const ny = f.baseY + Math.sin(ft * 2.1) * 0.14;
-          const vx = -Math.sin(ft) * f.radiusX * f.speed;
-          const vz = Math.cos(ft) * f.radiusZ * f.speed;
-          f.pivot.position.set(nx, ny, nz);
-          // Quaternius fish models face +Z locally
-          f.pivot.rotation.y = Math.atan2(vx, vz);
-          f.mixer?.update(dt);
-        }
-
-        // Gentle underwater sway for CC0 aquatic plants
-        for (const sp of swayingPlants) {
-          sp.obj.rotation.z = sp.baseRotZ + Math.sin(elapsed * 1.4 + sp.phase) * 0.07;
-        }
-
         for (const b of bubbles3D) {
           b.mesh.visible = p.bubblesEnabled;
           if (p.bubblesEnabled) {
@@ -1580,7 +1371,7 @@ export const ZopaAquariumWorld: React.FC<ZopaAquariumWorldProps> = ({
 
       zopaRig.setAccessory(
         normalizeZopaAccessoryId(p.accessory),
-        false,
+        p.accessory === 'none',
         p.showBookProp || p.expression === 'reading'
       );
       zopaRig.updateAnimation({
@@ -1665,13 +1456,13 @@ export const ZopaAquariumWorld: React.FC<ZopaAquariumWorldProps> = ({
       document.removeEventListener('visibilitychange', handleVis);
       observer?.disconnect();
       controls.dispose();
-      animatedFish.forEach((f) => f.mixer?.stopAllAction());
       zopaRig.dispose();
-      disposeObject3DResources(gltfPropsGroup);
       disposeObject3DResources(bookObj.group);
       disposeObject3DResources(clamObj.group);
       disposeObject3DResources(nookObj.group);
       causticTex.dispose();
+      bgTexCache.forEach((tex) => tex.dispose());
+      bgTexCache.clear();
       particleGeom.dispose();
       particleMat.dispose();
       seabedMat.dispose();

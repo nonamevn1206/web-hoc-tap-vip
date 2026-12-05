@@ -340,6 +340,7 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
   const [ytBlockedIds, setYtBlockedIds] = useState<Record<string, boolean>>({});
   const [showTranslations, setShowTranslations] = useState(true);
   const [practiceAutoStop, setPracticeAutoStop] = useState(false);
+  const [liveOffsetDeltaMs, setLiveOffsetDeltaMs] = useState(0);
 
   const [currentTimeMs, setCurrentTimeMs] = useState(0);
   const [durationMs, setDurationMs] = useState(240_000);
@@ -524,6 +525,7 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
     setAbRepeatB(null);
     setGapInputs({});
     setGapChecked(false);
+    setLiveOffsetDeltaMs(0);
     setDictLineIdx(0);
     setDictInput('');
     setDictRevealAnswer(false);
@@ -895,8 +897,8 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
     } else if (playerMode === 'neural') {
       rawMs = neuralLineRef.current.baseMs;
     }
-    return resolveClockWithSeekHold(seekGuardRef.current, rawMs, playerMode);
-  }, [playerMode, melodySong]);
+    return resolveClockWithSeekHold(seekGuardRef.current, rawMs, playerMode, effectivePlaying, playbackRate);
+  }, [playerMode, melodySong, effectivePlaying, playbackRate]);
 
   const effectiveTimingStatus: MediaTimingStatus = useMemo(() => {
     if (!activeTrack) return 'UNTIMED';
@@ -918,7 +920,7 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
       ? auditionMode === 'baseline' && savedBaseline
         ? savedBaseline.offsetMs
         : draftOffsetMs
-      : activeTrack?.global_offset_ms || 0;
+      : (activeTrack?.global_offset_ms || 0) + liveOffsetDeltaMs;
 
   const activeLines =
     modeTab === 'calibrate'
@@ -1057,9 +1059,8 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
     [activeLines, currentTimeMs, effectiveOffsetMs]
   );
 
-  // Honest gating: disable fake karaoke auto-highlight on PARTIAL/UNTIMED tracks outside calibration mode
-  const activeLineIdx =
-    modeTab === 'calibrate' || effectiveTimingStatus === 'VERIFIED_SYNCED' ? rawMatchedLineIdx : -1;
+  // P0 Hotfix: Enable full real-time Karaoke highlight & controls for ALL tracks (PARTIAL and VERIFIED)
+  const activeLineIdx = rawMatchedLineIdx;
 
   // Publish live telemetry & programmatic actions for QA benchmarking
   useEffect(() => {
@@ -1383,26 +1384,28 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
     }
     const effMs = currentTimeMs - effectiveOffsetMs;
     const firstStart = activeLines[0].start_ms;
-    if (effMs < firstStart) {
+    if (effMs < firstStart && firstStart >= 3500) {
       const remainSec = Math.max(1, Math.ceil((firstStart - effMs) / 1000));
       return {
-        en: `♪ Intro / Instrumental · Vào lời sau ${remainSec}s`,
+        en: `♪ Intro / Mở đầu · Vào lời sau ${remainSec}s`,
         vi: `Câu 1 (${formatMsShort(firstStart + effectiveOffsetMs)}): “${activeLines[0].en}”`,
       };
     }
     if (activeLineIdx === -1) {
-      const nextLn = activeLines.find((ln) => ln.start_ms > effMs);
-      if (nextLn) {
-        const remainSec = Math.max(1, Math.ceil((nextLn.start_ms - effMs) / 1000));
+      const gaps = activeTrack?.instrumental_gaps || [];
+      const realGap = gaps.find((g) => effMs >= g.start_ms && effMs < g.end_ms);
+      if (realGap) {
+        const remainSec = Math.max(1, Math.ceil((realGap.end_ms - effMs) / 1000));
+        const nextLn = activeLines.find((ln) => ln.start_ms >= effMs);
         return {
-          en: `♪ Instrumental Break · Tiếp tục sau ${remainSec}s`,
-          vi: `Tiếp theo (${formatMsShort(nextLn.start_ms + effectiveOffsetMs)}): “${nextLn.en}”`,
+          en: `♪ Nhạc đệm thực tế · Tiếp tục sau ${remainSec}s`,
+          vi: nextLn ? `Tiếp theo (${formatMsShort(nextLn.start_ms + effectiveOffsetMs)}): “${nextLn.en}”` : '',
         };
       }
-      return { en: '♪ Outro / Kết bài', vi: '' };
+      return null;
     }
     return null;
-  }, [activeLineIdx, activeLines, currentTimeMs, effectiveOffsetMs]);
+  }, [activeLineIdx, activeLines, activeTrack?.instrumental_gaps, currentTimeMs, effectiveOffsetMs]);
 
   if (!activeTrack) {
     return (
@@ -1438,16 +1441,17 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
       {activeLines.map((ln, idx) => {
         const isAct = idx === activeLineIdx;
         const isPast = activeLineIdx >= 0 && idx < activeLineIdx;
+        const hasValidTiming = Number.isFinite(ln.start_ms) && Number.isFinite(ln.end_ms) && ln.end_ms > ln.start_ms;
         const dist = activeLineIdx >= 0 ? Math.abs(idx - activeLineIdx) : idx === 0 ? 1 : 2;
         const focusClass = isAct
           ? reducedMotion
-            ? 'opacity-100'
-            : 'opacity-100 scale-[1.02] origin-left'
+            ? 'opacity-100 bg-gradient-to-r from-sky-400/25 via-indigo-400/20 to-fuchsia-400/20 border border-sky-200/45 shadow-lg'
+            : 'opacity-100 scale-[1.01] origin-left bg-gradient-to-r from-sky-400/25 via-indigo-400/20 to-fuchsia-400/20 border border-sky-200/45 shadow-lg'
           : isPast
-            ? 'opacity-40 hover:opacity-80'
+            ? 'opacity-80 hover:opacity-100 hover:bg-white/10'
             : dist === 1
-              ? 'opacity-55 hover:opacity-85'
-              : 'opacity-30 hover:opacity-75';
+              ? 'opacity-90 hover:opacity-100 hover:bg-white/10'
+              : 'opacity-75 hover:opacity-100 hover:bg-white/10';
         const effMs = currentTimeMs - effectiveOffsetMs;
         const hasWords = Boolean(ln.has_word_timing && ln.words_ms && ln.words_ms.length > 0);
         const transitionClass = reducedMotion ? '' : 'transition-all duration-300 ease-out';
@@ -1458,19 +1462,19 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
             ref={isAct ? (isFullscreen ? immersiveActiveLyricRef : activeLyricRef) : null}
             type="button"
             onClick={() => handleLineClick(ln)}
-            className={`group block w-full text-left focus-visible:outline-2 focus-visible:outline-white/80 rounded-xl px-2 py-1 ${transitionClass} ${focusClass}`}
+            className={`group block w-full text-left focus-visible:outline-2 focus-visible:outline-white/80 rounded-2xl px-3 py-2 ${transitionClass} ${focusClass}`}
           >
             <div className="flex items-start justify-between gap-4">
               <div className="space-y-1.5">
                 <p
-                  className={`leading-snug tracking-tight ${
+                  className={`leading-snug tracking-tight transition-colors duration-300 ${
                     isAct
                       ? isFullscreen
-                        ? 'text-2xl sm:text-4xl font-black text-white drop-shadow-sm'
-                        : 'text-2xl sm:text-[27px] font-black text-white drop-shadow-sm'
+                        ? 'text-2xl sm:text-4xl font-black text-sky-100 drop-shadow-[0_2px_10px_rgba(56,189,248,0.45)]'
+                        : 'text-2xl sm:text-[26px] font-black text-sky-100 drop-shadow-[0_2px_10px_rgba(56,189,248,0.45)]'
                       : isFullscreen
-                        ? 'text-xl sm:text-2xl font-bold text-white/85'
-                        : 'text-lg sm:text-xl font-bold text-white/85'
+                        ? 'text-xl sm:text-2xl font-bold text-white/95'
+                        : 'text-lg sm:text-xl font-bold text-white/95'
                   }`}
                 >
                   {hasWords && ln.words_ms
@@ -1520,18 +1524,18 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
                   onClick={(e) => {
                     e.stopPropagation();
                     seekMediaMs(
-                      Math.max(0, ln.start_ms + effectiveOffsetMs - prerollMs),
+                      Math.max(0, ln.start_ms + effectiveOffsetMs - (practiceAutoStop ? prerollMs : 0)),
                       true,
-                      ln.end_ms + effectiveOffsetMs + postrollMs
+                      practiceAutoStop ? ln.end_ms + effectiveOffsetMs + postrollMs : null
                     );
                   }}
-                  title="Nghe lại câu này"
+                  title="Nghe từ câu này"
                   className="hidden sm:inline-flex items-center gap-0.5 rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold text-white hover:bg-white/30"
                 >
                   ▶ Câu
                 </span>
-                <span className="font-mono text-[11px] text-white/70">
-                  {formatMmSs((ln.start_ms + effectiveOffsetMs) / 1000)}
+                <span className="font-mono text-[11px] text-white/75">
+                  {hasValidTiming ? formatMmSs((ln.start_ms + effectiveOffsetMs) / 1000) : '—'}
                 </span>
                 {ln.key_phrase && (
                   <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-white/15 px-2 py-0.5 font-mono text-[10px] font-bold text-white/90">
@@ -1562,9 +1566,31 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
         />
         <div className="flex items-center justify-between font-mono text-[11px] text-white/75">
           <span>{formatMmSs(currentTimeMs / 1000)}</span>
-          <span className="text-white/55">
-            {effectiveOffsetMs >= 0 ? `+${effectiveOffsetMs}` : effectiveOffsetMs}ms
-          </span>
+          <div className="flex items-center gap-1">
+            {modeTab !== 'calibrate' && (
+              <button
+                type="button"
+                onClick={() => setLiveOffsetDeltaMs((d) => d - 500)}
+                className="rounded px-1.5 py-0.5 text-[10px] bg-white/10 hover:bg-white/25 text-white/85"
+                title="Đẩy lời sớm hơn 0.5s"
+              >
+                -0.5s
+              </button>
+            )}
+            <span className="text-white/70">
+              {effectiveOffsetMs >= 0 ? `+${effectiveOffsetMs}` : effectiveOffsetMs}ms
+            </span>
+            {modeTab !== 'calibrate' && (
+              <button
+                type="button"
+                onClick={() => setLiveOffsetDeltaMs((d) => d + 500)}
+                className="rounded px-1.5 py-0.5 text-[10px] bg-white/10 hover:bg-white/25 text-white/85"
+                title="Lùi lời trễ hơn 0.5s"
+              >
+                +0.5s
+              </button>
+            )}
+          </div>
           <span>-{formatMmSs(remainingMs / 1000)}</span>
         </div>
       </div>
@@ -1728,10 +1754,10 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
               >
                 <span>
                   {effectiveTimingStatus === 'VERIFIED_SYNCED'
-                    ? '✓ Đồng bộ chuẩn (Verified)'
+                    ? '✓ Đồng bộ chuẩn'
                     : effectiveTimingStatus === 'PARTIAL'
-                      ? `◎ Trích đoạn / Chưa chuẩn hóa (${Math.round((activeTrack.coverage_ratio ?? 0) * 100)}%)`
-                      : '○ Chưa có timestamp (Untimed)'}
+                      ? `◎ Đồng bộ (${Math.round((activeTrack.coverage_ratio ?? 0) * 100)}%)`
+                      : '○ Chưa gắn mốc'}
                 </span>
               </span>
 
@@ -1813,7 +1839,7 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
             <div className="rounded-3xl border border-white/20 bg-white/10 p-3 shadow-2xl backdrop-blur-xl space-y-3.5">
               <div
                 className={`relative w-full overflow-hidden rounded-2xl border border-white/15 bg-slate-950 shadow-inner ${
-                  isPreschool && playerMode === 'youtube' ? 'aspect-video' : 'aspect-square'
+                  playerMode === 'youtube' ? 'aspect-video' : 'aspect-square'
                 }`}
               >
                 {playerMode === 'youtube' ? (
@@ -2074,22 +2100,8 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
             </div>
 
             {modeTab === 'karaoke' && (
-              <div className="space-y-2.5">
-                {effectiveTimingStatus !== 'VERIFIED_SYNCED' && (
-                  <div
-                    data-partial-sync-warning="true"
-                    className="rounded-2xl border border-amber-300/35 bg-amber-500/15 px-3.5 py-2.5 text-xs text-amber-100 backdrop-blur-md"
-                  >
-                    <span className="font-extrabold">Thông báo trung thực: </span>
-                    Bản ghi này đang ở trạng thái <code>{effectiveTimingStatus}</code> (độ phủ lời{' '}
-                    {Math.round((activeTrack.coverage_ratio ?? 0) * 100)}% · {activeLines.length} câu). Hệ thống đã
-                    tắt tự động chạy highlight giả — hãy chọn các bài <strong>Đồng bộ chuẩn (Verified)</strong> để
-                    hát Karaoke toàn bài, hoặc dùng tab <strong>Hiệu chỉnh</strong>.
-                  </div>
-                )}
-                <div className="zopa-scrollbar max-h-[560px] overflow-y-auto pr-1">
-                  {renderAppleLyricStage(false)}
-                </div>
+              <div className="zopa-scrollbar max-h-[560px] overflow-y-auto pr-1">
+                {renderAppleLyricStage(false)}
               </div>
             )}
 
@@ -2149,9 +2161,9 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
                           type="button"
                           onClick={() =>
                             seekMediaMs(
-                              Math.max(0, ln.start_ms + effectiveOffsetMs - prerollMs),
+                              Math.max(0, ln.start_ms + effectiveOffsetMs - (practiceAutoStop ? prerollMs : 0)),
                               true,
-                              ln.end_ms + effectiveOffsetMs + postrollMs
+                              practiceAutoStop ? ln.end_ms + effectiveOffsetMs + postrollMs : null
                             )
                           }
                           className="font-bold text-indigo-600 hover:underline dark:text-indigo-400"
