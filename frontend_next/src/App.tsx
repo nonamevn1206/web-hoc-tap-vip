@@ -76,6 +76,10 @@ const AdminConsolePage = lazyPage<{ user?: UserProfile | null }>(
   () => import('./pages/AdminConsolePage'),
   'AdminConsolePage'
 );
+const SmartClassroomPage = lazyPage<{ user?: UserProfile | null }>(
+  () => import('./pages/SmartClassroomPage'),
+  'SmartClassroomPage'
+);
 
 const HASH_ALIASES: Record<string, NavRouteId> = {
   home: 'home',
@@ -120,8 +124,13 @@ const HASH_ALIASES: Record<string, NavRouteId> = {
   'ai-clinic': 'ai_tutor',
   companion: 'companion',
   zopa: 'companion',
+  'zopa-ai': 'ai_tutor',
+  classroom: 'classroom',
+  'smart-classroom': 'classroom',
+  lms: 'classroom',
+  gaming: 'games',
+  cefr: 'roadmap',
   notebook: 'notebook',
-  classroom: 'notebook',
   achievements: 'achievements',
   progress: 'achievements',
   settings: 'settings',
@@ -418,6 +427,8 @@ export const App: React.FC = () => {
         return <ArenaPage />;
       case 'companion':
         return <ZopaRoomPage />;
+      case 'classroom':
+        return <SmartClassroomPage user={user} />;
       case 'notebook':
         return (
           <ProfileSettingsPage

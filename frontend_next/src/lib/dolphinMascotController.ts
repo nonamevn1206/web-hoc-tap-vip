@@ -187,34 +187,55 @@ export async function mountDolphinMascotController(
   const neonCyanMat = new THREE.MeshBasicMaterial({ color: 0x00f5ff });
   const neonPinkMat = new THREE.MeshBasicMaterial({ color: 0xff4dff });
 
-  // 1. 4-Bone Chibi Dolphin Spine + Fins Rig
+  // 1. Unified Seamless Chibi Dolphin Sculpt (Smooth Continuous Spline Lathe + Articulated Fins/Fluke)
   const dolphinRoot = new THREE.Group();
   scene.add(dolphinRoot);
 
   const headThoraxBone = new THREE.Group();
   dolphinRoot.add(headThoraxBone);
 
-  const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.78, seg(36), seg(36)), blueSkinMat);
-  headMesh.scale.set(1.04, 0.98, 1.08);
+  // Seamless sculpted chibi head-to-chest hull using smooth spline LatheGeometry
+  const headProfilePts = [
+    new THREE.Vector2(0.0, 0.86),
+    new THREE.Vector2(0.24, 0.80),
+    new THREE.Vector2(0.56, 0.64),
+    new THREE.Vector2(0.76, 0.36),
+    new THREE.Vector2(0.81, 0.05),
+    new THREE.Vector2(0.76, -0.26),
+    new THREE.Vector2(0.62, -0.52),
+    new THREE.Vector2(0.36, -0.68),
+    new THREE.Vector2(0.0, -0.72),
+  ];
+  const headMesh = new THREE.Mesh(
+    new THREE.LatheGeometry(headProfilePts, seg(40)),
+    blueSkinMat
+  );
+  headMesh.rotation.x = Math.PI * 0.42;
+  headMesh.scale.set(1.02, 1.06, 0.94);
   headThoraxBone.add(headMesh);
 
-  const bellyFront = new THREE.Mesh(new THREE.SphereGeometry(0.68, seg(32), seg(32)), creamBellyMat);
-  bellyFront.scale.set(0.92, 0.82, 0.9);
-  bellyFront.position.set(0, -0.18, 0.22);
+  // Seamless contoured cream underbelly patch
+  const bellyFront = new THREE.Mesh(
+    new THREE.SphereGeometry(0.66, seg(32), seg(32), 0, Math.PI * 2, 0.4, Math.PI * 0.7),
+    creamBellyMat
+  );
+  bellyFront.scale.set(0.90, 0.78, 0.96);
+  bellyFront.position.set(0, -0.20, 0.22);
   headThoraxBone.add(bellyFront);
 
+  // Tapered natural smiling rostrum (smoothly nested into lower face)
   const snoutGroup = new THREE.Group();
-  snoutGroup.position.set(0, -0.1, 0.78);
+  snoutGroup.position.set(0, -0.10, 0.72);
   headThoraxBone.add(snoutGroup);
 
-  const upperSnout = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.22, seg(16), seg(24)), blueSkinMat);
-  upperSnout.rotation.x = Math.PI / 2;
-  upperSnout.scale.set(1.25, 1.0, 0.82);
+  const upperSnout = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.24, seg(16), seg(24)), blueSkinMat);
+  upperSnout.rotation.x = Math.PI / 2 - 0.08;
+  upperSnout.scale.set(1.26, 1.0, 0.76);
   snoutGroup.add(upperSnout);
 
-  const smileMouth = new THREE.Mesh(new THREE.SphereGeometry(0.16, seg(20), seg(20)), mouthPinkMat);
-  smileMouth.scale.set(1.1, 0.55, 0.8);
-  smileMouth.position.set(0, -0.09, -0.02);
+  const smileMouth = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.025, 10, 20, Math.PI), mouthPinkMat);
+  smileMouth.rotation.x = Math.PI * 0.82;
+  smileMouth.position.set(0, -0.075, 0.06);
   snoutGroup.add(smileMouth);
 
   const createCuteEye = (side: -1 | 1) => {

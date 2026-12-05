@@ -21,8 +21,8 @@ def run_live() -> dict:
         r_health = client.get("/health")
         assert r_health.status_code == 200, f"/health -> {r_health.status_code} {r_health.text}"
         health = r_health.json()
-        assert health.get("version") == "16.0.0-master", health
-        assert health.get("release_tag") == "UNIFIED-ROOT-AUTH-OCR-ARCADE-20261205", health
+        assert health.get("version") == "17.0.0-master", health
+        assert health.get("release_tag") == "ZOPALISH-MASTER-V17-20261205", health
         assert health.get("cloud_backend") == "turso", health
         out["health"] = health
 

@@ -302,6 +302,14 @@ export interface SharedMusicVideoStudioProps {
   stopperId?: string;
   onTrackUpdated?: (merged: MusicTrackDetail) => void;
   onToast?: (msg: string) => void;
+  onNextTrack?: () => void;
+  onPrevTrack?: () => void;
+  hasNextTrack?: boolean;
+  hasPrevTrack?: boolean;
+  shuffleEnabled?: boolean;
+  onToggleShuffle?: () => void;
+  repeatMode?: 'off' | 'one' | 'all';
+  onToggleRepeatMode?: () => void;
 }
 
 export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
@@ -312,6 +320,14 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
   stopperId = 'music-studio',
   onTrackUpdated,
   onToast,
+  onNextTrack,
+  onPrevTrack,
+  hasNextTrack = false,
+  hasPrevTrack = false,
+  shuffleEnabled = false,
+  onToggleShuffle,
+  repeatMode = 'off',
+  onToggleRepeatMode,
 }) => {
   const reducedMotion = usePrefersReducedMotion();
   const isPreschool = variant === 'preschool';
@@ -1944,6 +1960,54 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
                   />
                   <span>Auto-Stop câu</span>
                 </label>
+                {(onPrevTrack || onNextTrack || onToggleShuffle || onToggleRepeatMode) && (
+                  <div className="flex items-center gap-1">
+                    {onPrevTrack && (
+                      <button
+                        type="button"
+                        disabled={!hasPrevTrack}
+                        onClick={onPrevTrack}
+                        className="rounded-lg border border-white/20 bg-white/10 px-2 py-1 text-[11px] font-bold text-white disabled:opacity-40"
+                        title="Bài trước"
+                      >
+                        ⏮ Bài trước
+                      </button>
+                    )}
+                    {onNextTrack && (
+                      <button
+                        type="button"
+                        disabled={!hasNextTrack}
+                        onClick={onNextTrack}
+                        className="rounded-lg border border-white/20 bg-white/10 px-2 py-1 text-[11px] font-bold text-white disabled:opacity-40"
+                        title="Bài kế"
+                      >
+                        Bài kế ⏭
+                      </button>
+                    )}
+                    {onToggleShuffle && (
+                      <button
+                        type="button"
+                        onClick={onToggleShuffle}
+                        className={`rounded-lg border px-2 py-1 text-[11px] font-bold ${
+                          shuffleEnabled ? 'border-sky-300 bg-sky-400 text-slate-950' : 'border-white/20 bg-white/10 text-white'
+                        }`}
+                      >
+                        🔀
+                      </button>
+                    )}
+                    {onToggleRepeatMode && (
+                      <button
+                        type="button"
+                        onClick={onToggleRepeatMode}
+                        className={`rounded-lg border px-2 py-1 text-[11px] font-bold ${
+                          repeatMode !== 'off' ? 'border-emerald-300 bg-emerald-400 text-slate-950' : 'border-white/20 bg-white/10 text-white'
+                        }`}
+                      >
+                        🔁 {repeatMode}
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           </div>

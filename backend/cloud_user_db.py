@@ -307,6 +307,111 @@ SQLITE_SCHEMA_STATEMENTS: list[str] = [
         revoked INTEGER NOT NULL DEFAULT 0
     )
     """,
+    """
+    CREATE TABLE IF NOT EXISTS classroom_sessions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        classroom_id INTEGER NOT NULL,
+        title TEXT NOT NULL,
+        session_date TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'active',
+        qr_nonce TEXT NOT NULL DEFAULT '',
+        qr_expires_at INTEGER NOT NULL DEFAULT 0,
+        created_by TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS classroom_assignments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        classroom_id INTEGER NOT NULL,
+        title TEXT NOT NULL,
+        instructions TEXT NOT NULL DEFAULT '',
+        due_at TEXT NOT NULL DEFAULT '',
+        max_points REAL NOT NULL DEFAULT 100.0,
+        assessment_id INTEGER NOT NULL DEFAULT 0,
+        created_by TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS classroom_attendance (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        session_id INTEGER NOT NULL,
+        classroom_id INTEGER NOT NULL,
+        user_id TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'present',
+        marked_via TEXT NOT NULL DEFAULT 'manual',
+        token_nonce TEXT NOT NULL DEFAULT '',
+        marked_by TEXT NOT NULL DEFAULT '',
+        updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+        UNIQUE(session_id, user_id)
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS classroom_attendance_audit (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        attendance_id INTEGER NOT NULL DEFAULT 0,
+        session_id INTEGER NOT NULL,
+        classroom_id INTEGER NOT NULL,
+        student_id TEXT NOT NULL,
+        prev_status TEXT NOT NULL DEFAULT '',
+        new_status TEXT NOT NULL,
+        changed_by TEXT NOT NULL,
+        reason TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS classroom_oral_rounds (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        classroom_id INTEGER NOT NULL,
+        session_id INTEGER NOT NULL DEFAULT 0,
+        student_id TEXT NOT NULL,
+        round_no INTEGER NOT NULL DEFAULT 1,
+        topic TEXT NOT NULL DEFAULT '',
+        question_text TEXT NOT NULL DEFAULT '',
+        followup_json TEXT NOT NULL DEFAULT '{}',
+        teacher_score REAL,
+        teacher_feedback TEXT NOT NULL DEFAULT '',
+        created_by TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS classroom_documents (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        classroom_id INTEGER NOT NULL,
+        filename TEXT NOT NULL,
+        mime_type TEXT NOT NULL DEFAULT 'text/plain',
+        content_hash TEXT NOT NULL,
+        extracted_text TEXT NOT NULL DEFAULT '',
+        page_count INTEGER NOT NULL DEFAULT 1,
+        chunks_json TEXT NOT NULL DEFAULT '[]',
+        uploaded_by TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS classroom_exam_attempts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        assessment_id INTEGER NOT NULL,
+        classroom_id INTEGER NOT NULL,
+        user_id TEXT NOT NULL,
+        variant_code TEXT NOT NULL DEFAULT 'ORIG',
+        started_at TEXT NOT NULL,
+        expires_at INTEGER NOT NULL,
+        submitted_at TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'in_progress',
+        answers_json TEXT NOT NULL DEFAULT '{}',
+        flagged_json TEXT NOT NULL DEFAULT '[]',
+        objective_score REAL NOT NULL DEFAULT 0,
+        essay_ai_json TEXT NOT NULL DEFAULT '[]',
+        teacher_score REAL,
+        teacher_feedback TEXT NOT NULL DEFAULT '',
+        max_score REAL NOT NULL DEFAULT 0,
+        release_answers INTEGER NOT NULL DEFAULT 1
+    )
+    """,
     "CREATE INDEX IF NOT EXISTS idx_revoked_tokens_exp ON revoked_tokens(expires_at)",
     "CREATE INDEX IF NOT EXISTS idx_auth_sessions_user ON auth_sessions(user_id, revoked)",
     "CREATE INDEX IF NOT EXISTS idx_srs_user_due ON srs_cards(user_id, next_review_date)",

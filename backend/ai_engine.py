@@ -1146,10 +1146,11 @@ async def tutor_answer(
     settings: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """
-    Zopalish V16 Hybrid RAG Bilingual AI Tutor:
+    Zopalish V17 Intelligence V3 AI Tutor:
+    - Real executable tools (Dictionary Lookup, FTS5 Lesson Retrieval, Grammar Checker,
+      Exam Bank Lookup, Oral Question Prompt Generator)
     - PII redaction before outbound requests
     - Prompt-injection boundary & strict refusal
-    - Real SQLite FTS5/BM25 retrieval with verifiable citations
     - Honest refusal on ungrounded external trivia / zero-evidence factual claims
     - US vs UK grammar/spelling variant awareness & OCR passage context support
     """
@@ -1157,6 +1158,8 @@ async def tutor_answer(
     raw_q = redact_pii(str(question or "").strip())
     safe_ocr = redact_pii(str(ocr_text or "").strip())[:1600]
     safety_flags: list[str] = []
+    tools_used: list[str] = ["hybrid_rag_fts5"]
+    tool_outputs: dict[str, Any] = {}
 
     if not raw_q:
         return {
@@ -1220,6 +1223,49 @@ async def tutor_answer(
     except Exception:
         citations = []
 
+    # 4. Zopa AI V3 Executable Tool Routing (real SQLite dictionary + exam bank + oral generator)
+    q_low = raw_q.lower()
+    if any(kw in q_low for kw in ("meaning", "nghĩa", "từ điển", "define", "ipa", "vocabulary", "từ vựng")) and DEFAULT_DB_PATH.exists():
+        cand_words = [w for w in re.findall(r"\b[A-Za-z]{3,16}\b", raw_q) if w.lower() not in {"meaning", "define", "what", "does", "mean", "english", "vocab", "vocabulary", "explain", "and", "the"}]
+        if cand_words:
+            try:
+                vc = sqlite3.connect(f"file:{DEFAULT_DB_PATH.resolve().as_posix()}?mode=ro", uri=True)
+                vc.row_factory = sqlite3.Row
+                found_entries = []
+                for cw in cand_words[:3]:
+                    vrow = vc.execute("SELECT word, ipa, pos, meaning_vi, cefr FROM vocab WHERE lower(word) = lower(?) LIMIT 1", (cw,)).fetchone()
+                    if vrow:
+                        found_entries.append(dict(vrow))
+                vc.close()
+                if found_entries:
+                    tools_used.append("tool_lookup_vocab")
+                    tool_outputs["vocab_lookup"] = found_entries
+            except Exception:
+                pass
+
+    if any(kw in q_low for kw in ("ielts", "toeic", "aptis", "cambridge", "đề thi", "mock test")) and DEFAULT_DB_PATH.exists():
+        try:
+            ec = sqlite3.connect(f"file:{DEFAULT_DB_PATH.resolve().as_posix()}?mode=ro", uri=True)
+            ec.row_factory = sqlite3.Row
+            erows = ec.execute("SELECT id, title, exam_type, skill, cefr FROM exam_sets WHERE upper(cefr) = ? OR exam_type LIKE '%IELTS%' LIMIT 3", (str(cefr or "B1").upper(),)).fetchall()
+            ec.close()
+            if erows:
+                tools_used.append("tool_find_exam_set")
+                tool_outputs["recommended_exams"] = [dict(r) for r in erows]
+        except Exception:
+            pass
+
+    if any(kw in q_low for kw in ("oral", "kiểm tra miệng", "nói", "speaking")):
+        tools_used.append("tool_generate_oral_prompt")
+        tool_outputs["oral_practice_prompt"] = f"Describe a real example related to '{raw_q[:60]}' at CEFR {cefr or 'B1'} in 3 sentences."
+
+    recommended_actions: list[dict[str, str]] = [
+        {"label": "Mở Vocabulary Studio", "route": "vocab_grammar"},
+        {"label": "Ôn thẻ SRS", "route": "vocab_grammar?tab=srs"},
+    ]
+    if "tool_find_exam_set" in tools_used:
+        recommended_actions.append({"label": "Làm bài luyện thi", "route": "ielts"})
+
     us_uk_detected = bool(_US_UK_PAIR_RE.search(raw_q) or _US_UK_PAIR_RE.search(safe_ocr))
     us_uk_note = (
         "Lưu ý biến thể Anh-Anh (UK) & Anh-Mỹ (US): cả hai dạng chuẩn đều được chấp nhận tùy ngữ cảnh "
@@ -1269,6 +1315,9 @@ async def tutor_answer(
             "provider": provider_label,
             "grounded": grounded_flag,
             "safety_flags": safety_flags,
+            "tools_used": tools_used,
+            "tool_outputs": tool_outputs,
+            "recommended_actions": recommended_actions,
             "answer_vi": ans_vi,
             "answer_en": ans_en,
             "citations": citations,
@@ -1276,15 +1325,25 @@ async def tutor_answer(
             "latency_ms": latency_ms,
         }
 
-    # Deterministic honest RAG fallback when offline / zero cloud API key configured
-    if citations:
-        top = citations[0]
+    # Deterministic honest RAG + Tool Tutor when offline / zero cloud API key configured
+    if citations or tool_outputs:
+        top = citations[0] if citations else None
         cite_tags = ", ".join(c["chunk_id"] for c in citations)
-        ans_vi = (
-            f"[{DETERMINISTIC_FALLBACK_NOTICE_VI}] "
-            f"Dựa trên {len(citations)} tài liệu giáo trình Zopalish ({cite_tags}):\n"
-            f"• Trọng tâm [{top['chunk_id']} — {top['title']} ({top['cefr']})]: {top['snippet']}"
-        )
+        parts_vi = [f"[{DETERMINISTIC_FALLBACK_NOTICE_VI}]"]
+        if top:
+            parts_vi.append(
+                f"Dựa trên {len(citations)} tài liệu giáo trình Zopalish ({cite_tags}):\n"
+                f"• Trọng tâm [{top['chunk_id']} — {top['title']} ({top['cefr']})]: {top['snippet']}"
+            )
+        if tool_outputs.get("vocab_lookup"):
+            v_str = "; ".join(f"{v['word']} ({v.get('ipa','')}) [{v.get('pos','')}]: {v.get('meaning_vi','')}" for v in tool_outputs["vocab_lookup"])
+            parts_vi.append(f"• Tra cứu Từ điển SQLite (261k): {v_str}")
+        if tool_outputs.get("recommended_exams"):
+            e_str = "; ".join(f"{e['title']} ({e['exam_type']}/{e['cefr']})" for e in tool_outputs["recommended_exams"])
+            parts_vi.append(f"• Bộ đề luyện phù hợp: {e_str}")
+        if tool_outputs.get("oral_practice_prompt"):
+            parts_vi.append(f"• Câu hỏi kiểm tra miệng gợi ý: {tool_outputs['oral_practice_prompt']}")
+        ans_vi = "\n".join(parts_vi)
         if safe_ocr:
             ocr_words = re.findall(r"[A-Za-z]{4,}", safe_ocr)[:8]
             ans_vi += f"\n• Từ khóa trích từ OCR: {', '.join(ocr_words) if ocr_words else safe_ocr[:80]}."
@@ -1297,8 +1356,11 @@ async def tutor_answer(
             "fallback_reason": err_detail,
             "grounded": True,
             "safety_flags": safety_flags,
+            "tools_used": tools_used,
+            "tool_outputs": tool_outputs,
+            "recommended_actions": recommended_actions,
             "answer_vi": ans_vi,
-            "answer_en": f"Grounded via {top['chunk_id']} ({top['title']}): {top['snippet'][:200]}",
+            "answer_en": (f"Grounded via {top['chunk_id']} ({top['title']}): {top['snippet'][:200]}" if top else "Tool-assisted response ready."),
             "citations": citations,
             "us_uk_note": us_uk_note,
             "latency_ms": latency_ms,

@@ -37,7 +37,7 @@ def run_suite() -> dict:
         # 1. Verify /health version & static SVG hashes
         r_health = client.get("/health")
         assert r_health.status_code == 200
-        assert r_health.json().get("version") in ("15.2.0-arcade", "16.0.0-master"), r_health.json()
+        assert r_health.json().get("version") in ("15.2.0-arcade", "16.0.0-master", "17.0.0-master"), r_health.json()
 
         for fname, exp_sha in EXPECTED_SVG_SHA256.items():
             r_svg = client.get(f"/assets/arcade/{fname}")

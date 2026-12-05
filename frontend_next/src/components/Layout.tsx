@@ -45,6 +45,7 @@ import {
   Trophy,
   User,
   UserPlus,
+  Users,
   Volume2,
   X,
 } from 'lucide-react';
@@ -310,8 +311,7 @@ export interface NavGroupConfig {
 }
 
 /**
- * 9 Vietnamese Learner Navigation Groups (plus Admin when isAdmin === true).
- * All routes match exact NavRouteId values in types.ts & App.tsx.
+ * 8 Simplified Zopalish V17 Learner Navigation Groups (plus Admin when isAdmin === true).
  */
 export const NAV_GROUPS: NavGroupConfig[] = [
   {
@@ -324,7 +324,7 @@ export const NAV_GROUPS: NavGroupConfig[] = [
       {
         id: 'home-continue',
         route: 'home',
-        label: 'Trang chủ',
+        label: 'Trang chủ & Tổng quan',
         shortLabel: 'Trang chủ',
         desc: 'Tổng quan tiến độ, mục tiêu hôm nay & tiếp tục học',
         icon: Home,
@@ -334,27 +334,37 @@ export const NAV_GROUPS: NavGroupConfig[] = [
     ],
   },
   {
-    id: 'roadmap-tracks',
-    title: 'Lộ trình học tập',
-    shortTitle: 'Lộ trình',
+    id: 'learning',
+    title: 'Học tập',
+    shortTitle: 'Học tập',
     icon: Compass,
-    defaultItemId: 'track-k12',
+    defaultItemId: 'me-roadmap',
     items: [
+      {
+        id: 'me-roadmap',
+        route: 'roadmap',
+        label: 'Lộ trình thích ứng (CEFR)',
+        shortLabel: 'Lộ trình CEFR',
+        desc: 'Kiểm tra đầu vào, lộ trình 30 ngày & ma trận Pre-A1–C2',
+        icon: CalendarDays,
+        accentClass: 'text-indigo-600 dark:text-indigo-400',
+        keywords: ['lo trinh', 'roadmap', 'placement', 'cefr', '30 ngay'],
+      },
       {
         id: 'track-preschool',
         route: 'preschool',
-        label: 'Mầm non',
+        label: 'Mầm non (Pre-A1)',
         shortLabel: 'Mầm non',
-        desc: '52 chữ cái, âm vị chậm 0.65x & tập tô nét',
+        desc: 'Âm vị chậm 0.65x, bài hát, tập tô nét & thế giới động vật',
         icon: Baby,
         accentClass: 'text-teal-600 dark:text-teal-400',
-        keywords: ['mam non', 'preschool', 'chu cai', 'phonics'],
+        keywords: ['mam non', 'preschool', 'phonics'],
       },
       {
         id: 'track-k12',
         route: 'k12',
-        label: 'Tiểu học – THCS – THPT',
-        shortLabel: 'Tiểu học–THPT',
+        label: 'Phổ thông (Lớp 1–12)',
+        shortLabel: 'K12 Lớp 1–12',
         desc: 'Giáo trình lớp 1–12 & Global Success theo Unit',
         icon: GraduationCap,
         accentClass: 'text-sky-600 dark:text-sky-400',
@@ -366,33 +376,11 @@ export const NAV_GROUPS: NavGroupConfig[] = [
         hashQuery: 'tab=esp',
         subTab: 'esp',
         label: 'Đại học & Chuyên ngành',
-        shortLabel: 'ĐH & Chuyên ngành',
+        shortLabel: 'ĐH & ESP',
         desc: 'Tiếng Anh chuyên ngành, học thuật & ESP',
         icon: BookOpen,
         accentClass: 'text-blue-600 dark:text-blue-400',
         keywords: ['dai hoc', 'esp', 'chuyen nganh', 'tri thuc'],
-      },
-      {
-        id: 'me-roadmap',
-        route: 'roadmap',
-        label: 'Lộ trình 30 ngày',
-        shortLabel: 'Lộ trình 30 ngày',
-        desc: 'Kế hoạch học tập cá nhân từng ngày',
-        icon: CalendarDays,
-        accentClass: 'text-indigo-600 dark:text-indigo-400',
-        keywords: ['lo trinh', 'roadmap', '30 ngay'],
-      },
-      {
-        id: 'me-placement',
-        route: 'roadmap',
-        hashQuery: 'tab=placement',
-        subTab: 'placement',
-        label: 'Kiểm tra trình độ',
-        shortLabel: 'Kiểm tra đầu vào',
-        desc: 'Đánh giá nhanh 10 câu hoặc 4 kỹ năng CEFR A1–C2',
-        icon: Target,
-        accentClass: 'text-rose-600 dark:text-rose-400',
-        keywords: ['kiem tra trinh do', 'placement', 'cefr', 'dau vao'],
       },
     ],
   },
@@ -408,117 +396,74 @@ export const NAV_GROUPS: NavGroupConfig[] = [
         route: 'vocab_grammar',
         hashQuery: 'tab=dict',
         subTab: 'dict',
-        label: 'Từ điển & Từ vựng',
-        shortLabel: 'Từ điển',
-        desc: 'Tra cứu 261.000+ từ, IPA UK/US, OCR & ví dụ',
+        label: 'Vocabulary Studio',
+        shortLabel: 'Vocabulary Studio',
+        desc: 'Từ điển 261k+, Từ vựng CEFR & Ôn tập SRS SM-2',
         icon: BookOpen,
         accentClass: 'text-emerald-600 dark:text-emerald-400',
-        keywords: ['tu dien', 'tu vung', 'vocab', 'dictionary', 'ocr'],
-      },
-      {
-        id: 'prac-ipa',
-        route: 'pronunciation',
-        label: 'Phát âm IPA',
-        shortLabel: 'Phát âm IPA',
-        desc: '44 âm IPA, mô phỏng khẩu hình & ghi âm đối chiếu',
-        icon: AudioWaveform,
-        accentClass: 'text-cyan-600 dark:text-cyan-400',
-        keywords: ['phat am', 'ipa', 'pronunciation'],
+        keywords: ['tu dien', 'tu vung', 'srs', 'flashcard', 'vocab', 'ocr'],
       },
       {
         id: 'prac-grammar',
         route: 'vocab_grammar',
         hashQuery: 'tab=grammar',
         subTab: 'grammar',
-        label: 'Ngữ pháp',
+        label: 'Ngữ pháp & Cấu trúc',
         shortLabel: 'Ngữ pháp',
-        desc: '60 chuyên đề cấu trúc A1–C2 kèm bài tập',
+        desc: '60+ chuyên đề cấu trúc A1–C2 & bài luyện',
         icon: FileText,
         accentClass: 'text-sky-600 dark:text-sky-400',
         keywords: ['ngu phap', 'grammar'],
       },
       {
-        id: 'prac-writing',
-        route: 'writing',
-        hashQuery: 'tab=academy',
-        subTab: 'academy',
-        label: 'Học viện Viết',
-        shortLabel: 'Học viện Viết',
-        desc: 'Luyện viết câu học thuật, viết lại câu & sổ lỗi sai',
-        icon: PenTool,
-        accentClass: 'text-indigo-600 dark:text-indigo-400',
-        keywords: ['hoc vien viet', 'writing', 'viet lai cau', 'transform'],
-      },
-    ],
-  },
-  {
-    id: 'practice',
-    title: 'Phòng luyện tập',
-    shortTitle: 'Luyện tập',
-    icon: Target,
-    defaultItemId: 'prac-srs',
-    items: [
-      {
-        id: 'prac-srs',
-        route: 'vocab_grammar',
-        hashQuery: 'tab=srs',
-        subTab: 'srs',
-        label: 'Ôn tập SRS',
-        shortLabel: 'Ôn tập SRS',
-        desc: 'Thẻ ghi nhớ giãn cách thông minh SM-2',
-        icon: Sparkles,
-        accentClass: 'text-emerald-600 dark:text-emerald-400',
-        keywords: ['srs', 'flashcard', 'on tap'],
+        id: 'prac-ipa',
+        route: 'pronunciation',
+        label: 'Pronunciation Studio',
+        shortLabel: 'Phát âm & Shadowing',
+        desc: '44 âm IPA, mô phỏng khẩu hình & nhại giọng',
+        icon: AudioWaveform,
+        accentClass: 'text-cyan-600 dark:text-cyan-400',
+        keywords: ['phat am', 'ipa', 'pronunciation', 'shadowing'],
       },
       {
         id: 'prac-dictation',
         route: 'video',
         hashQuery: 'mode=dictation',
         subTab: 'dictation',
-        label: 'Chép chính tả',
-        shortLabel: 'Chép chính tả',
-        desc: 'Nghe từng đoạn video và chép chính tả kiểm tra lỗi',
+        label: 'Listening Studio',
+        shortLabel: 'Nghe & Chép chính tả',
+        desc: 'Luyện nghe hiểu & chép chính tả tương tác từng câu',
         icon: Headphones,
         accentClass: 'text-amber-600 dark:text-amber-400',
-        keywords: ['chep chinh ta', 'dictation', 'nghe chep'],
+        keywords: ['listening', 'chep chinh ta', 'dictation', 'nghe'],
       },
       {
-        id: 'prac-shadowing',
-        route: 'video',
-        hashQuery: 'mode=shadowing',
-        subTab: 'shadowing',
-        label: 'Luyện nói Shadowing',
-        shortLabel: 'Shadowing',
-        desc: 'Nhại giọng theo video bản ngữ & tự đối chiếu',
-        icon: Mic,
-        accentClass: 'text-rose-600 dark:text-rose-400',
-        keywords: ['shadowing', 'luyen noi', 'nhai giong'],
+        id: 'prac-writing',
+        route: 'writing',
+        hashQuery: 'tab=academy',
+        subTab: 'academy',
+        label: 'Writing Academy',
+        shortLabel: 'Học viện Viết',
+        desc: 'Luyện viết học thuật, viết lại câu & sổ lỗi sai',
+        icon: PenTool,
+        accentClass: 'text-indigo-600 dark:text-indigo-400',
+        keywords: ['hoc vien viet', 'writing', 'transform'],
       },
     ],
   },
   {
-    id: 'library',
-    title: 'Thư viện',
-    shortTitle: 'Thư viện',
-    icon: BookOpen,
-    defaultItemId: 'lib-stories',
+    id: 'media',
+    title: 'Thư viện đa phương tiện',
+    shortTitle: 'Đa phương tiện',
+    icon: Music,
+    defaultItemId: 'lib-music',
     items: [
-      {
-        id: 'lib-stories',
-        route: 'stories',
-        label: 'Truyện song ngữ',
-        shortLabel: 'Truyện song ngữ',
-        desc: 'Truyện tranh & sách dài kỳ tra từ tức thì',
-        icon: BookOpen,
-        accentClass: 'text-violet-600 dark:text-violet-400',
-        keywords: ['truyen song ngu', 'stories', 'sach'],
-      },
       {
         id: 'lib-music',
         route: 'music',
-        label: 'Nhạc & Karaoke',
+        label: 'Music & Karaoke',
         shortLabel: 'Nhạc & Karaoke',
-        desc: 'Học qua lời bài hát đồng bộ từng dòng',
+        desc: 'Media Engine V2 đồng bộ lời song ngữ từng nhịp',
         icon: Music,
         accentClass: 'text-fuchsia-600 dark:text-fuchsia-400',
         keywords: ['nhac', 'karaoke', 'music', 'bai hat'],
@@ -528,29 +473,29 @@ export const NAV_GROUPS: NavGroupConfig[] = [
         route: 'video',
         hashQuery: 'mode=watch',
         subTab: 'watch',
-        label: 'Video & Link Import',
-        shortLabel: 'Video & Import',
-        desc: '2.950+ video phụ đề song ngữ & nhập link YouTube',
+        label: 'Video & Podcast Studio',
+        shortLabel: 'Video & Podcast',
+        desc: '2.950+ video song ngữ, nhập link YouTube & Podcast',
         icon: PlayCircle,
         accentClass: 'text-rose-600 dark:text-rose-400',
-        keywords: ['video', 'youtube', 'import', 'link'],
+        keywords: ['video', 'podcast', 'youtube', 'import'],
       },
       {
-        id: 'lib-podcast',
-        route: 'podcasts',
-        label: 'Podcast',
-        shortLabel: 'Podcast',
-        desc: 'Nghe hội thoại tự nhiên đa chủ đề kèm transcript',
-        icon: Headphones,
-        accentClass: 'text-sky-600 dark:text-sky-400',
-        keywords: ['podcast', 'audio', 'nghe'],
+        id: 'lib-stories',
+        route: 'stories',
+        label: 'Thư viện Truyện',
+        shortLabel: 'Truyện song ngữ',
+        desc: 'Truyện tranh & sách dài kỳ tra từ tức thì',
+        icon: BookOpen,
+        accentClass: 'text-violet-600 dark:text-violet-400',
+        keywords: ['truyen song ngu', 'stories', 'sach'],
       },
     ],
   },
   {
     id: 'exams',
-    title: 'Trung tâm khảo thí',
-    shortTitle: 'Khảo thí',
+    title: 'Luyện thi chứng chỉ',
+    shortTitle: 'Chứng chỉ',
     icon: Award,
     defaultItemId: 'exam-ielts',
     items: [
@@ -559,7 +504,7 @@ export const NAV_GROUPS: NavGroupConfig[] = [
         route: 'ielts',
         label: 'IELTS',
         shortLabel: 'IELTS',
-        desc: 'Đề thi Academic & General Training chuẩn máy tính',
+        desc: 'Đề luyện tập Academic & General Training trên máy',
         icon: Award,
         accentClass: 'text-blue-600 dark:text-blue-400',
         keywords: ['ielts', 'academic', 'general'],
@@ -569,7 +514,7 @@ export const NAV_GROUPS: NavGroupConfig[] = [
         route: 'toeic',
         label: 'TOEIC',
         shortLabel: 'TOEIC',
-        desc: 'Listening, Reading, Speaking & Writing chuẩn ETS',
+        desc: 'Listening, Reading, Speaking & Writing mô phỏng ETS',
         icon: Award,
         accentClass: 'text-emerald-600 dark:text-emerald-400',
         keywords: ['toeic', 'ets'],
@@ -579,10 +524,10 @@ export const NAV_GROUPS: NavGroupConfig[] = [
         route: 'aptis',
         label: 'Aptis ESOL',
         shortLabel: 'Aptis ESOL',
-        desc: 'Core Grammar & Vocabulary 2 phần + 4 kỹ năng chuẩn',
+        desc: 'Core Grammar & Vocabulary + 4 kỹ năng',
         icon: Shield,
         accentClass: 'text-violet-600 dark:text-violet-400',
-        keywords: ['aptis', 'esol', 'british council'],
+        keywords: ['aptis', 'esol'],
       },
       {
         id: 'exam-cambridge',
@@ -592,26 +537,45 @@ export const NAV_GROUPS: NavGroupConfig[] = [
         desc: 'Starters, Movers, Flyers, A2 Key & B1 Preliminary',
         icon: Award,
         accentClass: 'text-rose-600 dark:text-rose-400',
-        keywords: ['cambridge', 'ket', 'pet', 'starters', 'movers', 'flyers'],
+        keywords: ['cambridge', 'ket', 'pet'],
+      },
+    ],
+  },
+  {
+    id: 'classroom',
+    title: 'Lớp học thông minh',
+    shortTitle: 'Lớp học LMS',
+    icon: Users,
+    defaultItemId: 'cls-hub',
+    items: [
+      {
+        id: 'cls-hub',
+        route: 'classroom',
+        label: 'Smart Classroom & Thi QR',
+        shortLabel: 'Lớp học LMS',
+        desc: 'Tạo lớp, sinh đề AI từ PDF/DOCX, điểm danh QR & kiểm tra miệng',
+        icon: GraduationCap,
+        accentClass: 'text-sky-600 dark:text-sky-400',
+        keywords: ['classroom', 'lop hoc', 'giao vien', 'qr', 'diem danh', 'kiem tra mieng', 'sinh de'],
       },
     ],
   },
   {
     id: 'games',
     title: 'Thế giới trò chơi',
-    shortTitle: 'Trò chơi',
+    shortTitle: 'Gaming Hub',
     icon: Gamepad2,
     defaultItemId: 'game-world',
     items: [
       {
         id: 'game-world',
         route: 'games',
-        label: 'Game World',
-        shortLabel: 'Game World',
-        desc: 'Word Sokoban, Typing, Odyssey RPG & English Life',
+        label: 'Unified Gaming Hub',
+        shortLabel: 'Gaming Hub',
+        desc: 'Arcade Starter V1, Game World & Đấu trường Arena',
         icon: Gamepad2,
         accentClass: 'text-emerald-600 dark:text-emerald-400',
-        keywords: ['game', 'tro choi', 'odyssey', 'sokoban', 'typing'],
+        keywords: ['game', 'arcade', 'arena', 'tro choi'],
       },
       {
         id: 'game-arena',
@@ -626,9 +590,9 @@ export const NAV_GROUPS: NavGroupConfig[] = [
     ],
   },
   {
-    id: 'ai-tutor',
-    title: 'AI Tutor',
-    shortTitle: 'AI Tutor',
+    id: 'zopa-ai',
+    title: 'Zopa AI',
+    shortTitle: 'Zopa AI',
     icon: Bot,
     defaultItemId: 'me-ai-tutor',
     items: [
@@ -636,64 +600,22 @@ export const NAV_GROUPS: NavGroupConfig[] = [
         id: 'me-ai-tutor',
         route: 'ai_tutor',
         subTab: 'redpen',
-        label: 'Gia sư AI',
-        shortLabel: 'Gia sư AI',
-        desc: 'Chấm bài Red-Pen, hội thoại & sửa lỗi theo tiêu chí',
+        label: 'Zopa AI Tutor V3',
+        shortLabel: 'Zopa AI V3',
+        desc: 'Gia sư RAG công cụ thật, Red-Pen & hồ sơ học tập',
         icon: Bot,
         accentClass: 'text-violet-600 dark:text-violet-400',
-        keywords: ['gia su ai', 'ai tutor', 'redpen', 'hoi thoai'],
+        keywords: ['gia su ai', 'ai tutor', 'redpen', 'rag'],
       },
       {
         id: 'home-zopa',
         route: 'companion',
-        label: 'Phòng Zopa',
-        shortLabel: 'Phòng Zopa',
-        desc: 'Không gian riêng & tương tác cùng cá heo Zopa',
+        label: 'Không gian Cá heo 3D',
+        shortLabel: 'Phòng Zopa 3D',
+        desc: 'Tùy chỉnh linh vật 6 pose, 5 phụ kiện & XP',
         icon: Sparkles,
         accentClass: 'text-teal-600 dark:text-teal-400',
-        keywords: ['zopa', 'phong zopa', 'ca heo', 'companion'],
-      },
-    ],
-  },
-  {
-    id: 'personal',
-    title: 'Không gian cá nhân',
-    shortTitle: 'Cá nhân',
-    icon: User,
-    defaultItemId: 'me-settings',
-    items: [
-      {
-        id: 'me-settings',
-        route: 'settings',
-        subTab: 'settings',
-        label: 'Hồ sơ & Cài đặt',
-        shortLabel: 'Hồ sơ & Cài đặt',
-        desc: 'Tài khoản, trình độ mục tiêu & tùy chọn giao diện',
-        icon: Settings,
-        accentClass: 'text-slate-600 dark:text-slate-300',
-        keywords: ['ho so', 'cai dat', 'profile', 'settings'],
-      },
-      {
-        id: 'me-notebook',
-        route: 'notebook',
-        subTab: 'notebook',
-        label: 'Sổ tay & Lỗi sai',
-        shortLabel: 'Sổ tay',
-        desc: 'Từ vựng đã lưu & ghi chú cá nhân',
-        icon: BookMarked,
-        accentClass: 'text-amber-600 dark:text-amber-400',
-        keywords: ['so tay', 'notebook', 'ghi chu'],
-      },
-      {
-        id: 'me-achievements',
-        route: 'achievements',
-        subTab: 'achievements',
-        label: 'Thành tựu',
-        shortLabel: 'Thành tựu',
-        desc: 'Huy hiệu, chuỗi ngày học & tiến độ cá nhân',
-        icon: Trophy,
-        accentClass: 'text-indigo-600 dark:text-indigo-400',
-        keywords: ['thanh tuu', 'huy hieu', 'achievements'],
+        keywords: ['zopa', 'phong zopa', 'ca heo', 'companion', 'mascot'],
       },
     ],
   },
@@ -749,6 +671,7 @@ function resolveNavItemId(route: string, hashString: string, currentActiveId: st
   if (norm === 'notebook') return 'me-notebook';
   if (norm === 'achievements') return 'me-achievements';
   if (norm === 'settings') return 'me-settings';
+  if (norm === 'classroom') return 'cls-hub';
   if (norm === 'home') return 'home-continue';
 
   const rawHash = (hashString || '').replace(/^#\/?/, '').toLowerCase();
@@ -858,11 +781,17 @@ export const Layout: React.FC<LayoutProps> = ({
     );
     const activeGrp = findGroupForItem(initialId, activeRoute);
     return {
-      home: true,
-      'roadmap-tracks': true,
-      academy: true,
       [activeGrp.id]: true,
     };
+  });
+  const [sidebarQuery, setSidebarQuery] = useState('');
+  const [recentIds, setRecentIds] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem('zopa_nav_recents_v1');
+      return raw ? (JSON.parse(raw) as string[]) : [];
+    } catch {
+      return [];
+    }
   });
   const [compactFlyoutGroupId, setCompactFlyoutGroupId] = useState<string | null>(null);
   const [ageMenuOpen, setAgeMenuOpen] = useState(false);
@@ -1192,6 +1121,15 @@ export const Layout: React.FC<LayoutProps> = ({
       }
 
       setActiveNavId(item.id);
+      setRecentIds((prev) => {
+        const next = [item.id, ...prev.filter((x) => x !== item.id)].slice(0, 4);
+        try {
+          localStorage.setItem('zopa_nav_recents_v1', JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+        return next;
+      });
       const grp = findGroupForItem(item.id, item.route);
       setExpandedGroups((prev) => ({ ...prev, [grp.id]: true }));
       setCompactFlyoutGroupId(null);
@@ -1408,14 +1346,62 @@ export const Layout: React.FC<LayoutProps> = ({
                 )}
               </div>
 
-              {/* Sidebar Navigation Groups (9 Vietnamese Learner Groups + Admin if isAdmin) */}
+              {/* Sidebar Inline Feature Search + Recents */}
+              {!sidebarCollapsed && (
+                <div className="space-y-1.5 border-b border-slate-200/50 px-2.5 py-2 dark:border-slate-700/50">
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
+                    <input
+                      type="text"
+                      value={sidebarQuery}
+                      onChange={(e) => setSidebarQuery(e.target.value)}
+                      placeholder="Tìm nhanh mục..."
+                      aria-label="Tìm chức năng sidebar"
+                      className="w-full rounded-xl border border-slate-200/80 bg-white/75 py-1.5 pl-7 pr-2.5 text-[11px] font-semibold text-[#202C49] focus:border-indigo-400 focus:outline-none dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-100"
+                    />
+                  </div>
+                  {!sidebarQuery.trim() && recentIds.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1">
+                      {recentIds.slice(0, 3).map((rid) => {
+                        const rit = ALL_NAV_ITEMS.find((i) => i.id === rid);
+                        if (!rit) return null;
+                        return (
+                          <button
+                            key={rid}
+                            type="button"
+                            onClick={() => handleSelectItem(rit)}
+                            className="max-w-[104px] truncate rounded-full bg-indigo-500/10 px-2 py-0.5 text-[10px] font-bold text-indigo-700 hover:bg-indigo-500/20 dark:text-sky-300"
+                          >
+                            {rit.shortLabel}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Sidebar Navigation Groups (8 Simplified V17 Groups + Admin if isAdmin) */}
               <nav
-                aria-label="9 nhóm học tập"
+                aria-label="8 nhóm học tập chính"
+                data-sidebar-groups={NAV_GROUPS.length}
                 className={`zopa-scrollbar flex-1 space-y-1.5 py-3 ${
                   sidebarCollapsed ? 'overflow-visible px-2' : 'overflow-y-auto px-2.5'
                 }`}
               >
-                {NAV_GROUPS.map((group) => {
+                {NAV_GROUPS.filter((group) => {
+                  const sq = sidebarQuery.trim().toLowerCase();
+                  if (!sq) return true;
+                  return (
+                    group.title.toLowerCase().includes(sq) ||
+                    group.items.some(
+                      (it) =>
+                        it.label.toLowerCase().includes(sq) ||
+                        it.shortLabel.toLowerCase().includes(sq) ||
+                        (it.keywords || []).some((k) => k.includes(sq))
+                    )
+                  );
+                }).map((group) => {
                   const GroupIcon = group.icon;
                   const isActiveGroup = activeRoute !== 'admin' && activeGroup.id === group.id;
                   const isExpanded = Boolean(expandedGroups[group.id]);

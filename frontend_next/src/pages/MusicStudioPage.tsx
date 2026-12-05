@@ -26,6 +26,8 @@ export const MusicStudioPage: React.FC = () => {
   const [query, setQuery] = useState('');
   const [activeTrack, setActiveTrack] = useState<MusicTrackDetail | null>(null);
   const [verifiedOnly, setVerifiedOnly] = useState(false);
+  const [shuffleEnabled, setShuffleEnabled] = useState(false);
+  const [repeatMode, setRepeatMode] = useState<'off' | 'one' | 'all'>('off');
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [importUrl, setImportUrl] = useState('');
   const [importing, setImporting] = useState(false);
@@ -330,6 +332,31 @@ export const MusicStudioPage: React.FC = () => {
         stopperId="music-studio"
         onTrackUpdated={(merged) => setActiveTrack(merged)}
         onToast={showToast}
+        hasPrevTrack={tracks.length > 1}
+        hasNextTrack={tracks.length > 1}
+        onPrevTrack={() => {
+          if (!tracks.length) return;
+          const idx = tracks.findIndex((t) => t.id === activeTrack?.id);
+          const prevIdx = idx > 0 ? idx - 1 : tracks.length - 1;
+          void selectTrack(tracks[prevIdx].id);
+        }}
+        onNextTrack={() => {
+          if (!tracks.length) return;
+          if (shuffleEnabled) {
+            const pick = tracks[Math.floor(Math.random() * tracks.length)];
+            void selectTrack(pick.id);
+            return;
+          }
+          const idx = tracks.findIndex((t) => t.id === activeTrack?.id);
+          const nextIdx = idx >= 0 && idx < tracks.length - 1 ? idx + 1 : 0;
+          void selectTrack(tracks[nextIdx].id);
+        }}
+        shuffleEnabled={shuffleEnabled}
+        onToggleShuffle={() => setShuffleEnabled((s) => !s)}
+        repeatMode={repeatMode}
+        onToggleRepeatMode={() =>
+          setRepeatMode((m) => (m === 'off' ? 'all' : m === 'all' ? 'one' : 'off'))
+        }
       />
     </div>
   );
