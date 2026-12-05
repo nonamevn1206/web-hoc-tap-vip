@@ -6093,8 +6093,8 @@ async def get_exam_listening_audio(
 
     resolved_acc = accent.strip().upper() if accent.strip() else str(content.get("accent") or ("US" if "TOEIC" in str(row.get("exam_type") or "").upper() else "UK")).upper()
     resolved_acc = "US" if resolved_acc in ("US", "EN-US") else "UK"
-    chunks = _split_tts_chunks(transcript, chunk_limit=420, max_chunks=2)
-    cache_key = hashlib.sha256(f"v19.2|{exam_id}|{part or 0}|{resolved_acc}|{'|'.join(chunks)}".encode("utf-8")).hexdigest()[:24]
+    chunks = _split_tts_chunks(transcript, chunk_limit=280, max_chunks=2)
+    cache_key = hashlib.sha256(f"v19.2b|{exam_id}|{part or 0}|{resolved_acc}|{'|'.join(chunks)}".encode("utf-8")).hexdigest()[:24]
     cache_dir = PROJECT_ROOT / "data" / "tmp" / "exam_tts_cache"
     cache_dir.mkdir(parents=True, exist_ok=True)
     mp3_cache = cache_dir / f"{cache_key}.mp3"
@@ -6110,8 +6110,13 @@ async def get_exam_listening_audio(
     else:
         parts_bytes: list[bytes] = []
         parts_mimes: list[str] = []
+        last_tts_err: Exception | None = None
         for ch_text in chunks:
-            meta_res = await audio_engine.synthesize_tts_with_meta(text=ch_text, accent=resolved_acc)
+            try:
+                meta_res = await audio_engine.synthesize_tts_with_meta(text=ch_text, accent=resolved_acc)
+            except Exception as exc:
+                last_tts_err = exc
+                break
             b = bytes(meta_res.get("bytes") or b"")
             m = str(meta_res.get("mime_type") or "audio/mpeg")
             if b:
@@ -6121,7 +6126,7 @@ async def get_exam_listening_audio(
             if m != "audio/mpeg":
                 break
         if not parts_bytes:
-            raise HTTPException(status_code=503, detail="Unable to synthesize exam audio")
+            raise HTTPException(status_code=503, detail=f"Unable to synthesize exam audio: {last_tts_err or 'empty'}")
         out_mime = parts_mimes[0]
         audio_bytes = b"".join(parts_bytes) if out_mime == "audio/mpeg" else parts_bytes[0]
         try:

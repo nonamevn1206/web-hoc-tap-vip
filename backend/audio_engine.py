@@ -479,7 +479,7 @@ async def _dedup_produce(
         return data, meta, "ram-cache"
 
     try:
-        data, meta = await asyncio.wait_for(producer(), timeout=14.0)
+        data, meta = await asyncio.wait_for(producer(), timeout=24.0)
         await _ram_cache.put(key, data, meta)
         asyncio.create_task(asyncio.to_thread(_disk_put_sync, key, data, meta))
         if not fut.done():
@@ -498,6 +498,36 @@ async def _dedup_produce(
             _inflight.pop(key, None)
 
 
+async def _synthesize_gtts_http(text: str, norm_accent: str) -> tuple[bytes, str]:
+    """Linux/cloud MP3 fallback via chunked HTTP speech endpoint."""
+    tl = "en-GB" if norm_accent == "UK" else ("en-AU" if norm_accent == "AU" else "en-US")
+    clean = re.sub(r"\s+", " ", (text or "").strip())
+    pieces: list[str] = []
+    cur = clean
+    while cur and len(pieces) < 4:
+        if len(cur) <= 180:
+            pieces.append(cur)
+            break
+        cut = cur[:180]
+        sp = max(cut.rfind(". "), cut.rfind(" "), 100)
+        pieces.append(cur[:sp].strip())
+        cur = cur[sp:].strip()
+    buf = io.BytesIO()
+    async with httpx.AsyncClient(timeout=8.0, follow_redirects=True, headers={"User-Agent": "Mozilla/5.0"}) as client:
+        for piece in pieces:
+            resp = await client.get(
+                "https://translate.google.com/translate_tts",
+                params={"ie": "UTF-8", "tl": tl, "client": "tw-ob", "q": piece},
+            )
+            if resp.status_code != 200 or len(resp.content) < 256:
+                raise RuntimeError(f"gtts http status={resp.status_code}")
+            buf.write(resp.content)
+    data = buf.getvalue()
+    if not _is_valid_audio_bytes(data):
+        raise RuntimeError("gtts returned invalid audio bytes")
+    return data, tl
+
+
 async def _synthesize_edge_with_fallback(text: str, norm_accent: str, preferred_voice: str, norm_rate: str) -> tuple[bytes, dict[str, str]]:
     candidates: list[str] = [preferred_voice]
     for v in VOICE_FALLBACK_CHAIN.get(norm_accent, []):
@@ -505,9 +535,10 @@ async def _synthesize_edge_with_fallback(text: str, norm_accent: str, preferred_
             candidates.append(v)
 
     last_err: Exception | None = None
+    is_win = os.name == "nt"
     for idx, cand_voice in enumerate(candidates[:2]):
         try:
-            timeout_sec = 4.0 if idx == 0 else 3.0
+            timeout_sec = (4.0 if idx == 0 else 3.0) if is_win else (10.0 if idx == 0 else 7.0)
             audio_bytes = await asyncio.wait_for(
                 _synthesize_edge_tts_ram(text, cand_voice, norm_rate),
                 timeout=timeout_sec,
@@ -521,22 +552,36 @@ async def _synthesize_edge_with_fallback(text: str, norm_accent: str, preferred_
             }
         except Exception as exc:
             last_err = exc
-            if isinstance(exc, (TimeoutError, asyncio.TimeoutError)):
+            if is_win and isinstance(exc, (TimeoutError, asyncio.TimeoutError)):
                 break
             continue
 
-    # Last-resort local Windows SAPI WAV fallback so audio still plays cleanly
+    if is_win:
+        # Local Windows System.Speech WAV fallback
+        try:
+            wav_bytes, resolved_acc = await asyncio.to_thread(_synthesize_sapi_wav_sync, text, norm_accent, norm_rate)
+            return wav_bytes, {
+                "source": "sapi-fallback",
+                "voice": "windows-sapi",
+                "accent_requested": norm_accent,
+                "accent_resolved": resolved_acc,
+                "mime": "audio/wav",
+            }
+        except Exception as sapi_exc:
+            raise RuntimeError(f"All TTS providers failed (edge={last_err!r}; sapi={sapi_exc})")
+
+    # Linux/cloud fallback when Edge-TTS times out
     try:
-        wav_bytes, resolved_acc = await asyncio.to_thread(_synthesize_sapi_wav_sync, text, norm_accent, norm_rate)
-        return wav_bytes, {
-            "source": "sapi-fallback",
-            "voice": "windows-sapi",
+        mp3_bytes, tl = await _synthesize_gtts_http(text, norm_accent)
+        return mp3_bytes, {
+            "source": "gtts-http-fallback",
+            "voice": tl,
             "accent_requested": norm_accent,
-            "accent_resolved": resolved_acc,
-            "mime": "audio/wav",
+            "accent_resolved": norm_accent,
+            "mime": "audio/mpeg",
         }
-    except Exception as sapi_exc:
-        raise RuntimeError(f"All TTS providers failed (edge={last_err}; sapi={sapi_exc})")
+    except Exception as g_exc:
+        raise RuntimeError(f"All TTS providers failed (edge={last_err!r}; gtts={g_exc})")
 
 
 async def synthesize_tts_with_meta(
