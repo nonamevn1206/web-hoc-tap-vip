@@ -1,6 +1,6 @@
-# ZOPALISH DATA SOURCES & TRUTHFUL CONTENT INVENTORY (`16.0.0-master`)
+# ZOPALISH DATA SOURCES & TRUTHFUL CONTENT INVENTORY (`17.0.0-master`)
 
-> Checked against local SQLite databases (`E:\Zopalish_ULTRA\data\`) on 2026-12-05.
+> Checked against local SQLite databases (`E:\Zopalish_ULTRA\data\`) and live production `https://zopalish.id.vn/` on 2026-12-05.
 > All counts are directly measured database totals — no synthetic percentages or claimed external datasets.
 
 ## 1. SQLite Databases Summary
@@ -23,7 +23,11 @@
 | `PARTIAL` (Unverified auto-normalized or excerpt) | **81** | Legacy `auto_normalized_needs_review` (62 tracks with full draft lines, 19 tracks with 3-line `<50%` preview excerpts) | Explicit warning banner shown; auto Karaoke jumping disabled unless opened inside Calibration editor |
 | `UNTIMED` | **0** | N/A | Shows lyric text only if present |
 
-## 3. Rights & Privacy Compliance Guardrails
+## 3. V17 Smart Classroom & CEFR Pre-A1–C2 Endpoints
+- **Smart Classroom LMS (`backend/smart_classroom_v17.py`, Turso/SQLite):** adds `classroom_sessions`, `classroom_assignments`, `classroom_attendance`, `classroom_attendance_audit`, `classroom_oral_rounds`, `classroom_documents`, `classroom_exam_attempts` in `CloudUserDB.init_db()`.
+- **CEFR Mastery & Certifications (`GET /api/v17/cefr/matrix`):** live DB counts across 7 bands (`PRE-A1`, `A1`, `A2`, `B1`, `B2`, `C1`, `C2`); exam practice banks report **IELTS: 333**, **TOEIC: 344**, **APTIS: 461** (`Practice / Simulated Sets`), and **CAMBRIDGE: 132** (`Cambridge Pre-A1..C2 Level Sets`) explicitly separated from official test releases.
+
+## 4. Rights & Privacy Compliance Guardrails
 - Zero copyrighted song lyrics or official leaked IELTS/TOEIC/THPTQG papers were scraped or fabricated.
 - No YouTube ripping (`yt-dlp`) or circumvention libraries are used for bulk content acquisition.
 - User accounts, PII, API keys, and OAuth tokens are excluded from data exports and redacted prior to outbound LLM calls.
