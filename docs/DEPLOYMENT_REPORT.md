@@ -1,8 +1,8 @@
 # Zopalish — System & Cloud Deployment Report
 
-- **Audited Date (UTC):** `2026-12-05T07:53:00Z`
+- **Audited Date (UTC):** `2026-12-05T08:23:00Z`
 - **Repository Root:** `E:\Zopalish_ULTRA`
-- **Deployment Mode:** Live Cloud Production Released on `https://zopalish.id.vn/` (GitHub Pushed + Render Docker `15.1.0-root` + Turso Production Connected; Google Drive Render server-side sync awaiting Render env vars)
+- **Deployment Mode:** Live Cloud Production Released on `https://zopalish.id.vn/` (GitHub Pushed + Render Docker `15.2.0-arcade` + Turso Production Connected; Google Drive Render server-side sync awaiting Render env vars)
 - **Primary Backend API:** [`backend/admin_console_routes.py`](file:///E:/Zopalish_ULTRA/backend/admin_console_routes.py), [`backend/sync_queue_routes.py`](file:///E:/Zopalish_ULTRA/backend/sync_queue_routes.py), [`backend/knowledge_engine.py`](file:///E:/Zopalish_ULTRA/backend/knowledge_engine.py), [`backend/exam_blueprint_engine.py`](file:///E:/Zopalish_ULTRA/backend/exam_blueprint_engine.py), [`backend/offline_pack_engine.py`](file:///E:/Zopalish_ULTRA/backend/offline_pack_engine.py)
 - **Cloud Storage Layer:** [`backend/storage_provider.py`](file:///E:/Zopalish_ULTRA/backend/storage_provider.py)
 - **Admin Control Plane UI:** [`frontend_next/src/pages/AdminConsolePage.tsx`](file:///E:/Zopalish_ULTRA/frontend_next/src/pages/AdminConsolePage.tsx) (`Zopalish Control Plane` + `Kho Tri Thức AI (Knowledge Engine)`)
@@ -27,8 +27,8 @@ Observed directly from `git` in `E:\Zopalish_ULTRA`:
 | **Fetch Remote (`origin`)** | `https://github.com/nonamevn1206/web-hoc-tap-vip.git` |
 | **Push Remote (`origin`)** | `https://github.com/nonamevn1206/web-hoc-tap-vip.git` (restored & pushed) |
 | **Current Branch** | `release/soft-aurora-zopa` |
-| **Release Branch SHA** | `9e7210fb608cd79385271c8adb389543658c22ef` — `Release: Root domain serving, Auth/Logout/JWT-revocation repair, Tesseract OCR workspace & Drive REST sync` |
-| **Production `main` Merge SHA** | `f55402e3f1da63d38d0f43fdecdb53985d435a73` (`9aad768..f55402e`, no `--force`; rollback commit `52114936ff03b672434a0cb885eadaacc569bfc6` preserved) |
+| **Release Branch SHA** | `85c8ffefb221226a916e31df1bbcbffc14d1e045` — `Release: Zopalish Arcade Cloud Integration (4 React modes, Drive SVGs, Turso XP/SRS sync & fast storage scan)` |
+| **Production `main` Merge SHA** | `dfb8e2390ed3381a5e8e673d524f5e8c6db7f90f` (`f55402e..dfb8e23`, no `--force`; rollback commits `5211493` / `9aad768` / `f55402e` preserved) |
 | **Staged & Pushed Size** | `2,024` files (`417.99 MB`, largest file `95.81 MB` `data/omni_english.db`; `data/vocab_vi_overlay.sqlite.gz` = `33.13 MB`; `0` files `>= 98 MB`, `0` secrets/PII across `347` scanned files) |
 
 > [!NOTE]
@@ -52,7 +52,7 @@ Observed from [`render.yaml`](file:///E:/Zopalish_ULTRA/render.yaml), [`Dockerfi
 | **`ZOPALISH_STORAGE_PROVIDER`** | `local` (in both `render.yaml` and `Dockerfile`) |
 | **`HOST_PLATFORM`** | `render` (in `render.yaml` and `Dockerfile`; `local` in workstation runtime) |
 | **Secret Env Placeholders (`sync: false` / `generateValue: true`)** | `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `DATABASE_URL`, `JWT_SECRET` (`generateValue: true`), `GOOGLE_CLIENT_ID`, `GROQ_API_KEY` |
-| **Live Render Deploy State** | **`LIVE ON https://zopalish.id.vn/`** — `/health` returns `200 OK` (`version: "15.1.0-root"`, `build_id: "LIQUID-GLASS-RELEASE-20261205-r1"`, `release_tag: "UNIFIED-ROOT-AUTH-OCR-20261205"`, `cloud_backend: "turso"`, `monetization_enabled: false`); `/health/ready` returns `200 OK` (`ready: true`); root `/` returns `200` and `/next/*` returns `302` redirect to `/`; verified with local `:8088`/`:8089`/`:8090` stopped |
+| **Live Render Deploy State** | **`LIVE ON https://zopalish.id.vn/`** — `/health` returns `200 OK` (`version: "15.2.0-arcade"`, `build_id: "LIQUID-GLASS-RELEASE-20261205-r1"`, `release_tag: "UNIFIED-ROOT-AUTH-OCR-ARCADE-20261205"`, `cloud_backend: "turso"`, `monetization_enabled: false`); `/health/ready` returns `200 OK` (`ready: true`); `/assets/arcade/{shield,star,gem}.svg` `200`; all 4 `arcade_*` modes live; verified with local `:8088`/`:8089`/`:8090` stopped |
 
 ---
 

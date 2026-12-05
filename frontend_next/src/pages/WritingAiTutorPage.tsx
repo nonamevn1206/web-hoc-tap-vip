@@ -24,7 +24,8 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useLearnerPreferences } from '../components/Layout';
-import { apiDelete, apiGet, apiPost } from '../lib/api';
+import { GlassCard, GlassChip, GlassSurface } from '../components/glass';
+import { apiDelete, apiGet, apiPost, apiPut } from '../lib/api';
 import { zopaAudio } from '../lib/audio';
 import { zopaBus } from '../lib/zopaBus';
 
@@ -429,6 +430,116 @@ export const WritingAiTutorPage: React.FC = () => {
   const [redLoading, setRedLoading] = useState(false);
   const [redResult, setRedResult] = useState<RedPenResponse | null>(null);
   const [redLocalFallback, setRedLocalFallback] = useState(false);
+
+  // V16 Hybrid RAG Tutor & Learner Personalization Profile
+  const [ragQuestion, setRagQuestion] = useState('Phân biệt got và gotten trong tiếng Anh Anh và Mỹ, kèm quy tắc Present Perfect?');
+  const [ragCefr, setRagCefr] = useState('B1');
+  const [ragBusy, setRagBusy] = useState(false);
+  const [ragAnswer, setRagAnswer] = useState<{
+    engine_mode: string;
+    provider: string;
+    grounded: boolean;
+    answer_vi: string;
+    answer_en?: string;
+    us_uk_note?: string;
+    latency_ms?: number;
+    citations?: Array<{
+      chunk_id: string;
+      title: string;
+      source_table: string;
+      cefr: string;
+      snippet: string;
+      score: number;
+    }>;
+  } | null>(null);
+  const [learnerProfile, setLearnerProfile] = useState<{
+    target_cefr: string;
+    study_goal: string;
+    weak_topics: string[];
+    srs_cards_count?: number;
+    unresolved_mistakes_count?: number;
+  } | null>(null);
+  const [goalDraft, setGoalDraft] = useState('');
+  const [profileBusy, setProfileBusy] = useState(false);
+
+  const loadLearnerProfile = useCallback(async () => {
+    try {
+      const res = await apiGet<{
+        profile?: { target_cefr?: string; study_goal?: string; weak_topics?: string[] };
+        srs_cards_count?: number;
+        unresolved_mistakes_count?: number;
+      }>('/api/ai/learner-profile');
+      if (res?.profile) {
+        const loaded = {
+          target_cefr: res.profile.target_cefr || 'B1',
+          study_goal: res.profile.study_goal || '',
+          weak_topics: res.profile.weak_topics || [],
+          srs_cards_count: res.srs_cards_count ?? 0,
+          unresolved_mistakes_count: res.unresolved_mistakes_count ?? 0,
+        };
+        setLearnerProfile(loaded);
+        setGoalDraft(loaded.study_goal);
+      }
+    } catch {
+      // Guest / signed-out users do not have a personalized stored profile
+      setLearnerProfile(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (tab === 'redpen') {
+      void loadLearnerProfile();
+    }
+  }, [tab, loadLearnerProfile]);
+
+  const askHybridRagTutor = async () => {
+    if (!ragQuestion.trim() || ragBusy) return;
+    setRagBusy(true);
+    zopaBus.setAiState('thinking');
+    try {
+      const res = await apiPost<NonNullable<typeof ragAnswer>>('/api/ai/tutor', {
+        question: ragQuestion.trim(),
+        cefr: ragCefr,
+      });
+      setRagAnswer(res);
+      zopaBus.emitEvent('ai_reply', { source: 'hybrid_rag_tutor' });
+    } catch (err) {
+      setRagAnswer({
+        engine_mode: 'client_error',
+        provider: 'client',
+        grounded: false,
+        answer_vi: err instanceof Error ? err.message : 'Lỗi truy vấn Hybrid RAG AI Tutor.',
+        citations: [],
+      });
+    } finally {
+      setRagBusy(false);
+      zopaBus.setAiState('idle');
+    }
+  };
+
+  const handleSaveLearnerGoal = async () => {
+    setProfileBusy(true);
+    try {
+      await apiPut('/api/ai/learner-profile', {
+        target_cefr: ragCefr,
+        study_goal: goalDraft,
+      });
+      await loadLearnerProfile();
+    } finally {
+      setProfileBusy(false);
+    }
+  };
+
+  const handleResetLearnerProfile = async () => {
+    setProfileBusy(true);
+    try {
+      await apiDelete('/api/ai/learner-profile');
+      setGoalDraft('');
+      await loadLearnerProfile();
+    } finally {
+      setProfileBusy(false);
+    }
+  };
 
   const stopVoiceInput = useCallback(() => {
     if (voiceRecRef.current) {
@@ -2421,6 +2532,154 @@ export const WritingAiTutorPage: React.FC = () => {
               </aside>
             </div>
           )}
+
+          {/* Hybrid RAG AI Tutor + Citations + Learner Profile Personalization */}
+          <GlassSurface level={2} className="mt-6 space-y-4 p-5" data-testid="hybrid-rag-tutor-panel">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--glass-border-subtle)] pb-3">
+              <div>
+                <h3 className="text-sm font-extrabold text-[var(--glass-text-primary)]">
+                  Gia sư AI Hybrid RAG · Trích dẫn giáo trình thực tế (SQLite FTS5)
+                </h3>
+                <p className="text-xs text-[var(--glass-text-secondary)]">
+                  Tìm kiếm BM25 trên cơ sở tri thức Zopalish, chống prompt-injection, hỗ trợ biến thể Anh-Anh/Anh-Mỹ &amp; bảo mật PII.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                {(['A2', 'B1', 'B2', 'C1'] as const).map((lvl) => (
+                  <GlassChip key={lvl} selected={ragCefr === lvl} onClick={() => setRagCefr(lvl)}>
+                    {lvl}
+                  </GlassChip>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+              <div className="space-y-3 lg:col-span-8">
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <input
+                    type="text"
+                    data-testid="rag-tutor-input"
+                    value={ragQuestion}
+                    onChange={(e) => setRagQuestion(e.target.value)}
+                    placeholder="Hỏi ngữ pháp, biến thể US/UK, IELTS/TOEIC, IPA hoặc đoạn OCR..."
+                    className="flex-1 rounded-xl border border-slate-200 bg-white/90 px-3 py-2 text-xs font-medium text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                  />
+                  <button
+                    type="button"
+                    data-testid="rag-tutor-submit"
+                    disabled={ragBusy || !ragQuestion.trim()}
+                    onClick={() => void askHybridRagTutor()}
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2 text-xs font-extrabold text-white hover:bg-sky-700 disabled:opacity-55 ${FOCUS_RING}`}
+                  >
+                    {ragBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+                    <span>Hỏi Hybrid RAG</span>
+                  </button>
+                </div>
+
+                {ragAnswer && (
+                  <GlassCard level={1} className="space-y-3 p-4" data-testid="rag-tutor-answer">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 font-mono font-bold ${
+                          ragAnswer.grounded
+                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                            : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                        }`}
+                      >
+                        {ragAnswer.grounded ? '✓ Grounded Citation' : '◎ Guard / Refusal'} · {ragAnswer.engine_mode}
+                      </span>
+                      <span className="font-mono text-[10px] text-[var(--glass-text-secondary)]">
+                        {ragAnswer.provider} {ragAnswer.latency_ms ? `· ${ragAnswer.latency_ms}ms` : ''}
+                      </span>
+                    </div>
+
+                    <p className="whitespace-pre-line text-xs leading-relaxed text-[var(--glass-text-primary)]">
+                      {ragAnswer.answer_vi}
+                    </p>
+                    {ragAnswer.us_uk_note && (
+                      <div className="rounded-xl border border-sky-300/40 bg-sky-500/10 px-3 py-2 text-[11px] text-sky-900 dark:text-sky-200">
+                        {ragAnswer.us_uk_note}
+                      </div>
+                    )}
+
+                    {(ragAnswer.citations || []).length > 0 && (
+                      <div className="space-y-1.5 border-t border-[var(--glass-border-subtle)] pt-2.5" data-testid="rag-citations-list">
+                        <div className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--glass-text-secondary)]">
+                          Nguồn trích dẫn ({ragAnswer.citations!.length})
+                        </div>
+                        {ragAnswer.citations!.map((c) => (
+                          <div key={c.chunk_id} className="rounded-xl border border-[var(--glass-border-subtle)] bg-white/60 p-2.5 text-[11px] dark:bg-slate-900/60">
+                            <div className="flex flex-wrap items-center justify-between gap-1 font-bold">
+                              <span className="text-indigo-700 dark:text-sky-300">
+                                [{c.chunk_id}] {c.title}
+                              </span>
+                              <span className="font-mono text-[10px] text-slate-500">
+                                {c.source_table} · {c.cefr} · score {c.score}
+                              </span>
+                            </div>
+                            <p className="mt-1 text-[var(--glass-text-secondary)]">{c.snippet}</p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </GlassCard>
+                )}
+              </div>
+
+              {/* Learner AI Personalization Profile (View / Reset) */}
+              <GlassCard level={1} className="space-y-2.5 p-4 lg:col-span-4" data-testid="ai-learner-profile-card">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-extrabold text-[var(--glass-text-primary)]">
+                    Hồ sơ cá nhân hóa AI
+                  </span>
+                  {learnerProfile && (
+                    <span className="rounded-full bg-indigo-500/15 px-2 py-0.5 font-mono text-[10px] font-bold text-indigo-700 dark:text-sky-300">
+                      {learnerProfile.target_cefr}
+                    </span>
+                  )}
+                </div>
+                {learnerProfile ? (
+                  <>
+                    <div className="flex items-center justify-between text-[11px] text-[var(--glass-text-secondary)]">
+                      <span>Thẻ SRS: {learnerProfile.srs_cards_count ?? 0}</span>
+                      <span>Lỗi chưa xong: {learnerProfile.unresolved_mistakes_count ?? 0}</span>
+                    </div>
+                    <input
+                      type="text"
+                      value={goalDraft}
+                      onChange={(e) => setGoalDraft(e.target.value)}
+                      placeholder="Mục tiêu học (vd: IELTS 7.0 Writing)"
+                      className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+                    />
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        disabled={profileBusy}
+                        onClick={() => void handleSaveLearnerGoal()}
+                        className="flex-1 rounded-xl bg-indigo-600 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-indigo-700"
+                      >
+                        Lưu mục tiêu
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="reset-ai-profile-btn"
+                        disabled={profileBusy}
+                        onClick={() => void handleResetLearnerProfile()}
+                        className="inline-flex items-center gap-1 rounded-xl border border-rose-300 px-2.5 py-1.5 text-[11px] font-bold text-rose-600 hover:bg-rose-50 dark:border-rose-800 dark:text-rose-300"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                        <span>Đặt lại</span>
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-[11px] text-[var(--glass-text-secondary)]">
+                    Đăng nhập để lưu và quản lý mục tiêu, chủ điểm yếu và nhật ký lỗi AI tách biệt theo tài khoản.
+                  </p>
+                )}
+              </GlassCard>
+            </div>
+          </GlassSurface>
         </section>
       )}
     </div>

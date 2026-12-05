@@ -21,14 +21,81 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 INSTRUMENTAL_GAP_THRESHOLD_MS = 8000
 ALLOWED_REVIEW_STATES = {
     "verified_reference",
+    "verified_pd_original",
     "auto_normalized_needs_review",
     "user_calibrated",
 }
 ALLOWED_TIMING_SOURCES = {
     "manual_calibrated_v56",
+    "beat_grid_webaudio_v16",
     "lrc_imported_end_normalized",
     "user_calibrated",
 }
+
+
+def classify_music_timing(
+    lines: list[dict[str, Any]],
+    dur_sec: int,
+    review_state: str,
+    timing_source: str,
+    license_type: str = "reference_excerpt_unverified",
+) -> dict[str, Any]:
+    """Compute truthful timing_status & coverage_ratio without fake-syncing incomplete lyrics."""
+    count = len(lines)
+    if count == 0:
+        return {
+            "timing_status": "UNTIMED",
+            "coverage_ratio": 0.0,
+            "is_monotonic": True,
+            "line_count": 0,
+            "license_type": license_type,
+        }
+
+    has_timestamps = True
+    is_monotonic = True
+    prev_end = -1
+    max_end_ms = 0
+    for ln in lines:
+        st_raw = ln.get("start_ms")
+        en_raw = ln.get("end_ms")
+        if st_raw is None:
+            st_raw = round(float(ln.get("start") or 0.0) * 1000) if ln.get("start") is not None else None
+        if en_raw is None:
+            en_raw = round(float(ln.get("end") or 0.0) * 1000) if ln.get("end") is not None else None
+        if st_raw is None or en_raw is None or int(en_raw) <= int(st_raw):
+            has_timestamps = False
+            break
+        st_i = int(st_raw)
+        en_i = int(en_raw)
+        if st_i < prev_end:
+            is_monotonic = False
+        prev_end = en_i
+        if en_i > max_end_ms:
+            max_end_ms = en_i
+
+    dur_ms = max(0, int(dur_sec or 0) * 1000)
+    coverage_ratio = round(min(1.0, max_end_ms / dur_ms), 3) if dur_ms > 0 else (1.0 if max_end_ms > 0 else 0.0)
+
+    if not has_timestamps:
+        status = "UNTIMED"
+    elif (
+        is_monotonic
+        and count >= 8
+        and coverage_ratio >= 0.75
+        and review_state in ("verified_reference", "verified_pd_original", "user_calibrated")
+    ):
+        status = "VERIFIED_SYNCED"
+    else:
+        status = "PARTIAL"
+
+    return {
+        "timing_status": status,
+        "coverage_ratio": coverage_ratio,
+        "is_monotonic": is_monotonic,
+        "line_count": count,
+        "license_type": license_type,
+        "timing_source": timing_source,
+    }
 
 router = APIRouter(tags=["music-timing"])
 
@@ -152,6 +219,8 @@ def _format_track_timing(row: sqlite3.Row) -> dict[str, Any]:
             "vi": str(ln.get("vi") or ""),
             "has_word_timing": bool(ln.get("has_word_timing") and ln.get("words_ms")),
         }
+        if ln.get("section"):
+            item["section"] = str(ln["section"])
         if ln.get("key_phrase"):
             item["key_phrase"] = str(ln["key_phrase"])
         if ln.get("words_ms"):
@@ -161,6 +230,30 @@ def _format_track_timing(row: sqlite3.Row) -> dict[str, Any]:
     gaps = parsed_dict.get("instrumental_gaps")
     if not isinstance(gaps, list):
         gaps = _detect_gaps(norm_lines)
+
+    license_type = str(
+        parsed_dict.get("license_type")
+        or (
+            "verified_pd_original"
+            if review_state == "verified_pd_original"
+            else "reference_excerpt_unverified"
+        )
+    )
+    source_attribution = str(
+        parsed_dict.get("source_attribution")
+        or (
+            rec_id.get("source_attribution")
+            if isinstance(rec_id, dict) and rec_id.get("source_attribution")
+            else "YouTube / Zopalish Timing Registry"
+        )
+    )
+    meta_cls = classify_music_timing(
+        norm_lines,
+        dur_sec=dur_sec,
+        review_state=review_state,
+        timing_source=timing_source,
+        license_type=license_type,
+    )
 
     return {
         "ok": True,
@@ -178,6 +271,12 @@ def _format_track_timing(row: sqlite3.Row) -> dict[str, Any]:
         "sync_offset_sec": round(global_offset_ms / 1000.0, 3),
         "timing_source": timing_source,
         "review_state": review_state,
+        "timing_status": meta_cls["timing_status"],
+        "coverage_ratio": meta_cls["coverage_ratio"],
+        "is_monotonic": meta_cls["is_monotonic"],
+        "line_count": meta_cls["line_count"],
+        "license_type": license_type,
+        "source_attribution": source_attribution,
         "instrumental_gaps": gaps,
         "lines": norm_lines,
     }

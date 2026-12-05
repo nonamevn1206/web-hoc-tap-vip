@@ -13,7 +13,35 @@ import {
   type ZopaRoomThemeId,
 } from '../lib/zopaBus';
 import { useLearnerPreferences } from './Layout';
+import { DolphinMascot, type DolphinHat, type DolphinPose } from './DolphinMascot';
 import { ZopaDolphinRig } from './ZopaDolphinRig';
+
+function mapExpressionToDolphinPose(
+  expr: ZopaExpressionState,
+  aiState: string,
+  audioPlaying: boolean
+): DolphinPose {
+  if (aiState === 'thinking' || expr === 'thinking' || expr === 'confused') return 'thinking';
+  if (expr === 'celebrating' || expr === 'leveling_up' || expr === 'excited') return 'flip';
+  if (expr === 'playing' || expr === 'dancing' || audioPlaying) return 'playBall';
+  if (expr === 'greeting' || expr === 'happy' || expr === 'encouraging') return 'wave';
+  if (expr === 'sleeping') return 'sleep';
+  return 'idle';
+}
+
+function mapAccessoryToDolphinProps(
+  acc: string,
+  forceHeadphones: boolean
+): { hat: DolphinHat; glasses: boolean; ball: boolean } {
+  const clean = String(acc || 'none').toLowerCase();
+  if (forceHeadphones || clean.includes('headphone')) {
+    return { hat: 'headphones', glasses: false, ball: false };
+  }
+  if (clean.includes('crown')) return { hat: 'crown', glasses: false, ball: false };
+  if (clean.includes('hat') || clean.includes('sailor')) return { hat: 'sailor', glasses: false, ball: false };
+  if (clean.includes('glass') || clean.includes('goggle')) return { hat: 'none', glasses: true, ball: false };
+  return { hat: 'none', glasses: false, ball: false };
+}
 
 const TOP_SAFE = 76;
 const BOTTOM_SAFE = 92;
@@ -1108,18 +1136,19 @@ export const ZopaCompanion: React.FC = () => {
               : 'cursor-pointer hover:drop-shadow-lg'
           }`}
         >
-          <ZopaDolphinRig
-            expression={activeExpression}
-            accessory={profile.equipped_accessory}
-            size={120}
+          <DolphinMascot
+            pose={mapExpressionToDolphinPose(activeExpression, busSnap.aiState, busSnap.audioPlaying)}
+            hat={mapAccessoryToDolphinProps(profile.equipped_accessory, forceHeadphones).hat}
+            glasses={mapAccessoryToDolphinProps(profile.equipped_accessory, forceHeadphones).glasses}
+            ball={mapAccessoryToDolphinProps(profile.equipped_accessory, forceHeadphones).ball}
+            quality="high"
             reducedMotion={reducedMotion}
-            trackCursor={!reducedMotion && !isDragging}
-            forceHeadphones={forceHeadphones}
-            showBookProp={showBookProp}
-            intensity={busSnap.settings.intensity}
-            facing={facing}
-            swimSpeed={swimSpeed}
-            roomTheme={profile.room_theme}
+            showDemoControls={false}
+            registerGlobalBridge={true}
+            persistPrefs={true}
+            width={126}
+            height={122}
+            interactiveClick={!isDragging}
           />
 
           {/* Quick minimize button (top-right corner on hover/focus) */}

@@ -53,6 +53,7 @@ import { ReadingScrollBar, RouteTransitionWrapper, ZOPA_MOTION_TOKENS } from '..
 import type { AuthState, DashboardData, NavRouteId, PreferredAccent, ThemeMode, UserProfile } from '../types';
 import { AuroraBackground } from './AuroraBackground';
 import type { AuthModalMode } from './AuthModal';
+import { GlassCommandPalette } from './glass';
 import { NowPlayingBar } from './NowPlayingBar';
 import { ZopalishLogo } from './ZopalishLogo';
 
@@ -71,6 +72,7 @@ export type FontScale = 'small' | 'normal' | 'large';
 
 export const AGE_PROFILE_STORAGE_KEY = 'zopa_next_age_profile';
 export const REDUCED_MOTION_STORAGE_KEY = 'zopa_next_reduced_motion';
+export const REDUCED_TRANSPARENCY_STORAGE_KEY = 'zopa_reduced_transparency_v1';
 export const FONT_SCALE_STORAGE_KEY = 'zopa_next_font_scale';
 export const SIDEBAR_COLLAPSED_STORAGE_KEY = 'zopa_sidebar_collapsed_v1';
 export const DISTRACTION_FREE_STORAGE_KEY = 'zopa_distraction_free_v1';
@@ -164,6 +166,35 @@ export function setStoredReducedMotion(next: boolean): void {
   }
 }
 
+export function getOsPrefersReducedTransparency(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false;
+  }
+  return window.matchMedia('(prefers-reduced-transparency: reduce)').matches;
+}
+
+export function getStoredReducedTransparency(): boolean {
+  try {
+    const raw = localStorage.getItem(REDUCED_TRANSPARENCY_STORAGE_KEY);
+    if (raw === 'true') return true;
+    if (raw === 'false') return false;
+  } catch {
+    // ignore
+  }
+  return false;
+}
+
+export function setStoredReducedTransparency(next: boolean): void {
+  try {
+    localStorage.setItem(REDUCED_TRANSPARENCY_STORAGE_KEY, next ? 'true' : 'false');
+  } catch {
+    // ignore
+  }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(PREF_EVENT, { detail: { reducedTransparency: next } }));
+  }
+}
+
 export function getStoredFontScale(): FontScale {
   try {
     const raw = localStorage.getItem(FONT_SCALE_STORAGE_KEY);
@@ -222,6 +253,9 @@ export interface LearnerPreferencesContextValue {
   effectiveReducedMotion: boolean;
   osPrefersReduced: boolean;
   setReducedMotion: (next: boolean) => void;
+  reducedTransparency: boolean;
+  effectiveReducedTransparency: boolean;
+  setReducedTransparency: (next: boolean) => void;
   fontScale: FontScale;
   setFontScale: (next: FontScale) => void;
   accent: PreferredAccent;
@@ -234,6 +268,9 @@ const LearnerPreferencesContext = createContext<LearnerPreferencesContextValue>(
   effectiveReducedMotion: false,
   osPrefersReduced: false,
   setReducedMotion: setStoredReducedMotion,
+  reducedTransparency: false,
+  effectiveReducedTransparency: false,
+  setReducedTransparency: setStoredReducedTransparency,
   fontScale: 'normal',
   setFontScale: setStoredFontScale,
   accent: 'UK',
@@ -840,6 +877,13 @@ export const Layout: React.FC<LayoutProps> = ({
   const [osPrefersReduced, setOsPrefersReduced] = useState<boolean>(() =>
     getOsPrefersReducedMotion()
   );
+  const [reducedTransparency, setReducedTransparencyState] = useState<boolean>(() =>
+    getStoredReducedTransparency()
+  );
+  const [osPrefersReducedTransparency, setOsPrefersReducedTransparency] = useState<boolean>(() =>
+    getOsPrefersReducedTransparency()
+  );
+  const [cmdPaletteOpen, setCmdPaletteOpen] = useState(false);
   const [fontScale, setFontScaleState] = useState<FontScale>(() => getStoredFontScale());
   const [fetchedUser, setFetchedUser] = useState<UserProfile | null>(null);
   const [activeNavId, setActiveNavId] = useState<string>(() =>
@@ -951,6 +995,19 @@ export const Layout: React.FC<LayoutProps> = ({
   }, []);
 
   const effectiveReducedMotion = reducedMotion || osPrefersReduced;
+  const effectiveReducedTransparency = reducedTransparency || osPrefersReducedTransparency;
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(prefers-reduced-transparency: reduce)');
+    const onChange = () => setOsPrefersReducedTransparency(mq.matches);
+    onChange();
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', onChange);
+      return () => mq.removeEventListener('change', onChange);
+    }
+    return undefined;
+  }, []);
 
   const setSidebarCollapsed = useCallback((next: boolean) => {
     setSidebarCollapsedState(next);
@@ -974,6 +1031,11 @@ export const Layout: React.FC<LayoutProps> = ({
     setStoredReducedMotion(next);
   }, []);
 
+  const setReducedTransparency = useCallback((next: boolean) => {
+    setReducedTransparencyState(next);
+    setStoredReducedTransparency(next);
+  }, []);
+
   const setFontScale = useCallback((next: FontScale) => {
     setFontScaleState(next);
     setStoredFontScale(next);
@@ -984,6 +1046,7 @@ export const Layout: React.FC<LayoutProps> = ({
       const detail = (ev as CustomEvent).detail || {};
       if (detail.ageProfile) setAgeProfileState(detail.ageProfile);
       if (typeof detail.reducedMotion === 'boolean') setReducedMotionState(detail.reducedMotion);
+      if (typeof detail.reducedTransparency === 'boolean') setReducedTransparencyState(detail.reducedTransparency);
       if (detail.fontScale) setFontScaleState(detail.fontScale);
     };
     window.addEventListener(PREF_EVENT, onPrefEvent);
@@ -996,6 +1059,10 @@ export const Layout: React.FC<LayoutProps> = ({
     document.documentElement.dataset.motionMode = effectiveReducedMotion ? 'reduced' : 'full';
     document.documentElement.dataset.osReducedMotion = osPrefersReduced ? 'true' : 'false';
   }, [effectiveReducedMotion, osPrefersReduced]);
+
+  useEffect(() => {
+    document.documentElement.dataset.reducedTransparency = effectiveReducedTransparency ? 'true' : 'false';
+  }, [effectiveReducedTransparency]);
 
   useEffect(() => {
     const px = fontScale === 'small' ? '15px' : fontScale === 'large' ? '18px' : '16px';
@@ -1030,6 +1097,16 @@ export const Layout: React.FC<LayoutProps> = ({
   // Keyboard shortcut Ctrl+\ / Cmd+\ for Distraction-Free toggle + Escape/outside-click handlers
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k' && !strictExam) {
+        const target = e.target as HTMLElement | null;
+        const tag = target?.tagName?.toUpperCase();
+        if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT' && !target?.isContentEditable) {
+          e.preventDefault();
+          setCmdPaletteOpen((p) => !p);
+        }
+        return;
+      }
+
       if ((e.metaKey || e.ctrlKey) && e.key === '\\' && !strictExam) {
         const target = e.target as HTMLElement | null;
         const tag = target?.tagName?.toUpperCase();
@@ -1277,6 +1354,9 @@ export const Layout: React.FC<LayoutProps> = ({
         effectiveReducedMotion,
         osPrefersReduced,
         setReducedMotion,
+        reducedTransparency,
+        effectiveReducedTransparency,
+        setReducedTransparency,
         fontScale,
         setFontScale,
         accent,
@@ -2398,6 +2478,16 @@ export const Layout: React.FC<LayoutProps> = ({
               </div>
             )}
           </AnimatePresence>
+          <GlassCommandPalette
+            open={cmdPaletteOpen}
+            onClose={() => setCmdPaletteOpen(false)}
+            items={ALL_NAV_ITEMS.map((it) => ({
+              id: it.id,
+              label: it.label,
+              subtitle: it.desc || it.shortLabel,
+              onSelect: () => handleSelectItem(it),
+            }))}
+          />
         </div>
       </MotionConfig>
     </LearnerPreferencesContext.Provider>

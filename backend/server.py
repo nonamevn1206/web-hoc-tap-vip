@@ -113,7 +113,7 @@ JWT_ALGO = "HS256"
 GUEST_COOKIE_NAME = "zopa_sid"
 AUTH_COOKIE_NAME = "zopa_auth"
 LOGGED_OUT_COOKIE_NAME = "zopa_logged_out"
-RELEASE_TAG = "UNIFIED-ROOT-AUTH-OCR-ARCADE-20261205"
+RELEASE_TAG = "ZOPALISH-MASTER-V16-20261205"
 
 _REVOKED_JTI_RAM: dict[str, int] = {}
 _LOGIN_FAIL_BUCKETS: dict[str, list[float]] = {}
@@ -1511,6 +1511,7 @@ class GameCompletePayload(BaseModel):
     total: int = Field(10, ge=1, le=50)
     max_combo: int = Field(0, ge=0)
     duration_sec: int = Field(0, ge=0)
+    attempt_id: str = Field("", max_length=80)
 
 
 class GameSavePayload(BaseModel):
@@ -1526,7 +1527,7 @@ async def health_check() -> dict[str, Any]:
     return {
         "status": "ok",
         "service": "zopalish",
-        "version": "15.2.0-arcade",
+        "version": "16.0.0-master",
         "build_id": BUILD_ID,
         "release_tag": RELEASE_TAG,
         "cloud_backend": cloud_db.backend,
@@ -1552,7 +1553,7 @@ async def get_system_storage_status(request: Request) -> dict[str, Any]:
 async def get_api_version() -> dict[str, Any]:
     return {
         "service": "zopalish",
-        "version": "15.2.0-arcade",
+        "version": "16.0.0-master",
         "build_id": BUILD_ID,
         "release_tag": RELEASE_TAG,
         "monetization_enabled": MONETIZATION_ENABLED,
@@ -1577,7 +1578,7 @@ async def readiness_check() -> dict[str, Any]:
     layers_info = await asyncio.to_thread(db_registry.inspect_db_layers, False)
     return {
         "status": "ready" if layers_info["ready"] else "degraded",
-        "version": "15.2.0-arcade",
+        "version": "16.0.0-master",
         "cloud_backend": cloud_db.backend,
         "monetization_enabled": MONETIZATION_ENABLED,
         **layers_info,
@@ -4884,17 +4885,46 @@ async def list_music_tracks(
             """,
             params,
         ).fetchall()
+        try:
+            from backend.music_timing_routes import classify_music_timing
+        except ImportError:  # pragma: no cover
+            from music_timing_routes import classify_music_timing  # type: ignore
+
         out = []
         for r in rows:
             d = dict(r)
             try:
                 raw_lyr = json.loads(d.pop("lyrics_json", "[]") or "[]")
-                lyr = raw_lyr.get("lines") if isinstance(raw_lyr, dict) else raw_lyr
+                if isinstance(raw_lyr, dict):
+                    lyr = raw_lyr.get("lines") or []
+                    rev_state = str(raw_lyr.get("review_state") or "auto_normalized_needs_review")
+                    t_src = str(raw_lyr.get("timing_source") or "lrc_imported_end_normalized")
+                    lic_type = str(raw_lyr.get("license_type") or ("public_domain" if rev_state == "verified_pd_original" else "reference_excerpt_unverified"))
+                else:
+                    lyr = raw_lyr if isinstance(raw_lyr, list) else []
+                    rev_state = "auto_normalized_needs_review"
+                    t_src = "lrc_imported_end_normalized"
+                    lic_type = "reference_excerpt_unverified"
                 if not isinstance(lyr, list):
                     lyr = []
             except Exception:
                 lyr = []
-            d["line_count"] = len(lyr)
+                rev_state = "auto_normalized_needs_review"
+                t_src = "lrc_imported_end_normalized"
+                lic_type = "reference_excerpt_unverified"
+            meta_cls = classify_music_timing(
+                lyr,
+                dur_sec=int(d.get("duration_sec") or 0),
+                review_state=rev_state,
+                timing_source=t_src,
+                license_type=lic_type,
+            )
+            d["line_count"] = meta_cls["line_count"]
+            d["timing_status"] = meta_cls["timing_status"]
+            d["coverage_ratio"] = meta_cls["coverage_ratio"]
+            d["review_state"] = rev_state
+            d["timing_source"] = t_src
+            d["license_type"] = lic_type
             d["preview_en"] = lyr[0].get("en", "") if lyr and isinstance(lyr[0], dict) else ""
             out.append(d)
         return out
@@ -4909,28 +4939,13 @@ async def get_music_track_detail(track_id: int) -> dict[str, Any]:
         row = conn.execute("SELECT * FROM music_tracks WHERE id = ?", (track_id,)).fetchone()
         if not row:
             return None
-        d = dict(row)
         try:
-            parsed = json.loads(d.pop("lyrics_json", "[]") or "[]")
-            if isinstance(parsed, dict):
-                d["lyrics"] = parsed.get("lines") or []
-                d["sync_offset_sec"] = float(parsed.get("sync_offset_sec") or 0.0)
-                if parsed.get("global_offset_ms") is not None:
-                    d["global_offset_ms"] = int(parsed["global_offset_ms"])
-                else:
-                    d["global_offset_ms"] = int(round(d["sync_offset_sec"] * 1000))
-                d["recording_identity"] = parsed.get("recording_identity")
-                d["timing_source"] = parsed.get("timing_source")
-                d["review_state"] = parsed.get("review_state")
-                d["instrumental_gaps"] = parsed.get("instrumental_gaps") or []
-            else:
-                d["lyrics"] = parsed if isinstance(parsed, list) else []
-                d["sync_offset_sec"] = 0.0
-                d["global_offset_ms"] = 0
-                d["instrumental_gaps"] = []
-        except Exception:
-            d["lyrics"] = []
-            d["sync_offset_sec"] = 0.0
+            from backend.music_timing_routes import _format_track_timing
+        except ImportError:  # pragma: no cover
+            from music_timing_routes import _format_track_timing  # type: ignore
+        formatted = _format_track_timing(row)
+        d = dict(formatted)
+        d["lyrics"] = d.pop("lines", [])
         return d
 
     track = await run_ro_db(_q)
@@ -7213,6 +7228,120 @@ async def ai_mascot_chat(payload: dict[str, Any]) -> dict[str, Any]:
     return await ai_engine.mascot_chat(message=message, screen_context=ctx, history=hist, exam_locked=exam_locked)
 
 
+def _default_learner_profile() -> dict[str, Any]:
+    return {
+        "target_cefr": "B1",
+        "study_goal": "",
+        "weak_topics": [],
+        "mistake_notes": [],
+        "preferred_variant": "both",
+        "updated_at": None,
+    }
+
+
+async def _load_user_ai_profile(uid: str) -> dict[str, Any]:
+    rows = await cloud_db.query_all(
+        "SELECT value FROM app_settings WHERE user_id = ? AND key = ?",
+        (uid, "ai_learner_profile_v1"),
+    )
+    prof = _default_learner_profile()
+    if rows:
+        try:
+            saved = json.loads(str(rows[0]["value"] or "{}"))
+            if isinstance(saved, dict):
+                prof.update({k: saved[k] for k in prof if k in saved})
+        except Exception:
+            pass
+    return prof
+
+
+@app.get("/api/ai/learner-profile")
+async def get_ai_learner_profile(request: Request) -> dict[str, Any]:
+    _require_not_revoked_bearer(request)
+    uid = resolve_user_id(request)
+    if str(uid).startswith("zopa_signed_out"):
+        raise HTTPException(status_code=401, detail="Vui lòng đăng nhập để xem hồ sơ cá nhân hóa AI.")
+    prof = await _load_user_ai_profile(uid)
+    srs_cnt = 0
+    err_cnt = 0
+    try:
+        srs_row = await cloud_db.query_one("SELECT COUNT(*) AS cnt FROM srs_cards WHERE user_id = ?", (uid,))
+        srs_cnt = int(srs_row["cnt"]) if srs_row else 0
+    except Exception:
+        srs_cnt = 0
+    try:
+        err_row = await cloud_db.query_one(
+            "SELECT COUNT(*) AS cnt FROM user_error_journal WHERE user_id = ? AND resolved = 0",
+            (uid,),
+        )
+        err_cnt = int(err_row["cnt"]) if err_row else 0
+    except Exception:
+        err_cnt = 0
+    return {
+        "ok": True,
+        "user_id": uid,
+        "profile": prof,
+        "srs_cards_count": srs_cnt,
+        "unresolved_mistakes_count": err_cnt,
+    }
+
+
+@app.put("/api/ai/learner-profile")
+async def update_ai_learner_profile(payload: dict[str, Any], request: Request) -> dict[str, Any]:
+    _require_not_revoked_bearer(request)
+    uid = resolve_user_id(request)
+    if str(uid).startswith("zopa_signed_out"):
+        raise HTTPException(status_code=401, detail="Vui lòng đăng nhập để cập nhật hồ sơ cá nhân hóa AI.")
+    cur = await _load_user_ai_profile(uid)
+    if isinstance(payload.get("target_cefr"), str) and payload["target_cefr"].strip():
+        cur["target_cefr"] = payload["target_cefr"].strip().upper()[:8]
+    if isinstance(payload.get("study_goal"), str):
+        cur["study_goal"] = ai_engine.redact_pii(payload["study_goal"].strip()[:300])
+    if isinstance(payload.get("weak_topics"), list):
+        cur["weak_topics"] = [ai_engine.redact_pii(str(t).strip()[:80]) for t in payload["weak_topics"][:12] if str(t).strip()]
+    if isinstance(payload.get("mistake_notes"), list):
+        cur["mistake_notes"] = [ai_engine.redact_pii(str(m).strip()[:200]) for m in payload["mistake_notes"][:20] if str(m).strip()]
+    if payload.get("preferred_variant") in ("both", "US", "UK"):
+        cur["preferred_variant"] = payload["preferred_variant"]
+    cur["updated_at"] = datetime.now(timezone.utc).isoformat()
+    await cloud_db.execute(
+        "INSERT INTO app_settings (user_id, key, value) VALUES (?, ?, ?) ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value",
+        (uid, "ai_learner_profile_v1", json.dumps(cur, ensure_ascii=False)),
+    )
+    return {"ok": True, "user_id": uid, "profile": cur}
+
+
+@app.delete("/api/ai/learner-profile")
+async def reset_ai_learner_profile(request: Request) -> dict[str, Any]:
+    _require_not_revoked_bearer(request)
+    uid = resolve_user_id(request)
+    if str(uid).startswith("zopa_signed_out"):
+        raise HTTPException(status_code=401, detail="Vui lòng đăng nhập để đặt lại hồ sơ cá nhân hóa AI.")
+    await cloud_db.execute(
+        "DELETE FROM app_settings WHERE user_id = ? AND key = ?",
+        (uid, "ai_learner_profile_v1"),
+    )
+    return {"ok": True, "user_id": uid, "profile": _default_learner_profile(), "reset": True}
+
+
+@app.post("/api/ai/tutor")
+async def ai_hybrid_rag_tutor(payload: dict[str, Any], request: Request) -> dict[str, Any]:
+    _require_not_revoked_bearer(request)
+    uid = resolve_user_id(request)
+    settings = await _get_user_settings(uid)
+    prof = await _load_user_ai_profile(uid)
+    question = str(payload.get("question") or payload.get("message") or "").strip()
+    cefr = str(payload.get("cefr") or prof.get("target_cefr") or "B1").strip()
+    ocr_text = str(payload.get("ocr_text") or "").strip()
+    return await ai_engine.tutor_answer(
+        question=question,
+        cefr=cefr,
+        ocr_text=ocr_text,
+        learner_profile=prof,
+        settings=settings,
+    )
+
+
 @app.post("/api/ai/mascot-voice-stream")
 async def ai_mascot_voice_stream(payload: dict[str, Any]) -> StreamingResponse:
     message = str(payload.get("message") or "").strip()
@@ -8817,12 +8946,30 @@ async def complete_game_round(payload: GameCompletePayload, request: Request) ->
             prev_meta = {}
 
     prev_best = int(float((prev or {}).get("best_score") or 0))
+    attempt_id = re.sub(r"[^A-Za-z0-9_.\-]", "", str(payload.attempt_id or ""))[:80]
+    recent_attempts = [str(x) for x in (prev_meta.get("recent_attempt_ids") or [])][-19:]
+    if attempt_id and attempt_id in recent_attempts:
+        cur_profile = await cloud_db.get_user_by_id(uid)
+        safe_profile = await _sanitize_user(cur_profile or {"user_id": uid, "xp": 0, "level": 1})
+        return {
+            "ok": True,
+            "deduplicated": True,
+            "mode": mode,
+            "xp_earned": 0,
+            "best_score": prev_best,
+            "is_new_record": False,
+            "plays": int(prev_meta.get("plays") or 0),
+            "profile": safe_profile,
+        }
+
     new_score = int(payload.score)
     is_new_record = new_score > prev_best
     best_score = max(prev_best, new_score)
     plays = int(prev_meta.get("plays") or 0) + 1
     max_combo = max(int(prev_meta.get("max_combo") or 0), int(payload.max_combo))
     accuracy = round((int(payload.correct) / max(1, int(payload.total))) * 100, 1)
+    if attempt_id:
+        recent_attempts.append(attempt_id)
 
     meta = {
         "plays": plays,
@@ -8830,6 +8977,7 @@ async def complete_game_round(payload: GameCompletePayload, request: Request) ->
         "last_accuracy": accuracy,
         "max_combo": max_combo,
         "last_cefr": (payload.cefr or "ALL").strip().upper() or "ALL",
+        "recent_attempt_ids": recent_attempts,
     }
     await cloud_db.execute(
         """

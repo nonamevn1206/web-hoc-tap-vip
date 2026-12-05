@@ -1,0 +1,50 @@
+{
+  "schema": "zopalish_music_v16_manifest",
+  "enriched_existing_tracks": 82,
+  "verified_full_songs_upserted": [
+    {
+      "id": 165,
+      "slug": "aurora-ocean-voyage-v16",
+      "title": "Aurora Ocean Voyage (Full Interactive Song)",
+      "duration_sec": 125,
+      "line_count": 27,
+      "coverage_ratio": 0.984,
+      "timing_status": "VERIFIED_SYNCED",
+      "license_type": "original_zopalish",
+      "sha256": "68837675a899509dece208a2b62d647a59592acede4010b0f0bb827e76ee2e63"
+    },
+    {
+      "id": 166,
+      "slug": "scarborough-fair-full-pd",
+      "title": "Scarborough Fair (Full Traditional Folk)",
+      "duration_sec": 128,
+      "line_count": 20,
+      "coverage_ratio": 0.958,
+      "timing_status": "VERIFIED_SYNCED",
+      "license_type": "public_domain",
+      "sha256": "77f915ee72eaf361bdbbbad5eb4abb76af0d65e9aebcdabd91efbd9e07911a25"
+    },
+    {
+      "id": 167,
+      "slug": "greensleeves-full-pd",
+      "title": "Greensleeves (Full Traditional Ballad)",
+      "duration_sec": 124,
+      "line_count": 21,
+      "coverage_ratio": 0.958,
+      "timing_status": "VERIFIED_SYNCED",
+      "license_type": "public_domain",
+      "sha256": "89d661f3dfc216a85877eed6a56ee9c83d2aebdffa8192e7eaf83b00e4f3270a"
+    },
+    {
+      "id": 168,
+      "slug": "amazing-grace-full-pd",
+      "title": "Amazing Grace (Full 4-Verse Classic)",
+      "duration_sec": 120,
+      "line_count": 16,
+      "coverage_ratio": 0.881,
+      "timing_status": "VERIFIED_SYNCED",
+      "license_type": "public_domain",
+      "sha256": "f30e522cb368e00eda829a0fc94a2e6e84be22a2da6cbd347082fe52017a64bc"
+    }
+  ]
+}

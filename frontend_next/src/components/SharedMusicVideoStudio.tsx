@@ -38,6 +38,16 @@ import {
   type MelodySong,
 } from '../lib/melodyPlayer';
 import { ZOPA_MOTION_TOKENS, usePrefersReducedMotion } from '../lib/motion';
+import {
+  computeTelemetryStats,
+  createSeekGuardState,
+  findActiveLyricIndex,
+  publishMediaTelemetry,
+  resolveClockWithSeekHold,
+  validateAbRange,
+  type MediaTimingStatus,
+  type SeekTelemetryEntry,
+} from '../lib/mediaController';
 import { zopaBus } from '../lib/zopaBus';
 
 export interface WordTimingSlot {
@@ -53,6 +63,7 @@ export interface LyricLine {
   end: number;
   en: string;
   vi?: string;
+  section?: string;
   key_phrase?: string;
   has_word_timing?: boolean;
   words_ms?: WordTimingSlot[];
@@ -83,6 +94,11 @@ export interface MusicTrackSummary {
   duration_sec: number;
   line_count?: number;
   preview_en?: string;
+  timing_status?: MediaTimingStatus;
+  coverage_ratio?: number;
+  review_state?: string;
+  timing_source?: string;
+  license_type?: string;
 }
 
 export interface MusicTrackDetail extends MusicTrackSummary {
@@ -91,6 +107,10 @@ export interface MusicTrackDetail extends MusicTrackSummary {
   sync_offset_sec?: number;
   timing_source: string;
   review_state: string;
+  timing_status?: MediaTimingStatus;
+  coverage_ratio?: number;
+  license_type?: string;
+  source_attribution?: string;
   recording_identity: RecordingIdentity;
   instrumental_gaps: InstrumentalGap[];
 }
@@ -201,6 +221,7 @@ export function normalizeRawLines(rawLines: Array<Partial<LyricLine>>, durationS
       end: Number((endMs / 1000).toFixed(3)),
       en: String(ln.en || ''),
       vi: String(ln.vi || ''),
+      section: ln.section,
       key_phrase: ln.key_phrase,
       has_word_timing: Boolean(ln.has_word_timing && ln.words_ms?.length),
       words_ms: ln.words_ms,
@@ -359,10 +380,13 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
   const autoStopTargetMsRef = useRef<number | null>(null);
   const playbackGenRef = useRef(0);
   const lastAbSeekRef = useRef(0);
+  const seekGuardRef = useRef(createSeekGuardState());
+  const seekHistoryRef = useRef<SeekTelemetryEntry[]>([]);
   const speechRecRef = useRef<{ stop: () => void } | null>(null);
   const activeLyricRef = useRef<HTMLButtonElement | null>(null);
   const immersiveActiveLyricRef = useRef<HTMLButtonElement | null>(null);
   const neuralLineRef = useRef<{ idx: number; baseMs: number }>({ idx: -1, baseMs: 0 });
+  const [isBuffering, setIsBuffering] = useState(false);
 
   const showToast = useCallback(
     (msg: string) => {
@@ -491,10 +515,17 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
     setDictDiff(null);
     setShadowSpoken({});
     setDurationMs((activeTrack.duration_sec || 180) * 1000);
+    seekGuardRef.current = createSeekGuardState();
+    seekHistoryRef.current = [];
+    setIsBuffering(false);
     hydrateDraftFromTrack(activeTrack);
-    if (activeTrack.youtube_id && !ytBlockedIds[activeTrack.youtube_id]) {
+    if (melodySong && (!activeTrack.youtube_id || activeTrack.timing_source === 'beat_grid_webaudio_v16')) {
+      melodyPlayer.primeSong(melodySong, 0);
+      setPlayerMode('webaudio');
+    } else if (activeTrack.youtube_id && !ytBlockedIds[activeTrack.youtube_id]) {
       setPlayerMode('youtube');
     } else if (melodySong) {
+      melodyPlayer.primeSong(melodySong, 0);
       setPlayerMode('webaudio');
     } else if (allowVinylMode) {
       setPlayerMode('vinyl');
@@ -665,13 +696,38 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
       audio.playbackRate = playbackRate;
       audio.volume = volume;
       audio.onplay = () => {
-        if (myGen === playbackGenRef.current) setIsPlaying(true);
+        if (myGen === playbackGenRef.current) {
+          seekGuardRef.current.isBuffering = false;
+          setIsBuffering(false);
+          setIsPlaying(true);
+        }
+      };
+      audio.onwaiting = () => {
+        if (myGen === playbackGenRef.current) {
+          seekGuardRef.current.isBuffering = true;
+          setIsBuffering(true);
+        }
+      };
+      audio.onplaying = () => {
+        if (myGen === playbackGenRef.current) {
+          seekGuardRef.current.isBuffering = false;
+          setIsBuffering(false);
+          setIsPlaying(true);
+        }
       };
       audio.onpause = () => {
-        if (myGen === playbackGenRef.current) setIsPlaying(false);
+        if (myGen === playbackGenRef.current) {
+          seekGuardRef.current.isBuffering = false;
+          setIsBuffering(false);
+          setIsPlaying(false);
+        }
       };
       audio.onended = () => {
-        if (myGen === playbackGenRef.current) setIsPlaying(false);
+        if (myGen === playbackGenRef.current) {
+          seekGuardRef.current.isBuffering = false;
+          setIsBuffering(false);
+          setIsPlaying(false);
+        }
       };
       audio.onloadedmetadata = () => {
         if (myGen === playbackGenRef.current && Number.isFinite(audio.duration) && audio.duration > 0) {
@@ -723,12 +779,20 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
               if (myGen !== playbackGenRef.current) return;
               const st = Number(ev.data);
               if (st === 1) {
+                seekGuardRef.current.isBuffering = false;
+                setIsBuffering(false);
                 const ytDur = ytPlayerRef.current?.getDuration?.();
                 if (typeof ytDur === 'number' && Number.isFinite(ytDur) && ytDur > 0) {
                   setDurationMs(Math.round(ytDur * 1000));
                 }
                 setIsPlaying(true);
+              } else if (st === 3) {
+                // BUFFERING hold: keep lyric clock stable until playback resumes
+                seekGuardRef.current.isBuffering = true;
+                setIsBuffering(true);
               } else {
+                seekGuardRef.current.isBuffering = false;
+                setIsBuffering(false);
                 setIsPlaying(false);
               }
             },
@@ -795,35 +859,65 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
     melodyPlayer.setVolume(volume);
   }, [playbackRate, volume]);
 
-  // Read master clock strictly from active media player (zero fake independent timer!)
+  // Read master clock strictly from active media player (with buffering/seek hold)
   const readMediaTimeMs = useCallback((): number => {
+    let rawMs = 0;
     if (playerMode === 'vinyl' && vinylAudioRef.current) {
-      return Math.round((vinylAudioRef.current.currentTime || 0) * 1000);
-    }
-    if (playerMode === 'youtube' && ytPlayerRef.current?.getCurrentTime) {
+      rawMs = Math.round((vinylAudioRef.current.currentTime || 0) * 1000);
+    } else if (playerMode === 'youtube' && ytPlayerRef.current?.getCurrentTime) {
       try {
-        return Math.round((ytPlayerRef.current.getCurrentTime() || 0) * 1000);
+        rawMs = Math.round((ytPlayerRef.current.getCurrentTime() || 0) * 1000);
       } catch {
-        return 0;
+        rawMs = 0;
       }
-    }
-    if (playerMode === 'webaudio' && melodySong) {
+    } else if (playerMode === 'webaudio' && melodySong) {
       const st = melodyPlayer.getState();
       if (st.songSlug === melodySong.slug) {
         const beatDurSec = 60 / (melodySong.bpm || 108);
-        return Math.round(st.currentBeat * beatDurSec * 1000);
+        rawMs = Math.round(st.currentBeat * beatDurSec * 1000);
       }
-      return 0;
+    } else if (playerMode === 'neural') {
+      rawMs = neuralLineRef.current.baseMs;
     }
-    if (playerMode === 'neural') {
-      return neuralLineRef.current.baseMs;
-    }
-    return 0;
+    return resolveClockWithSeekHold(seekGuardRef.current, rawMs, playerMode);
   }, [playerMode, melodySong]);
+
+  const effectiveTimingStatus: MediaTimingStatus = useMemo(() => {
+    if (!activeTrack) return 'UNTIMED';
+    if (activeTrack.timing_status) return activeTrack.timing_status;
+    const rev = activeTrack.review_state || '';
+    const durMs = Math.max(1000, (activeTrack.duration_sec || 0) * 1000);
+    const lines = activeTrack.lyrics || [];
+    if (!lines.length) return 'UNTIMED';
+    const lastMs = lines.reduce((acc, l) => Math.max(acc, l.end_ms || 0), 0);
+    const cov = durMs > 0 ? lastMs / durMs : 0;
+    if ((rev === 'verified_reference' || rev === 'verified_pd_original' || rev === 'user_calibrated') && lines.length >= 8 && cov >= 0.75) {
+      return 'VERIFIED_SYNCED';
+    }
+    return 'PARTIAL';
+  }, [activeTrack]);
+
+  const effectiveOffsetMs =
+    modeTab === 'calibrate'
+      ? auditionMode === 'baseline' && savedBaseline
+        ? savedBaseline.offsetMs
+        : draftOffsetMs
+      : activeTrack?.global_offset_ms || 0;
+
+  const activeLines =
+    modeTab === 'calibrate'
+      ? auditionMode === 'baseline' && savedBaseline
+        ? savedBaseline.lines
+        : draftLines
+      : activeTrack?.lyrics || [];
 
   const seekMediaMs = useCallback(
     (targetMs: number, autoPlay = true, autoStopEndMs: number | null = null) => {
       const clampedMs = Math.max(0, Math.min(durationMs || 600_000, Math.round(targetMs)));
+      const seq = ++seekGuardRef.current.seekSeq;
+      seekGuardRef.current.pendingSeekTargetMs = clampedMs;
+      seekGuardRef.current.pendingSeekStartedAt = Date.now();
+      seekGuardRef.current.lastStableTimeMs = clampedMs;
       autoStopTargetMsRef.current = autoStopEndMs;
       setCurrentTimeMs(clampedMs);
 
@@ -844,13 +938,12 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
       } else if (playerMode === 'webaudio' && melodySong) {
         const beatDurSec = 60 / (melodySong.bpm || 108);
         const targetBeat = Math.max(0, clampedMs / 1000 / beatDurSec);
+        melodyPlayer.seekBeat(targetBeat, melodySong);
         if (autoPlay) {
           void melodyPlayer.play(melodySong, {
             tempoScale: playbackRate,
             startBeat: targetBeat,
           });
-        } else {
-          melodyPlayer.seekBeat(targetBeat);
         }
       } else if (playerMode === 'neural') {
         const lines = activeTrack?.lyrics || [];
@@ -873,8 +966,30 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
             });
         }
       }
+
+      // Measure settled clock vs target immediately on next microtask/frame for synchronous/webaudio/HTML adapters
+      window.setTimeout(() => {
+        if (seq !== seekGuardRef.current.seekSeq) return;
+        const actualMs = readMediaTimeMs();
+        const errMs = Math.abs(actualMs - clampedMs);
+        const expectedLine = findActiveLyricIndex(activeLines, clampedMs, effectiveOffsetMs);
+        const actualLine = findActiveLyricIndex(activeLines, actualMs, effectiveOffsetMs);
+        seekHistoryRef.current = [
+          ...seekHistoryRef.current.slice(-49),
+          {
+            seq,
+            adapter: playerMode,
+            targetMs: clampedMs,
+            actualMs,
+            errMs,
+            expectedLineIdx: expectedLine,
+            actualLineIdx: actualLine,
+            ts: Date.now(),
+          },
+        ];
+      }, playerMode === 'youtube' ? 180 : 35);
     },
-    [activeTrack, draftOffsetMs, durationMs, melodySong, modeTab, playbackRate, playerMode]
+    [activeLines, activeTrack, draftOffsetMs, durationMs, effectiveOffsetMs, melodySong, modeTab, playbackRate, playerMode, readMediaTimeMs]
   );
 
   // requestAnimationFrame loop bound strictly to real media clock
@@ -902,7 +1017,7 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
           }
           setIsPlaying(false);
         }
-      } else if (abRepeatA !== null && abRepeatB !== null && abRepeatB > abRepeatA + 500 && effectivePlaying) {
+      } else if (validateAbRange(abRepeatA, abRepeatB) && abRepeatA !== null && abRepeatB !== null && effectivePlaying) {
         if ((nowMs >= abRepeatB || nowMs < abRepeatA - 400) && wallNow - lastAbSeekRef.current > 450) {
           lastAbSeekRef.current = wallNow;
           seekMediaMs(abRepeatA, true, null);
@@ -921,36 +1036,49 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
     };
   }, [activeTrack, abRepeatA, abRepeatB, effectivePlaying, playerMode, readMediaTimeMs, seekMediaMs]);
 
-  const effectiveOffsetMs =
-    modeTab === 'calibrate'
-      ? auditionMode === 'baseline' && savedBaseline
-        ? savedBaseline.offsetMs
-        : draftOffsetMs
-      : activeTrack?.global_offset_ms || 0;
+  const rawMatchedLineIdx = useMemo(
+    () => findActiveLyricIndex(activeLines, currentTimeMs, effectiveOffsetMs),
+    [activeLines, currentTimeMs, effectiveOffsetMs]
+  );
 
-  const activeLines =
-    modeTab === 'calibrate'
-      ? auditionMode === 'baseline' && savedBaseline
-        ? savedBaseline.lines
-        : draftLines
-      : activeTrack?.lyrics || [];
+  // Honest gating: disable fake karaoke auto-highlight on PARTIAL/UNTIMED tracks outside calibration mode
+  const activeLineIdx =
+    modeTab === 'calibrate' || effectiveTimingStatus === 'VERIFIED_SYNCED' ? rawMatchedLineIdx : -1;
 
-  const activeLineIdx = useMemo(() => {
-    if (!activeLines.length) return -1;
-    const effMs = currentTimeMs - effectiveOffsetMs;
-    if (effMs < activeLines[0].start_ms) {
-      return -1;
-    }
-    for (let i = 0; i < activeLines.length; i++) {
-      const ln = activeLines[i];
-      const nextLn = activeLines[i + 1];
-      const upperBound = nextLn && nextLn.start_ms - ln.end_ms <= 1500 ? nextLn.start_ms : ln.end_ms;
-      if (effMs >= ln.start_ms && effMs < upperBound) {
-        return i;
-      }
-    }
-    return -1;
-  }, [activeLines, currentTimeMs, effectiveOffsetMs]);
+  // Publish live telemetry & programmatic actions for QA benchmarking
+  useEffect(() => {
+    if (!activeTrack) return;
+    const stats = computeTelemetryStats(seekHistoryRef.current);
+    const snap = {
+      trackId: activeTrack.id,
+      trackSlug: activeTrack.slug,
+      adapter: playerMode,
+      timingStatus: effectiveTimingStatus,
+      coverageRatio: activeTrack.coverage_ratio ?? (activeLines.length ? 1 : 0),
+      playbackState: isBuffering
+        ? ('buffering' as const)
+        : effectivePlaying
+          ? ('playing' as const)
+          : currentTimeMs > 0
+            ? ('paused' as const)
+            : ('idle' as const),
+      currentTimeMs,
+      durationMs,
+      effectiveOffsetMs,
+      activeLineIdx,
+      lineCount: activeLines.length,
+      seekSeq: seekGuardRef.current.seekSeq,
+      seekHistory: seekHistoryRef.current,
+      ...stats,
+    };
+    publishMediaTelemetry(snap);
+    window.__ZOPA_MEDIA_ACTIONS__ = {
+      seekMs: (ms: number, autoPlay = false) => seekMediaMs(ms, autoPlay, null),
+      togglePlayPause: () => handleTogglePlayPause(),
+      stop: () => stopAllAudioAndTimers(true),
+      getState: () => window.__ZOPA_MEDIA_TELEMETRY__ || snap,
+    };
+  });
 
   // Auto-scroll Apple Music lyrics gently to center active line
   useEffect(() => {
@@ -997,7 +1125,7 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
   const handleLineClick = (ln: LyricLine) => {
     const startTarget = Math.max(0, ln.start_ms + effectiveOffsetMs - (practiceAutoStop ? prerollMs : 0));
     const endTarget = practiceAutoStop ? ln.end_ms + effectiveOffsetMs + postrollMs : null;
-    seekMediaMs(startTarget, true, endTarget);
+    seekMediaMs(startTarget, effectiveTimingStatus === 'VERIFIED_SYNCED' || practiceAutoStop || true, endTarget);
   };
 
   const handleStepLine = (delta: number) => {
@@ -1572,16 +1700,22 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
           <div className="space-y-3.5 lg:col-span-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span
-                data-sync-badge={isCalibratedSync ? 'calibrated' : 'auto'}
+                data-sync-badge={effectiveTimingStatus}
                 className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold backdrop-blur-md ${
-                  isCalibratedSync
+                  effectiveTimingStatus === 'VERIFIED_SYNCED'
                     ? 'border-emerald-400/40 bg-emerald-400/20 text-emerald-100'
-                    : 'border-amber-400/40 bg-amber-400/20 text-amber-100'
+                    : effectiveTimingStatus === 'PARTIAL'
+                      ? 'border-amber-400/40 bg-amber-400/20 text-amber-100'
+                      : 'border-rose-400/40 bg-rose-400/20 text-rose-100'
                 }`}
-                title={`timing_source: ${activeTrack.timing_source} · review_state: ${activeTrack.review_state}`}
+                title={`timing_status: ${effectiveTimingStatus} · timing_source: ${activeTrack.timing_source} · review_state: ${activeTrack.review_state}`}
               >
                 <span>
-                  {isCalibratedSync ? '✓ Đã hiệu chỉnh thủ công' : '◎ Tự động — chưa hiệu chỉnh thủ công'}
+                  {effectiveTimingStatus === 'VERIFIED_SYNCED'
+                    ? '✓ Đồng bộ chuẩn (Verified)'
+                    : effectiveTimingStatus === 'PARTIAL'
+                      ? `◎ Trích đoạn / Chưa chuẩn hóa (${Math.round((activeTrack.coverage_ratio ?? 0) * 100)}%)`
+                      : '○ Chưa có timestamp (Untimed)'}
                 </span>
               </span>
 
@@ -1876,8 +2010,22 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
             </div>
 
             {modeTab === 'karaoke' && (
-              <div className="zopa-scrollbar max-h-[560px] overflow-y-auto pr-1">
-                {renderAppleLyricStage(false)}
+              <div className="space-y-2.5">
+                {effectiveTimingStatus !== 'VERIFIED_SYNCED' && (
+                  <div
+                    data-partial-sync-warning="true"
+                    className="rounded-2xl border border-amber-300/35 bg-amber-500/15 px-3.5 py-2.5 text-xs text-amber-100 backdrop-blur-md"
+                  >
+                    <span className="font-extrabold">Thông báo trung thực: </span>
+                    Bản ghi này đang ở trạng thái <code>{effectiveTimingStatus}</code> (độ phủ lời{' '}
+                    {Math.round((activeTrack.coverage_ratio ?? 0) * 100)}% · {activeLines.length} câu). Hệ thống đã
+                    tắt tự động chạy highlight giả — hãy chọn các bài <strong>Đồng bộ chuẩn (Verified)</strong> để
+                    hát Karaoke toàn bài, hoặc dùng tab <strong>Hiệu chỉnh</strong>.
+                  </div>
+                )}
+                <div className="zopa-scrollbar max-h-[560px] overflow-y-auto pr-1">
+                  {renderAppleLyricStage(false)}
+                </div>
               </div>
             )}
 

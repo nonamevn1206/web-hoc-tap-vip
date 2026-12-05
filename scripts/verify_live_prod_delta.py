@@ -21,7 +21,7 @@ def run_live() -> dict:
         r_health = client.get("/health")
         assert r_health.status_code == 200, f"/health -> {r_health.status_code} {r_health.text}"
         health = r_health.json()
-        assert health.get("version") == "15.2.0-arcade", health
+        assert health.get("version") == "16.0.0-master", health
         assert health.get("release_tag") == "UNIFIED-ROOT-AUTH-OCR-ARCADE-20261205", health
         assert health.get("cloud_backend") == "turso", health
         out["health"] = health
@@ -110,12 +110,12 @@ def run_live() -> dict:
         notes2 = client.get("/api/notes", headers={"Authorization": f"Bearer {tok2}"}).json().get("notes", [])
         assert not any(n.get("word_or_title") == unique_note for n in notes2), "Cross-user note leakage!"
         assert client.get("/api/admin/knowledge/drive-status", headers={"Authorization": f"Bearer {tok2}"}).status_code in (401, 403)
-        r_g1 = client.post(
+        r_g2 = client.post(
             "/api/games/complete",
-            headers={"Authorization": f"Bearer {tok1_re}"},
+            headers={"Authorization": f"Bearer {tok2}"},
             json={"mode": "arcade_memory", "score": 140, "correct": 4, "total": 4, "max_combo": 4, "cefr": "B1", "duration_sec": 30},
         )
-        assert r_g1.status_code == 200 and int(r_g1.json()["profile"]["xp"]) > 0, r_g1.text
+        assert r_g2.status_code == 200 and int(r_g2.json()["profile"]["xp"]) > 0, r_g2.text
         out["auth_turso_isolation_ok"] = True
 
         # 4. Real OCR & Lemma Endpoint on Live Render
