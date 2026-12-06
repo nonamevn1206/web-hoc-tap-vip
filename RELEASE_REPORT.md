@@ -1,13 +1,17 @@
 # ZOPALISH V24 — DESIGN LOCK, CLOUD LEARNING, PIXEL GAMES & PERFORMANCE RELEASE REPORT (`17.0.0-master`)
 
-- **Release Tag:** `ZOPALISH-V24-20261206`
+- **Release Tag:** `ZOPALISH-V24-20261206-ci1` (`build_id: "ZOPALISH-V24-20261206-ci-hardened"`)
 - **OWNER_ACCEPTED:** `0` (Pending owner review; existing 3D mascot production assets untouched; lightweight 2D Zopa avatar fallback active across shell)
 - **Service URL:** `https://zopalish.id.vn/`
-- **Health Check (`200 OK`):** `status: "ok"`, `version: "17.0.0-master"`, `release_tag: "ZOPALISH-V24-20261206"`, `cloud_backend: "turso"`, `monetization_enabled: false`
+- **Health Check (`200 OK`):** `status: "ok"`, `version: "17.0.0-master"`, `release_tag: "ZOPALISH-V24-20261206-ci1"`, `cloud_backend: "turso"`, `monetization_enabled: false`
 - **GitHub Repository:** `https://github.com/nonamevn1206/web-hoc-tap-vip`
 - **V24 Code Commits:**
-  - `release/soft-aurora-zopa`: `7990fad697bfe3d587de28e96d8cfacac3b04e77`
-  - `main`: `395d73d12b028fe37577ab3e81533d1bd1d88e19`
+  - `release/soft-aurora-zopa`: `7990fad697bfe3d587de28e96d8cfacac3b04e77` (V24 UI/Perf/AI/Games/Classroom) -> `ca25801dacffa09938f7824c74a33929636cf190` (CI/CD Recovery & Quality Gates)
+  - `main`: `395d73d12b028fe37577ab3e81533d1bd1d88e19` -> `3455e3af5938b8d5e2998bb010ac57421f2f465f` (`prod-verified-3455e3a-47672377932`)
+- **Verified Green GitHub Actions Runs:**
+  - `Zopalish CI` (`release/soft-aurora-zopa`): Run `47671526491` — ALL 6 jobs `success`
+  - `Zopalish CI` (`main`): Run `47672010622` — ALL 6 jobs `success`
+  - `Post-Deploy Guard & Safe Rollback` (`main`): Run `47672377932` — `success`
 
 ## 1. Before vs After Performance (`docs/v24_reports/PERF_BEFORE_AFTER.json`)
 
@@ -35,6 +39,7 @@
 
 - `IMPORT_EXPORT` (`12m3yyzrfAO6uv6v_5V_dzYdkKDCedUTm`):
   - `RELEASE_REPORT.md`: `1I20OoLbv3vzN66e1UtKCqF6DEhT-VLdp`
+  - `CI_CD_RECOVERY_REPORT.md`: `1zRagOu-8rWl0ro-yc-aMh8ItyjR3-k9E`
   - `V24_TEST_REPORT.md`: `1-8hyN6jLI74e6icLvQbzFFECYE5-kAZw`
   - `PERF_BEFORE_AFTER.json`: `113il2lD3JzVkTuqoepoKIx5avwficV0z`
 - `CONTENT_LICENSES` (`1VByhyZxZTyhyY8T38LFy7qCxEssHJLul`):
