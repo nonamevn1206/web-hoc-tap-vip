@@ -1,0 +1,93 @@
+name: Post-Deploy Guard & Safe Rollback
+
+on:
+  workflow_run:
+    workflows: ["Zopalish CI"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Guard action: verify-prod or rollback-revert"
+        required: true
+        default: "verify-prod"
+        type: choice
+        options:
+          - verify-prod
+          - rollback-revert
+      bad_sha:
+        description: "Commit SHA on main to revert safely (required only for rollback-revert)"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  verify-or-rollback:
+    name: Post-Deploy Production Verification & Safe Rollback
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: main
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install verification HTTP client
+        run: pip install httpx
+
+      - name: Fail if triggering main CI run did not pass
+        if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion != 'success'
+        run: |
+          echo "BLOCKED: Zopalish CI failed on main (${{ github.event.workflow_run.conclusion }}). Trigger rollback-revert with bad_sha=${{ github.event.workflow_run.head_sha }} if Render auto-deployed."
+          exit 1
+
+      - name: Verify live Render + Turso production deployment
+        if: github.event_name == 'workflow_run' || github.event.inputs.mode == 'verify-prod'
+        run: |
+          EXPECTED_TAG=$(python - <<'PY'
+          import re, pathlib
+          txt = pathlib.Path("backend/server.py").read_text(encoding="utf-8")
+          m = re.search(r'^RELEASE_TAG\s*=\s*"([^"]+)"', txt, re.M)
+          print(m.group(1) if m else "")
+          PY
+          )
+          echo "Expecting release_tag=$EXPECTED_TAG on https://zopalish.id.vn"
+          python scripts/release_guard_and_rollback.py \
+            --mode verify-prod \
+            --base-url https://zopalish.id.vn \
+            --expected-tag "$EXPECTED_TAG" \
+            --retries 16 \
+            --interval 15
+
+      - name: Tag verified production commit (non-destructive)
+        if: github.event_name == 'workflow_run' || github.event.inputs.mode == 'verify-prod'
+        run: |
+          SHORT_SHA=$(git rev-parse --short HEAD)
+          TAG_NAME="prod-verified-${SHORT_SHA}-${GITHUB_RUN_ID}"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git tag -a "$TAG_NAME" -m "Verified production release on https://zopalish.id.vn"
+          git push origin "$TAG_NAME"
+          echo "Recorded verified production tag: $TAG_NAME" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Safe non-destructive git revert rollback (if manually triggered)
+        if: github.event_name == 'workflow_dispatch' && github.event.inputs.mode == 'rollback-revert'
+        run: |
+          if [ -z "${{ github.event.inputs.bad_sha }}" ]; then
+            echo "bad_sha input is required for rollback-revert"
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          python scripts/release_guard_and_rollback.py \
+            --mode rollback-plan \
+            --bad-sha "${{ github.event.inputs.bad_sha }}" \
+            --execute
+          git push origin main
+          echo "Safely reverted ${{ github.event.inputs.bad_sha }} on main without rewriting history or deleting data." >> "$GITHUB_STEP_SUMMARY"
