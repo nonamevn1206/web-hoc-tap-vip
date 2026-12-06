@@ -394,6 +394,7 @@ def _classify_animal_sound_entry(item: dict[str, Any]) -> dict[str, Any]:
 
 
 @router.get("/api/media/animal-sounds/audit")
+@router.get("/api/v24/animal-sounds/audit")
 async def get_animal_sounds_audit(
     status_filter: str = Query("all", description="all | ready | pending | no_known_vocalization"),
     include_environment: bool = Query(False),

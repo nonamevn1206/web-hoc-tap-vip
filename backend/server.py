@@ -92,7 +92,7 @@ except ImportError:
     except ImportError:
         _visit_ai_engine = None
 
-BUILD_ID = os.environ.get("ZOPALISH_BUILD_ID", "LIQUID-GLASS-RELEASE-20261205-r1")
+BUILD_ID = os.environ.get("ZOPALISH_BUILD_ID", "ZOPALISH-V24-20261206-ci-hardened")
 CEFR_LEVELS = ("PRE-A1", "A1", "A2", "B1", "B2", "C1", "C2")
 MONETIZATION_ENABLED = os.environ.get("MONETIZATION_ENABLED", "false").lower() == "true"
 DB_PATH = PROJECT_ROOT / "data" / "omni_english.db"
@@ -124,7 +124,7 @@ JWT_ALGO = "HS256"
 GUEST_COOKIE_NAME = "zopa_sid"
 AUTH_COOKIE_NAME = "zopa_auth"
 LOGGED_OUT_COOKIE_NAME = "zopa_logged_out"
-RELEASE_TAG = "ZOPALISH-V24-20261206"
+RELEASE_TAG = "ZOPALISH-V24-20261206-ci1"
 
 _REVOKED_JTI_RAM: dict[str, int] = {}
 _LOGIN_FAIL_BUCKETS: dict[str, list[float]] = {}

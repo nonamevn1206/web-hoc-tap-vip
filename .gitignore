@@ -59,6 +59,7 @@ references/v56_real_pack/inspected/
 !data/vocab_vi_overlay.sqlite.gz
 !data/ultra_curriculum.sqlite
 !data/resource_registry.sqlite
+!scripts/scan_repo_secrets_and_rights.py
 !frontend_next/dist/
 !web_portal/assets/v05/audio/*.mp3
 !web_portal/assets/aptis-audio/*.wav
