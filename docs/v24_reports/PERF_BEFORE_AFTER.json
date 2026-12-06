@@ -1,0 +1,674 @@
+{
+  "schema_version": "v24-perf-before-after-1.0",
+  "before_environment": "https://zopalish.id.vn/ (V19.2 production baseline)",
+  "after_environment": "http://127.0.0.1:8089/ (V24 local integrated RC)",
+  "note": "Bundle sizes are directly comparable (local Vite dist before vs after). Browser & API timings compare live Render prod baseline vs local :8089 RC; re-benchmark on production post-deploy for apples-to-apples network RTT.",
+  "bundle_comparison": {
+    "initial_js_gzip_bytes": {
+      "before": 304031,
+      "after": 146093,
+      "delta_bytes": -157938,
+      "delta_pct": -51.95,
+      "target_lte_250kb": true
+    },
+    "initial_js_raw_bytes": {
+      "before": 1097243,
+      "after": 513287
+    },
+    "initial_css_gzip_bytes": {
+      "before": 26037,
+      "after": 24426
+    },
+    "before_detail": {
+      "dist_index_html_bytes": 2147,
+      "initial_js": [
+        {
+          "file": "index-BGWvklvW.js",
+          "bytes": 1097243,
+          "gzip_bytes": 304031,
+          "kb": 1071.53,
+          "gzip_kb": 296.91
+        }
+      ],
+      "initial_css": [
+        {
+          "file": "index-DNZyWxPm.css",
+          "bytes": 182083,
+          "gzip_bytes": 26037,
+          "kb": 177.82,
+          "gzip_kb": 25.43
+        }
+      ],
+      "initial_js_total_bytes": 1097243,
+      "initial_js_total_gzip_bytes": 304031,
+      "initial_css_total_bytes": 182083,
+      "initial_css_total_gzip_bytes": 26037,
+      "all_js_count": 42,
+      "all_js_total_bytes": 2774705,
+      "all_js_total_gzip_bytes": 737658,
+      "all_css_count": 2,
+      "all_css_total_bytes": 184465,
+      "all_css_total_gzip_bytes": 27055,
+      "largest_js_chunks": [
+        {
+          "file": "index-BGWvklvW.js",
+          "bytes": 1097243,
+          "gzip_bytes": 304031,
+          "kb": 1071.53,
+          "gzip_kb": 296.91
+        },
+        {
+          "file": "three.module-CIk-HZIn.js",
+          "bytes": 374905,
+          "gzip_bytes": 90897,
+          "kb": 366.12,
+          "gzip_kb": 88.77
+        },
+        {
+          "file": "GameWorldPage-U3ZfT-PT.js",
+          "bytes": 167025,
+          "gzip_bytes": 46633,
+          "kb": 163.11,
+          "gzip_kb": 45.54
+        },
+        {
+          "file": "ExamAcademyPage-DZSa7gDE.js",
+          "bytes": 145053,
+          "gzip_bytes": 37222,
+          "kb": 141.65,
+          "gzip_kb": 36.35
+        },
+        {
+          "file": "VocabGrammarPage-B4zr5Y66.js",
+          "bytes": 113461,
+          "gzip_bytes": 29542,
+          "kb": 110.8,
+          "gzip_kb": 28.85
+        },
+        {
+          "file": "AdminConsolePage-C1cvT3Yu.js",
+          "bytes": 102275,
+          "gzip_bytes": 19817,
+          "kb": 99.88,
+          "gzip_kb": 19.35
+        },
+        {
+          "file": "ZopaRoomPage-BPKIpsyN.js",
+          "bytes": 97582,
+          "gzip_bytes": 28198,
+          "kb": 95.29,
+          "gzip_kb": 27.54
+        },
+        {
+          "file": "PreschoolWorldPage-BkI3r_Xj.js",
+          "bytes": 90682,
+          "gzip_bytes": 22560,
+          "kb": 88.56,
+          "gzip_kb": 22.03
+        },
+        {
+          "file": "VideoPodcastPage-B_Iw7dYu.js",
+          "bytes": 78720,
+          "gzip_bytes": 19865,
+          "kb": 76.88,
+          "gzip_kb": 19.4
+        },
+        {
+          "file": "K12AcademyPage-DAiFtZt8.js",
+          "bytes": 70890,
+          "gzip_bytes": 17286,
+          "kb": 69.23,
+          "gzip_kb": 16.88
+        }
+      ]
+    },
+    "after_detail": {
+      "health": {
+        "status": "ok",
+        "service": "zopalish",
+        "version": "17.0.0-master",
+        "build_id": "LIQUID-GLASS-RELEASE-20261205-r1",
+        "release_tag": "ZOPALISH-V19.2-20261205",
+        "cloud_backend": "tmp_sqlite_fallback",
+        "monetization_enabled": false
+      },
+      "index_html_bytes": 2369,
+      "index_html_asset_refs": [
+        "index-D5iChoqI.js",
+        "vendor-react-DOEYY3xu.js",
+        "vendor-motion-CN68TMbw.js",
+        "vendor-icons-DVcAugVo.js",
+        "index-C_ITkqGu.css"
+      ],
+      "initial_js": [
+        {
+          "file": "index-D5iChoqI.js",
+          "bytes": 175802,
+          "gzip_bytes": 47417,
+          "kb": 171.68,
+          "gzip_kb": 46.31
+        },
+        {
+          "file": "vendor-react-DOEYY3xu.js",
+          "bytes": 142940,
+          "gzip_bytes": 45838,
+          "kb": 139.59,
+          "gzip_kb": 44.76
+        },
+        {
+          "file": "vendor-motion-CN68TMbw.js",
+          "bytes": 115448,
+          "gzip_bytes": 38181,
+          "kb": 112.74,
+          "gzip_kb": 37.29
+        },
+        {
+          "file": "vendor-icons-DVcAugVo.js",
+          "bytes": 79097,
+          "gzip_bytes": 14657,
+          "kb": 77.24,
+          "gzip_kb": 14.31
+        }
+      ],
+      "initial_css": [
+        {
+          "file": "index-C_ITkqGu.css",
+          "bytes": 169445,
+          "gzip_bytes": 24426,
+          "kb": 165.47,
+          "gzip_kb": 23.85
+        }
+      ],
+      "initial_js_total_bytes": 513287,
+      "initial_js_total_gzip_bytes": 146093,
+      "initial_js_total_gzip_kb": 142.67,
+      "initial_css_total_bytes": 169445,
+      "initial_css_total_gzip_bytes": 24426,
+      "all_js_count": 41,
+      "all_js_total_gzip_bytes": 1148448,
+      "largest_js_chunks": [
+        {
+          "file": "vendor-phaser-DMjGVukU.js",
+          "bytes": 1685684,
+          "gzip_bytes": 377831,
+          "kb": 1646.18,
+          "gzip_kb": 368.98
+        },
+        {
+          "file": "vendor-three-JuSSZNkn.js",
+          "bytes": 772792,
+          "gzip_bytes": 195781,
+          "kb": 754.68,
+          "gzip_kb": 191.19
+        },
+        {
+          "file": "index-D5iChoqI.js",
+          "bytes": 175802,
+          "gzip_bytes": 47417,
+          "kb": 171.68,
+          "gzip_kb": 46.31
+        },
+        {
+          "file": "ExamAcademyPage-DCmdaLRH.js",
+          "bytes": 144449,
+          "gzip_bytes": 37074,
+          "kb": 141.06,
+          "gzip_kb": 36.21
+        },
+        {
+          "file": "vendor-react-DOEYY3xu.js",
+          "bytes": 142940,
+          "gzip_bytes": 45838,
+          "kb": 139.59,
+          "gzip_kb": 44.76
+        },
+        {
+          "file": "vendor-motion-CN68TMbw.js",
+          "bytes": 115448,
+          "gzip_bytes": 38181,
+          "kb": 112.74,
+          "gzip_kb": 37.29
+        },
+        {
+          "file": "AdminConsolePage-Dtmh2c59.js",
+          "bytes": 106022,
+          "gzip_bytes": 20458,
+          "kb": 103.54,
+          "gzip_kb": 19.98
+        },
+        {
+          "file": "PreschoolWorldPage-C8hmybEv.js",
+          "bytes": 89256,
+          "gzip_bytes": 21992,
+          "kb": 87.16,
+          "gzip_kb": 21.48
+        },
+        {
+          "file": "GameWorldPage-DHv1y1Q2.js",
+          "bytes": 87622,
+          "gzip_bytes": 24112,
+          "kb": 85.57,
+          "gzip_kb": 23.55
+        },
+        {
+          "file": "ProfileSettingsPage-BjBEoLC6.js",
+          "bytes": 82984,
+          "gzip_bytes": 20023,
+          "kb": 81.04,
+          "gzip_kb": 19.55
+        },
+        {
+          "file": "RoadmapPage-pKUnfQMX.js",
+          "bytes": 82635,
+          "gzip_bytes": 21174,
+          "kb": 80.7,
+          "gzip_kb": 20.68
+        },
+        {
+          "file": "vendor-icons-DVcAugVo.js",
+          "bytes": 79097,
+          "gzip_bytes": 14657,
+          "kb": 77.24,
+          "gzip_kb": 14.31
+        }
+      ],
+      "live_animal_audit_summary": {
+        "total_species": 184,
+        "ready": 106,
+        "pending": 48,
+        "no_known_vocalization": 30,
+        "quarantined": 34
+      }
+    }
+  },
+  "browser_comparison": {
+    "desktop_1440x900_cold": {
+      "before": {
+        "ttfb_ms": 208.7,
+        "fcp_ms": 3396,
+        "lcp_ms": 5772,
+        "cls": 0.0557,
+        "dom_content_loaded_ms": 2380,
+        "long_tasks_count": 4,
+        "long_tasks_total_ms": 2000,
+        "js_transfer_bytes": 405231
+      },
+      "after": {
+        "ttfb_ms": 49.6,
+        "fcp_ms": 1076,
+        "lcp_ms": 1520,
+        "cls": 0.0796,
+        "dom_content_loaded_ms": 335.9,
+        "long_tasks_count": 2,
+        "long_tasks_total_ms": 297,
+        "js_transfer_bytes": 535798,
+        "loaded_scripts": [
+          "index-DIWnt9AY.js",
+          "vendor-react-DOEYY3xu.js",
+          "vendor-icons-DVcAugVo.js",
+          "vendor-motion-CN68TMbw.js",
+          "ZopaCompanion-5CjDUv4A.js"
+        ],
+        "heavy_chunks_loaded_on_home": [],
+        "console_errors": [
+          "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "Failed to load resource: the server responded with a status of 404 (Not Found)"
+        ],
+        "page_errors": [],
+        "http_5xx": []
+      }
+    },
+    "mobile_390x844_cold": {
+      "before": {
+        "ttfb_ms": 265.7,
+        "fcp_ms": 1412,
+        "lcp_ms": 1412,
+        "cls": 0.4635,
+        "dom_content_loaded_ms": 1164.6,
+        "overflow_px": 0
+      },
+      "after": {
+        "ttfb_ms": 2.5,
+        "fcp_ms": 556,
+        "lcp_ms": 556,
+        "cls": 0.0312,
+        "dom_content_loaded_ms": 339.8,
+        "overflow_px": 0,
+        "heavy_chunks_loaded_on_home": [],
+        "console_errors": [
+          "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "Failed to load resource: the server responded with a status of 404 (Not Found)"
+        ]
+      }
+    },
+    "warm_hash_transitions_20": {
+      "before": {
+        "p50_ms": 37.95,
+        "p95_ms": 603.8,
+        "max_ms": 619,
+        "min_ms": 20.8,
+        "heap_before": {
+          "js_heap_used_mb": 25.95,
+          "js_heap_total_mb": 37.75
+        },
+        "heap_after": {
+          "js_heap_used_mb": 12.43,
+          "js_heap_total_mb": 50.32
+        },
+        "total_console_errors_during_transitions": 0
+      },
+      "after": {
+        "count": 20,
+        "p50_ms": 44.2,
+        "p95_ms": 210.65,
+        "max_ms": 373.1,
+        "min_ms": 26.1,
+        "heap_before_mb": 8.87,
+        "heap_after_mb": 24.7,
+        "total_console_errors_during_transitions": 6,
+        "samples": [
+          {
+            "hash": "#roadmap",
+            "settle_ms": 78.9,
+            "console_errors_delta": 0
+          },
+          {
+            "hash": "#vocab_grammar",
+            "settle_ms": 373.1,
+            "console_errors_delta": 0
+          },
+          {
+            "hash": "#pronunciation",
+            "settle_ms": 136.9,
+            "console_errors_delta": 0
+          },
+          {
+            "hash": "#writing",
+            "settle_ms": 73.1,
+            "console_errors_delta": 0
+          },
+          {
+            "hash": "#ielts",
+            "settle_ms": 34.6,
+            "console_errors_delta": 0
+          },
+          {
+            "hash": "#toeic",
+            "settle_ms": 41.9,
+            "console_errors_delta": 0
+          },
+          {
+            "hash": "#aptis",
+            "settle_ms": 33,
+            "console_errors_delta": 0
+          },
+          {
+            "hash": "#cambridge",
+            "settle_ms": 33.6,
+            "console_errors_delta": 0
+          },
+          {
+            "hash": "#music",
+            "settle_ms": 33.3,
+            "console_errors_delta": 0
+          },
+          {
+            "hash": "#video",
+            "settle_ms": 41.8,
+            "console_errors_delta": 0
+          },
+          {
+            "hash": "#stories",
+            "settle_ms": 43.4,
+            "console_errors_delta": 0
+          },
+          {
+            "hash": "#podcasts",
+            "settle_ms": 160.8,
+            "console_errors_delta": 0
+          },
+          {
+            "hash": "#games",
+            "settle_ms": 45,
+            "console_errors_delta": 2
+          },
+          {
+            "hash": "#arena",
+            "settle_ms": 94.4,
+            "console_errors_delta": 0
+          },
+          {
+            "hash": "#k12",
+            "settle_ms": 36,
+            "console_errors_delta": 0
+          },
+          {
+            "hash": "#preschool",
+            "settle_ms": 35.3,
+            "console_errors_delta": 0
+          },
+          {
+            "hash": "#classroom",
+            "settle_ms": 46.2,
+            "console_errors_delta": 1
+          },
+          {
+            "hash": "#zopa",
+            "settle_ms": 26.1,
+            "console_errors_delta": 0
+          },
+          {
+            "hash": "#profile",
+            "settle_ms": 202.1,
+            "console_errors_delta": 2
+          },
+          {
+            "hash": "#home",
+            "settle_ms": 83.4,
+            "console_errors_delta": 1
+          }
+        ]
+      }
+    }
+  },
+  "api_comparison": {
+    "before_prod_keepalive": {
+      "/api/v17/cefr/matrix": {
+        "count": 25,
+        "ok_count": 25,
+        "decoded_bytes": 2869,
+        "min_ms": 1185.02,
+        "p50_ms": 1300.91,
+        "p95_ms": 1816.28,
+        "max_ms": 1995.21,
+        "mean_ms": 1419.57,
+        "all_ms": [
+          1639.52,
+          1260.4,
+          1196.09,
+          1194.29,
+          1201.29,
+          1814.99,
+          1504.65,
+          1212.54,
+          1477.18,
+          1300.91,
+          1190.36,
+          1302.03,
+          1294.66,
+          1516.22,
+          1185.02,
+          1206.23,
+          1708.35,
+          1190.05,
+          1801.78,
+          1395.28,
+          1816.6,
+          1594.04,
+          1290.56,
+          1200.92,
+          1995.21
+        ]
+      },
+      "/api/music/tracks": {
+        "count": 25,
+        "ok_count": 25,
+        "decoded_bytes": 40568,
+        "min_ms": 207.24,
+        "p50_ms": 230.94,
+        "p95_ms": 833.6,
+        "max_ms": 1361.85,
+        "mean_ms": 357.11,
+        "all_ms": [
+          232.55,
+          230.94,
+          392.54,
+          303.11,
+          211.56,
+          211.11,
+          789.4,
+          207.47,
+          221.41,
+          212.47,
+          844.65,
+          209.16,
+          213.02,
+          232.71,
+          207.24,
+          209.82,
+          465.89,
+          341.56,
+          209.56,
+          469.99,
+          242.91,
+          483.76,
+          211.76,
+          211.4,
+          1361.85
+        ]
+      },
+      "/api/exams/200387": {
+        "count": 25,
+        "ok_count": 25,
+        "decoded_bytes": 15400,
+        "min_ms": 200.73,
+        "p50_ms": 448.83,
+        "p95_ms": 1401.04,
+        "max_ms": 2597.92,
+        "mean_ms": 551.03,
+        "all_ms": [
+          206.47,
+          1404.36,
+          213.25,
+          208.03,
+          466.44,
+          474.71,
+          201.64,
+          1387.78,
+          215.95,
+          767.76,
+          203.36,
+          472.61,
+          203.16,
+          200.73,
+          2597.92,
+          207.77,
+          469.66,
+          465.58,
+          232.32,
+          215.88,
+          208.1,
+          448.83,
+          1383.08,
+          454.44,
+          465.98
+        ]
+      }
+    },
+    "after_local_8089": {
+      "visit_signal_status": 202,
+      "visit_signal_ms": 4.09,
+      "visit_signal_body": {
+        "accepted": true,
+        "action": "coalesced",
+        "lease_id": "lease_d1ca8f509ad6",
+        "active_leases": 1,
+        "coalesced_visits": 4,
+        "window_expires_at": "2026-12-06T16:02:29.936829+00:00",
+        "route": "/home"
+      },
+      "warm_api_before_visit_signal": {
+        "/api/v17/cefr/matrix": {
+          "count": 25,
+          "min_ms": 1.94,
+          "p50_ms": 2.52,
+          "p95_ms": 3.24,
+          "max_ms": 3.55,
+          "mean_ms": 2.51
+        },
+        "/api/music/tracks": {
+          "count": 25,
+          "min_ms": 9.66,
+          "p50_ms": 9.96,
+          "p95_ms": 11.03,
+          "max_ms": 11.41,
+          "mean_ms": 10.2
+        },
+        "/api/exams/200387": {
+          "count": 25,
+          "min_ms": 6.96,
+          "p50_ms": 7.4,
+          "p95_ms": 8.06,
+          "max_ms": 8.42,
+          "mean_ms": 7.47
+        }
+      },
+      "warm_api_during_visit_signal": {
+        "/api/v17/cefr/matrix": {
+          "count": 25,
+          "min_ms": 1.73,
+          "p50_ms": 2.13,
+          "p95_ms": 2.54,
+          "max_ms": 2.64,
+          "mean_ms": 2.16
+        },
+        "/api/music/tracks": {
+          "count": 25,
+          "min_ms": 9.65,
+          "p50_ms": 10.47,
+          "p95_ms": 11.37,
+          "max_ms": 11.61,
+          "mean_ms": 10.55
+        },
+        "/api/exams/200387": {
+          "count": 25,
+          "min_ms": 7.39,
+          "p50_ms": 7.91,
+          "p95_ms": 8.93,
+          "max_ms": 9.2,
+          "mean_ms": 8.06
+        }
+      },
+      "foreground_impact": {
+        "/api/v17/cefr/matrix": {
+          "before_p95_ms": 3.24,
+          "during_p95_ms": 2.54,
+          "delta_ms": -0.7,
+          "delta_pct": -21.6
+        },
+        "/api/music/tracks": {
+          "before_p95_ms": 11.03,
+          "during_p95_ms": 11.37,
+          "delta_ms": 0.34,
+          "delta_pct": 3.08
+        },
+        "/api/exams/200387": {
+          "before_p95_ms": 8.06,
+          "during_p95_ms": 8.93,
+          "delta_ms": 0.87,
+          "delta_pct": 10.79
+        }
+      }
+    }
+  }
+}

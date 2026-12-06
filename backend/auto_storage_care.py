@@ -21,6 +21,7 @@ Provides restart-safe, idempotent, bounded automatic storage maintenance:
 from __future__ import annotations
 
 import asyncio
+import ctypes
 import hashlib
 import json
 import os
@@ -29,6 +30,7 @@ import shutil
 import sqlite3
 import tempfile
 import time
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -45,6 +47,15 @@ except ImportError:
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 CACHE_TMP_DIR = PROJECT_ROOT / ".cache" / "tmp"
+CACHE_TTS_DIR = PROJECT_ROOT / ".cache" / "tts_cache"
+CACHE_OCR_DIR = PROJECT_ROOT / ".cache" / "ocr_cache"
+CACHE_UPLOADS_TMP_DIR = PROJECT_ROOT / ".cache" / "uploads_tmp"
+CACHE_LOGS_DIR = PROJECT_ROOT / ".cache" / "logs"
+LOGS_DIR = PROJECT_ROOT / "logs"
+CACHE_QUARANTINE_DIR = PROJECT_ROOT / ".cache" / "quarantine"
+CACHE_STAGING_DIR = PROJECT_ROOT / ".cache" / "staging"
+ROLLBACK_STASH_DIR = PROJECT_ROOT / ".cache" / "storage_rollback"
+TOMBSTONE_FALLBACK_PATH = PROJECT_ROOT / ".cache" / "storage_care_tombstones.json"
 STATE_FALLBACK_PATH = PROJECT_ROOT / ".cache" / "storage_care_state.json"
 POLICY_FALLBACK_PATH = PROJECT_ROOT / ".cache" / "storage_care_policy.json"
 
@@ -89,6 +100,31 @@ PROTECTED_ZONES: tuple[str, ...] = (
     "docs/ manifests & active referenced media",
     ".cache/dev_jwt_secret.key & .env",
 )
+
+TIER_3_CLASSIFICATION: dict[str, dict[str, Any]] = {
+    "PROTECTED": {
+        "purgeable": False,
+        "description": "Accounts, DBs, classrooms, scores, published assets, manifests, code, secrets",
+    },
+    "REGENERABLE": {
+        "purgeable": True,
+        "rules": {
+            "tts_ocr_cache_ttl_days": 7,
+            "temp_uploads_ttl_hours": 24,
+            "redacted_logs_ttl_days": 30,
+        },
+        "description": "Expired TTS/OCR cache >7d, processed temp uploads >24h, redacted old logs >30d",
+    },
+    "QUARANTINE": {
+        "purgeable": True,
+        "description": "Invalid or duplicate staging artifacts isolated before removal",
+    },
+}
+
+PROTECTED_EXTENSIONS: frozenset[str] = frozenset({
+    ".db", ".sqlite", ".sqlite3", ".db-wal", ".db-shm", ".wal", ".shm",
+    ".py", ".ts", ".tsx", ".js", ".jsx", ".kt", ".java", ".sql", ".key", ".env",
+})
 
 DEFAULT_POLICY: dict[str, Any] = {
     "auto_enabled": True,
@@ -777,4 +813,572 @@ async def admin_storage_care_run(
         f"deleted={res.get('deleted_count', 0)}, freed_bytes={res.get('freed_bytes', 0)}",
     )
     res["audit_id"] = audit.get("id")
+    return res
+
+
+# ---------------------------------------------------------------------------
+# V24 Storage Care 2.0 (3-Tier Classification, Ref/Lock Guard, Tombstones)
+# ---------------------------------------------------------------------------
+_TOMBSTONE_SCHEMA_READY = False
+
+
+def _read_rss_mb_v24() -> float:
+    try:
+        if os.path.exists("/proc/self/status"):
+            with open("/proc/self/status", "r", encoding="utf-8") as fh:
+                for line in fh:
+                    if line.startswith("VmRSS:"):
+                        return round(int(line.split()[1]) / 1024.0, 2)
+    except Exception:
+        pass
+    if os.name == "nt":
+        try:
+            class _PMC(ctypes.Structure):
+                _fields_ = [
+                    ("cb", ctypes.c_ulong),
+                    ("PageFaultCount", ctypes.c_ulong),
+                    ("PeakWorkingSetSize", ctypes.c_size_t),
+                    ("WorkingSetSize", ctypes.c_size_t),
+                    ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                    ("PagefileUsage", ctypes.c_size_t),
+                    ("PeakPagefileUsage", ctypes.c_size_t),
+                ]
+
+            pmc = _PMC()
+            pmc.cb = ctypes.sizeof(_PMC)
+            handle = ctypes.windll.kernel32.GetCurrentProcess()
+            if ctypes.windll.psapi.GetProcessMemoryInfo(handle, ctypes.byref(pmc), pmc.cb):
+                return round(pmc.WorkingSetSize / (1024.0 * 1024.0), 2)
+        except Exception:
+            pass
+    return 0.0
+
+
+def _capture_disk_and_rss_stats() -> dict[str, Any]:
+    usage = shutil.disk_usage(str(PROJECT_ROOT))
+    return {
+        "rss_mb": _read_rss_mb_v24(),
+        "disk_total_bytes": int(usage.total),
+        "disk_used_bytes": int(usage.used),
+        "disk_free_bytes": int(usage.free),
+        "captured_at": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+def _has_active_lock_marker(path: Path) -> bool:
+    name = path.name.lower()
+    if name.endswith((".lock", ".lck")):
+        return True
+    for lock_cand in (
+        Path(str(path) + ".lock"),
+        Path(str(path) + ".lck"),
+        path.parent / f".{path.name}.lock",
+        path.parent / ".active.lock",
+    ):
+        if lock_cand.exists():
+            return True
+    return False
+
+
+def classify_path_tier(path: Path) -> tuple[str, str]:
+    """
+    Classify a filesystem path strictly into PROTECTED | REGENERABLE | QUARANTINE.
+    Any DB/code/manifest/account/published-asset/secret path ALWAYS resolves to PROTECTED.
+    """
+    try:
+        resolved = path.resolve()
+    except Exception:
+        return "PROTECTED", "unresolvable_fail_safe"
+
+    low_name = resolved.name.lower()
+    if _is_inside_protected_root(resolved):
+        return "PROTECTED", "protected_root"
+    if low_name in (".env", "dev_jwt_secret.key") or any(low_name.endswith(ext) for ext in PROTECTED_EXTENSIONS):
+        return "PROTECTED", "protected_extension_or_secret"
+    if ".db" in low_name or ".sqlite" in low_name:
+        return "PROTECTED", "database_file"
+
+    for q_root in (CACHE_QUARANTINE_DIR, CACHE_STAGING_DIR):
+        try:
+            qr = q_root.resolve()
+            if resolved == qr or qr in resolved.parents:
+                return "QUARANTINE", "staging_or_quarantine_artifact"
+        except Exception:
+            pass
+
+    for r_root, subcat in (
+        (CACHE_TTS_DIR, "tts_cache"),
+        (CACHE_OCR_DIR, "ocr_cache"),
+        (CACHE_UPLOADS_TMP_DIR, "temp_upload"),
+        (CACHE_TMP_DIR, "temp_upload"),
+        (CACHE_LOGS_DIR, "old_log"),
+        (LOGS_DIR, "old_log"),
+    ):
+        try:
+            rr = r_root.resolve()
+            if resolved == rr or rr in resolved.parents:
+                return "REGENERABLE", subcat
+        except Exception:
+            pass
+
+    if _is_allowlisted_disposable_name(resolved.name):
+        return "REGENERABLE", "temp_upload"
+    if low_name.endswith((".part", ".partial", ".corrupt", ".quarantine")):
+        return "QUARANTINE", "invalid_staging_artifact"
+    return "PROTECTED", "default_fail_safe_protected"
+
+
+async def _ensure_tombstone_table() -> None:
+    global _TOMBSTONE_SCHEMA_READY
+    if _TOMBSTONE_SCHEMA_READY:
+        return
+    try:
+        if not cloud_db._initialized:
+            await cloud_db.init()
+        ddl = """
+        CREATE TABLE IF NOT EXISTS v24_storage_tombstones (
+            tombstone_id TEXT PRIMARY KEY,
+            path TEXT NOT NULL,
+            tier TEXT NOT NULL,
+            subcategory TEXT NOT NULL DEFAULT '',
+            size_bytes INTEGER NOT NULL DEFAULT 0,
+            sha256 TEXT NOT NULL DEFAULT '',
+            reason TEXT NOT NULL DEFAULT '',
+            actor_id TEXT NOT NULL DEFAULT 'system',
+            rollback_path TEXT NOT NULL DEFAULT '',
+            restored INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL
+        )
+        """
+        await cloud_db.execute(ddl, ())
+        _TOMBSTONE_SCHEMA_READY = True
+    except Exception:
+        pass
+
+
+async def _record_tombstone_entry(entry: dict[str, Any]) -> None:
+    await _ensure_tombstone_table()
+    try:
+        await cloud_db.execute(
+            """
+            INSERT INTO v24_storage_tombstones
+            (tombstone_id, path, tier, subcategory, size_bytes, sha256, reason, actor_id, rollback_path, restored, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+            """,
+            (
+                entry["tombstone_id"],
+                entry["path"],
+                entry["tier"],
+                entry.get("subcategory", ""),
+                int(entry.get("size_bytes") or 0),
+                entry.get("sha256", ""),
+                entry.get("reason", ""),
+                entry.get("actor_id", "system"),
+                entry.get("rollback_path", ""),
+                entry["created_at"],
+            ),
+        )
+    except Exception:
+        pass
+    try:
+        TOMBSTONE_FALLBACK_PATH.parent.mkdir(parents=True, exist_ok=True)
+        existing: list[dict[str, Any]] = []
+        if TOMBSTONE_FALLBACK_PATH.is_file():
+            existing = json.loads(TOMBSTONE_FALLBACK_PATH.read_text(encoding="utf-8"))
+        if not isinstance(existing, list):
+            existing = []
+        existing.append(entry)
+        TOMBSTONE_FALLBACK_PATH.write_text(
+            json.dumps(existing[-500:], ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+    except Exception:
+        pass
+
+
+def _ttl_seconds_for_item(tier: str, subcat: str, overrides: dict[str, int] | None = None) -> float:
+    ov = overrides or {}
+    if tier == "QUARANTINE":
+        return 0.0
+    if subcat in ("tts_cache", "ocr_cache"):
+        days = int(ov.get("cache_ttl_days", 7))
+        return max(0, days) * 86400.0
+    if subcat == "old_log":
+        days = int(ov.get("log_ttl_days", 30))
+        return max(0, days) * 86400.0
+    hours = int(ov.get("temp_ttl_hours", 24))
+    return max(0, hours) * 3600.0
+
+
+def build_storage_inventory_sync(
+    *,
+    extra_roots: list[str] | None = None,
+    ttl_overrides: dict[str, int] | None = None,
+    max_items: int = 1500,
+) -> dict[str, Any]:
+    """
+    Read-only dry-run inventory classifying project caches, temp uploads, quarantine staging,
+    and protected roots into PROTECTED / REGENERABLE / QUARANTINE with ref-count & lock checks.
+    """
+    now = time.time()
+    refs = _collect_referenced_media_tokens()
+    stats_now = _capture_disk_and_rss_stats()
+
+    tier_summary: dict[str, dict[str, Any]] = {
+        "PROTECTED": {"count": 0, "bytes": 0, "purgeable": False, "sample": []},
+        "REGENERABLE": {"count": 0, "eligible_count": 0, "bytes": 0, "eligible_bytes": 0, "purgeable": True, "sample": []},
+        "QUARANTINE": {"count": 0, "eligible_count": 0, "bytes": 0, "eligible_bytes": 0, "purgeable": True, "sample": []},
+    }
+    candidates: list[dict[str, Any]] = []
+    locked_items: list[dict[str, Any]] = []
+
+    # Summarize protected roots cleanly without deleting anything
+    protected_dirs = [
+        PROJECT_ROOT / "data",
+        PROJECT_ROOT / "uploads",
+        PROJECT_ROOT / "web_portal" / "assets",
+        PROJECT_ROOT / "frontend_next" / "public" / "assets",
+        PROJECT_ROOT / "docs",
+        PROJECT_ROOT / "backend",
+    ]
+    for pdir in protected_dirs:
+        if not pdir.is_dir():
+            continue
+        p_bytes = 0
+        p_count = 0
+        for item in pdir.rglob("*"):
+            if p_count >= 1500:
+                break
+            if item.is_file():
+                try:
+                    p_bytes += item.stat().st_size
+                    p_count += 1
+                except Exception:
+                    continue
+        tier_summary["PROTECTED"]["count"] += p_count
+        tier_summary["PROTECTED"]["bytes"] += p_bytes
+        tier_summary["PROTECTED"]["sample"].append(
+            {
+                "path": str(pdir.relative_to(PROJECT_ROOT)).replace("\\", "/"),
+                "tier": "PROTECTED",
+                "file_count": p_count,
+                "size_bytes": p_bytes,
+            }
+        )
+
+    # Scan regenerable & quarantine roots
+    scan_roots: list[Path] = [
+        CACHE_TTS_DIR,
+        CACHE_OCR_DIR,
+        CACHE_UPLOADS_TMP_DIR,
+        CACHE_TMP_DIR,
+        CACHE_LOGS_DIR,
+        LOGS_DIR,
+        CACHE_QUARANTINE_DIR,
+        CACHE_STAGING_DIR,
+        Path(tempfile.gettempdir()),
+    ]
+    for er in extra_roots or []:
+        ep = Path(er)
+        if ep.exists() and ep.is_dir():
+            scan_roots.append(ep)
+
+    seen_paths: set[str] = set()
+    sys_tmp_res = Path(tempfile.gettempdir()).resolve()
+    scanned = 0
+
+    for root in scan_roots:
+        if not root.exists() or not root.is_dir() or scanned >= max_items:
+            continue
+        is_sys_tmp = root.resolve() == sys_tmp_res
+        try:
+            entries = list(root.iterdir()) if is_sys_tmp else list(root.rglob("*"))
+        except Exception:
+            continue
+
+        for entry in entries:
+            if scanned >= max_items:
+                break
+            if not entry.is_file():
+                continue
+            try:
+                res_str = str(entry.resolve())
+            except Exception:
+                continue
+            if res_str in seen_paths:
+                continue
+            seen_paths.add(res_str)
+
+            # In shared system /tmp, ONLY inspect allowlisted prefixes
+            if is_sys_tmp and not _is_allowlisted_disposable_name(entry.name):
+                continue
+
+            tier, subcat = classify_path_tier(entry)
+            if tier == "PROTECTED":
+                continue
+
+            scanned += 1
+            try:
+                st = entry.stat()
+            except Exception:
+                continue
+
+            sz = int(st.st_size)
+            age_sec = max(0.0, now - st.st_mtime)
+            ttl_sec = _ttl_seconds_for_item(tier, subcat, ttl_overrides)
+            expired = age_sec >= ttl_sec
+            is_locked = _has_active_lock_marker(entry)
+            is_ref = entry.name.lower() in refs
+            eligible = expired and (not is_locked) and (not is_ref)
+
+            tier_summary[tier]["count"] += 1
+            tier_summary[tier]["bytes"] += sz
+            if eligible:
+                tier_summary[tier]["eligible_count"] += 1
+                tier_summary[tier]["eligible_bytes"] += sz
+
+            rec = {
+                "path": str(entry),
+                "name": entry.name,
+                "tier": tier,
+                "subcategory": subcat,
+                "size_bytes": sz,
+                "age_hours": round(age_sec / 3600.0, 2),
+                "expired": expired,
+                "locked": is_locked,
+                "referenced": is_ref,
+                "eligible_for_cleanup": eligible,
+            }
+            if is_locked or is_ref:
+                locked_items.append(rec)
+            elif eligible:
+                candidates.append(rec)
+            if len(tier_summary[tier]["sample"]) < 20:
+                tier_summary[tier]["sample"].append(rec)
+
+    return {
+        "ok": True,
+        "dry_run": True,
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "classification_spec": TIER_3_CLASSIFICATION,
+        "tiers": tier_summary,
+        "eligible_count": len(candidates),
+        "eligible_bytes": sum(c["size_bytes"] for c in candidates),
+        "locked_or_referenced_count": len(locked_items),
+        "candidates": candidates[:200],
+        "locked_items": locked_items[:50],
+        "telemetry": stats_now,
+    }
+
+
+async def run_storage_care_v24_cleanup(
+    *,
+    dry_run: bool = False,
+    include_tiers: list[str] | None = None,
+    extra_roots: list[str] | None = None,
+    ttl_overrides: dict[str, int] | None = None,
+    actor_id: str = "admin",
+    stage_rollback: bool = True,
+) -> dict[str, Any]:
+    """
+    Execute Storage Care 2.0 bounded cleanup with strict PROTECTED guard, active-lock/ref checks,
+    tombstone audit logging, rollback stash, real bytes_freed, and before/after RSS/disk stats.
+    """
+    allowed_tiers = {t.upper() for t in (include_tiers or ["REGENERABLE", "QUARANTINE"])}
+    # Rollback guard: NEVER allow PROTECTED in cleanup tiers
+    skipped_protected_requests = [t for t in allowed_tiers if t == "PROTECTED"]
+    target_tiers = allowed_tiers.intersection({"REGENERABLE", "QUARANTINE"})
+
+    before_stats = await asyncio.to_thread(_capture_disk_and_rss_stats)
+    inv = await asyncio.to_thread(
+        build_storage_inventory_sync,
+        extra_roots=extra_roots,
+        ttl_overrides=ttl_overrides,
+    )
+
+    if dry_run:
+        return {
+            "ok": True,
+            "dry_run": True,
+            "bytes_freed": 0,
+            "would_free_bytes": inv["eligible_bytes"],
+            "would_delete_count": inv["eligible_count"],
+            "skipped_protected_tiers": skipped_protected_requests,
+            "locked_or_referenced_count": inv["locked_or_referenced_count"],
+            "before": before_stats,
+            "after": before_stats,
+            "inventory": inv,
+        }
+
+    async with _MAINTENANCE_LOCK:
+        tombstones: list[dict[str, Any]] = []
+        deleted_items: list[dict[str, Any]] = []
+        skipped_items: list[dict[str, Any]] = []
+        bytes_freed = 0
+        errors: list[str] = []
+
+        def _execute_deletes() -> None:
+            nonlocal bytes_freed
+            for cand in inv["candidates"]:
+                p = Path(cand["path"])
+                tier, subcat = classify_path_tier(p)
+                if tier == "PROTECTED" or tier not in target_tiers:
+                    skipped_items.append({"path": str(p), "reason": "protected_or_excluded_tier"})
+                    continue
+                if _has_active_lock_marker(p):
+                    skipped_items.append({"path": str(p), "reason": "active_lock_detected"})
+                    continue
+                if not p.is_file():
+                    continue
+                try:
+                    sz = p.stat().st_size
+                    sha = _sha256_file_streaming(p) if sz <= 10 * 1024 * 1024 else ""
+                    tid = f"tomb_{uuid.uuid4().hex[:12]}"
+                    rollback_path = ""
+                    if stage_rollback and tier == "QUARANTINE" and sz <= 5 * 1024 * 1024:
+                        stash_dir = ROLLBACK_STASH_DIR / tid
+                        stash_dir.mkdir(parents=True, exist_ok=True)
+                        stash_file = stash_dir / p.name
+                        shutil.copy2(p, stash_file)
+                        rollback_path = str(stash_file)
+                    p.unlink(missing_ok=True)
+                    bytes_freed += int(sz)
+                    tomb = {
+                        "tombstone_id": tid,
+                        "path": str(p),
+                        "tier": tier,
+                        "subcategory": subcat,
+                        "size_bytes": int(sz),
+                        "sha256": sha,
+                        "reason": f"storage_care_2.0:{subcat}",
+                        "actor_id": actor_id,
+                        "rollback_path": rollback_path,
+                        "created_at": datetime.now(timezone.utc).isoformat(),
+                    }
+                    tombstones.append(tomb)
+                    deleted_items.append({"path": str(p), "tier": tier, "size_bytes": int(sz), "tombstone_id": tid})
+                except Exception as exc:
+                    errors.append(f"{p.name}: {exc}")
+
+        await asyncio.to_thread(_execute_deletes)
+        for tomb in tombstones:
+            await _record_tombstone_entry(tomb)
+
+        after_stats = await asyncio.to_thread(_capture_disk_and_rss_stats)
+        return {
+            "ok": True,
+            "dry_run": False,
+            "executed_at": datetime.now(timezone.utc).isoformat(),
+            "deleted_count": len(deleted_items),
+            "bytes_freed": bytes_freed,
+            "freed_mb": round(bytes_freed / (1024 * 1024), 4),
+            "skipped_protected_tiers": skipped_protected_requests,
+            "skipped_count": len(skipped_items) + inv["locked_or_referenced_count"],
+            "tombstones_recorded": len(tombstones),
+            "tombstones": tombstones[:50],
+            "deleted_items": deleted_items[:50],
+            "errors": errors,
+            "before": before_stats,
+            "after": after_stats,
+            "rss_before_mb": before_stats["rss_mb"],
+            "rss_after_mb": after_stats["rss_mb"],
+            "disk_free_before_bytes": before_stats["disk_free_bytes"],
+            "disk_free_after_bytes": after_stats["disk_free_bytes"],
+        }
+
+
+async def rollback_storage_tombstone(tombstone_id: str) -> dict[str, Any]:
+    """Restore a quarantined file from rollback stash using its tombstone_id."""
+    await _ensure_tombstone_table()
+    row = await cloud_db.query_one(
+        "SELECT * FROM v24_storage_tombstones WHERE tombstone_id = ?",
+        (tombstone_id,),
+    )
+    if not row:
+        raise HTTPException(status_code=404, detail="Tombstone not found")
+    stash = Path(str(row.get("rollback_path") or ""))
+    dest = Path(str(row.get("path") or ""))
+    if not stash.is_file():
+        raise HTTPException(status_code=409, detail="No rollback stash file available for this tombstone")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(stash, dest)
+    await cloud_db.execute(
+        "UPDATE v24_storage_tombstones SET restored = 1 WHERE tombstone_id = ?",
+        (tombstone_id,),
+    )
+    return {"ok": True, "tombstone_id": tombstone_id, "restored_path": str(dest)}
+
+
+class V24StorageCleanupPayload(BaseModel):
+    dry_run: bool = False
+    include_tiers: list[str] = Field(default_factory=lambda: ["REGENERABLE", "QUARANTINE"])
+    extra_roots: list[str] = Field(default_factory=list)
+    cache_ttl_days: int | None = Field(default=None, ge=0, le=90)
+    temp_ttl_hours: int | None = Field(default=None, ge=0, le=168)
+    log_ttl_days: int | None = Field(default=None, ge=0, le=365)
+    stage_rollback: bool = True
+
+
+class V24StorageRollbackPayload(BaseModel):
+    tombstone_id: str = Field(..., min_length=4, max_length=64)
+
+
+@router.get("/api/v24/storage/inventory")
+async def v24_storage_inventory(
+    admin: dict[str, Any] = Depends(require_admin_strict),
+) -> dict[str, Any]:
+    _ = admin
+    return await asyncio.to_thread(build_storage_inventory_sync)
+
+
+@router.post("/api/v24/storage/cleanup")
+async def v24_storage_cleanup(
+    payload: V24StorageCleanupPayload | None = None,
+    admin: dict[str, Any] = Depends(require_admin_strict),
+) -> dict[str, Any]:
+    body = payload or V24StorageCleanupPayload()
+    overrides: dict[str, int] = {}
+    if body.cache_ttl_days is not None:
+        overrides["cache_ttl_days"] = body.cache_ttl_days
+    if body.temp_ttl_hours is not None:
+        overrides["temp_ttl_hours"] = body.temp_ttl_hours
+    if body.log_ttl_days is not None:
+        overrides["log_ttl_days"] = body.log_ttl_days
+
+    res = await run_storage_care_v24_cleanup(
+        dry_run=body.dry_run,
+        include_tiers=body.include_tiers,
+        extra_roots=body.extra_roots,
+        ttl_overrides=overrides or None,
+        actor_id=str(admin["id"]),
+        stage_rollback=body.stage_rollback,
+    )
+    if not body.dry_run:
+        audit = await _record_audit(
+            str(admin["id"]),
+            "storage_care_v24",
+            "cleanup",
+            "v24_storage_cleanup",
+            f"deleted={res.get('deleted_count', 0)}, bytes_freed={res.get('bytes_freed', 0)}",
+        )
+        res["audit_id"] = audit.get("id")
+    return res
+
+
+@router.post("/api/v24/storage/rollback")
+async def v24_storage_rollback(
+    payload: V24StorageRollbackPayload,
+    admin: dict[str, Any] = Depends(require_admin_strict),
+) -> dict[str, Any]:
+    res = await rollback_storage_tombstone(payload.tombstone_id)
+    await _record_audit(
+        str(admin["id"]),
+        "storage_care_v24",
+        "rollback",
+        "v24_storage_rollback",
+        f"tombstone_id={payload.tombstone_id}",
+    )
     return res

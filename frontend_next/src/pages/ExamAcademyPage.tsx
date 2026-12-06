@@ -155,12 +155,43 @@ function resolveCambridgeBadge(ex: ExamSummary): string {
 
 const TIER_FILTER_OPTIONS = [
   { key: '' as const, label: 'Tất cả' },
-  { key: 'full_exam' as const, label: 'Đề đầy đủ' },
-  { key: 'skill_component' as const, label: 'Bài thi kỹ năng' },
-  { key: 'mini_or_part' as const, label: 'Đề rút gọn / Luyện phần' },
+  { key: 'full_exam' as const, label: 'Đề hoàn chỉnh (Full Mock)' },
+  { key: 'skill_component' as const, label: 'Bài thi kỹ năng (Section)' },
+  { key: 'mini_or_part' as const, label: 'Luyện từng phần / Mini Test' },
 ];
 
 type TierFilterKey = '' | 'full_exam' | 'skill_component' | 'mini_or_part';
+
+function resolveExamTaxonomyLabel(ex: ExamSummary): { label: string; cls: string } {
+  const raw = String(
+    (ex as Record<string, unknown>).taxonomy ||
+      (ex as Record<string, unknown>).exam_format ||
+      ''
+  ).toLowerCase();
+  const tier = normalizeExamTier(ex.completeness_tier);
+  if (raw === 'official_sample' || (ex as Record<string, unknown>).is_official_sample) {
+    return {
+      label: 'Đề mẫu chính thức',
+      cls: 'border-emerald-300 bg-emerald-50 text-[#24855c] dark:border-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300',
+    };
+  }
+  if (raw === 'full_mock' || tier === 'full_exam') {
+    return {
+      label: 'Đề hoàn chỉnh (Full Mock)',
+      cls: 'border-[#d5e3fc] bg-[#edf4ff] text-[#1761e6] dark:border-[#30425d] dark:bg-[#203a61] dark:text-[#a9c8ff]',
+    };
+  }
+  if (raw === 'original_mock') {
+    return {
+      label: 'Đề tự biên soạn (Original)',
+      cls: 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200',
+    };
+  }
+  return {
+    label: tier === 'skill_component' ? 'Bài thi kỹ năng' : 'Luyện theo phần',
+    cls: 'border-[var(--line)] bg-[var(--bg)] text-[var(--muted)]',
+  };
+}
 
 function formatSkillLabel(skill?: string): string {
   const s = String(skill || '').toLowerCase();
@@ -358,67 +389,58 @@ export const ExamAcademyPage: React.FC<ExamAcademyPageProps> = ({ examType }) =>
   }
 
   return (
-    <div className="space-y-5">
-      {/* Top Banner tailored per Examination System */}
-      <div className={`relative overflow-hidden rounded-3xl bg-gradient-to-r ${meta.gradient} p-6 text-white shadow-lg sm:p-8`}>
-        <div className="relative z-10 flex flex-col justify-between gap-4 md:flex-row md:items-center">
+    <div className="space-y-4">
+      {/* Clean Linear/Busuu Exam Header */}
+      <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 sm:p-6">
+        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              {examType === 'APTIS' ? (
-                <span className="inline-flex items-center gap-2 rounded-full bg-white/95 px-3 py-0.5 text-xs font-black text-[#1d2d5c]">
-                  <span className="grid grid-cols-2 gap-0.5" aria-hidden="true">
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#1d2d5c]" />
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#1d2d5c]" />
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#1d2d5c]" />
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#1d2d5c]" />
-                  </span>
-                  BRITISH COUNCIL · <span className="text-[#e11d48]">Aptis</span>
-                </span>
-              ) : examType === 'TOEIC' ? (
-                <span className="rounded-full bg-white/95 px-3 py-0.5 font-sans text-xs font-black text-[#0f2347]">
-                  ETS · TOEIC
-                </span>
-              ) : examType === 'IELTS' ? (
-                <span className="rounded-full bg-[#d11f35] px-3 py-0.5 font-sans text-xs font-black text-white shadow-sm">
-                  IELTS
-                </span>
-              ) : (
-                <span className="rounded-full bg-white/95 px-3 py-0.5 font-sans text-xs font-extrabold text-rose-700">
-                  Cambridge English
-                </span>
-              )}
-              <span className="rounded-full bg-white/20 px-3 py-0.5 font-mono text-xs font-bold backdrop-blur-sm">
+              <span className="rounded-full bg-[var(--soft)] px-3 py-0.5 text-xs font-extrabold text-[var(--blue)]">
+                {examType === 'APTIS'
+                  ? 'British Council · Aptis'
+                  : examType === 'TOEIC'
+                    ? 'ETS · TOEIC'
+                    : examType === 'IELTS'
+                      ? 'IELTS'
+                      : 'Cambridge English'}
+              </span>
+              <span className="rounded-full border border-[var(--line)] bg-[var(--bg)] px-2.5 py-0.5 font-mono text-xs font-bold text-[var(--muted)]">
                 {meta.badge}
               </span>
             </div>
-            <h1 className="text-xl font-extrabold tracking-tight sm:text-3xl">{meta.title}</h1>
-            <p className="max-w-2xl text-xs text-white/90 sm:text-sm">{meta.subtitle}</p>
-            <div className="flex flex-wrap items-center gap-2 pt-1 font-mono text-xs">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 backdrop-blur-sm">
-                <BookOpen className="h-3.5 w-3.5" />
-                {allMatchingExams.length} bộ đề đã xác thực
+            <h1 className="text-xl font-extrabold tracking-tight text-[var(--ink)] sm:text-2xl">
+              {meta.title}
+            </h1>
+            <p className="max-w-2xl text-xs text-[var(--muted)] sm:text-sm">{meta.subtitle}</p>
+            <div className="flex flex-wrap items-center gap-2 pt-1 font-mono text-xs text-[var(--ink)]">
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--bg)] px-2.5 py-1">
+                <BookOpen className="h-3.5 w-3.5 text-[var(--blue)]" />
+                {allMatchingExams.length} bộ đề khả dụng
               </span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1 backdrop-blur-sm">
+              <span className="inline-flex items-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--bg)] px-2.5 py-1">
+                Full Mock: {tierCounts.full_exam}
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--bg)] px-2.5 py-1">
                 Kỹ năng chuẩn: {tierCounts.skill_component}
               </span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1 backdrop-blur-sm">
-                Mini Test / Part: {tierCounts.mini_test + tierCounts.part_practice}
+              <span className="inline-flex items-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--bg)] px-2.5 py-1">
+                Luyện phần: {tierCounts.mini_test + tierCounts.part_practice}
               </span>
             </div>
           </div>
-          <div className="hidden rounded-2xl bg-white/10 p-4 backdrop-blur-sm md:block">
-            <BannerIcon className="h-14 w-14 text-white/90" />
+          <div className="hidden rounded-xl border border-[var(--line)] bg-[var(--soft)] p-3.5 md:block">
+            <BannerIcon className="h-10 w-10 text-[var(--blue)]" />
           </div>
         </div>
       </div>
 
-      {/* Filter Bar */}
-      <div className="aurora-glass space-y-3 rounded-2xl p-4">
+      {/* Linear Clean Toolbar & Filters */}
+      <div className="space-y-3 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div
             role="tablist"
             aria-label="Lọc kỹ năng bài thi"
-            className="inline-flex flex-wrap items-center gap-1 rounded-2xl border border-white/60 bg-white/55 p-1.5 backdrop-blur-md dark:border-slate-700/60 dark:bg-slate-900/55"
+            className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-[var(--line)] bg-[var(--bg)] p-1.5"
           >
             {SKILL_OPTIONS.map((sk) => {
               if (sk.key === 'grammar_vocab' && examType !== 'APTIS') return null;
@@ -497,7 +519,7 @@ export const ExamAcademyPage: React.FC<ExamAcademyPageProps> = ({ examType }) =>
             <div
               role="tablist"
               aria-label="Lọc cấp độ hoàn chỉnh của đề thi"
-              className="inline-flex flex-wrap items-center gap-1 rounded-2xl border border-white/60 bg-white/55 p-1 backdrop-blur-md dark:border-slate-700/60 dark:bg-slate-900/55"
+              className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-[var(--line)] bg-[var(--bg)] p-1"
             >
               {TIER_FILTER_OPTIONS.map((opt) => {
                 const active = tierFilter === opt.key;
@@ -578,7 +600,7 @@ export const ExamAcademyPage: React.FC<ExamAcademyPageProps> = ({ examType }) =>
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Hệ thi IELTS:
             </span>
-            <div className="inline-flex flex-wrap items-center gap-1 rounded-2xl border border-white/60 bg-white/55 p-1 backdrop-blur-md dark:border-slate-700/60 dark:bg-slate-900/55">
+            <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-[var(--line)] bg-[var(--bg)] p-1">
               {[
                 { key: '', label: 'Tất cả (Academic & General)' },
                 { key: 'academic', label: 'Academic (Học thuật)' },
@@ -622,7 +644,7 @@ export const ExamAcademyPage: React.FC<ExamAcademyPageProps> = ({ examType }) =>
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Phân hệ ETS TOEIC:
             </span>
-            <div className="inline-flex flex-wrap items-center gap-1 rounded-2xl border border-white/60 bg-white/55 p-1 backdrop-blur-md dark:border-slate-700/60 dark:bg-slate-900/55">
+            <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-[var(--line)] bg-[var(--bg)] p-1">
               {[
                 { key: '' as const, label: 'Tất cả (L&R + S&W)' },
                 { key: 'lr' as const, label: 'Listening & Reading (Part 1–7)' },
@@ -667,7 +689,7 @@ export const ExamAcademyPage: React.FC<ExamAcademyPageProps> = ({ examType }) =>
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Cấu trúc Aptis ESOL:
             </span>
-            <div className="inline-flex flex-wrap items-center gap-1 rounded-2xl border border-white/60 bg-white/55 p-1 backdrop-blur-md dark:border-slate-700/60 dark:bg-slate-900/55">
+            <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-[var(--line)] bg-[var(--bg)] p-1">
               {[
                 { key: 'grammar_vocab', label: 'Core · Grammar & Vocabulary (50 câu)' },
                 { key: 'listening', label: 'Listening (Tối đa 2 lượt)' },
@@ -716,7 +738,7 @@ export const ExamAcademyPage: React.FC<ExamAcademyPageProps> = ({ examType }) =>
                 Pre-A1 Starters → A1 Movers → A2 Flyers → A2 Key / A2 Key for Schools → B1 Preliminary
               </span>
             </div>
-            <div className="inline-flex flex-wrap items-center gap-1 rounded-2xl border border-white/60 bg-white/55 p-1 backdrop-blur-md dark:border-slate-700/60 dark:bg-slate-900/55">
+            <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-[var(--line)] bg-[var(--bg)] p-1">
               {CAMBRIDGE_ROADMAP_STEPS.map((st) => {
                 const active = variantFilter === st.variant;
                 return (
@@ -764,133 +786,143 @@ export const ExamAcademyPage: React.FC<ExamAcademyPageProps> = ({ examType }) =>
         </div>
       )}
 
-      {/* Catalog Grid */}
+      {/* Linear Clean Table */}
       {loading ? (
-        <div className="zopa-card flex items-center justify-center gap-2 py-16 text-sm text-slate-500">
-          <Loader2 className="h-5 w-5 animate-spin text-indigo-500" />
+        <div className="zopa-card flex items-center justify-center gap-2 py-16 text-sm text-[var(--muted)]">
+          <Loader2 className="h-5 w-5 animate-spin text-[var(--blue)]" />
           <span>Đang tải danh sách đề thi {examType}...</span>
         </div>
       ) : exams.length === 0 ? (
-        <div className="zopa-card py-14 text-center text-sm text-slate-500 dark:text-slate-400">
+        <div className="zopa-card py-14 text-center text-sm text-[var(--muted)]">
           Không có bài thi nào khớp bộ lọc hiện tại.
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
-          {exams.map((ex) => {
-            const skLow = String(ex.skill || '').toLowerCase();
-            const SkillIcon = skLow.includes('listening')
-              ? Headphones
-              : skLow.includes('speaking')
-                ? Mic
-                : skLow.includes('writing')
-                  ? PenTool
-                  : FileText;
-            const isOpening = openingId === ex.id;
-            const attemptCount = Number((ex as { attempt_count?: number }).attempt_count || 0);
-            const ieltsTrack = examType === 'IELTS' ? resolveIeltsTrack(ex) : null;
-            const toeicSuite = examType === 'TOEIC' ? resolveToeicSuite(ex) : null;
-            const camBadge = examType === 'CAMBRIDGE' ? resolveCambridgeBadge(ex) : null;
-            const tierBadge = resolveExamTierBadge(ex.completeness_tier);
-            const cleanTitle = sanitizeExamText(ex.title);
-            const verifiedQuestions = ex.question_count ?? 0;
-            const rawPart = ex.part ? sanitizeExamText(ex.part) : '';
-            const cleanPart =
-              examType === 'APTIS' && skLow === 'grammar_vocab'
-                ? 'Section 1 Grammar · Section 2 Vocabulary'
-                : rawPart;
+        <div className="overflow-x-auto rounded-2xl border border-[var(--line)] bg-[var(--surface)]">
+          <table className="w-full min-w-[680px] border-collapse text-left text-xs">
+            <thead>
+              <tr className="border-b border-[var(--line)] bg-[var(--bg)] text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]">
+                <th className="px-4 py-3">Đề luyện</th>
+                <th className="px-4 py-3">Thành phần &amp; Phân loại</th>
+                <th className="px-4 py-3">Thông số</th>
+                <th className="px-4 py-3 text-right">Hành động</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--line)]">
+              {exams.map((ex) => {
+                const skLow = String(ex.skill || '').toLowerCase();
+                const SkillIcon = skLow.includes('listening')
+                  ? Headphones
+                  : skLow.includes('speaking')
+                    ? Mic
+                    : skLow.includes('writing')
+                      ? PenTool
+                      : FileText;
+                const isOpening = openingId === ex.id;
+                const attemptCount = Number((ex as { attempt_count?: number }).attempt_count || 0);
+                const ieltsTrack = examType === 'IELTS' ? resolveIeltsTrack(ex) : null;
+                const toeicSuite = examType === 'TOEIC' ? resolveToeicSuite(ex) : null;
+                const camBadge = examType === 'CAMBRIDGE' ? resolveCambridgeBadge(ex) : null;
+                const tierBadge = resolveExamTierBadge(ex.completeness_tier);
+                const taxonomyBadge = resolveExamTaxonomyLabel(ex);
+                const cleanTitle = sanitizeExamText(ex.title);
+                const verifiedQuestions = ex.question_count ?? 0;
+                const rawPart = ex.part ? sanitizeExamText(ex.part) : '';
+                const cleanPart =
+                  examType === 'APTIS' && skLow === 'grammar_vocab'
+                    ? 'Section 1 Grammar · Section 2 Vocabulary'
+                    : rawPart;
 
-            return (
-              <div
-                key={ex.id}
-                className="surface-paper zopa-card-interactive flex flex-col justify-between gap-4 rounded-2xl p-4 shadow-xs sm:flex-row sm:items-center"
-              >
-                <div className="min-w-0 space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {ieltsTrack && (
-                      <span
-                        className={`rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold ${
-                          ieltsTrack === 'general-training'
-                            ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                            : 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300'
-                        }`}
+                return (
+                  <tr
+                    key={ex.id}
+                    className="transition-colors hover:bg-[var(--bg)]/60"
+                  >
+                    <td className="px-4 py-3.5 align-middle">
+                      <div className="font-bold text-sm text-[var(--ink)]">{cleanTitle}</div>
+                      {cleanPart && (
+                        <div className="mt-0.5 text-[11px] text-[var(--muted)]">{cleanPart}</div>
+                      )}
+                    </td>
+                    <td className="px-4 py-3.5 align-middle">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {ieltsTrack && (
+                          <span className="rounded-md border border-[var(--line)] bg-[var(--soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--blue)]">
+                            {ieltsTrack === 'general-training' ? 'General Training' : 'Academic'}
+                          </span>
+                        )}
+                        {toeicSuite && (
+                          <span className="rounded-md bg-[#12233f] px-2 py-0.5 text-[11px] font-bold text-white">
+                            {toeicSuite === 'sw' ? 'ETS S&W' : 'ETS L&R'}
+                          </span>
+                        )}
+                        {camBadge && (
+                          <span className="rounded-md border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-bold text-rose-700 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-300">
+                            {camBadge}
+                          </span>
+                        )}
+                        <span className="inline-flex items-center gap-1 rounded-md border border-[var(--line)] bg-[var(--bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--ink)]">
+                          <SkillIcon className="h-3 w-3 text-[var(--blue)]" />
+                          {formatSkillLabel(ex.skill)}
+                        </span>
+                        <span className={`rounded-md border px-2 py-0.5 text-[10px] font-bold ${taxonomyBadge.cls}`}>
+                          {taxonomyBadge.label}
+                        </span>
+                        <span className={`rounded-md px-2 py-0.5 text-[10px] font-semibold ${tierBadge.cls}`}>
+                          {tierBadge.label}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3.5 align-middle font-mono text-[11px] text-[var(--muted)]">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span>{verifiedQuestions} câu</span>
+                        <span className="inline-flex items-center gap-1">
+                          <Clock className="h-3 w-3" />
+                          {ex.duration_mins}p
+                        </span>
+                        {ex.cefr && (
+                          <span className="rounded bg-[var(--bg)] px-1.5 py-0.5 font-bold text-[var(--ink)]">
+                            {ex.cefr}
+                          </span>
+                        )}
+                        {ex.has_audio && (
+                          <span className="inline-flex items-center gap-0.5 text-[var(--blue)]">
+                            <Volume2 className="h-3 w-3" />
+                            Audio
+                          </span>
+                        )}
+                        {attemptCount > 0 && (
+                          <span className="inline-flex items-center gap-0.5 text-[var(--green)]">
+                            <CheckCircle2 className="h-3 w-3" />
+                            {attemptCount}x
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3.5 text-right align-middle">
+                      <button
+                        type="button"
+                        disabled={isOpening}
+                        onClick={() => void handleOpenExam(ex.id)}
+                        className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[var(--blue)] px-4 py-2 text-xs font-bold text-white transition hover:brightness-110 disabled:opacity-60"
                       >
-                        {ieltsTrack === 'general-training' ? 'General Training' : 'Academic'}
-                      </span>
-                    )}
-                    {toeicSuite && (
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${
-                          toeicSuite === 'sw'
-                            ? 'bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300'
-                            : 'bg-[#0f2347] text-white'
-                        }`}
-                      >
-                        {toeicSuite === 'sw' ? 'ETS S&W' : 'ETS L&R'}
-                      </span>
-                    )}
-                    {camBadge && (
-                      <span className="rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-[11px] font-extrabold text-rose-700 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-300">
-                        {camBadge}
-                      </span>
-                    )}
-                    <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-bold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
-                      <SkillIcon className="h-3 w-3" />
-                      {formatSkillLabel(ex.skill)}
-                    </span>
-                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${tierBadge.cls}`}>
-                      {tierBadge.label}
-                    </span>
-                    {ex.cefr && (
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                        {ex.cefr}
-                      </span>
-                    )}
-                    {ex.has_audio && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-cyan-50 px-2 py-0.5 text-[10px] font-bold text-cyan-700 dark:bg-cyan-950/60 dark:text-cyan-300">
-                        <Volume2 className="h-3 w-3" />
-                        Audio
-                      </span>
-                    )}
-                    {attemptCount > 0 && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
-                        <CheckCircle2 className="h-3 w-3" />
-                        Đã làm {attemptCount}x
-                      </span>
-                    )}
-                  </div>
-
-                  <h2 className="line-clamp-1 text-sm font-extrabold text-slate-900 dark:text-white">{cleanTitle}</h2>
-                  <div className="flex flex-wrap items-center gap-3 font-mono text-xs text-slate-500 dark:text-slate-400">
-                    <span>{verifiedQuestions} câu hỏi</span>
-                    <span className="inline-flex items-center gap-1">
-                      <Clock className="h-3 w-3" />
-                      {ex.duration_mins} phút
-                    </span>
-                    {cleanPart && <span className="truncate">{cleanPart}</span>}
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  disabled={isOpening}
-                  onClick={() => void handleOpenExam(ex.id)}
-                  className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-extrabold uppercase tracking-wide text-slate-800 shadow-sm transition hover:border-indigo-500 hover:bg-indigo-600 hover:text-white disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:hover:bg-indigo-600"
-                >
-                  {isOpening ? (
-                    <>
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      <span>Đang mở</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>Vào làm bài</span>
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </>
-                  )}
-                </button>
-              </div>
-            );
-          })}
+                        {isOpening ? (
+                          <>
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            <span>Đang mở</span>
+                          </>
+                        ) : (
+                          <>
+                            <span>Vào làm bài</span>
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </>
+                        )}
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       )}
 

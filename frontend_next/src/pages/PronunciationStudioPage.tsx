@@ -861,6 +861,9 @@ export const PronunciationStudioPage: React.FC = () => {
       const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (AC) {
         const ctx = new AC();
+        if (ctx.state === 'suspended') {
+          void ctx.resume().catch(() => {});
+        }
         audioCtxRef.current = ctx;
         const src = ctx.createMediaStreamSource(stream);
         const analyser = ctx.createAnalyser();

@@ -31,7 +31,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { apiGet, apiPost, apiPut } from '../lib/api';
-import { zopaAudio } from '../lib/audio';
+import { resumeSharedAudioContext, zopaAudio } from '../lib/audio';
 import {
   melodyPlayer,
   type MelodyPlaybackState,
@@ -958,6 +958,7 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
 
   const seekMediaMs = useCallback(
     (targetMs: number, autoPlay = true, autoStopEndMs: number | null = null) => {
+      resumeSharedAudioContext();
       const clampedMs = Math.max(0, Math.min(durationMs || 600_000, Math.round(targetMs)));
       const seq = ++seekGuardRef.current.seekSeq;
       seekGuardRef.current.pendingSeekTargetMs = clampedMs;
@@ -1135,6 +1136,7 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
   }, [activeLineIdx, modeTab, immersiveOpen, reducedMotion]);
 
   const handleTogglePlayPause = () => {
+    resumeSharedAudioContext();
     autoStopTargetMsRef.current = null;
     if (playerMode === 'vinyl' && vinylAudioRef.current) {
       if (vinylAudioRef.current.paused) {
@@ -1733,7 +1735,8 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
 
       <div
         data-music-stage="liquid-player"
-        className="relative overflow-hidden rounded-3xl border border-white/20 p-4 sm:p-6 shadow-2xl backdrop-blur-2xl"
+        data-media-studio="true"
+        className="media-studio-ambient relative overflow-hidden rounded-3xl border border-white/20 p-4 sm:p-6 shadow-2xl"
         style={{
           background: `radial-gradient(circle at 16% 18%, ${palette.a} 0%, transparent 56%), radial-gradient(circle at 84% 76%, ${palette.b} 0%, transparent 62%), radial-gradient(circle at 50% 50%, rgba(255,255,255,0.06) 0%, transparent 70%), ${palette.c}`,
         }}

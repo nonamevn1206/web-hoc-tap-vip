@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createWorker, type Worker } from 'tesseract.js';
+import type { Worker } from 'tesseract.js';
 import {
   AlertCircle,
   BookOpen,
@@ -530,6 +530,7 @@ export const OcrScannerWorkspace: React.FC<OcrScannerWorkspaceProps> = ({
       let tessConf: number | null = null;
 
       try {
+        const { createWorker } = await import('tesseract.js');
         const worker = await createWorker(ocrLangChoice, 1, {
           logger: (m) => {
             if (ctrl.signal.aborted) return;
@@ -560,6 +561,7 @@ export const OcrScannerWorkspace: React.FC<OcrScannerWorkspaceProps> = ({
         // Fallback: try English-only or let server-side tesseract CLI handle processedBlob
         if (ocrLangChoice === 'eng+vie') {
           try {
+            const { createWorker } = await import('tesseract.js');
             const w2 = await createWorker('eng');
             workerRef.current = w2;
             const out2 = await w2.recognize(processedCanvas);

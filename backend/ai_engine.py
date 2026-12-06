@@ -231,6 +231,23 @@ def _ai_cache_set(cache_key: str, value: dict[str, Any]) -> None:
         _AI_CACHE.popitem(last=False)
 
 
+def purge_ephemeral_caches(max_age_sec: float = 600.0) -> int:
+    """Cooperatively trim expired in-RAM AI response/vocab gate caches under memory pressure."""
+    removed = 0
+    now = time.monotonic()
+    for k in list(_AI_CACHE.keys()):
+        ts, _ = _AI_CACHE[k]
+        if (now - ts) > max_age_sec:
+            _AI_CACHE.pop(k, None)
+            removed += 1
+    if len(_VOCAB_GATE_CACHE) > 2000:
+        excess = len(_VOCAB_GATE_CACHE) - 2000
+        for k in list(_VOCAB_GATE_CACHE.keys())[:excess]:
+            _VOCAB_GATE_CACHE.pop(k, None)
+            removed += 1
+    return removed
+
+
 async def warmup_groq_connection() -> bool:
     """Pre-warm DNS/TLS/keep-alive pool to Groq API at server startup."""
     key = _get_groq_key()

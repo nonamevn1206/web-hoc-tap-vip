@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   AlertCircle,
@@ -24,7 +24,9 @@ import {
   Zap,
 } from 'lucide-react';
 import { useLearnerPreferences } from '../components/Layout';
-import { OcrScannerWorkspace } from '../components/OcrScannerWorkspace';
+const OcrScannerWorkspace = lazy(() =>
+  import('../components/OcrScannerWorkspace').then((m) => ({ default: m.OcrScannerWorkspace }))
+);
 import { apiDelete, apiGet, apiPost } from '../lib/api';
 import { zopaAudio } from '../lib/audio';
 import { usePrefersReducedMotion } from '../lib/motion';
@@ -1469,12 +1471,21 @@ export const VocabGrammarPage: React.FC = () => {
 
       {/* TAB 3: OCR SCANNER */}
       {tab === 'ocr' && (
-        <OcrScannerWorkspace
-          accent={accent}
-          addedWords={addedWords}
-          onAddWord={addWordToSrs}
-          onOpenWord={(entry) => void openWordDetail(entry)}
-        />
+        <Suspense
+          fallback={
+            <div className="flex items-center justify-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] py-16 text-sm text-[var(--muted)]">
+              <Loader2 className="h-5 w-5 animate-spin text-[var(--blue)]" />
+              <span>Đang tải trình quét tài liệu OCR...</span>
+            </div>
+          }
+        >
+          <OcrScannerWorkspace
+            accent={accent}
+            addedWords={addedWords}
+            onAddWord={addWordToSrs}
+            onOpenWord={(entry) => void openWordDetail(entry)}
+          />
+        </Suspense>
       )}
 
       {/* TAB 4: 60 GRAMMAR LESSONS */}

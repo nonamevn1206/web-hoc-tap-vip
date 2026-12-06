@@ -446,6 +446,16 @@ def generate_exam_from_blueprint(
         if mode == "authorized_import"
         else f"{spec['title']} — {GENERATION_MODES[mode]['label_vi']}"
     )
+    completeness_tier = "full_exam" if len(questions) == spec["total_questions"] else "blueprint_practice_set"
+    if mode == "authorized_import":
+        exam_taxonomy = "official_sample"
+    elif completeness_tier == "full_exam":
+        exam_taxonomy = "full_mock"
+    elif mode == "source_grounded_mock":
+        exam_taxonomy = "original_mock"
+    else:
+        exam_taxonomy = "section_practice"
+
     exam_payload = {
         "exam_id": f"gen_{bp_key.lower()}_{uuid.uuid4().hex[:8]}",
         "blueprint_id": bp_key,
@@ -457,7 +467,8 @@ def generate_exam_from_blueprint(
         "topic": topic,
         "question_count": len(questions),
         "blueprint_total_questions": spec["total_questions"],
-        "completeness_tier": "full_exam" if len(questions) == spec["total_questions"] else "blueprint_practice_set",
+        "completeness_tier": completeness_tier,
+        "exam_taxonomy": exam_taxonomy,
         "created_at": datetime.now(timezone.utc).isoformat(),
         "duplicate_check": dup_report,
         "questions": questions,

@@ -1146,7 +1146,7 @@ export const StoryLibraryPage: React.FC = () => {
               : 'hover:bg-slate-900/[0.03]'
         }`}
       >
-        <p className={`font-serif ${FONT_SIZE_CLASSES[fontSize]} ${themeStyle.text}`}>
+        <p className={`reader-editorial font-serif ${FONT_SIZE_CLASSES[fontSize]} ${themeStyle.text}`}>
           {p.en.split(/(\s+)/).map((tok, ti) => {
             if (/^\s+$/.test(tok)) return tok;
             const cleanKey = tok.replace(/[^A-Za-z'-]/g, '').toLowerCase();
@@ -1297,7 +1297,7 @@ export const StoryLibraryPage: React.FC = () => {
                             ? { duration: 0 }
                             : ZOPA_MOTION_TOKENS.spring.liquidPill
                         }
-                        className="absolute inset-0 rounded-full bg-gradient-to-r from-indigo-600 to-sky-600 shadow-sm"
+                        className="absolute inset-0 rounded-full bg-[#1761e6] shadow-sm"
                       />
                     )}
                     <span className="relative z-10">Chương {ch.chapter || idx + 1}</span>
@@ -1680,10 +1680,10 @@ export const StoryLibraryPage: React.FC = () => {
                         key={sz}
                         type="button"
                         onClick={() => setFontSize(sz)}
-                        className={`rounded-lg border px-2 py-1 font-bold ${
+                        className={`min-h-[44px] rounded-lg border px-2 py-1 font-bold ${
                           fontSize === sz
-                            ? 'border-indigo-500 bg-indigo-600 text-white'
-                            : 'border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                            ? 'border-[#1761e6] bg-[#1761e6] text-white'
+                            : 'border-[var(--line)] bg-[var(--bg)] text-[var(--ink)]'
                         }`}
                       >
                         {sz}

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Archive,
   Award,
@@ -9,6 +9,7 @@ import {
   Headphones,
   Keyboard,
   Layers,
+  Loader2,
   Maximize2,
   MessageSquare,
   Minimize2,
@@ -32,20 +33,35 @@ import {
 import { apiGet, apiPut } from '../lib/api';
 import { zopaAudio } from '../lib/audio';
 import { zopaBus } from '../lib/zopaBus';
-import { MiniGamesHub, type LifeScenario, type MiniGameId } from '../games/MiniGamesHub';
+import type { LifeScenario, MiniGameId } from '../games/MiniGamesHub';
 import {
   OSS_GAME_SPECS,
   SandboxedGameHost,
   type OssGameId,
 } from '../games/SandboxedGameHost';
-import { SentenceArchitectGame } from '../games/SentenceArchitectGame';
-import { TypingRushCanvas } from '../games/TypingRushCanvas';
-import { WordOdysseyCanvas, type OdysseyQuest } from '../games/WordOdysseyCanvas';
+import type { OdysseyQuest } from '../games/WordOdysseyCanvas';
 import { ZopalishArcadeQuest, type ArcadeGameMode } from '../games/ZopalishArcadeQuest';
 import type { PreferredAccent } from '../types';
 
+const PhaserLexiconHollow = lazy(() => import('../games/PhaserLexiconHollow'));
+const PhaserAetherVillage = lazy(() => import('../games/PhaserAetherVillage'));
+const WordOdysseyCanvas = lazy(() =>
+  import('../games/WordOdysseyCanvas').then((m) => ({ default: m.WordOdysseyCanvas }))
+);
+const TypingRushCanvas = lazy(() =>
+  import('../games/TypingRushCanvas').then((m) => ({ default: m.TypingRushCanvas }))
+);
+const SentenceArchitectGame = lazy(() =>
+  import('../games/SentenceArchitectGame').then((m) => ({ default: m.SentenceArchitectGame }))
+);
+const MiniGamesHub = lazy(() =>
+  import('../games/MiniGamesHub').then((m) => ({ default: m.MiniGamesHub }))
+);
+
 type ActiveGameId =
   | 'hub'
+  | 'lexicon_hollow'
+  | 'aether_village'
   | OssGameId
   | ArcadeGameMode
   | 'odyssey'
@@ -134,6 +150,44 @@ const CATEGORIES: Array<{ id: LibraryCategory; label: string }> = [
 
 const GAME_CATALOG: GameCatalogItem[] = [
   {
+    id: 'lexicon_hollow',
+    title: 'Lexicon: The Hollow',
+    subtitle: 'Phaser 3 Pixel Action Roguelite • 3 Biomes & 2-Phase Boss',
+    categories: ['RPG', 'ADVENTURE'],
+    categoryLabel: 'Pixel Roguelite • Action',
+    skills: ['Vocabulary', 'Grammar'],
+    desc: 'Hành động Roguelite đồ họa Pixel CC0: 3 quần xã sinh thái parallax, combo cận chiến/phép thuật, 3 loại quái, Boss Vampire 2 giai đoạn và giải mã cổ ngữ mở khóa cửa.',
+    art: '/assets/pixel_games/hollow/biomes/cemetery/graveyard.png',
+    badgeSvg: '/assets/arcade/star.svg',
+    cefrLevels: ['A2', 'B1', 'B2', 'C1'],
+    cefrLabel: 'A2–C1',
+    ageGroups: ['Primary', 'Teen', 'Adult'],
+    ageLabel: 'Primary – Adult',
+    ctaStyle: 'bg-rose-600 hover:bg-rose-500 text-white',
+    iconBg: 'bg-rose-500/20 text-rose-600 dark:text-rose-300',
+    icon: Swords,
+    sourceLabel: 'Phaser 3 · CC0 GothicVania',
+  },
+  {
+    id: 'aether_village',
+    title: 'Aether Village Chronicles',
+    subtitle: 'Phaser 3 Top-Down Pixel RPG • Quests & Branching Dialogue',
+    categories: ['RPG', 'ADVENTURE', 'SIMULATION'],
+    categoryLabel: 'Pixel RPG • Dialogue',
+    skills: ['Speaking', 'Vocabulary', 'Grammar'],
+    desc: 'Nhập vai thám hiểm ngôi làng Pixel CC0 và Khu Hoang Dã: hội thoại tiếng Anh phân nhánh (kèm gợi ý Việt), 3 nhiệm vụ đa bước, túi đồ trang bị và đồng bộ điểm kinh nghiệm.',
+    art: '/assets/pixel_games/village/props/house-a.png',
+    badgeSvg: '/assets/arcade/gem.svg',
+    cefrLevels: ['A1', 'A2', 'B1', 'B2'],
+    cefrLabel: 'A1–B2',
+    ageGroups: ['Primary', 'Teen', 'Adult'],
+    ageLabel: 'Primary – Adult',
+    ctaStyle: 'bg-emerald-600 hover:bg-emerald-500 text-white',
+    iconBg: 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-300',
+    icon: Compass,
+    sourceLabel: 'Phaser 3 · CC0 Kenney + Town',
+  },
+  {
     id: 'arcade_memory',
     title: 'Arcade Memory Match 3D',
     subtitle: 'Bilingual 3D Flip Cards • Combo & SRS Sync',
@@ -159,7 +213,7 @@ const GAME_CATALOG: GameCatalogItem[] = [
     categories: ['PUZZLE'],
     categoryLabel: 'Arcade • Grammar',
     skills: ['Grammar', 'Vocabulary'],
-    desc: 'Ghép nhanh các thẻ từ tiếng Anh từ kho câu chuẩn A1–C1 theo nghĩa Việt, nghe đọc cả câu và ghi điểm lên Turso Cloud.',
+    desc: 'Ghép nhanh các thẻ từ tiếng Anh từ kho câu chuẩn A1–C1 theo nghĩa Việt, nghe đọc cả câu và đồng bộ điểm lên hệ thống.',
     art: '/assets/v53-art/game_sentence_architect.jpg',
     badgeSvg: '/assets/arcade/shield.svg',
     cefrLevels: ['A1', 'A2', 'B1', 'B2', 'C1'],
@@ -211,21 +265,22 @@ const GAME_CATALOG: GameCatalogItem[] = [
   },
   {
     id: 'odyssey',
-    title: 'Word Odyssey RPG',
-    subtitle: '2D Tilemap Exploration & Boss Quests',
+    title: 'Word Odyssey RPG (Legacy Canvas)',
+    subtitle: 'Legacy Canvas • Đã thay thế bởi Lexicon: The Hollow & Aether Village',
     categories: ['RPG', 'ADVENTURE'],
     categoryLabel: 'RPG • Adventure',
     skills: ['Vocabulary', 'Listening'],
-    desc: 'Khám phá bản đồ đa lớp có va chạm địa hình, qua cầu gỗ, trò chuyện NPC, mở rương báu và đấu Boss theo kho từ vựng A1–C1.',
+    desc: 'Bản Canvas cũ được lưu trữ nhằm bảo toàn điểm số lịch sử của học viên.',
     art: '/assets/v53-art/game_word_odyssey.jpg',
     cefrLevels: ['A1', 'A2', 'B1', 'B2', 'C1'],
     cefrLabel: 'A1–C1',
     ageGroups: ['Primary', 'Teen', 'Adult'],
-    ageLabel: 'Primary – Adult',
-    ctaStyle: 'bg-emerald-600 hover:bg-emerald-500 text-white',
-    iconBg: 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-300',
+    ageLabel: 'Archived',
+    ctaStyle: 'bg-slate-700 hover:bg-slate-600 text-white',
+    iconBg: 'bg-slate-700 text-slate-300',
     icon: Compass,
-    sourceLabel: 'Zopalish Studio',
+    isLegacyPrototype: true,
+    sourceLabel: 'Legacy Archive',
   },
   {
     id: 'word_sokoban',
@@ -283,111 +338,117 @@ const GAME_CATALOG: GameCatalogItem[] = [
   },
   {
     id: 'typing_rush',
-    title: 'Typing Rush Starfighter',
-    subtitle: 'Sentence Starfighter Runner',
+    title: 'Typing Rush Starfighter (Legacy Canvas)',
+    subtitle: 'Legacy Canvas • Bảo toàn điểm lịch sử',
     categories: ['TYPING'],
     categoryLabel: 'Typing',
     skills: ['Typing', 'Grammar'],
-    desc: 'Gõ chuẩn từng câu tiếng Anh thực tế trên nền tinh vân vũ trụ để bắn tia plasma tiêu diệt tiêm kích địch và đo tốc độ WPM.',
+    desc: 'Bản Canvas cũ được lưu trữ nhằm bảo toàn điểm số lịch sử.',
     art: '/assets/v53-art/game_typing_rush.jpg',
     cefrLevels: ['A1', 'A2', 'B1', 'B2', 'C1'],
     cefrLabel: 'A1–C1',
     ageGroups: ['Primary', 'Teen', 'Adult'],
-    ageLabel: 'Primary – Adult',
-    ctaStyle: 'bg-blue-600 hover:bg-blue-500 text-white',
-    iconBg: 'bg-blue-500/20 text-blue-600 dark:text-blue-300',
+    ageLabel: 'Archived',
+    ctaStyle: 'bg-slate-700 hover:bg-slate-600 text-white',
+    iconBg: 'bg-slate-700 text-slate-300',
     icon: Rocket,
-    sourceLabel: 'Zopalish Studio',
+    isLegacyPrototype: true,
+    sourceLabel: 'Legacy Archive',
   },
   {
     id: 'sentence_builder',
-    title: 'Sentence Architect',
-    subtitle: 'Sky Chasm Bridge Construction Puzzle',
+    title: 'Sentence Architect (Legacy Canvas)',
+    subtitle: 'Legacy Canvas • Bảo toàn điểm lịch sử',
     categories: ['PUZZLE'],
     categoryLabel: 'Puzzle',
     skills: ['Grammar'],
-    desc: 'Xếp hoặc kéo thả thẻ từ (hoặc gõ trực tiếp) để thả từng nhịp cầu đá nối qua vực sâu, giúp nhà thám hiểm bước vào cổng dịch chuyển.',
+    desc: 'Bản Canvas cũ được lưu trữ nhằm bảo toàn điểm số lịch sử.',
     art: '/assets/v53-art/game_sentence_architect.jpg',
     cefrLevels: ['A1', 'A2', 'B1', 'B2', 'C1'],
     cefrLabel: 'A1–C1',
     ageGroups: ['Primary', 'Teen', 'Adult'],
-    ageLabel: 'Primary – Adult',
-    ctaStyle: 'bg-violet-600 hover:bg-violet-500 text-white',
-    iconBg: 'bg-violet-500/20 text-violet-600 dark:text-violet-300',
+    ageLabel: 'Archived',
+    ctaStyle: 'bg-slate-700 hover:bg-slate-600 text-white',
+    iconBg: 'bg-slate-700 text-slate-300',
     icon: Puzzle,
-    sourceLabel: 'Zopalish Studio',
+    isLegacyPrototype: true,
+    sourceLabel: 'Legacy Archive',
   },
   {
     id: 'spelling_kingdom',
-    title: 'Spelling Kingdom Castle',
-    subtitle: 'Animated Castle Climb & Letter Anvil Forge',
+    title: 'Spelling Kingdom Castle (Legacy)',
+    subtitle: 'Legacy Mini-Game • Bảo toàn điểm lịch sử',
     categories: ['PUZZLE'],
     categoryLabel: 'Puzzle',
     skills: ['Spelling', 'Listening'],
-    desc: 'Nghe phát âm chuẩn/chậm UK–US kết hợp đe chữ cái để rèn chính tả và đưa hiệp sĩ leo từng bậc tháp lâu đài.',
+    desc: 'Bản mini-game cũ được lưu trữ nhằm bảo toàn điểm số lịch sử.',
     art: '/assets/v53-art/game_spelling_kingdom.jpg',
     cefrLevels: ['A2', 'B1', 'B2', 'C1'],
     cefrLabel: 'A2–C1',
     ageGroups: ['Primary', 'Teen', 'Adult'],
-    ageLabel: 'Primary – Adult',
-    ctaStyle: 'bg-rose-600 hover:bg-rose-500 text-white',
-    iconBg: 'bg-rose-500/20 text-rose-600 dark:text-rose-300',
+    ageLabel: 'Archived',
+    ctaStyle: 'bg-slate-700 hover:bg-slate-600 text-white',
+    iconBg: 'bg-slate-700 text-slate-300',
     icon: Hammer,
-    sourceLabel: 'Zopalish Studio',
+    isLegacyPrototype: true,
+    sourceLabel: 'Legacy Archive',
   },
   {
     id: 'english_life',
-    title: 'English Life Simulator',
-    subtitle: '7 Real-World Venues & Branching Dialogue',
+    title: 'English Life Simulator (Legacy)',
+    subtitle: 'Legacy Mini-Game • Đã nâng cấp lên Aether Village Chronicles',
     categories: ['SIMULATION', 'ADVENTURE'],
     categoryLabel: 'Simulation',
     skills: ['Speaking', 'Vocabulary'],
-    desc: 'Nhập vai hội thoại phân nhánh qua 7 bối cảnh thực tế (School, University, Café, Shops, Airport, Hotel, Workplace) với nhân vật hoạt hình SVG.',
+    desc: 'Bản hội thoại cũ được lưu trữ nhằm bảo toàn điểm số lịch sử.',
     art: '/assets/v53-art/game_english_life.jpg',
     cefrLevels: ['A1', 'A2', 'B1', 'B2'],
     cefrLabel: 'A1–B2',
     ageGroups: ['Teen', 'Adult'],
-    ageLabel: 'Teen – Adult',
-    ctaStyle: 'bg-cyan-600 hover:bg-cyan-500 text-white',
-    iconBg: 'bg-cyan-500/20 text-cyan-600 dark:text-cyan-300',
+    ageLabel: 'Archived',
+    ctaStyle: 'bg-slate-700 hover:bg-slate-600 text-white',
+    iconBg: 'bg-slate-700 text-slate-300',
     icon: MessageSquare,
-    sourceLabel: 'Zopalish Studio',
+    isLegacyPrototype: true,
+    sourceLabel: 'Legacy Archive',
   },
   {
     id: 'listening_adventure',
-    title: 'Listening Sonar Bathysphere',
-    subtitle: 'Navigable Trench Grid & UK/US Audio Clues',
+    title: 'Listening Sonar Bathysphere (Legacy)',
+    subtitle: 'Legacy Canvas • Bảo toàn điểm lịch sử',
     categories: ['LISTENING', 'ADVENTURE'],
     categoryLabel: 'Listening • Adventure',
     skills: ['Listening', 'Vocabulary'],
-    desc: 'Điều khiển tàu lặn Bathysphere qua lưới hải dương, giải mã tín hiệu radar sonar đồng bộ với giọng đọc UK/US chuẩn & chậm 0.65x.',
+    desc: 'Bản Canvas cũ được lưu trữ nhằm bảo toàn điểm số lịch sử.',
     art: '/assets/v53-art/game_listening_sonar.jpg',
     cefrLevels: ['A1', 'A2', 'B1', 'B2', 'C1'],
     cefrLabel: 'A1–C1',
     ageGroups: ['Primary', 'Teen', 'Adult'],
-    ageLabel: 'Mọi lứa tuổi',
-    ctaStyle: 'bg-indigo-600 hover:bg-indigo-500 text-white',
-    iconBg: 'bg-indigo-500/20 text-indigo-600 dark:text-indigo-300',
+    ageLabel: 'Archived',
+    ctaStyle: 'bg-slate-700 hover:bg-slate-600 text-white',
+    iconBg: 'bg-slate-700 text-slate-300',
     icon: Headphones,
-    sourceLabel: 'Zopalish Studio',
+    isLegacyPrototype: true,
+    sourceLabel: 'Legacy Archive',
   },
   {
     id: 'little_explorers',
-    title: 'Little Explorers Lab',
-    subtitle: 'Child-Safe Letter Tracing & Phonics',
+    title: 'Little Explorers Lab (Legacy)',
+    subtitle: 'Legacy Mini-Game • Bảo toàn điểm lịch sử',
     categories: ['CHILDREN'],
     categoryLabel: 'Children',
     skills: ['Spelling', 'Vocabulary'],
-    desc: 'Không áp lực thời gian: bé tập viết nét chữ cái trên bảng vẽ và nghe ghép tranh Phonics chậm 0.65x.',
+    desc: 'Bản mini-game cũ được lưu trữ nhằm bảo toàn điểm số lịch sử.',
     art: '/assets/v53-art/game_little_explorers.jpg',
     cefrLevels: ['A1'],
     cefrLabel: 'Pre-A1 / A1',
     ageGroups: ['Preschool', 'Primary'],
-    ageLabel: 'Preschool & Primary',
-    ctaStyle: 'bg-amber-600 hover:bg-amber-500 text-white',
-    iconBg: 'bg-amber-500/20 text-amber-600 dark:text-amber-300',
+    ageLabel: 'Archived',
+    ctaStyle: 'bg-slate-700 hover:bg-slate-600 text-white',
+    iconBg: 'bg-slate-700 text-slate-300',
     icon: Palette,
-    sourceLabel: 'Zopalish Studio',
+    isLegacyPrototype: true,
+    sourceLabel: 'Legacy Archive',
   },
   {
     id: 'arena',
@@ -461,9 +522,9 @@ function loadFavorites(): string[] {
   try {
     const raw = localStorage.getItem('zopa_game_favorites');
     const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed.map(String) : ['odyssey', 'word_sokoban', 'typeemup'];
+    return Array.isArray(parsed) ? parsed.map(String) : ['lexicon_hollow', 'aether_village', 'word_sokoban'];
   } catch {
-    return ['odyssey', 'word_sokoban', 'typeemup'];
+    return ['lexicon_hollow', 'aether_village', 'word_sokoban'];
   }
 }
 
@@ -508,7 +569,7 @@ export const GameWorldPage: React.FC = () => {
   const [stageKey, setStageKey] = useState(1);
   const [stagePaused, setStagePaused] = useState(false);
   const [stageSaveMsg, setStageSaveMsg] = useState('');
-  const [spotlightId, setSpotlightId] = useState<GameCatalogItem['id']>('odyssey');
+  const [spotlightId, setSpotlightId] = useState<GameCatalogItem['id']>('lexicon_hollow');
   const [category, setCategory] = useState<LibraryCategory>('ALL');
   const [ageFilter, setAgeFilter] = useState<AgeFilter>('ALL');
   const [skillFilter, setSkillFilter] = useState<SkillFilter>('ALL');
@@ -573,6 +634,8 @@ export const GameWorldPage: React.FC = () => {
       }
 
       const saveIds = [
+        'lexicon_hollow',
+        'aether_village',
         'arcade_memory',
         'arcade_sentence',
         'arcade_spelling',
@@ -764,6 +827,47 @@ export const GameWorldPage: React.FC = () => {
     }
   };
 
+  /* ---- Active Phaser 3 Pixel-Art Flagship Views (Dynamic Lazy-Loaded) ---- */
+  if (activeMode === 'lexicon_hollow') {
+    return (
+      <Suspense
+        fallback={
+          <div className="aurora-glass flex items-center justify-center gap-2 rounded-3xl p-12 text-xs font-bold">
+            <Loader2 className="h-5 w-5 animate-spin text-indigo-500" />
+            <span>Đang nạp động cơ Pixel-Art Phaser 3 (Lexicon: The Hollow)...</span>
+          </div>
+        }
+      >
+        <PhaserLexiconHollow
+          cefr={cefr}
+          sfxEnabled={sfxEnabled}
+          onBackToHub={() => setActiveMode('hub')}
+          onStatsUpdated={() => void loadGameWorldData()}
+        />
+      </Suspense>
+    );
+  }
+
+  if (activeMode === 'aether_village') {
+    return (
+      <Suspense
+        fallback={
+          <div className="aurora-glass flex items-center justify-center gap-2 rounded-3xl p-12 text-xs font-bold">
+            <Loader2 className="h-5 w-5 animate-spin text-emerald-500" />
+            <span>Đang nạp động cơ Pixel-Art Phaser 3 (Aether Village Chronicles)...</span>
+          </div>
+        }
+      >
+        <PhaserAetherVillage
+          cefr={cefr}
+          sfxEnabled={sfxEnabled}
+          onBackToHub={() => setActiveMode('hub')}
+          onStatsUpdated={() => void loadGameWorldData()}
+        />
+      </Suspense>
+    );
+  }
+
   /* ---- Active Sandboxed OSS Game Views ---- */
   if (
     activeMode === 'typeemup' ||
@@ -849,66 +953,75 @@ export const GameWorldPage: React.FC = () => {
         </div>
 
         <div key={`${activeMode}-${stageKey}`}>
-          {(activeMode === 'arcade_memory' ||
-            activeMode === 'arcade_sentence' ||
-            activeMode === 'arcade_spelling' ||
-            activeMode === 'arcade_listening') && (
-            <ZopalishArcadeQuest
-              initialMode={activeMode}
-              cefr={cefr}
-              accent={accent}
-              sfxEnabled={sfxEnabled}
-              reducedMotion={reducedMotion}
-              onBackToHub={() => setActiveMode('hub')}
-              onStatsUpdated={() => void loadGameWorldData()}
-            />
-          )}
-          {activeMode === 'odyssey' && (
-            <WordOdysseyCanvas
-              quests={quests}
-              cefr={cefr}
-              accent={accent}
-              sfxEnabled={sfxEnabled}
-              reducedMotion={reducedMotion}
-              onBackToHub={() => setActiveMode('hub')}
-              onStatsUpdated={() => void loadGameWorldData()}
-            />
-          )}
-          {activeMode === 'typing_rush' && (
-            <TypingRushCanvas
-              cefr={cefr}
-              accent={accent}
-              sfxEnabled={sfxEnabled}
-              reducedMotion={reducedMotion}
-              onBackToHub={() => setActiveMode('hub')}
-              onStatsUpdated={() => void loadGameWorldData()}
-            />
-          )}
-          {activeMode === 'sentence_builder' && (
-            <SentenceArchitectGame
-              cefr={cefr}
-              accent={accent}
-              sfxEnabled={sfxEnabled}
-              reducedMotion={reducedMotion}
-              onBackToHub={() => setActiveMode('hub')}
-              onStatsUpdated={() => void loadGameWorldData()}
-            />
-          )}
-          {(activeMode === 'little_explorers' ||
-            activeMode === 'spelling_kingdom' ||
-            activeMode === 'english_life' ||
-            activeMode === 'listening_adventure') && (
-            <MiniGamesHub
-              initialMode={activeMode}
-              cefr={cefr}
-              accent={accent}
-              sfxEnabled={sfxEnabled}
-              reducedMotion={reducedMotion}
-              lifeScenarios={lifeScenarios}
-              onBackToHub={() => setActiveMode('hub')}
-              onStatsUpdated={() => void loadGameWorldData()}
-            />
-          )}
+          <Suspense
+            fallback={
+              <div className="aurora-glass flex items-center justify-center gap-2 rounded-3xl p-10 text-xs font-bold">
+                <Loader2 className="h-4 w-4 animate-spin text-indigo-500" />
+                <span>Đang mở trò chơi...</span>
+              </div>
+            }
+          >
+            {(activeMode === 'arcade_memory' ||
+              activeMode === 'arcade_sentence' ||
+              activeMode === 'arcade_spelling' ||
+              activeMode === 'arcade_listening') && (
+              <ZopalishArcadeQuest
+                initialMode={activeMode}
+                cefr={cefr}
+                accent={accent}
+                sfxEnabled={sfxEnabled}
+                reducedMotion={reducedMotion}
+                onBackToHub={() => setActiveMode('hub')}
+                onStatsUpdated={() => void loadGameWorldData()}
+              />
+            )}
+            {activeMode === 'odyssey' && (
+              <WordOdysseyCanvas
+                quests={quests}
+                cefr={cefr}
+                accent={accent}
+                sfxEnabled={sfxEnabled}
+                reducedMotion={reducedMotion}
+                onBackToHub={() => setActiveMode('hub')}
+                onStatsUpdated={() => void loadGameWorldData()}
+              />
+            )}
+            {activeMode === 'typing_rush' && (
+              <TypingRushCanvas
+                cefr={cefr}
+                accent={accent}
+                sfxEnabled={sfxEnabled}
+                reducedMotion={reducedMotion}
+                onBackToHub={() => setActiveMode('hub')}
+                onStatsUpdated={() => void loadGameWorldData()}
+              />
+            )}
+            {activeMode === 'sentence_builder' && (
+              <SentenceArchitectGame
+                cefr={cefr}
+                accent={accent}
+                sfxEnabled={sfxEnabled}
+                reducedMotion={reducedMotion}
+                onBackToHub={() => setActiveMode('hub')}
+                onStatsUpdated={() => void loadGameWorldData()}
+              />
+            )}
+            {(activeMode === 'little_explorers' ||
+              activeMode === 'spelling_kingdom' ||
+              activeMode === 'english_life' ||
+              activeMode === 'listening_adventure') && (
+              <MiniGamesHub
+                initialMode={activeMode}
+                cefr={cefr}
+                accent={accent}
+                sfxEnabled={sfxEnabled}
+                reducedMotion={reducedMotion}
+                lifeScenarios={lifeScenarios}
+                onBackToHub={() => setActiveMode('hub')}
+                onStatsUpdated={() => void loadGameWorldData()}
+              />
+            )}
+          </Suspense>
         </div>
       </div>
     );

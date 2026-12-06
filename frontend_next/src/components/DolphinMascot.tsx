@@ -1,11 +1,10 @@
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import {
-  mountDolphinMascotController,
-  type DolphinHat,
-  type DolphinMascotController,
-  type DolphinMascotState,
-  type DolphinPose,
-  type DolphinQuality,
+import type {
+  DolphinHat,
+  DolphinMascotController,
+  DolphinMascotState,
+  DolphinPose,
+  DolphinQuality,
 } from '../lib/dolphinMascotController';
 
 export type { DolphinHat, DolphinMascotState, DolphinPose, DolphinQuality };
@@ -33,6 +32,7 @@ export interface DolphinMascotProps {
   width?: number | string;
   height?: number | string;
   interactiveClick?: boolean;
+  enable3d?: boolean;
   className?: string;
   onStateChange?: (state: DolphinMascotState) => void;
 }
@@ -95,6 +95,7 @@ export const DolphinMascot = forwardRef<DolphinMascotHandle, DolphinMascotProps>
       width = '100%',
       height = 240,
       interactiveClick = true,
+      enable3d = false,
       className = '',
       onStateChange,
     },
@@ -104,6 +105,7 @@ export const DolphinMascot = forwardRef<DolphinMascotHandle, DolphinMascotProps>
     const wrapRef = useRef<HTMLDivElement | null>(null);
     const ctrlRef = useRef<DolphinMascotController | null>(null);
     const [webglUnavailable, setWebglUnavailable] = useState(false);
+    const [active3d, setActive3d] = useState(Boolean(enable3d));
 
     const [viewState, setViewState] = useState<DolphinMascotState>({
       pose,
@@ -112,7 +114,7 @@ export const DolphinMascot = forwardRef<DolphinMascotHandle, DolphinMascotProps>
       ball: typeof ball === 'boolean' ? ball : Boolean(stored.ball),
       quality: quality ?? stored.quality ?? 'high',
       reducedMotion,
-      webglActive: true,
+      webglActive: Boolean(enable3d),
     });
 
     const handleStateSync = useCallback(
@@ -132,37 +134,53 @@ export const DolphinMascot = forwardRef<DolphinMascotHandle, DolphinMascotProps>
     );
 
     useEffect(() => {
+      setActive3d(Boolean(enable3d));
+    }, [enable3d]);
+
+    useEffect(() => {
+      if (!active3d) {
+        ctrlRef.current?.dispose();
+        ctrlRef.current = null;
+        return;
+      }
       const container = wrapRef.current;
       if (!container) return;
       let cancelled = false;
 
-      void mountDolphinMascotController({
-        container,
-        initialPose: pose,
-        initialHat: hat ?? stored.hat ?? 'none',
-        initialGlasses: typeof glasses === 'boolean' ? glasses : Boolean(stored.glasses),
-        initialBall: typeof ball === 'boolean' ? ball : Boolean(stored.ball),
-        quality: quality ?? stored.quality ?? 'high',
-        reducedMotion,
-        interactiveClick,
-        onStateChange: handleStateSync,
-        onWebGLUnavailable: () => setWebglUnavailable(true),
-      }).then((ctrl) => {
-        if (cancelled) {
-          ctrl.dispose();
-          return;
-        }
-        ctrlRef.current = ctrl;
-      });
+      void import('../lib/dolphinMascotController')
+        .then(({ mountDolphinMascotController }) =>
+          mountDolphinMascotController({
+            container,
+            initialPose: pose,
+            initialHat: hat ?? stored.hat ?? 'none',
+            initialGlasses: typeof glasses === 'boolean' ? glasses : Boolean(stored.glasses),
+            initialBall: typeof ball === 'boolean' ? ball : Boolean(stored.ball),
+            quality: quality ?? stored.quality ?? 'high',
+            reducedMotion,
+            interactiveClick,
+            onStateChange: handleStateSync,
+            onWebGLUnavailable: () => setWebglUnavailable(true),
+          })
+        )
+        .then((ctrl) => {
+          if (cancelled) {
+            ctrl.dispose();
+            return;
+          }
+          ctrlRef.current = ctrl;
+        })
+        .catch(() => {
+          if (!cancelled) setWebglUnavailable(true);
+        });
 
       return () => {
         cancelled = true;
         ctrlRef.current?.dispose();
         ctrlRef.current = null;
       };
-      // Mount once per widget instance cleanly
+      // Mount 3D rig only when explicitly enabled
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+    }, [active3d]);
 
     useEffect(() => {
       ctrlRef.current?.setPose(pose);
@@ -219,24 +237,19 @@ export const DolphinMascot = forwardRef<DolphinMascotHandle, DolphinMascotProps>
           ref={wrapRef}
           style={{ width, height }}
           className="relative flex items-center justify-center overflow-hidden"
-          title="Bấm vào Zopa cá heo để tương tác!"
+          title="Trợ lý Zopa"
         >
-          {webglUnavailable && (
+          {(!active3d || webglUnavailable) && (
             <div
               data-testid="dolphin-mascot-fallback"
-              className="flex h-full w-full flex-col items-center justify-center rounded-2xl bg-sky-100/80 p-3 text-center dark:bg-sky-950/60"
+              className="flex h-full w-full flex-col items-center justify-center rounded-2xl bg-[#edf4ff] p-2 text-center dark:bg-[#17263b]"
             >
-              <svg viewBox="0 0 120 100" className="h-20 w-24" aria-label="Zopa 2D Fallback">
-                <ellipse cx="62" cy="54" rx="34" ry="22" fill="#6EC6FF" />
-                <ellipse cx="66" cy="60" rx="26" ry="13" fill="#FFFAF2" />
-                <ellipse cx="94" cy="57" rx="11" ry="6" fill="#6EC6FF" />
-                <polygon points="28,54 10,38 18,54 10,70" fill="#6EC6FF" />
-                <circle cx="76" cy="48" r="4.5" fill="#1E162B" />
-                <circle cx="75" cy="46.5" r="1.5" fill="#FFFFFF" />
-              </svg>
-              <span className="text-[10px] font-bold text-sky-700 dark:text-sky-200">
-                Zopa 3D Fallback
-              </span>
+              <img
+                src="/assets/brand/zopa-official-avatar.png"
+                alt="Zopa linh vật chính thức"
+                className="h-full max-h-[84%] w-auto object-contain drop-shadow-sm"
+                loading="lazy"
+              />
             </div>
           )}
         </div>
@@ -244,8 +257,19 @@ export const DolphinMascot = forwardRef<DolphinMascotHandle, DolphinMascotProps>
         {showDemoControls && (
           <div
             data-testid="dolphin-demo-controls"
-            className="mt-2 flex flex-wrap items-center justify-center gap-1.5 rounded-2xl zopa-glass-l2 p-2.5"
+            className="mt-2 flex flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-[#e1e7ef] bg-white p-2.5 dark:border-[#30425d] dark:bg-[#17263b]"
           >
+            <button
+              type="button"
+              onClick={() => setActive3d((v) => !v)}
+              className={`rounded-full px-3 py-1 text-[11px] font-bold transition ${
+                active3d
+                  ? 'bg-[#1761e6] text-white'
+                  : 'bg-[#edf4ff] text-[#1761e6] hover:bg-blue-100 dark:bg-[#203a61] dark:text-blue-200'
+              }`}
+            >
+              {active3d ? 'Dùng ảnh 2D chính thức' : 'Xem thử 3D (WebGL)'}
+            </button>
             {POSE_BUTTONS.map((btn) => (
               <button
                 key={btn.id}
