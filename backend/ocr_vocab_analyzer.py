@@ -10,8 +10,36 @@ from __future__ import annotations
 
 import re
 import sqlite3
+import time
 from pathlib import Path
 from typing import Any
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+OCR_CACHE_DIR = PROJECT_ROOT / ".cache" / "ocr_cache"
+
+
+def prune_expired_ocr_cache(max_age_days: int = 7) -> dict[str, int]:
+    """Prune expired regenerable OCR scratch artifacts (> max_age_days)."""
+    if not OCR_CACHE_DIR.is_dir():
+        return {"deleted_count": 0, "freed_bytes": 0}
+    cutoff = time.time() - max(1, max_age_days) * 86400.0
+    deleted = 0
+    freed = 0
+    for p in OCR_CACHE_DIR.iterdir():
+        if not p.is_file():
+            continue
+        if p.name.lower().endswith((".db", ".sqlite", ".wal", ".shm")):
+            continue
+        try:
+            st = p.stat()
+            if st.st_mtime < cutoff:
+                sz = st.st_size
+                p.unlink(missing_ok=True)
+                deleted += 1
+                freed += sz
+        except Exception:
+            continue
+    return {"deleted_count": deleted, "freed_bytes": freed}
 
 STOPWORDS: frozenset[str] = frozenset(
     {

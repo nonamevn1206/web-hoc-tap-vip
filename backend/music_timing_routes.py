@@ -125,6 +125,24 @@ def _open_rw() -> sqlite3.Connection:
     return conn
 
 
+def ensure_music_hot_indexes() -> dict[str, Any]:
+    """Safely ensure non-destructive hot indexes on music_tracks if DB is writable."""
+    db_path = _resolve_db_path()
+    if not db_path.exists():
+        return {"applied": False, "reason": "db_missing"}
+    try:
+        conn = _open_rw()
+        try:
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_music_tracks_lower_genre ON music_tracks(lower(genre), id)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_music_tracks_upper_cefr ON music_tracks(upper(cefr), id)")
+            conn.commit()
+            return {"applied": True, "indexes": ["idx_music_tracks_lower_genre", "idx_music_tracks_upper_cefr"]}
+        finally:
+            conn.close()
+    except sqlite3.OperationalError as exc:
+        return {"applied": False, "reason": f"readonly_or_locked:{str(exc)[:80]}"}
+
+
 class MusicTimingLinePayload(BaseModel):
     start_ms: int = Field(..., ge=0)
     end_ms: int = Field(..., gt=0)

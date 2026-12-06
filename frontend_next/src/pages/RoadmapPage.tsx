@@ -148,6 +148,7 @@ export const RoadmapPage: React.FC<RoadmapPageProps> = ({ onNavigate, onProfileR
     recommended_steps?: Array<{ title: string; reason: string; route: string }>;
   } | null>(null);
   const [selectedMatrixCefr, setSelectedMatrixCefr] = useState<string>('B1');
+  const [brilliantAnswer, setBrilliantAnswer] = useState<Record<string, 'a' | 'b' | null>>({});
 
   // Form controls synchronized to planConfig
   const [draftCefr, setDraftCefr] = useState<string>('A2');
@@ -772,10 +773,10 @@ export const RoadmapPage: React.FC<RoadmapPageProps> = ({ onNavigate, onProfileR
                           key={band.cefr}
                           type="button"
                           onClick={() => setSelectedMatrixCefr(band.cefr)}
-                          className={`rounded-full px-3 py-1 text-xs font-extrabold transition ${FOCUS_RING} ${
+                          className={`min-h-[44px] rounded-full px-3.5 py-1.5 text-xs font-extrabold transition ${FOCUS_RING} ${
                             active
-                              ? 'bg-indigo-600 text-white shadow-sm'
-                              : 'bg-white/75 text-slate-700 hover:bg-white dark:bg-slate-800/80 dark:text-slate-200'
+                              ? 'bg-[#1761e6] text-white shadow-sm'
+                              : 'border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--blue)]'
                           }`}
                         >
                           {band.cefr}
@@ -819,6 +820,56 @@ export const RoadmapPage: React.FC<RoadmapPageProps> = ({ onNavigate, onProfileR
                     ))}
                   </div>
                 </div>
+
+                {/* Brilliant-style Interactive Check for Selected CEFR Band */}
+                {(() => {
+                  const CEFR_DRILLS: Record<string, { q: string; a: string; b: string; ok: 'a' | 'b'; hint: string }> = {
+                    'Pre-A1': { q: 'Chọn câu chào tự nhiên:', a: 'Hello! My name is Linh.', b: 'Hello! Name is I Linh.', ok: 'a', hint: 'Dùng "My name is..." để giới thiệu tên.' },
+                    A1: { q: 'Chọn câu đúng ngữ pháp:', a: 'She goes to school at 7 a.m.', b: 'She go to school at 7 a.m.', ok: 'a', hint: 'Chủ ngữ ngôi thứ ba số ít (She) thêm -es/-s ở hiện tại đơn.' },
+                    A2: { q: 'Chọn câu tự nhiên nhất:', a: 'I usually go to school by bus.', b: 'I go usually to school by bus.', ok: 'a', hint: 'Trạng từ tần suất (usually) đứng trước động từ thường.' },
+                    B1: { q: 'Chọn cấu trúc câu điều kiện đúng:', a: 'If it rains tomorrow, we will stay home.', b: 'If it will rain tomorrow, we stay home.', ok: 'a', hint: 'Câu điều kiện loại 1: mệnh đề If dùng thì hiện tại đơn.' },
+                    B2: { q: 'Chọn cách diễn đạt học thuật chính xác:', a: 'Despite the heavy rain, the event proceeded smoothly.', b: 'Despite of the heavy rain, the event proceeded smoothly.', ok: 'a', hint: 'Sau "Despite" không dùng giới từ "of".' },
+                    C1: { q: 'Chọn câu đảo ngữ trang trọng chuẩn xác:', a: 'Not only did she finish early, but she also helped others.', b: 'Not only she finished early, but she also helped others.', ok: 'a', hint: 'Đảo ngữ với "Not only" đầu câu đưa trợ động từ "did" lên trước chủ ngữ.' },
+                    C2: { q: 'Chọn diễn đạt tự nhiên nhất:', a: 'Seldom have I encountered such thorough analysis.', b: 'Seldom I have encountered such thorough analysis.', ok: 'a', hint: 'Trạng từ phủ định "Seldom" đầu câu yêu cầu đảo ngữ.' },
+                  };
+                  const drill = CEFR_DRILLS[activeBand.cefr] || CEFR_DRILLS.B1;
+                  const picked = brilliantAnswer[activeBand.cefr] || null;
+                  return (
+                    <div className="rounded-xl border border-[var(--line)] bg-[var(--bg)] p-3.5">
+                      <p className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--blue)]">
+                        Bài tập tương tác nhanh · {activeBand.cefr}
+                      </p>
+                      <p className="mt-1 text-xs font-bold text-[var(--ink)]">{drill.q}</p>
+                      <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        {(['a', 'b'] as const).map((opt) => {
+                          const isPicked = picked === opt;
+                          const isCorrect = drill.ok === opt;
+                          return (
+                            <button
+                              key={opt}
+                              type="button"
+                              onClick={() => setBrilliantAnswer((prev) => ({ ...prev, [activeBand.cefr]: opt }))}
+                              className={`min-h-[44px] rounded-xl border px-3 py-2 text-left text-xs font-semibold transition ${FOCUS_RING} ${
+                                isPicked
+                                  ? isCorrect
+                                    ? 'border-[#24855c] bg-emerald-50 text-[#24855c] dark:bg-emerald-950/40 dark:text-emerald-300'
+                                    : 'border-rose-400 bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'
+                                  : 'border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--blue)]'
+                              }`}
+                            >
+                              {opt === 'a' ? drill.a : drill.b}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {picked && (
+                        <p className="mt-2 text-xs font-medium text-[var(--muted)]">
+                          {picked === drill.ok ? `Chính xác — ${drill.hint}` : `Chưa đúng — ${drill.hint}`}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {cefrMatrix.certifications && Object.keys(cefrMatrix.certifications).length > 0 && (
                   <div className="flex flex-wrap items-center gap-2 text-[11px]">

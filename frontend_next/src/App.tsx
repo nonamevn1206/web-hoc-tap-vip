@@ -1,16 +1,12 @@
 import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { Loader2, Sparkles } from 'lucide-react';
-import { AuthModal, type AuthModalMode } from './components/AuthModal';
+import type { AuthModalMode } from './components/AuthModal';
 import { Layout } from './components/Layout';
-import { SearchModal } from './components/SearchModal';
-import { ZopaCompanion } from './components/ZopaCompanion';
 import { apiGet, apiPost, clearAuthSession, setAuthSession, subscribeUnauthorized } from './lib/api';
 import { zopaAudio } from './lib/audio';
 import { RouteTransitionWrapper } from './lib/motion';
 import { zopaBus } from './lib/zopaBus';
 import { HomePage } from './pages/HomePage';
-import { ProfileSettingsPage } from './pages/ProfileSettingsPage';
-import { RoadmapPage } from './pages/RoadmapPage';
 import type { AuthState, NavRouteId, PreferredAccent, ThemeMode, UserProfile } from './types';
 
 function lazyPage<P extends object>(
@@ -23,6 +19,58 @@ function lazyPage<P extends object>(
     return { default: Comp };
   });
 }
+
+const AuthModal = lazyPage<{
+  open: boolean;
+  initialMode?: AuthModalMode;
+  googleOAuthEnabled?: boolean;
+  hasActiveUser?: boolean;
+  isGuest?: boolean;
+  onAuthSuccess: (payload: {
+    user: UserProfile;
+    authState: AuthState;
+    hasGuestProgress?: boolean;
+    message?: string;
+  }) => void;
+  onContinueAsGuest: () => void;
+  onClose: () => void;
+}>(() => import('./components/AuthModal'), 'AuthModal');
+
+const SearchModal = lazyPage<{
+  open: boolean;
+  onClose: () => void;
+  preferredAccent: PreferredAccent;
+}>(() => import('./components/SearchModal'), 'SearchModal');
+
+const ZopaCompanion = lazyPage<Record<string, unknown>>(
+  () => import('./components/ZopaCompanion'),
+  'ZopaCompanion'
+);
+
+const ProfileSettingsPage = lazyPage<{
+  initialTab?: 'profile' | 'notebook' | 'achievements' | 'settings';
+  user: UserProfile | null;
+  authState?: AuthState;
+  googleOAuthEnabled?: boolean;
+  theme: ThemeMode;
+  onToggleTheme: () => void;
+  accent: PreferredAccent;
+  onToggleAccent: () => void;
+  onAuthChanged: () => void;
+  onLogout?: () => void;
+  onEnterGuest?: () => void;
+  onAuthSuccess?: (payload: {
+    user: UserProfile;
+    authState: AuthState;
+    hasGuestProgress?: boolean;
+    message?: string;
+  }) => void;
+}>(() => import('./pages/ProfileSettingsPage'), 'ProfileSettingsPage');
+
+const RoadmapPage = lazyPage<{
+  onNavigate: (route: any, hashQuery?: string) => void;
+  onProfileRefresh?: () => void;
+}>(() => import('./pages/RoadmapPage'), 'RoadmapPage');
 
 const ExamAcademyPage = lazyPage<{ examType: 'IELTS' | 'TOEIC' | 'APTIS' | 'CAMBRIDGE' }>(
   () => import('./pages/ExamAcademyPage'),
@@ -231,6 +279,51 @@ export const App: React.FC = () => {
       setUser(null);
       setAuthState('SIGNED_OUT');
     });
+  }, []);
+
+  // V24 Visit-Gated Cloud AI: fire one non-blocking idle signal after app shell mounts
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const win = window as unknown as {
+      __zopaV24VisitSignaled?: boolean;
+      requestIdleCallback?: (cb: () => void, opts?: { timeout?: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (win.__zopaV24VisitSignaled) return;
+    const ctrl = new AbortController();
+    let timerId: number | null = null;
+    let idleId: number | null = null;
+
+    const sendVisitSignal = () => {
+      if (win.__zopaV24VisitSignaled) return;
+      win.__zopaV24VisitSignaled = true;
+      void apiPost(
+        '/api/v24/visit-signal',
+        {
+          route: parseRouteFromHash(),
+          source: 'app_shell_idle',
+        },
+        { signal: ctrl.signal }
+      ).catch(() => {
+        // Non-blocking: ignore offline or rate-limited responses silently
+      });
+    };
+
+    if (typeof win.requestIdleCallback === 'function') {
+      idleId = win.requestIdleCallback(sendVisitSignal, { timeout: 1500 });
+    } else {
+      timerId = window.setTimeout(sendVisitSignal, 1500);
+    }
+
+    return () => {
+      ctrl.abort();
+      if (idleId !== null && typeof win.cancelIdleCallback === 'function') {
+        win.cancelIdleCallback(idleId);
+      }
+      if (timerId !== null) {
+        window.clearTimeout(timerId);
+      }
+    };
   }, []);
 
   const openAuthModal = useCallback((mode: AuthModalMode = 'login') => {
@@ -550,23 +643,33 @@ export const App: React.FC = () => {
           <RouteTransitionWrapper routeKey={route}>{renderPage()}</RouteTransitionWrapper>
         </Suspense>
 
-        <SearchModal
-          open={searchOpen}
-          onClose={() => setSearchOpen(false)}
-          preferredAccent={accent}
-        />
+        {searchOpen && (
+          <Suspense fallback={null}>
+            <SearchModal
+              open={searchOpen}
+              onClose={() => setSearchOpen(false)}
+              preferredAccent={accent}
+            />
+          </Suspense>
+        )}
       </Layout>
-      <AuthModal
-        open={authModalOpen}
-        initialMode={authModalMode}
-        googleOAuthEnabled={googleOAuthEnabled}
-        hasActiveUser={Boolean(user && authState !== 'SIGNED_OUT')}
-        isGuest={authState === 'GUEST'}
-        onAuthSuccess={handleAuthSuccess}
-        onContinueAsGuest={handleEnterGuest}
-        onClose={() => setAuthModalOpen(false)}
-      />
-      <ZopaCompanion />
+      {authModalOpen && (
+        <Suspense fallback={null}>
+          <AuthModal
+            open={authModalOpen}
+            initialMode={authModalMode}
+            googleOAuthEnabled={googleOAuthEnabled}
+            hasActiveUser={Boolean(user && authState !== 'SIGNED_OUT')}
+            isGuest={authState === 'GUEST'}
+            onAuthSuccess={handleAuthSuccess}
+            onContinueAsGuest={handleEnterGuest}
+            onClose={() => setAuthModalOpen(false)}
+          />
+        </Suspense>
+      )}
+      <Suspense fallback={null}>
+        <ZopaCompanion />
+      </Suspense>
     </div>
   );
 };

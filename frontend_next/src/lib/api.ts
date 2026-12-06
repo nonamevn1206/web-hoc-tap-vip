@@ -93,7 +93,46 @@ async function parseErrorMessage(res: Response): Promise<string> {
   return fallback;
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+export interface ApiRequestOptions {
+  signal?: AbortSignal;
+  dedupe?: boolean;
+}
+
+const inflightGets = new Map<string, Promise<unknown>>();
+
+export function createAbortController(): AbortController {
+  return new AbortController();
+}
+
+function raceWithSignal<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return promise;
+  if (signal.aborted) {
+    return Promise.reject(new DOMException('Aborted', 'AbortError'));
+  }
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => {
+      reject(new DOMException('Aborted', 'AbortError'));
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+    promise.then(
+      (val) => {
+        signal.removeEventListener('abort', onAbort);
+        resolve(val);
+      },
+      (err) => {
+        signal.removeEventListener('abort', onAbort);
+        reject(err);
+      }
+    );
+  });
+}
+
+async function request<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  opts?: ApiRequestOptions
+): Promise<T> {
   const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
   const hasJsonBody = body !== undefined && !isFormData;
 
@@ -101,6 +140,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     method,
     credentials: 'include',
     headers: buildHeaders(hasJsonBody),
+    signal: opts?.signal,
   };
 
   if (body !== undefined) {
@@ -112,11 +152,17 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   try {
     res = await fetch(path, init);
   } catch (err) {
-    if (upperMethod === 'GET') {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw err;
+    }
+    if (upperMethod === 'GET' && !opts?.signal?.aborted) {
       await new Promise((resolve) => setTimeout(resolve, 150));
       try {
         res = await fetch(path, init);
       } catch (retryErr) {
+        if (retryErr instanceof DOMException && retryErr.name === 'AbortError') {
+          throw retryErr;
+        }
         const msg = retryErr instanceof Error ? retryErr.message : 'Network request failed';
         throw new Error(`Không thể kết nối máy chủ (${msg}).`);
       }
@@ -153,18 +199,34 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   return (await res.text()) as unknown as T;
 }
 
-export function apiGet<T>(path: string): Promise<T> {
-  return request<T>('GET', path);
+export function apiGet<T>(path: string, opts?: ApiRequestOptions): Promise<T> {
+  const shouldDedupe = opts?.dedupe !== false;
+  if (!shouldDedupe) {
+    return request<T>('GET', path, undefined, opts);
+  }
+  const key = `${sessionEpoch}:${path}`;
+  const existing = inflightGets.get(key) as Promise<T> | undefined;
+  if (existing) {
+    return raceWithSignal(existing, opts?.signal);
+  }
+  // Do not attach caller's personal AbortSignal to the shared fetch so one unmount won't cancel another caller's GET.
+  const sharedPromise = request<T>('GET', path, undefined, { dedupe: false }).finally(() => {
+    if (inflightGets.get(key) === sharedPromise) {
+      inflightGets.delete(key);
+    }
+  });
+  inflightGets.set(key, sharedPromise);
+  return raceWithSignal(sharedPromise, opts?.signal);
 }
 
-export function apiPost<T>(path: string, body?: unknown): Promise<T> {
-  return request<T>('POST', path, body ?? {});
+export function apiPost<T>(path: string, body?: unknown, opts?: ApiRequestOptions): Promise<T> {
+  return request<T>('POST', path, body ?? {}, opts);
 }
 
-export function apiPut<T>(path: string, body?: unknown): Promise<T> {
-  return request<T>('PUT', path, body ?? {});
+export function apiPut<T>(path: string, body?: unknown, opts?: ApiRequestOptions): Promise<T> {
+  return request<T>('PUT', path, body ?? {}, opts);
 }
 
-export function apiDelete<T>(path: string): Promise<T> {
-  return request<T>('DELETE', path);
+export function apiDelete<T>(path: string, opts?: ApiRequestOptions): Promise<T> {
+  return request<T>('DELETE', path, undefined, opts);
 }

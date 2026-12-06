@@ -311,7 +311,7 @@ export interface NavGroupConfig {
 }
 
 /**
- * 8 Simplified Zopalish V17 Learner Navigation Groups (plus Admin when isAdmin === true).
+ * 7 Clean V24 Learner Navigation Groups (plus Admin when isAdmin === true).
  */
 export const NAV_GROUPS: NavGroupConfig[] = [
   {
@@ -326,9 +326,9 @@ export const NAV_GROUPS: NavGroupConfig[] = [
         route: 'home',
         label: 'Trang chủ & Tổng quan',
         shortLabel: 'Trang chủ',
-        desc: 'Tổng quan tiến độ, mục tiêu hôm nay & tiếp tục học',
+        desc: 'Tiến độ cá nhân, mục tiêu hôm nay & tiếp tục học',
         icon: Home,
-        accentClass: 'text-indigo-600 dark:text-indigo-400',
+        accentClass: 'text-[#1761e6] dark:text-[#477ef2]',
         keywords: ['trang chu', 'tiep tuc', 'dashboard', 'home'],
       },
     ],
@@ -343,65 +343,44 @@ export const NAV_GROUPS: NavGroupConfig[] = [
       {
         id: 'me-roadmap',
         route: 'roadmap',
-        label: 'Lộ trình thích ứng (CEFR)',
-        shortLabel: 'Lộ trình CEFR',
-        desc: 'Kiểm tra đầu vào, lộ trình 30 ngày & ma trận Pre-A1–C2',
+        label: 'Lộ trình học tập',
+        shortLabel: 'Lộ trình',
+        desc: 'Đánh giá đầu vào, lộ trình 30 ngày & các cấp độ Pre-A1–C2',
         icon: CalendarDays,
-        accentClass: 'text-indigo-600 dark:text-indigo-400',
+        accentClass: 'text-[#1761e6] dark:text-[#477ef2]',
         keywords: ['lo trinh', 'roadmap', 'placement', 'cefr', '30 ngay'],
       },
       {
         id: 'track-preschool',
         route: 'preschool',
-        label: 'Mầm non (Pre-A1)',
+        label: 'Mầm non',
         shortLabel: 'Mầm non',
-        desc: 'Âm vị chậm 0.65x, bài hát, tập tô nét & thế giới động vật',
+        desc: 'Âm vị chậm dễ nghe, bài hát thiếu nhi & thế giới động vật',
         icon: Baby,
         accentClass: 'text-teal-600 dark:text-teal-400',
-        keywords: ['mam non', 'preschool', 'phonics'],
+        keywords: ['mam non', 'preschool', 'phonics', 'dong vat'],
       },
       {
         id: 'track-k12',
         route: 'k12',
         label: 'Phổ thông (Lớp 1–12)',
-        shortLabel: 'K12 Lớp 1–12',
-        desc: 'Giáo trình lớp 1–12 & Global Success theo Unit',
+        shortLabel: 'Lớp 1–12',
+        desc: 'Bài học & từ vựng theo từng đơn vị lớp 1–12',
         icon: GraduationCap,
         accentClass: 'text-sky-600 dark:text-sky-400',
         keywords: ['tieu hoc', 'thcs', 'thpt', 'k12', 'global success'],
       },
       {
-        id: 'track-esp',
-        route: 'writing',
-        hashQuery: 'tab=esp',
-        subTab: 'esp',
-        label: 'Đại học & Chuyên ngành',
-        shortLabel: 'ĐH & ESP',
-        desc: 'Tiếng Anh chuyên ngành, học thuật & ESP',
-        icon: BookOpen,
-        accentClass: 'text-blue-600 dark:text-blue-400',
-        keywords: ['dai hoc', 'esp', 'chuyen nganh', 'tri thuc'],
-      },
-    ],
-  },
-  {
-    id: 'academy',
-    title: 'Học viện tiếng Anh',
-    shortTitle: 'Học viện',
-    icon: GraduationCap,
-    defaultItemId: 'prac-vocab',
-    items: [
-      {
         id: 'prac-vocab',
         route: 'vocab_grammar',
         hashQuery: 'tab=dict',
         subTab: 'dict',
-        label: 'Vocabulary Studio',
-        shortLabel: 'Vocabulary Studio',
-        desc: 'Từ điển 261k+, Từ vựng CEFR & Ôn tập SRS SM-2',
+        label: 'Từ vựng & Ôn tập',
+        shortLabel: 'Từ vựng',
+        desc: 'Từ điển Anh–Việt, từ vựng theo cấp độ & thẻ ôn tập thông minh',
         icon: BookOpen,
-        accentClass: 'text-emerald-600 dark:text-emerald-400',
-        keywords: ['tu dien', 'tu vung', 'srs', 'flashcard', 'vocab', 'ocr'],
+        accentClass: 'text-[#24855c] dark:text-emerald-400',
+        keywords: ['tu dien', 'tu vung', 'srs', 'flashcard', 'vocab'],
       },
       {
         id: 'prac-grammar',
@@ -410,7 +389,7 @@ export const NAV_GROUPS: NavGroupConfig[] = [
         subTab: 'grammar',
         label: 'Ngữ pháp & Cấu trúc',
         shortLabel: 'Ngữ pháp',
-        desc: '60+ chuyên đề cấu trúc A1–C2 & bài luyện',
+        desc: 'Chuyên đề cấu trúc A1–C2 & bài luyện tập tương tác',
         icon: FileText,
         accentClass: 'text-sky-600 dark:text-sky-400',
         keywords: ['ngu phap', 'grammar'],
@@ -418,9 +397,9 @@ export const NAV_GROUPS: NavGroupConfig[] = [
       {
         id: 'prac-ipa',
         route: 'pronunciation',
-        label: 'Pronunciation Studio',
-        shortLabel: 'Phát âm & Shadowing',
-        desc: '44 âm IPA, mô phỏng khẩu hình & nhại giọng',
+        label: 'Phát âm & Shadowing',
+        shortLabel: 'Phát âm',
+        desc: '44 âm IPA chuẩn Anh–Mỹ & luyện nhại giọng theo mẫu',
         icon: AudioWaveform,
         accentClass: 'text-cyan-600 dark:text-cyan-400',
         keywords: ['phat am', 'ipa', 'pronunciation', 'shadowing'],
@@ -430,9 +409,9 @@ export const NAV_GROUPS: NavGroupConfig[] = [
         route: 'video',
         hashQuery: 'mode=dictation',
         subTab: 'dictation',
-        label: 'Listening Studio',
-        shortLabel: 'Nghe & Chép chính tả',
-        desc: 'Luyện nghe hiểu & chép chính tả tương tác từng câu',
+        label: 'Nghe & Chép chính tả',
+        shortLabel: 'Luyện nghe',
+        desc: 'Nghe hiểu & chép chính tả tương tác từng câu',
         icon: Headphones,
         accentClass: 'text-amber-600 dark:text-amber-400',
         keywords: ['listening', 'chep chinh ta', 'dictation', 'nghe'],
@@ -442,30 +421,40 @@ export const NAV_GROUPS: NavGroupConfig[] = [
         route: 'writing',
         hashQuery: 'tab=academy',
         subTab: 'academy',
-        label: 'Writing Academy',
-        shortLabel: 'Học viện Viết',
-        desc: 'Luyện viết học thuật, viết lại câu & sổ lỗi sai',
+        label: 'Viết & Chuyên ngành',
+        shortLabel: 'Luyện viết',
+        desc: 'Luyện viết học thuật, viết lại câu & tiếng Anh chuyên ngành',
         icon: PenTool,
-        accentClass: 'text-indigo-600 dark:text-indigo-400',
-        keywords: ['hoc vien viet', 'writing', 'transform'],
+        accentClass: 'text-[#1761e6] dark:text-[#477ef2]',
+        keywords: ['hoc vien viet', 'writing', 'esp', 'chuyen nganh'],
       },
     ],
   },
   {
-    id: 'media',
-    title: 'Thư viện đa phương tiện',
-    shortTitle: 'Đa phương tiện',
-    icon: Music,
-    defaultItemId: 'lib-music',
+    id: 'library',
+    title: 'Thư viện',
+    shortTitle: 'Thư viện',
+    icon: BookMarked,
+    defaultItemId: 'lib-stories',
     items: [
+      {
+        id: 'lib-stories',
+        route: 'stories',
+        label: 'Truyện song ngữ',
+        shortLabel: 'Truyện đọc',
+        desc: 'Đọc truyện nhiều chương song ngữ, tra từ & lưu ghi chú',
+        icon: BookOpen,
+        accentClass: 'text-[#1761e6] dark:text-[#477ef2]',
+        keywords: ['truyen song ngu', 'stories', 'sach', 'reader'],
+      },
       {
         id: 'lib-music',
         route: 'music',
         label: 'Music & Karaoke',
-        shortLabel: 'Nhạc & Karaoke',
-        desc: 'Media Engine V2 đồng bộ lời song ngữ từng nhịp',
+        shortLabel: 'Nhạc & Lời',
+        desc: 'Nghe nhạc đồng bộ lời song ngữ từng nhịp',
         icon: Music,
-        accentClass: 'text-fuchsia-600 dark:text-fuchsia-400',
+        accentClass: 'text-rose-600 dark:text-rose-400',
         keywords: ['nhac', 'karaoke', 'music', 'bai hat'],
       },
       {
@@ -473,29 +462,31 @@ export const NAV_GROUPS: NavGroupConfig[] = [
         route: 'video',
         hashQuery: 'mode=watch',
         subTab: 'watch',
-        label: 'Video & Podcast Studio',
+        label: 'Video & Podcast',
         shortLabel: 'Video & Podcast',
-        desc: '2.950+ video song ngữ, nhập link YouTube & Podcast',
+        desc: 'Video song ngữ, Podcast & nhập liên kết học tập',
         icon: PlayCircle,
-        accentClass: 'text-rose-600 dark:text-rose-400',
+        accentClass: 'text-sky-600 dark:text-sky-400',
         keywords: ['video', 'podcast', 'youtube', 'import'],
       },
       {
-        id: 'lib-stories',
-        route: 'stories',
-        label: 'Thư viện Truyện',
-        shortLabel: 'Truyện song ngữ',
-        desc: 'Truyện tranh & sách dài kỳ tra từ tức thì',
-        icon: BookOpen,
-        accentClass: 'text-violet-600 dark:text-violet-400',
-        keywords: ['truyen song ngu', 'stories', 'sach'],
+        id: 'lib-ocr',
+        route: 'vocab_grammar',
+        hashQuery: 'tab=ocr',
+        subTab: 'ocr',
+        label: 'Quét tài liệu',
+        shortLabel: 'Quét tài liệu',
+        desc: 'Tải ảnh hoặc tài liệu để trích xuất từ vựng & tóm tắt',
+        icon: Search,
+        accentClass: 'text-[#24855c] dark:text-emerald-400',
+        keywords: ['ocr', 'quet tai lieu', 'scan', 'pdf', 'anh'],
       },
     ],
   },
   {
     id: 'exams',
-    title: 'Luyện thi chứng chỉ',
-    shortTitle: 'Chứng chỉ',
+    title: 'Luyện thi',
+    shortTitle: 'Luyện thi',
     icon: Award,
     defaultItemId: 'exam-ielts',
     items: [
@@ -506,7 +497,7 @@ export const NAV_GROUPS: NavGroupConfig[] = [
         shortLabel: 'IELTS',
         desc: 'Đề luyện tập Academic & General Training trên máy',
         icon: Award,
-        accentClass: 'text-blue-600 dark:text-blue-400',
+        accentClass: 'text-[#1761e6] dark:text-[#477ef2]',
         keywords: ['ielts', 'academic', 'general'],
       },
       {
@@ -514,9 +505,9 @@ export const NAV_GROUPS: NavGroupConfig[] = [
         route: 'toeic',
         label: 'TOEIC',
         shortLabel: 'TOEIC',
-        desc: 'Listening, Reading, Speaking & Writing mô phỏng ETS',
+        desc: 'Listening, Reading, Speaking & Writing theo chuẩn ETS',
         icon: Award,
-        accentClass: 'text-emerald-600 dark:text-emerald-400',
+        accentClass: 'text-[#24855c] dark:text-emerald-400',
         keywords: ['toeic', 'ets'],
       },
       {
@@ -524,9 +515,9 @@ export const NAV_GROUPS: NavGroupConfig[] = [
         route: 'aptis',
         label: 'Aptis ESOL',
         shortLabel: 'Aptis ESOL',
-        desc: 'Core Grammar & Vocabulary + 4 kỹ năng',
+        desc: 'Ngữ pháp, từ vựng cốt lõi & 4 kỹ năng',
         icon: Shield,
-        accentClass: 'text-violet-600 dark:text-violet-400',
+        accentClass: 'text-indigo-600 dark:text-indigo-400',
         keywords: ['aptis', 'esol'],
       },
       {
@@ -543,46 +534,46 @@ export const NAV_GROUPS: NavGroupConfig[] = [
   },
   {
     id: 'classroom',
-    title: 'Lớp học thông minh',
-    shortTitle: 'Lớp học LMS',
+    title: 'Lớp học',
+    shortTitle: 'Lớp học',
     icon: Users,
     defaultItemId: 'cls-hub',
     items: [
       {
         id: 'cls-hub',
         route: 'classroom',
-        label: 'Smart Classroom & Thi QR',
-        shortLabel: 'Lớp học LMS',
-        desc: 'Tạo lớp, sinh đề AI từ PDF/DOCX, điểm danh QR & kiểm tra miệng',
+        label: 'Không gian lớp học',
+        shortLabel: 'Lớp học',
+        desc: 'Quản lý lớp, tài liệu, sinh đề, điểm danh QR & sổ điểm',
         icon: GraduationCap,
-        accentClass: 'text-sky-600 dark:text-sky-400',
+        accentClass: 'text-[#1761e6] dark:text-[#477ef2]',
         keywords: ['classroom', 'lop hoc', 'giao vien', 'qr', 'diem danh', 'kiem tra mieng', 'sinh de'],
       },
     ],
   },
   {
     id: 'games',
-    title: 'Thế giới trò chơi',
-    shortTitle: 'Gaming Hub',
+    title: 'Trò chơi',
+    shortTitle: 'Trò chơi',
     icon: Gamepad2,
     defaultItemId: 'game-world',
     items: [
       {
         id: 'game-world',
         route: 'games',
-        label: 'Unified Gaming Hub',
-        shortLabel: 'Gaming Hub',
-        desc: 'Arcade Starter V1, Game World & Đấu trường Arena',
+        label: 'Thế giới trò chơi',
+        shortLabel: 'Trò chơi',
+        desc: 'Phiêu lưu giải đố & nhập vai luyện tiếng Anh',
         icon: Gamepad2,
-        accentClass: 'text-emerald-600 dark:text-emerald-400',
-        keywords: ['game', 'arcade', 'arena', 'tro choi'],
+        accentClass: 'text-[#24855c] dark:text-emerald-400',
+        keywords: ['game', 'tro choi', 'roguelite', 'rpg'],
       },
       {
         id: 'game-arena',
         route: 'arena',
-        label: 'Đấu trường Arena',
-        shortLabel: 'Arena',
-        desc: 'Thi đấu phản xạ từ vựng trực tuyến & AI Bot',
+        label: 'Đấu trường từ vựng',
+        shortLabel: 'Đấu trường',
+        desc: 'Thi đấu phản xạ từ vựng trực tuyến',
         icon: Swords,
         accentClass: 'text-rose-600 dark:text-rose-400',
         keywords: ['arena', 'dau truong', 'battle'],
@@ -600,19 +591,19 @@ export const NAV_GROUPS: NavGroupConfig[] = [
         id: 'me-ai-tutor',
         route: 'ai_tutor',
         subTab: 'redpen',
-        label: 'Zopa AI Tutor V3',
-        shortLabel: 'Zopa AI V3',
-        desc: 'Gia sư RAG công cụ thật, Red-Pen & hồ sơ học tập',
+        label: 'Gia sư Zopa AI',
+        shortLabel: 'Zopa AI',
+        desc: 'Hỏi đáp tiếng Anh, sửa bài viết & gợi ý kế hoạch ôn tập',
         icon: Bot,
-        accentClass: 'text-violet-600 dark:text-violet-400',
-        keywords: ['gia su ai', 'ai tutor', 'redpen', 'rag'],
+        accentClass: 'text-[#1761e6] dark:text-[#477ef2]',
+        keywords: ['gia su ai', 'ai tutor', 'redpen', 'zopa ai'],
       },
       {
         id: 'home-zopa',
         route: 'companion',
-        label: 'Không gian Cá heo 3D',
-        shortLabel: 'Phòng Zopa 3D',
-        desc: 'Tùy chỉnh linh vật 6 pose, 5 phụ kiện & XP',
+        label: 'Không gian Zopa',
+        shortLabel: 'Phòng Zopa',
+        desc: 'Đồng hành cùng linh vật Zopa & theo dõi điểm rèn luyện',
         icon: Sparkles,
         accentClass: 'text-teal-600 dark:text-teal-400',
         keywords: ['zopa', 'phong zopa', 'ca heo', 'companion', 'mascot'],
@@ -681,31 +672,26 @@ function resolveNavItemId(route: string, hashString: string, currentActiveId: st
   const modeParam = (params.get('mode') || '').toLowerCase();
 
   if (norm === 'vocab_grammar') {
-    if (tabParam === 'srs' || hashBase === 'srs') return 'prac-srs';
+    if (tabParam === 'ocr') return 'lib-ocr';
     if (tabParam === 'grammar' || hashBase === 'grammar') return 'prac-grammar';
-    if (tabParam === 'dict') return 'prac-vocab';
-    if (['prac-vocab', 'prac-grammar', 'prac-srs'].includes(currentActiveId)) {
+    if (tabParam === 'dict' || tabParam === 'srs' || hashBase === 'srs') return 'prac-vocab';
+    if (['prac-vocab', 'prac-grammar', 'lib-ocr'].includes(currentActiveId)) {
       return currentActiveId;
     }
     return 'prac-vocab';
   }
 
   if (norm === 'writing') {
-    if (tabParam === 'esp' || hashBase === 'esp') return 'track-esp';
-    if (tabParam === 'academy' || hashBase === 'writing' || hashBase === 'writing-academy') {
+    if (tabParam === 'academy' || tabParam === 'esp' || hashBase === 'esp' || hashBase === 'writing' || hashBase === 'writing-academy') {
       return 'prac-writing';
-    }
-    if (['track-esp', 'prac-writing'].includes(currentActiveId)) {
-      return currentActiveId;
     }
     return 'prac-writing';
   }
 
   if (norm === 'video') {
     if (modeParam === 'dictation' || hashBase === 'dictation') return 'prac-dictation';
-    if (modeParam === 'shadowing' || hashBase === 'shadowing') return 'prac-shadowing';
-    if (modeParam === 'watch') return 'lib-video';
-    if (['prac-dictation', 'prac-shadowing', 'lib-video'].includes(currentActiveId)) {
+    if (modeParam === 'watch' || modeParam === 'shadowing' || hashBase === 'shadowing') return 'lib-video';
+    if (['prac-dictation', 'lib-video'].includes(currentActiveId)) {
       return currentActiveId;
     }
     return 'lib-video';
@@ -1381,9 +1367,9 @@ export const Layout: React.FC<LayoutProps> = ({
                 </div>
               )}
 
-              {/* Sidebar Navigation Groups (8 Simplified V17 Groups + Admin if isAdmin) */}
+              {/* Sidebar Navigation Groups (7 Clean V24 Groups + Admin if isAdmin) */}
               <nav
-                aria-label="8 nhóm học tập chính"
+                aria-label="7 nhóm học tập chính"
                 data-sidebar-groups={NAV_GROUPS.length}
                 className={`zopa-scrollbar flex-1 space-y-1.5 py-3 ${
                   sidebarCollapsed ? 'overflow-visible px-2' : 'overflow-y-auto px-2.5'
@@ -1609,10 +1595,10 @@ export const Layout: React.FC<LayoutProps> = ({
                                 data-nav-id={item.id}
                                 onClick={() => handleSelectItem(item)}
                                 title={item.desc || item.label}
-                                className={`relative flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-xs font-semibold transition-colors zopa-btn-press ${FOCUS_RING} ${
+                                className={`relative flex min-h-[44px] w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-semibold transition-colors zopa-btn-press ${FOCUS_RING} ${
                                   isCurrent
-                                    ? 'font-bold text-indigo-800 dark:text-white'
-                                    : 'text-[#52607D] hover:bg-white/70 hover:text-[#202C49] dark:text-slate-300 dark:hover:bg-sky-500/10 dark:hover:text-white'
+                                    ? 'font-bold text-[#1761e6] dark:text-[#e7efff]'
+                                    : 'text-[#64748b] hover:bg-[#f5f7fa] hover:text-[#12233f] dark:text-[#a6b7cf] dark:hover:bg-[#203a61] dark:hover:text-white'
                                 }`}
                               >
                                 {isCurrent &&
@@ -1620,7 +1606,7 @@ export const Layout: React.FC<LayoutProps> = ({
                                     <span
                                       aria-hidden="true"
                                       data-liquid-pill="sidebar-active-liquid-pill"
-                                      className="liquid-glass-pill pointer-events-none absolute inset-0 rounded-xl border border-indigo-200/85 bg-white shadow-sm dark:border-sky-300/35 dark:bg-gradient-to-b dark:from-[#38BDF8]/25 dark:to-[#8B5CF6]/20"
+                                      className="pointer-events-none absolute inset-0 rounded-xl border border-[#d5e3fc] bg-[#edf4ff] dark:border-[#30425d] dark:bg-[#203a61]"
                                     />
                                   ) : (
                                     <motion.span
@@ -1628,7 +1614,7 @@ export const Layout: React.FC<LayoutProps> = ({
                                       aria-hidden="true"
                                       data-liquid-pill="sidebar-active-liquid-pill"
                                       transition={ZOPA_MOTION_TOKENS.spring.liquidPill}
-                                      className="liquid-glass-pill pointer-events-none absolute inset-0 rounded-xl border border-indigo-200/85 bg-white shadow-sm dark:border-sky-300/35 dark:bg-gradient-to-b dark:from-[#38BDF8]/25 dark:to-[#8B5CF6]/20"
+                                      className="pointer-events-none absolute inset-0 rounded-xl border border-[#d5e3fc] bg-[#edf4ff] dark:border-[#30425d] dark:bg-[#203a61]"
                                     />
                                   ))}
                                 <ItemIcon className={`relative z-10 h-3.5 w-3.5 shrink-0 ${item.accentClass}`} />
@@ -1717,11 +1703,11 @@ export const Layout: React.FC<LayoutProps> = ({
           <div className="flex min-w-0 flex-1 flex-col">
             {/* Compact Non-Duplicated Top Bar (Zero duplicate sidebar links) */}
             {!strictExam && (
-              <header className="sticky top-0 z-40 px-3 pt-2.5 sm:px-5 lg:px-6">
+              <header className="sticky top-0 z-40 px-2 pt-2.5 sm:px-5 lg:px-6">
                 <div className="mx-auto max-w-[1440px]">
-                  <div className="aurora-glass-pill flex h-14 items-center justify-between gap-2 px-2.5 sm:px-3.5">
+                  <div className="aurora-glass-pill flex min-h-[56px] items-center justify-between gap-1 px-2 py-1 sm:gap-2 sm:px-3.5">
                     {/* Left: Sidebar/Drawer Toggle + Contextual Back & Breadcrumb */}
-                    <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2 overflow-hidden">
+                    <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-2 overflow-hidden">
                       {/* Desktop Sidebar Collapse / Restore Toggle */}
                       <button
                         type="button"
@@ -1754,9 +1740,9 @@ export const Layout: React.FC<LayoutProps> = ({
                         type="button"
                         onClick={() => setMobileSheetOpen(true)}
                         aria-label="Mở danh mục học tập"
-                        className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-200/80 bg-white/80 text-[#202C49] transition-colors hover:border-indigo-300 lg:hidden dark:border-slate-700/70 dark:bg-slate-800/80 dark:text-slate-200 zopa-btn-press ${FOCUS_RING}`}
+                        className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] transition-colors hover:border-[var(--blue)] lg:hidden zopa-btn-press ${FOCUS_RING}`}
                       >
-                        <Menu className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+                        <Menu className="h-4 w-4 text-[var(--blue)]" />
                       </button>
 
                       {/* Contextual Back Button */}
@@ -1765,7 +1751,7 @@ export const Layout: React.FC<LayoutProps> = ({
                           type="button"
                           onClick={handleBack}
                           aria-label="Quay lại"
-                          className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-slate-200/80 bg-white/80 px-2 sm:px-2.5 text-xs font-bold text-[#202C49] transition-colors hover:border-indigo-300 hover:bg-white dark:border-slate-700/70 dark:bg-slate-800/80 dark:text-slate-200 zopa-btn-press ${FOCUS_RING}`}
+                          className={`hidden sm:inline-flex h-11 min-w-[44px] shrink-0 items-center justify-center gap-1 rounded-full border border-[var(--line)] bg-[var(--surface)] px-2 sm:px-2.5 lg:h-8 lg:min-w-0 text-xs font-bold text-[var(--ink)] transition-colors hover:border-[var(--blue)] zopa-btn-press ${FOCUS_RING}`}
                         >
                           <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
                           <span className="hidden xl:inline">Quay lại</span>
@@ -1815,13 +1801,13 @@ export const Layout: React.FC<LayoutProps> = ({
                       <button
                         type="button"
                         onClick={onOpenSearch}
-                        className={`inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-200/80 bg-white/75 px-2 sm:px-2.5 text-xs font-medium text-[#52607D] transition-colors hover:border-indigo-300 hover:bg-white hover:text-[#202C49] dark:border-slate-700/70 dark:bg-slate-800/75 dark:text-slate-300 dark:hover:border-indigo-500 dark:hover:text-white zopa-btn-press ${FOCUS_RING}`}
+                        className={`inline-flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] px-2 sm:px-2.5 lg:h-8 lg:min-w-0 text-xs font-medium text-[var(--muted)] transition-colors hover:border-[var(--blue)] hover:text-[var(--ink)] zopa-btn-press ${FOCUS_RING}`}
                         aria-label="Mở bảng lệnh & tìm kiếm nhanh"
                         title="Tìm kiếm & lệnh nhanh (Ctrl+K)"
                       >
-                        <Search className="h-3.5 w-3.5 shrink-0 text-indigo-500" />
+                        <Search className="h-4 w-4 shrink-0 text-[var(--blue)] lg:h-3.5 lg:w-3.5" />
                         <span className="hidden xl:inline">Tìm nhanh</span>
-                        <kbd className="hidden rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-500 md:inline dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300">
+                        <kbd className="hidden rounded-md border border-[var(--line)] bg-[var(--bg)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--muted)] md:inline">
                           ⌘K
                         </kbd>
                       </button>
@@ -1865,9 +1851,9 @@ export const Layout: React.FC<LayoutProps> = ({
                           aria-expanded={notifOpen}
                           aria-label="Thông báo & nhắc học tập"
                           title="Nhắc học tập & SRS"
-                          className={`relative inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200/80 bg-white/75 text-[#202C49] transition-colors hover:border-indigo-300 hover:bg-white dark:border-slate-700/70 dark:bg-slate-800/75 dark:text-slate-200 dark:hover:border-indigo-500 zopa-btn-press ${FOCUS_RING}`}
+                          className={`relative inline-flex h-11 w-11 items-center justify-center rounded-full border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] transition-colors hover:border-[var(--blue)] lg:h-8 lg:w-8 zopa-btn-press ${FOCUS_RING}`}
                         >
-                          <Bell className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+                          <Bell className="h-4 w-4 text-[var(--blue)] lg:h-3.5 lg:w-3.5" />
                           {activeNotifCount > 0 && (
                             <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 font-mono text-[9px] font-extrabold text-white shadow-sm">
                               {activeNotifCount}
@@ -1964,9 +1950,9 @@ export const Layout: React.FC<LayoutProps> = ({
                         onClick={onToggleAccent}
                         title="Đổi giọng phát âm ưu tiên (UK / US)"
                         aria-label={`Giọng phát âm ${accent}`}
-                        className={`inline-flex h-8 items-center gap-1 rounded-full border border-slate-200/80 bg-white/75 px-2 sm:px-2.5 font-mono text-xs font-bold text-[#202C49] transition-colors hover:border-indigo-300 hover:bg-white dark:border-slate-700/70 dark:bg-slate-800/75 dark:text-slate-200 dark:hover:border-indigo-500 zopa-btn-press ${FOCUS_RING}`}
+                        className={`inline-flex h-11 min-w-[44px] items-center justify-center gap-1 rounded-full border border-[var(--line)] bg-[var(--surface)] px-2 sm:px-2.5 lg:h-8 lg:min-w-0 font-mono text-xs font-bold text-[var(--ink)] transition-colors hover:border-[var(--blue)] zopa-btn-press ${FOCUS_RING}`}
                       >
-                        <Volume2 className="h-3.5 w-3.5 text-indigo-500" />
+                        <Volume2 className="hidden h-3.5 w-3.5 text-[var(--blue)] sm:inline" />
                         <span>{accent}</span>
                       </button>
 
@@ -1975,7 +1961,7 @@ export const Layout: React.FC<LayoutProps> = ({
                         type="button"
                         onClick={onToggleTheme}
                         title={theme === 'dark' ? 'Chuyển giao diện Sáng' : 'Chuyển giao diện Tối'}
-                        className={`inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200/80 bg-white/75 text-[#202C49] transition-colors hover:border-indigo-300 hover:bg-white dark:border-slate-700/70 dark:bg-slate-800/75 dark:text-amber-300 dark:hover:border-indigo-500 zopa-btn-press ${FOCUS_RING}`}
+                        className={`inline-flex h-11 w-11 items-center justify-center rounded-full border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] transition-colors hover:border-[var(--blue)] dark:text-amber-300 lg:h-8 lg:w-8 zopa-btn-press ${FOCUS_RING}`}
                         aria-label="Đổi giao diện Sáng / Tối"
                       >
                         {theme === 'dark' ? (
@@ -2049,10 +2035,11 @@ export const Layout: React.FC<LayoutProps> = ({
                                     )
                               }
                               data-testid="header-login-btn"
-                              className={`inline-flex h-8 items-center gap-1.5 rounded-full bg-gradient-to-r from-indigo-600 to-violet-600 px-3 text-xs font-bold text-white shadow-sm transition hover:brightness-110 zopa-btn-press ${FOCUS_RING}`}
+                              aria-label="Đăng nhập"
+                              className={`inline-flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-full bg-[var(--blue)] px-2.5 sm:px-3.5 lg:h-8 lg:min-w-0 text-xs font-bold text-white shadow-sm transition hover:brightness-110 zopa-btn-press ${FOCUS_RING}`}
                             >
-                              <LogIn className="h-3.5 w-3.5" />
-                              <span>Đăng nhập</span>
+                              <LogIn className="h-4 w-4 lg:h-3.5 lg:w-3.5" />
+                              <span className="hidden sm:inline">Đăng nhập</span>
                             </button>
                             <button
                               type="button"
@@ -2078,14 +2065,13 @@ export const Layout: React.FC<LayoutProps> = ({
                               data-testid="header-account-btn"
                               aria-label="Tài khoản Khách"
                               aria-expanded={accountMenuOpen}
-                              className={`inline-flex h-8 items-center gap-1.5 rounded-full border border-amber-300/80 bg-amber-50/90 px-2.5 text-xs font-bold text-amber-800 shadow-sm transition hover:border-amber-400 dark:border-amber-600/50 dark:bg-amber-950/60 dark:text-amber-200 zopa-btn-press ${FOCUS_RING}`}
+                              className={`inline-flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-full border border-amber-300/80 bg-amber-50/90 px-2 sm:px-2.5 lg:h-8 lg:min-w-0 text-xs font-bold text-amber-800 shadow-sm transition hover:border-amber-400 dark:border-amber-600/50 dark:bg-amber-950/60 dark:text-amber-200 zopa-btn-press ${FOCUS_RING}`}
                             >
-                              <User className="h-3.5 w-3.5 shrink-0" />
+                              <User className="h-4 w-4 shrink-0 lg:h-3.5 lg:w-3.5" />
                               <span className="hidden max-w-[140px] truncate sm:inline">
                                 Khách — Chưa đăng nhập
                               </span>
-                              <span className="sm:hidden">Khách</span>
-                              <ChevronDown className="h-3 w-3 opacity-75" />
+                              <ChevronDown className="hidden h-3 w-3 opacity-75 sm:inline" />
                             </button>
 
                             {accountMenuOpen && (
@@ -2151,7 +2137,7 @@ export const Layout: React.FC<LayoutProps> = ({
                               data-testid="header-account-btn"
                               aria-label="Hồ sơ & Tài khoản"
                               aria-expanded={accountMenuOpen}
-                              className={`inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-200/80 bg-white/85 p-1 sm:pr-2.5 text-xs font-semibold text-[#202C49] shadow-sm transition-colors hover:border-indigo-300 dark:border-slate-700/70 dark:bg-slate-800/85 dark:text-slate-200 zopa-btn-press ${FOCUS_RING}`}
+                              className={`inline-flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] p-1 sm:pr-2.5 lg:h-8 lg:min-w-0 text-xs font-semibold text-[var(--ink)] shadow-sm transition-colors hover:border-[var(--blue)] zopa-btn-press ${FOCUS_RING}`}
                             >
                               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-[11px] font-bold text-white">
                                 {displayUserName.slice(0, 1).toUpperCase()}
@@ -2232,7 +2218,7 @@ export const Layout: React.FC<LayoutProps> = ({
             )}
 
             {/* Main Viewport */}
-            <main className="mx-auto w-full max-w-[1440px] min-w-0 flex-1 px-3 pb-28 pt-4 sm:px-5 lg:px-6 lg:pb-14 lg:pt-5">
+            <main className="mx-auto w-full max-w-[1440px] min-w-0 flex-1 px-3 pb-28 pt-4 sm:px-5 lg:px-6 lg:pb-20 lg:pt-5">
               <RouteTransitionWrapper routeKey={activeRoute}>{children}</RouteTransitionWrapper>
             </main>
           </div>
@@ -2255,22 +2241,22 @@ export const Layout: React.FC<LayoutProps> = ({
             </button>
           )}
 
-          {/* Mobile Bottom Liquid Glass Bar (<1024px) */}
+          {/* Mobile Bottom Busuu Navigation Bar (<1024px, >=44px touch targets) */}
           {!strictExam && (
             <nav
               aria-label="Thanh điều hướng nhanh di động"
-              className="fixed inset-x-3 bottom-3 z-40 lg:hidden"
+              className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--line)] bg-[var(--surface)] px-2 pb-[env(safe-area-inset-bottom,6px)] pt-1 shadow-md lg:hidden"
             >
-              <div className="aurora-glass-pill mx-auto flex max-w-md items-center justify-around px-2 py-1.5">
+              <div className="mx-auto flex max-w-lg items-center justify-around gap-1">
                 {(() => {
                   const mobileActiveId = mobileSheetOpen
                     ? 'mob-more'
                     : isOnHome
                       ? 'mob-home'
-                      : activeGroup.id === 'roadmap-tracks'
-                        ? 'mob-tracks'
-                        : activeGroup.id === 'academy'
-                          ? 'mob-academy'
+                      : activeGroup.id === 'learning'
+                        ? 'mob-learning'
+                        : activeGroup.id === 'library'
+                          ? 'mob-library'
                           : activeGroup.id === 'exams'
                             ? 'mob-exams'
                             : 'mob-more';
@@ -2282,22 +2268,22 @@ export const Layout: React.FC<LayoutProps> = ({
                       action: () => handleSelectItem(NAV_GROUPS[0].items[0]),
                     },
                     {
-                      id: 'mob-tracks',
-                      label: 'Lộ trình',
+                      id: 'mob-learning',
+                      label: 'Học tập',
                       icon: Compass,
-                      action: () => handleSelectItem(NAV_GROUPS[1].items[1]),
+                      action: () => handleSelectItem(NAV_GROUPS[1].items[0]),
                     },
                     {
-                      id: 'mob-academy',
-                      label: 'Học viện',
-                      icon: GraduationCap,
+                      id: 'mob-library',
+                      label: 'Thư viện',
+                      icon: BookMarked,
                       action: () => handleSelectItem(NAV_GROUPS[2].items[0]),
                     },
                     {
                       id: 'mob-exams',
-                      label: 'Khảo thí',
+                      label: 'Luyện thi',
                       icon: Award,
-                      action: () => handleSelectItem(NAV_GROUPS[5].items[0]),
+                      action: () => handleSelectItem(NAV_GROUPS[3].items[0]),
                     },
                     {
                       id: 'mob-more',
@@ -2314,30 +2300,14 @@ export const Layout: React.FC<LayoutProps> = ({
                         key={tab.id}
                         type="button"
                         onClick={tab.action}
-                        className={`relative flex flex-1 flex-col items-center gap-0.5 rounded-full py-1 text-[10px] font-bold transition-colors zopa-btn-press ${FOCUS_RING} ${
+                        className={`relative flex min-h-[44px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] font-bold transition-colors zopa-btn-press ${FOCUS_RING} ${
                           active
-                            ? 'text-indigo-700 dark:text-white'
-                            : 'text-[#52607D] dark:text-slate-300'
+                            ? 'bg-[var(--soft)] text-[var(--blue)]'
+                            : 'text-[var(--muted)] hover:text-[var(--ink)]'
                         }`}
                       >
-                        {active &&
-                          (effectiveReducedMotion ? (
-                            <span
-                              aria-hidden="true"
-                              data-liquid-pill="mobile-dock-liquid-pill"
-                              className="liquid-glass-pill pointer-events-none absolute inset-0 rounded-full border border-indigo-200/80 bg-white/90 shadow-sm dark:border-sky-300/35 dark:bg-gradient-to-b dark:from-[#38BDF8]/25 dark:to-[#8B5CF6]/20"
-                            />
-                          ) : (
-                            <motion.span
-                              layoutId="mobile-dock-liquid-pill"
-                              aria-hidden="true"
-                              data-liquid-pill="mobile-dock-liquid-pill"
-                              transition={ZOPA_MOTION_TOKENS.spring.liquidPill}
-                              className="liquid-glass-pill pointer-events-none absolute inset-0 rounded-full border border-indigo-200/80 bg-white/90 shadow-sm dark:border-sky-300/35 dark:bg-gradient-to-b dark:from-[#38BDF8]/25 dark:to-[#8B5CF6]/20"
-                            />
-                          ))}
-                        <Icon className="relative z-10 h-4 w-4" />
-                        <span className="relative z-10 truncate">{tab.label}</span>
+                        <Icon className="h-4 w-4" />
+                        <span className="truncate">{tab.label}</span>
                       </button>
                     );
                   });
@@ -2346,14 +2316,14 @@ export const Layout: React.FC<LayoutProps> = ({
             </nav>
           )}
 
-          {/* Mobile Full 9-Group Liquid Glass Sheet Drawer */}
+          {/* Mobile Full 7-Group Sheet Drawer */}
           <AnimatePresence>
             {mobileSheetOpen && !strictExam && (
               <div
                 className="fixed inset-0 z-50 flex items-end justify-center lg:hidden"
                 role="dialog"
                 aria-modal="true"
-                aria-label="Toàn bộ 9 nhóm học tập"
+                aria-label="Toàn bộ 7 nhóm học tập"
               >
                 <div
                   className="fixed inset-0 bg-slate-950/45 backdrop-blur-sm"
@@ -2434,10 +2404,10 @@ export const Layout: React.FC<LayoutProps> = ({
                                 key={item.id}
                                 type="button"
                                 onClick={() => handleSelectItem(item)}
-                                className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-left text-xs font-bold transition-colors ${FOCUS_RING} ${
+                                className={`flex min-h-[44px] items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-bold transition-colors ${FOCUS_RING} ${
                                   isCurrent
-                                    ? 'border-indigo-300 bg-indigo-50/90 text-indigo-800 dark:border-indigo-500/50 dark:bg-indigo-500/20 dark:text-indigo-200'
-                                    : 'border-slate-200/70 bg-white/75 text-[#202C49] dark:border-slate-700/70 dark:bg-slate-800/75 dark:text-slate-200'
+                                    ? 'border-[#1761e6] bg-[var(--soft)] text-[var(--blue)]'
+                                    : 'border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--bg)]'
                                 }`}
                               >
                                 <Icon className={`h-4 w-4 shrink-0 ${item.accentClass}`} />

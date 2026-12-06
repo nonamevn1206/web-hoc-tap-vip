@@ -40,11 +40,32 @@ export interface PlayUrlOptions {
   startTime?: number;
   channel?: AudioChannel;
   loop?: boolean;
+  preload?: 'none' | 'metadata' | 'auto';
   mediaTitle?: string;
   mediaKind?: MediaKind;
   onTime?: (cur: number, dur: number) => void;
   onEnd?: () => void;
   onError?: (err: string) => void;
+}
+
+let sharedGestureAudioCtx: AudioContext | null = null;
+
+export function resumeSharedAudioContext(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const Ctx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctx) return;
+    if (!sharedGestureAudioCtx || sharedGestureAudioCtx.state === 'closed') {
+      sharedGestureAudioCtx = new Ctx();
+    }
+    if (sharedGestureAudioCtx.state === 'suspended') {
+      void sharedGestureAudioCtx.resume().catch(() => {});
+    }
+  } catch {
+    // Ignore AudioContext unlock errors on restricted browsers
+  }
 }
 
 type AudioListener = (state: AudioPlaybackState) => void;
@@ -448,8 +469,9 @@ class ZopaAudioEngine {
         ? clamp(opts.volume, 0, 1)
         : this.state.volume;
 
+    resumeSharedAudioContext();
     const audio = new Audio();
-    audio.preload = 'auto';
+    audio.preload = opts.preload ?? 'metadata';
     if (isSameOriginUrl(cleanUrl)) {
       audio.crossOrigin = 'anonymous';
     }
@@ -591,9 +613,10 @@ class ZopaAudioEngine {
     } else {
       this.stopCompanion();
     }
+    resumeSharedAudioContext();
     const token = channel === 'ambient' ? this.ambientToken : this.companionToken;
     const audio = new Audio();
-    audio.preload = 'auto';
+    audio.preload = opts.preload ?? 'metadata';
     if (isSameOriginUrl(cleanUrl)) {
       audio.crossOrigin = 'anonymous';
     }

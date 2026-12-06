@@ -813,4 +813,43 @@ async def prewarm_top_clips() -> dict[str, Any]:
 
 
 def get_audio_cache_stats() -> dict[str, Any]:
-    return _ram_cache.stats()
+    stats = _ram_cache.stats()
+    disk_files = 0
+    disk_bytes = 0
+    if DISK_CACHE_DIR.is_dir():
+        try:
+            for p in DISK_CACHE_DIR.iterdir():
+                if p.is_file():
+                    disk_files += 1
+                    disk_bytes += p.stat().st_size
+        except Exception:
+            pass
+    stats["disk_entries"] = disk_files
+    stats["disk_bytes_used"] = disk_bytes
+    stats["disk_mb_used"] = round(disk_bytes / (1024 * 1024), 2)
+    return stats
+
+
+def prune_expired_disk_cache(max_age_days: int = 7) -> dict[str, int]:
+    """Remove regenerable TTS disk cache files older than `max_age_days` (never touches DBs/uploads)."""
+    if not DISK_CACHE_DIR.is_dir():
+        return {"deleted_count": 0, "freed_bytes": 0}
+    cutoff = time.time() - max(1, max_age_days) * 86400.0
+    deleted = 0
+    freed = 0
+    for p in DISK_CACHE_DIR.iterdir():
+        if not p.is_file():
+            continue
+        low = p.name.lower()
+        if low.endswith((".db", ".sqlite", ".wal", ".shm")):
+            continue
+        try:
+            st = p.stat()
+            if st.st_mtime < cutoff:
+                sz = st.st_size
+                p.unlink(missing_ok=True)
+                deleted += 1
+                freed += sz
+        except Exception:
+            continue
+    return {"deleted_count": deleted, "freed_bytes": freed}

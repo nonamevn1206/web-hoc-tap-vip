@@ -10,6 +10,8 @@ import asyncio
 import json
 from pathlib import Path
 import sqlite3
+import threading
+import time
 from typing import Any, Callable
 
 from fastapi import APIRouter, Request
@@ -26,6 +28,16 @@ CEFR_BANDS: tuple[str, ...] = ("PRE-A1", "A1", "A2", "B1", "B2", "C1", "C2")
 LEVEL_INDEX: dict[str, int] = {lv: i for i, lv in enumerate(CEFR_BANDS)}
 
 _CTX: dict[str, Any] = {}
+_MATRIX_CACHE_TTL_SEC = 120.0
+_MATRIX_CACHE_LOCK = threading.Lock()
+_MATRIX_CACHE_ENTRY: dict[str, Any] = {"ts": 0.0, "epoch": 0, "data": None}
+
+
+def invalidate_matrix_cache() -> None:
+    with _MATRIX_CACHE_LOCK:
+        _MATRIX_CACHE_ENTRY["epoch"] += 1
+        _MATRIX_CACHE_ENTRY["data"] = None
+        _MATRIX_CACHE_ENTRY["ts"] = 0.0
 
 
 def init_cefr_mastery_routes(cloud_db: Any, resolve_user_id: Callable[[Request], str]) -> None:
@@ -178,9 +190,25 @@ def _compute_cefr_matrix_sync() -> dict[str, Any]:
     }
 
 
+def _get_cached_cefr_matrix_sync() -> dict[str, Any]:
+    now = time.monotonic()
+    with _MATRIX_CACHE_LOCK:
+        cached = _MATRIX_CACHE_ENTRY.get("data")
+        if cached is not None and (now - float(_MATRIX_CACHE_ENTRY.get("ts") or 0.0)) < _MATRIX_CACHE_TTL_SEC:
+            return cached
+        epoch_before = int(_MATRIX_CACHE_ENTRY.get("epoch") or 0)
+
+    fresh = _compute_cefr_matrix_sync()
+    with _MATRIX_CACHE_LOCK:
+        if int(_MATRIX_CACHE_ENTRY.get("epoch") or 0) == epoch_before:
+            _MATRIX_CACHE_ENTRY["data"] = fresh
+            _MATRIX_CACHE_ENTRY["ts"] = time.monotonic()
+    return fresh
+
+
 @router.get("/matrix")
 async def get_cefr_matrix(request: Request) -> dict[str, Any]:
-    data = await asyncio.to_thread(_compute_cefr_matrix_sync)
+    data = await asyncio.to_thread(_get_cached_cefr_matrix_sync)
     uid = str(_CTX["resolve_uid"](request) or "") if _CTX.get("resolve_uid") else ""
     user_mastery: dict[str, float] = {lv: 0.0 for lv in CEFR_BANDS}
     db = _CTX.get("db")

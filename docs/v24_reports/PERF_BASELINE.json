@@ -1,0 +1,1199 @@
+{
+  "schema_version": "v24-phase0-baseline-1.0",
+  "captured_at": "2026-12-06T15:00:07.067Z",
+  "target_url": "https://zopalish.id.vn/",
+  "local_git_head": "63fb836e3a079fbbd174241b72bda61d86a23cd2",
+  "local_git_branch": "release/soft-aurora-zopa",
+  "live_health": {
+    "status": "ok",
+    "service": "zopalish",
+    "version": "17.0.0-master",
+    "build_id": "LIQUID-GLASS-RELEASE-20261205-r1",
+    "release_tag": "ZOPALISH-V19.2-20261205",
+    "cloud_backend": "turso",
+    "monetization_enabled": false
+  },
+  "live_health_probe": {
+    "status": 200,
+    "ms": 589.14,
+    "bytes": 184,
+    "content_encoding": "gzip"
+  },
+  "live_html_assets": [
+    "app-assets/index-BGWvklvW.js",
+    "app-assets/index-DNZyWxPm.css"
+  ],
+  "bundle_baseline": {
+    "dist_index_html_bytes": 2147,
+    "initial_js": [
+      {
+        "file": "index-BGWvklvW.js",
+        "bytes": 1097243,
+        "gzip_bytes": 304031,
+        "kb": 1071.53,
+        "gzip_kb": 296.91
+      }
+    ],
+    "initial_css": [
+      {
+        "file": "index-DNZyWxPm.css",
+        "bytes": 182083,
+        "gzip_bytes": 26037,
+        "kb": 177.82,
+        "gzip_kb": 25.43
+      }
+    ],
+    "initial_js_total_bytes": 1097243,
+    "initial_js_total_gzip_bytes": 304031,
+    "initial_css_total_bytes": 182083,
+    "initial_css_total_gzip_bytes": 26037,
+    "all_js_count": 42,
+    "all_js_total_bytes": 2774705,
+    "all_js_total_gzip_bytes": 737658,
+    "all_css_count": 2,
+    "all_css_total_bytes": 184465,
+    "all_css_total_gzip_bytes": 27055,
+    "largest_js_chunks": [
+      {
+        "file": "index-BGWvklvW.js",
+        "bytes": 1097243,
+        "gzip_bytes": 304031,
+        "kb": 1071.53,
+        "gzip_kb": 296.91
+      },
+      {
+        "file": "three.module-CIk-HZIn.js",
+        "bytes": 374905,
+        "gzip_bytes": 90897,
+        "kb": 366.12,
+        "gzip_kb": 88.77
+      },
+      {
+        "file": "GameWorldPage-U3ZfT-PT.js",
+        "bytes": 167025,
+        "gzip_bytes": 46633,
+        "kb": 163.11,
+        "gzip_kb": 45.54
+      },
+      {
+        "file": "ExamAcademyPage-DZSa7gDE.js",
+        "bytes": 145053,
+        "gzip_bytes": 37222,
+        "kb": 141.65,
+        "gzip_kb": 36.35
+      },
+      {
+        "file": "VocabGrammarPage-B4zr5Y66.js",
+        "bytes": 113461,
+        "gzip_bytes": 29542,
+        "kb": 110.8,
+        "gzip_kb": 28.85
+      },
+      {
+        "file": "AdminConsolePage-C1cvT3Yu.js",
+        "bytes": 102275,
+        "gzip_bytes": 19817,
+        "kb": 99.88,
+        "gzip_kb": 19.35
+      },
+      {
+        "file": "ZopaRoomPage-BPKIpsyN.js",
+        "bytes": 97582,
+        "gzip_bytes": 28198,
+        "kb": 95.29,
+        "gzip_kb": 27.54
+      },
+      {
+        "file": "PreschoolWorldPage-BkI3r_Xj.js",
+        "bytes": 90682,
+        "gzip_bytes": 22560,
+        "kb": 88.56,
+        "gzip_kb": 22.03
+      },
+      {
+        "file": "VideoPodcastPage-B_Iw7dYu.js",
+        "bytes": 78720,
+        "gzip_bytes": 19865,
+        "kb": 76.88,
+        "gzip_kb": 19.4
+      },
+      {
+        "file": "K12AcademyPage-DAiFtZt8.js",
+        "bytes": 70890,
+        "gzip_bytes": 17286,
+        "kb": 69.23,
+        "gzip_kb": 16.88
+      }
+    ]
+  },
+  "browser_performance": {
+    "desktop_1440x900_cold": {
+      "url": "https://zopalish.id.vn/",
+      "ttfb_ms": 208.7,
+      "dom_interactive_ms": 1779.3,
+      "dom_content_loaded_ms": 2380,
+      "load_event_ms": 2380.4,
+      "fp_ms": 2056,
+      "fcp_ms": 3396,
+      "lcp_ms": 5772,
+      "lcp_element": "H2.text-xl font-extrabold text-[#1A2642] sm",
+      "cls": 0.0557,
+      "long_tasks_count": 4,
+      "long_tasks_total_ms": 2000,
+      "long_tasks_max_ms": 1238,
+      "resource_count": 11,
+      "resource_types": {
+        "link": 2,
+        "script": 2,
+        "img": 1,
+        "fetch": 5,
+        "other": 1
+      },
+      "total_transfer_bytes": 462685,
+      "js_transfer_bytes": 405231,
+      "js_decoded_bytes": 1467401,
+      "css_transfer_bytes": 26843,
+      "css_decoded_bytes": 204229,
+      "overflow_px": 0,
+      "inner_width": 1440,
+      "scroll_width": 1440,
+      "console_errors": [],
+      "page_errors": [],
+      "http_5xx": []
+    },
+    "desktop_1440x900_warm_reload": {
+      "url": "https://zopalish.id.vn/",
+      "ttfb_ms": 298.2,
+      "dom_interactive_ms": 342.3,
+      "dom_content_loaded_ms": 395.9,
+      "load_event_ms": 396.2,
+      "fp_ms": 364,
+      "fcp_ms": 532,
+      "lcp_ms": 3136,
+      "lcp_element": "H2.text-xl font-extrabold text-[#1A2642] sm",
+      "cls": 0.055,
+      "long_tasks_count": 2,
+      "long_tasks_total_ms": 1026,
+      "long_tasks_max_ms": 554,
+      "resource_count": 12,
+      "resource_types": {
+        "link": 2,
+        "script": 2,
+        "img": 1,
+        "fetch": 6,
+        "other": 1
+      },
+      "total_transfer_bytes": 18092,
+      "js_transfer_bytes": 0,
+      "js_decoded_bytes": 1467401,
+      "css_transfer_bytes": 0,
+      "css_decoded_bytes": 204229,
+      "overflow_px": 0,
+      "inner_width": 1440,
+      "scroll_width": 1440
+    },
+    "mobile_390x844_cold": {
+      "url": "https://zopalish.id.vn/",
+      "ttfb_ms": 265.7,
+      "dom_interactive_ms": 729.6,
+      "dom_content_loaded_ms": 1164.6,
+      "load_event_ms": 1164.9,
+      "fp_ms": 800,
+      "fcp_ms": 1412,
+      "lcp_ms": 1412,
+      "lcp_element": "P.max-w-2xl text-sm text-[#505F7D] dark:te",
+      "cls": 0.4635,
+      "long_tasks_count": 3,
+      "long_tasks_total_ms": 998,
+      "long_tasks_max_ms": 450,
+      "resource_count": 12,
+      "resource_types": {
+        "link": 2,
+        "script": 2,
+        "img": 1,
+        "fetch": 6,
+        "other": 1
+      },
+      "total_transfer_bytes": 469089,
+      "js_transfer_bytes": 405231,
+      "js_decoded_bytes": 1467401,
+      "css_transfer_bytes": 26843,
+      "css_decoded_bytes": 204229,
+      "overflow_px": 0,
+      "inner_width": 390,
+      "scroll_width": 390,
+      "console_errors": [],
+      "page_errors": []
+    },
+    "warm_hash_transitions_20": {
+      "count": 20,
+      "p50_ms": 37.95,
+      "p95_ms": 603.8,
+      "max_ms": 619,
+      "min_ms": 20.8,
+      "heap_before": {
+        "js_heap_used_mb": 25.95,
+        "js_heap_total_mb": 37.75
+      },
+      "heap_after": {
+        "js_heap_used_mb": 12.43,
+        "js_heap_total_mb": 50.32
+      },
+      "total_console_errors_during_transitions": 0,
+      "samples": [
+        {
+          "hash": "#roadmap",
+          "settle_ms": 97.3,
+          "console_errors_delta": 0
+        },
+        {
+          "hash": "#vocab_grammar",
+          "settle_ms": 138.8,
+          "console_errors_delta": 0
+        },
+        {
+          "hash": "#pronunciation",
+          "settle_ms": 38.3,
+          "console_errors_delta": 0
+        },
+        {
+          "hash": "#writing",
+          "settle_ms": 27.3,
+          "console_errors_delta": 0
+        },
+        {
+          "hash": "#ielts",
+          "settle_ms": 37,
+          "console_errors_delta": 0
+        },
+        {
+          "hash": "#toeic",
+          "settle_ms": 20.8,
+          "console_errors_delta": 0
+        },
+        {
+          "hash": "#aptis",
+          "settle_ms": 47.4,
+          "console_errors_delta": 0
+        },
+        {
+          "hash": "#cambridge",
+          "settle_ms": 91.7,
+          "console_errors_delta": 0
+        },
+        {
+          "hash": "#music",
+          "settle_ms": 56.5,
+          "console_errors_delta": 0
+        },
+        {
+          "hash": "#video",
+          "settle_ms": 29.1,
+          "console_errors_delta": 0
+        },
+        {
+          "hash": "#stories",
+          "settle_ms": 33,
+          "console_errors_delta": 0
+        },
+        {
+          "hash": "#podcasts",
+          "settle_ms": 32.7,
+          "console_errors_delta": 0
+        },
+        {
+          "hash": "#games",
+          "settle_ms": 37,
+          "console_errors_delta": 0
+        },
+        {
+          "hash": "#arena",
+          "settle_ms": 30.4,
+          "console_errors_delta": 0
+        },
+        {
+          "hash": "#k12",
+          "settle_ms": 38.4,
+          "console_errors_delta": 0
+        },
+        {
+          "hash": "#preschool",
+          "settle_ms": 40.6,
+          "console_errors_delta": 0
+        },
+        {
+          "hash": "#classroom",
+          "settle_ms": 34.5,
+          "console_errors_delta": 0
+        },
+        {
+          "hash": "#zopa",
+          "settle_ms": 37.6,
+          "console_errors_delta": 0
+        },
+        {
+          "hash": "#profile",
+          "settle_ms": 619,
+          "console_errors_delta": 0
+        },
+        {
+          "hash": "#home",
+          "settle_ms": 603,
+          "console_errors_delta": 0
+        }
+      ]
+    }
+  },
+  "api_latency_baseline": {
+    "fresh_connection_per_request": {
+      "/api/v17/cefr/matrix": {
+        "first_request": {
+          "status": 200,
+          "ms": 2230.67,
+          "bytes": 904,
+          "content_encoding": "gzip"
+        },
+        "warm_count": 25,
+        "warm_ok_count": 25,
+        "warm_bytes": 904,
+        "warm_content_encoding": "gzip",
+        "min_ms": 1302.79,
+        "p50_ms": 1911.82,
+        "p95_ms": 6804.78,
+        "p99_ms": 10600.84,
+        "max_ms": 11779.37,
+        "mean_ms": 2877.83,
+        "all_warm_ms": [
+          2930.35,
+          1911.82,
+          1603.37,
+          11779.37,
+          6868.82,
+          1338.59,
+          2112.22,
+          2289.17,
+          1918.45,
+          5380.11,
+          1704.14,
+          1609.92,
+          2495.52,
+          1302.79,
+          4504.72,
+          6548.61,
+          1437.69,
+          1600.2,
+          2699.84,
+          1701.63,
+          1997.21,
+          1810.81,
+          1494.43,
+          1497.97,
+          1408.09
+        ]
+      },
+      "/api/music/tracks": {
+        "first_request": {
+          "status": 200,
+          "ms": 1944.22,
+          "bytes": 7791,
+          "content_encoding": "gzip"
+        },
+        "warm_count": 25,
+        "warm_ok_count": 24,
+        "warm_bytes": 7791,
+        "warm_content_encoding": "gzip",
+        "min_ms": 308.6,
+        "p50_ms": 1013.72,
+        "p95_ms": 4271.53,
+        "p99_ms": 4933.72,
+        "max_ms": 5116.58,
+        "mean_ms": 1637.95,
+        "all_warm_ms": [
+          615.89,
+          3988.24,
+          341.73,
+          1892.91,
+          967.11,
+          3071.67,
+          4321.52,
+          314.41,
+          619.14,
+          1061.87,
+          2304.12,
+          415.63,
+          22090.22,
+          5116.58,
+          1060.34,
+          2014.85,
+          2047.64,
+          3732.52,
+          1817.75,
+          406.99,
+          694.57,
+          844.88,
+          395.8,
+          308.6,
+          956.08
+        ]
+      },
+      "/api/exams/200387": {
+        "first_request": {
+          "status": 200,
+          "ms": 403.32,
+          "bytes": 4442,
+          "content_encoding": "gzip"
+        },
+        "warm_count": 25,
+        "warm_ok_count": 23,
+        "warm_bytes": 4442,
+        "warm_content_encoding": "gzip",
+        "min_ms": 308.45,
+        "p50_ms": 1529.61,
+        "p95_ms": 8164.97,
+        "p99_ms": 11767.45,
+        "max_ms": 12759.44,
+        "mean_ms": 2624.86,
+        "all_warm_ms": [
+          308.45,
+          583.98,
+          2761.89,
+          983.52,
+          793.79,
+          1869.93,
+          2516.19,
+          1468.67,
+          7396.04,
+          311.81,
+          319.8,
+          8250.41,
+          1958.34,
+          4486.89,
+          575.27,
+          443.93,
+          3030.23,
+          1529.61,
+          4172.77,
+          1320.17,
+          15071.13,
+          1681.53,
+          12759.44,
+          30738.74,
+          849.23
+        ]
+      }
+    },
+    "http_keep_alive_session": {
+      "/api/v17/cefr/matrix": {
+        "count": 25,
+        "ok_count": 25,
+        "decoded_bytes": 2869,
+        "min_ms": 1185.02,
+        "p50_ms": 1300.91,
+        "p95_ms": 1816.28,
+        "max_ms": 1995.21,
+        "mean_ms": 1419.57,
+        "all_ms": [
+          1639.52,
+          1260.4,
+          1196.09,
+          1194.29,
+          1201.29,
+          1814.99,
+          1504.65,
+          1212.54,
+          1477.18,
+          1300.91,
+          1190.36,
+          1302.03,
+          1294.66,
+          1516.22,
+          1185.02,
+          1206.23,
+          1708.35,
+          1190.05,
+          1801.78,
+          1395.28,
+          1816.6,
+          1594.04,
+          1290.56,
+          1200.92,
+          1995.21
+        ]
+      },
+      "/api/music/tracks": {
+        "count": 25,
+        "ok_count": 25,
+        "decoded_bytes": 40568,
+        "min_ms": 207.24,
+        "p50_ms": 230.94,
+        "p95_ms": 833.6,
+        "max_ms": 1361.85,
+        "mean_ms": 357.11,
+        "all_ms": [
+          232.55,
+          230.94,
+          392.54,
+          303.11,
+          211.56,
+          211.11,
+          789.4,
+          207.47,
+          221.41,
+          212.47,
+          844.65,
+          209.16,
+          213.02,
+          232.71,
+          207.24,
+          209.82,
+          465.89,
+          341.56,
+          209.56,
+          469.99,
+          242.91,
+          483.76,
+          211.76,
+          211.4,
+          1361.85
+        ]
+      },
+      "/api/exams/200387": {
+        "count": 25,
+        "ok_count": 25,
+        "decoded_bytes": 15400,
+        "min_ms": 200.73,
+        "p50_ms": 448.83,
+        "p95_ms": 1401.04,
+        "max_ms": 2597.92,
+        "mean_ms": 551.03,
+        "all_ms": [
+          206.47,
+          1404.36,
+          213.25,
+          208.03,
+          466.44,
+          474.71,
+          201.64,
+          1387.78,
+          215.95,
+          767.76,
+          203.36,
+          472.61,
+          203.16,
+          200.73,
+          2597.92,
+          207.77,
+          469.66,
+          465.58,
+          232.32,
+          215.88,
+          208.1,
+          448.83,
+          1383.08,
+          454.44,
+          465.98
+        ]
+      }
+    }
+  },
+  "media_baseline": {
+    "america_the_beautiful": {
+      "title": "America the Beautiful (Choral Vocal)",
+      "adapter": "vinyl",
+      "timing_status": "VERIFIED_SYNCED",
+      "duration_ms": 112520,
+      "audio_src": null,
+      "click_to_audible_ms": 382.4,
+      "seeks": [
+        {
+          "target_ms": 14500,
+          "actual_ms": 14500,
+          "raw_err_ms": 0,
+          "telemetry_err_ms": null,
+          "active_line_idx": 1,
+          "playback_state": "playing",
+          "seek_to_audible_ms": 20.2
+        },
+        {
+          "target_ms": 32500,
+          "actual_ms": 32500,
+          "raw_err_ms": 0,
+          "telemetry_err_ms": 0,
+          "active_line_idx": 3,
+          "playback_state": "playing",
+          "seek_to_audible_ms": 1504.1
+        },
+        {
+          "target_ms": 48000,
+          "actual_ms": 48000,
+          "raw_err_ms": 0,
+          "telemetry_err_ms": 0,
+          "active_line_idx": 4,
+          "playback_state": "playing",
+          "seek_to_audible_ms": 11.6
+        },
+        {
+          "target_ms": 22000,
+          "actual_ms": 22012,
+          "raw_err_ms": 12,
+          "telemetry_err_ms": 0,
+          "active_line_idx": 1,
+          "playback_state": "playing",
+          "seek_to_audible_ms": 1429.5
+        },
+        {
+          "target_ms": 65000,
+          "actual_ms": 65000,
+          "raw_err_ms": 0,
+          "telemetry_err_ms": 0,
+          "active_line_idx": 5,
+          "playback_state": "playing",
+          "seek_to_audible_ms": 8.8
+        },
+        {
+          "target_ms": 82000,
+          "actual_ms": 82006,
+          "raw_err_ms": 6,
+          "telemetry_err_ms": 0,
+          "active_line_idx": 7,
+          "playback_state": "playing",
+          "seek_to_audible_ms": 1629.7
+        },
+        {
+          "target_ms": 40000,
+          "actual_ms": 40000,
+          "raw_err_ms": 0,
+          "telemetry_err_ms": 0,
+          "active_line_idx": 3,
+          "playback_state": "playing",
+          "seek_to_audible_ms": 13
+        },
+        {
+          "target_ms": 95000,
+          "actual_ms": 95012,
+          "raw_err_ms": 12,
+          "telemetry_err_ms": 0,
+          "active_line_idx": 8,
+          "playback_state": "playing",
+          "seek_to_audible_ms": 498.3
+        },
+        {
+          "target_ms": 5000,
+          "actual_ms": 5000,
+          "raw_err_ms": 0,
+          "telemetry_err_ms": 0,
+          "active_line_idx": -1,
+          "playback_state": "playing",
+          "seek_to_audible_ms": 18.9
+        },
+        {
+          "target_ms": 55000,
+          "actual_ms": 55000,
+          "raw_err_ms": 0,
+          "telemetry_err_ms": 38,
+          "active_line_idx": 4,
+          "playback_state": "playing",
+          "seek_to_audible_ms": 11.1
+        }
+      ],
+      "seek_error_raw_p50_ms": 0,
+      "seek_error_raw_p95_ms": 12,
+      "seek_error_telemetry_p50_ms": 0,
+      "seek_error_telemetry_p95_ms": 38,
+      "seek_to_audible_p50_ms": 19.55,
+      "seek_to_audible_p95_ms": 1573.18,
+      "notes": [],
+      "seek_error_raw_max_ms": 12
+    },
+    "shape_of_you": {
+      "title": "Shape of You",
+      "adapter": "youtube",
+      "timing_status": "PARTIAL",
+      "duration_ms": 264000,
+      "audio_src": null,
+      "click_to_audible_ms": 586.5,
+      "seeks": [
+        {
+          "target_ms": 15000,
+          "actual_ms": 15000,
+          "raw_err_ms": 0,
+          "telemetry_err_ms": null,
+          "active_line_idx": 2,
+          "playback_state": "playing",
+          "seek_to_audible_ms": 22.4
+        },
+        {
+          "target_ms": 45000,
+          "actual_ms": 45000,
+          "raw_err_ms": 0,
+          "telemetry_err_ms": 0,
+          "active_line_idx": 14,
+          "playback_state": "playing",
+          "seek_to_audible_ms": 880.7
+        },
+        {
+          "target_ms": 90000,
+          "actual_ms": 90000,
+          "raw_err_ms": 0,
+          "telemetry_err_ms": 0,
+          "active_line_idx": 33,
+          "playback_state": "playing",
+          "seek_to_audible_ms": 10.2
+        },
+        {
+          "target_ms": 130000,
+          "actual_ms": 130000,
+          "raw_err_ms": 0,
+          "telemetry_err_ms": 0,
+          "active_line_idx": 51,
+          "playback_state": "playing",
+          "seek_to_audible_ms": 471.6
+        },
+        {
+          "target_ms": 60000,
+          "actual_ms": 60000,
+          "raw_err_ms": 0,
+          "telemetry_err_ms": 0,
+          "active_line_idx": 21,
+          "playback_state": "playing",
+          "seek_to_audible_ms": 17.3
+        },
+        {
+          "target_ms": 180000,
+          "actual_ms": 180224,
+          "raw_err_ms": 224,
+          "telemetry_err_ms": 0,
+          "active_line_idx": 72,
+          "playback_state": "playing",
+          "seek_to_audible_ms": 869.3
+        },
+        {
+          "target_ms": 30000,
+          "actual_ms": 30000,
+          "raw_err_ms": 0,
+          "telemetry_err_ms": 0,
+          "active_line_idx": 8,
+          "playback_state": "playing",
+          "seek_to_audible_ms": 12.2
+        },
+        {
+          "target_ms": 110000,
+          "actual_ms": 110000,
+          "raw_err_ms": 0,
+          "telemetry_err_ms": 0,
+          "active_line_idx": 42,
+          "playback_state": "playing",
+          "seek_to_audible_ms": 512.8
+        },
+        {
+          "target_ms": 200000,
+          "actual_ms": 200000,
+          "raw_err_ms": 0,
+          "telemetry_err_ms": 0,
+          "active_line_idx": 79,
+          "playback_state": "playing",
+          "seek_to_audible_ms": 16.2
+        },
+        {
+          "target_ms": 75000,
+          "actual_ms": 75214,
+          "raw_err_ms": 214,
+          "telemetry_err_ms": 0,
+          "active_line_idx": 28,
+          "playback_state": "playing",
+          "seek_to_audible_ms": 420
+        }
+      ],
+      "seek_error_raw_p50_ms": 0,
+      "seek_error_raw_p95_ms": 219.5,
+      "seek_error_telemetry_p50_ms": 0,
+      "seek_error_telemetry_p95_ms": 0,
+      "seek_to_audible_p50_ms": 221.2,
+      "seek_to_audible_p95_ms": 875.57,
+      "notes": [],
+      "seek_error_raw_max_ms": 224
+    }
+  },
+  "exam_sqlite_audit": {
+    "per_database": {
+      "omni_english.db": {
+        "total_rows": 314,
+        "verified_rows": 194,
+        "quarantined_or_incomplete_rows": 120,
+        "quarantine_reasons": {
+          "review_state:quarantined_duplicate+cj.quarantined": 94,
+          "review_state:quarantined_legacy+cj.quarantined+cj.quarantined_v52+content_quarantine": 8,
+          "cj.quarantined": 1,
+          "review_state:quarantined_legacy+legacy_excl_id": 14,
+          "review_state:quarantined_legacy+cj.quarantined+cj.quarantined_v52+legacy_excl_id+content_quarantine": 3
+        },
+        "verified_by_tier": {
+          "full_mock": 10,
+          "section_practice": 184
+        },
+        "verified_by_completeness_tier_detail": {
+          "part_practice": 20,
+          "mini_test": 76,
+          "skill_component": 88,
+          "full_exam": 10
+        },
+        "verified_by_provenance": {
+          "official_sample": 0,
+          "original": 0,
+          "corpus_or_blueprint_derived": 194
+        },
+        "verified_by_exam_type": {
+          "IELTS": 93,
+          "TOEIC": 21,
+          "APTIS": 17,
+          "SCHOOL": 63
+        },
+        "verified_full_mock_by_exam_type": {
+          "SCHOOL": 10
+        },
+        "verified_section_practice_by_exam_type": {
+          "IELTS": 93,
+          "TOEIC": 21,
+          "APTIS": 17,
+          "SCHOOL": 53
+        },
+        "sample_provenances": {
+          "Cambridge Official Pattern Corpus": 50,
+          "ETS TOEIC Format Corpus": 13,
+          "British Council Aptis Format": 8,
+          "Bộ GD&ĐT THPTQG Pattern": 1,
+          "HuggingFace ehovy/race Academic Corpus": 1,
+          "ETS Official Blueprint": 2,
+          "Cambridge IELTS Blueprint": 7,
+          "huggingface/ehovy/race": 17,
+          "Sở GD&ĐT + RACE Corpus": 31,
+          "Bộ GD&ĐT 2025 + RACE & Belebele": 20,
+          "Cambridge Format + HF race": 9,
+          "Cambridge Format + HF belebele": 4,
+          "Cambridge Format + HF sciq": 5,
+          "ETS Format + Wikimedia + HF Corpora": 5,
+          "British Council Aptis Format + HF Corpora": 5
+        }
+      },
+      "ultra_exam_bank.sqlite": {
+        "total_rows": 1032,
+        "verified_rows": 303,
+        "quarantined_or_incomplete_rows": 729,
+        "quarantine_reasons": {
+          "review_state:quarantined_v41_template": 584,
+          "review_state:quarantined_duplicate+cj.quarantined": 145
+        },
+        "verified_by_tier": {
+          "full_mock": 0,
+          "section_practice": 303
+        },
+        "verified_by_completeness_tier_detail": {
+          "skill_component": 122,
+          "mini_test": 126,
+          "part_practice": 55
+        },
+        "verified_by_provenance": {
+          "official_sample": 0,
+          "original": 214,
+          "corpus_or_blueprint_derived": 89
+        },
+        "verified_by_exam_type": {
+          "APTIS": 122,
+          "CAMBRIDGE": 58,
+          "IELTS": 50,
+          "TOEIC": 73
+        },
+        "verified_full_mock_by_exam_type": {},
+        "verified_section_practice_by_exam_type": {
+          "APTIS": 122,
+          "CAMBRIDGE": 58,
+          "IELTS": 50,
+          "TOEIC": 73
+        },
+        "sample_provenances": {
+          "Zopalish V4.2 Verified A2 Key (KET) Reading & Writing": 5,
+          "Zopalish V4.2 Verified A2 Key for Schools Reading & Writing": 5,
+          "Zopalish V4.2 Verified Cambridge Speaking Sim": 5,
+          "Zopalish V4.2 Verified Pre-A1 Starters (SAPI Speech + CC0 Photo)": 6,
+          "Zopalish V4.2 Verified A1 Movers (SAPI Speech + CC0 Photo)": 6,
+          "Zopalish V4.2 Verified A2 Flyers (SAPI Speech + CC0 Photo)": 5,
+          "Zopalish V4.2 Verified B1 Preliminary (PET) (SAPI Speech + CC0 Photo)": 5,
+          "Zopalish V4.2 Verified IELTS Academic (SAPI Speech + Diverse Passages)": 6,
+          "synthesized_speech_sapi": 6,
+          "Zopalish V4.2 Verified TOEIC (CC0 Photos + SAPI Speech)": 6,
+          "Zopalish V4.3 Neural Audio + Original Passages": 15,
+          "Zopalish V4.3 Neural Speech": 8,
+          "Zopalish V4.3 Original Corpus": 7,
+          "synthesized_speech_neural_edge": 10,
+          "Zopalish V4.3 CC0 Photos + Neural US Audio": 15,
+          "Zopalish V4.3 CC0 + Neural": 15,
+          "Zopalish V4.3 Workplace Corpus": 15,
+          "Zopalish V4.3 Verified Complete A2 Key (KET)": 5,
+          "Zopalish V4.3 Verified Complete A2 Key for Schools": 5,
+          "Zopalish V4.3 Pre-A1 Starters": 5,
+          "Zopalish V4.3 A1 Movers": 5,
+          "Zopalish V4.3 B1 Preliminary (PET)": 1,
+          "edge-tts": 3
+        }
+      },
+      "aptis_practice.sqlite": {
+        "total_rows": 32,
+        "verified_rows": 32,
+        "quarantined_or_incomplete_rows": 0,
+        "quarantine_reasons": {},
+        "verified_by_tier": {
+          "full_mock": 0,
+          "section_practice": 32
+        },
+        "verified_by_completeness_tier_detail": {
+          "skill_component": 28,
+          "part_practice": 1,
+          "mini_test": 3
+        },
+        "verified_by_provenance": {
+          "official_sample": 0,
+          "original": 32,
+          "corpus_or_blueprint_derived": 0
+        },
+        "verified_by_exam_type": {
+          "APTIS": 6,
+          "IELTS": 18,
+          "TOEIC": 5,
+          "CAMBRIDGE": 3
+        },
+        "verified_full_mock_by_exam_type": {},
+        "verified_section_practice_by_exam_type": {
+          "APTIS": 6,
+          "IELTS": 18,
+          "TOEIC": 5,
+          "CAMBRIDGE": 3
+        },
+        "sample_provenances": {
+          "Bài luyện viết do Zopalish biên soạn": 1,
+          "Bài luyện ngữ pháp và từ vựng do Zopalish biên soạn": 1,
+          "Bài đọc gốc do Zopalish biên soạn": 1,
+          "Zopalish v0.5 · Giọng tổng hợp": 1,
+          "Zopalish original practice · synthetic audio": 1,
+          "Zopalish · original practice, synthetic prompts": 1,
+          "Zopalish · original practice": 15,
+          "Zopalish · original practice (not official)": 3,
+          "Zopalish · original practice, not an official exam": 3,
+          "Zopalish · original TOEIC Speaking practice (synthetic prompt audio)": 1,
+          "Zopalish · original TOEIC Writing practice": 1,
+          "Zopalish · original practice aligned to Cambridge A2 Key (2020+ revised format)": 2,
+          "Zopalish · original individual Speaking simulation (synthetic prompt audio)": 1
+        }
+      }
+    },
+    "unified_server_catalog": {
+      "total_available_exams": 512,
+      "by_tier": {
+        "full_mock": 10,
+        "section_practice": 502
+      },
+      "by_completeness_tier_detail": {
+        "skill_component": 224,
+        "part_practice": 74,
+        "mini_test": 204,
+        "full_exam": 10
+      },
+      "by_exam_type": {
+        "APTIS": 128,
+        "IELTS": 161,
+        "TOEIC": 99,
+        "CAMBRIDGE": 61,
+        "SCHOOL": 63
+      },
+      "full_mock_by_exam_type": {
+        "SCHOOL": 10
+      },
+      "section_practice_by_exam_type": {
+        "APTIS": 128,
+        "IELTS": 161,
+        "TOEIC": 99,
+        "CAMBRIDGE": 61,
+        "SCHOOL": 53
+      },
+      "by_provenance": {
+        "official_sample": 0,
+        "original": 246,
+        "corpus_or_blueprint_derived": 266
+      },
+      "full_mock_details": [
+        {
+          "id": 244,
+          "exam_type": "SCHOOL",
+          "skill": "reading",
+          "title": "Đề Thi Thử THPT Quốc Gia 2025–2026 — Đề số 01 (40 câu)",
+          "q_count": 40
+        },
+        {
+          "id": 245,
+          "exam_type": "SCHOOL",
+          "skill": "reading",
+          "title": "Đề Thi Thử THPT Quốc Gia 2025–2026 — Đề số 02 (40 câu)",
+          "q_count": 40
+        },
+        {
+          "id": 246,
+          "exam_type": "SCHOOL",
+          "skill": "reading",
+          "title": "Đề Thi Thử THPT Quốc Gia 2025–2026 — Đề số 03 (40 câu)",
+          "q_count": 40
+        },
+        {
+          "id": 247,
+          "exam_type": "SCHOOL",
+          "skill": "reading",
+          "title": "Đề Thi Thử THPT Quốc Gia 2025–2026 — Đề số 04 (40 câu)",
+          "q_count": 40
+        },
+        {
+          "id": 248,
+          "exam_type": "SCHOOL",
+          "skill": "reading",
+          "title": "Đề Thi Thử THPT Quốc Gia 2025–2026 — Đề số 05 (40 câu)",
+          "q_count": 40
+        },
+        {
+          "id": 249,
+          "exam_type": "SCHOOL",
+          "skill": "reading",
+          "title": "Đề Thi Thử THPT Quốc Gia 2025–2026 — Đề số 06 (40 câu)",
+          "q_count": 40
+        },
+        {
+          "id": 250,
+          "exam_type": "SCHOOL",
+          "skill": "reading",
+          "title": "Đề Thi Thử THPT Quốc Gia 2025–2026 — Đề số 07 (40 câu)",
+          "q_count": 40
+        },
+        {
+          "id": 251,
+          "exam_type": "SCHOOL",
+          "skill": "reading",
+          "title": "Đề Thi Thử THPT Quốc Gia 2025–2026 — Đề số 08 (40 câu)",
+          "q_count": 40
+        },
+        {
+          "id": 252,
+          "exam_type": "SCHOOL",
+          "skill": "reading",
+          "title": "Đề Thi Thử THPT Quốc Gia 2025–2026 — Đề số 09 (40 câu)",
+          "q_count": 40
+        },
+        {
+          "id": 253,
+          "exam_type": "SCHOOL",
+          "skill": "reading",
+          "title": "Đề Thi Thử THPT Quốc Gia 2025–2026 — Đề số 10 (40 câu)",
+          "q_count": 40
+        }
+      ]
+    }
+  },
+  "animal_sounds_audit": {
+    "catalog_source": "backend/real_media_catalog.json (no dedicated animal_sounds table in SQLite; preschool_vocab animal themes have 0 audio files and serve as text/SVG flashcard rows)",
+    "sqlite_preschool_animal_vocab_rows": 34,
+    "total_species_entries": 184,
+    "unique_scientific_names": 182,
+    "by_category": {
+      "animals": 180,
+      "dolphin": 4
+    },
+    "verified_real_recordings": 106,
+    "verified_decoded_ok": 106,
+    "verified_decoded_fail": 0,
+    "decoded_duration_min_sec": 0.642,
+    "decoded_duration_max_sec": 10.011,
+    "pending_total": 48,
+    "pending_quarantined_semantic_mismatch": 34,
+    "pending_no_open_licensed_recording": 14,
+    "no_known_vocalization": 30,
+    "pending_quarantined_species": [
+      "Dolphin Echolocation Clicks",
+      "Hamster",
+      "Ferret",
+      "Calf",
+      "Duck",
+      "Water Buffalo",
+      "Llama",
+      "Leopard",
+      "Cougar",
+      "Rhinoceros",
+      "Hippopotamus",
+      "Polar Bear",
+      "Reindeer",
+      "Gorilla",
+      "Kangaroo",
+      "Koala",
+      "Camel",
+      "Sloth",
+      "Beaver",
+      "Platypus",
+      "Walrus",
+      "Manatee",
+      "Sea Otter",
+      "Ostrich",
+      "Ball Python",
+      "King Cobra",
+      "Nile Crocodile",
+      "Galapagos Tortoise",
+      "American Bullfrog",
+      "Common Wasp",
+      "Mosquito",
+      "Housefly",
+      "Stag Beetle",
+      "Cleaner Shrimp"
+    ],
+    "pending_no_open_licensed_species": [
+      "Chinchilla",
+      "Gerbil",
+      "Alpaca",
+      "Arctic Fox",
+      "Harbor Porpoise",
+      "Harbor Seal",
+      "California Sea Lion",
+      "Komodo Dragon",
+      "Clownfish",
+      "Seahorse",
+      "Blue Crab",
+      "American Lobster",
+      "Pufferfish",
+      "Blue Tang"
+    ],
+    "no_known_vocalization_species": [
+      "Goldfish",
+      "Koi Fish",
+      "Pond Slider Turtle",
+      "Green Sea Turtle",
+      "Green Lizard",
+      "Green Iguana",
+      "Veiled Chameleon",
+      "Fire Salamander",
+      "Smooth Newt",
+      "Axolotl",
+      "Monarch Butterfly",
+      "Red Wood Ant",
+      "Dragonfly",
+      "Atlas Moth",
+      "Garden Spider",
+      "Ladybug",
+      "Praying Mantis",
+      "Great White Shark",
+      "Whale Shark",
+      "Hammerhead Shark",
+      "Manta Ray",
+      "Stingray",
+      "Bluefin Tuna",
+      "Atlantic Salmon",
+      "Common Octopus",
+      "Squid",
+      "Moon Jellyfish",
+      "Hermit Crab",
+      "Starfish",
+      "Sea Urchin"
+    ]
+  }
+}

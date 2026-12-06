@@ -13,46 +13,18 @@ import {
   type ZopaRoomThemeId,
 } from '../lib/zopaBus';
 import { useLearnerPreferences } from './Layout';
-import { DolphinMascot, type DolphinHat, type DolphinPose } from './DolphinMascot';
-import { ZopaDolphinRig } from './ZopaDolphinRig';
-
-function mapExpressionToDolphinPose(
-  expr: ZopaExpressionState,
-  aiState: string,
-  audioPlaying: boolean
-): DolphinPose {
-  if (aiState === 'thinking' || expr === 'thinking' || expr === 'confused') return 'thinking';
-  if (expr === 'celebrating' || expr === 'leveling_up' || expr === 'excited') return 'flip';
-  if (expr === 'playing' || expr === 'dancing' || audioPlaying) return 'playBall';
-  if (expr === 'greeting' || expr === 'happy' || expr === 'encouraging') return 'wave';
-  if (expr === 'sleeping') return 'sleep';
-  return 'idle';
-}
-
-function mapAccessoryToDolphinProps(
-  acc: string,
-  forceHeadphones: boolean
-): { hat: DolphinHat; glasses: boolean; ball: boolean } {
-  const clean = String(acc || 'none').toLowerCase();
-  if (forceHeadphones || clean.includes('headphone')) {
-    return { hat: 'headphones', glasses: false, ball: false };
-  }
-  if (clean.includes('crown')) return { hat: 'crown', glasses: false, ball: false };
-  if (clean.includes('hat') || clean.includes('sailor')) return { hat: 'sailor', glasses: false, ball: false };
-  if (clean.includes('glass') || clean.includes('goggle')) return { hat: 'none', glasses: true, ball: false };
-  return { hat: 'none', glasses: false, ball: false };
-}
 
 const TOP_SAFE = 76;
-const BOTTOM_SAFE = 92;
-const SIDE_MARGIN = 16;
+const BOTTOM_SAFE_MOBILE = 84;
+const BOTTOM_SAFE_DESKTOP = 16;
+const SIDE_MARGIN = 14;
 const VIEWPORT_EDGE_PAD = 12;
 const WIDGET_WIDTH = 136;
 const WIDGET_HEIGHT = 132;
-const PEEK_WIDTH = 96;
-const PEEK_HEIGHT = 56;
+const PEEK_WIDTH = 92;
+const PEEK_HEIGHT = 44;
 const POS_STORAGE_KEY = 'zopa_companion_pos_v1';
-const DOCKED_STORAGE_KEY = 'zopa_companion_docked_v1';
+const DOCKED_STORAGE_KEY = 'zopa_companion_docked_v2';
 
 const BACKEND_EVENT_SET = new Set<string>([
   'answer_correct',
@@ -87,6 +59,11 @@ interface FloatingHeartItem {
   offsetX: number;
 }
 
+function getBottomSafe(): number {
+  if (typeof window === 'undefined') return BOTTOM_SAFE_DESKTOP;
+  return window.innerWidth < 1024 ? BOTTOM_SAFE_MOBILE : BOTTOM_SAFE_DESKTOP;
+}
+
 function getSafeBounds(wWidth = WIDGET_WIDTH, wHeight = WIDGET_HEIGHT): {
   minX: number;
   maxX: number;
@@ -96,6 +73,7 @@ function getSafeBounds(wWidth = WIDGET_WIDTH, wHeight = WIDGET_HEIGHT): {
   if (typeof window === 'undefined') {
     return { minX: SIDE_MARGIN, maxX: 800, minY: TOP_SAFE, maxY: 600 };
   }
+  const bottomSafe = getBottomSafe();
   const hardMinX = VIEWPORT_EDGE_PAD;
   const hardMaxX = Math.max(hardMinX, window.innerWidth - wWidth - VIEWPORT_EDGE_PAD);
   const minX = Math.min(hardMaxX, Math.max(hardMinX, SIDE_MARGIN));
@@ -104,7 +82,7 @@ function getSafeBounds(wWidth = WIDGET_WIDTH, wHeight = WIDGET_HEIGHT): {
   const hardMinY = VIEWPORT_EDGE_PAD;
   const hardMaxY = Math.max(hardMinY, window.innerHeight - wHeight - VIEWPORT_EDGE_PAD);
   const minY = Math.min(hardMaxY, Math.max(hardMinY, TOP_SAFE));
-  const maxY = Math.max(minY, Math.min(hardMaxY, window.innerHeight - wHeight - BOTTOM_SAFE));
+  const maxY = Math.max(minY, Math.min(hardMaxY, window.innerHeight - wHeight - bottomSafe));
 
   return { minX, maxX, minY, maxY };
 }
@@ -127,18 +105,18 @@ function getDefaultPosition(wWidth = WIDGET_WIDTH, wHeight = WIDGET_HEIGHT): { x
   if (typeof window === 'undefined') return { x: 24, y: 120 };
   return clampPosition(
     window.innerWidth - wWidth - SIDE_MARGIN,
-    window.innerHeight - wHeight - BOTTOM_SAFE,
+    window.innerHeight - wHeight - getBottomSafe(),
     wWidth,
     wHeight
   );
 }
 
 function loadSavedDocked(): boolean {
-  if (typeof window === 'undefined') return false;
+  if (typeof window === 'undefined') return true;
   try {
-    return window.localStorage.getItem(DOCKED_STORAGE_KEY) === 'true';
+    return window.localStorage.getItem(DOCKED_STORAGE_KEY) !== 'false';
   } catch {
-    return false;
+    return true;
   }
 }
 
@@ -536,16 +514,23 @@ export const ZopaCompanion: React.FC = () => {
 
       document
         .querySelectorAll(
-          '[data-exam-panel], .exam-panel, [data-now-playing-bar], [data-lyrics-stage], [data-media-controls]'
+          '[data-exam-panel], .exam-panel, [data-now-playing-bar], [data-lyrics-stage], [data-media-controls], main button, main a[href]'
         )
         .forEach((el) => {
           const r = el.getBoundingClientRect();
-          if (r.width > 0 && r.height > 0) {
+          if (
+            r.width > 0 &&
+            r.height > 0 &&
+            r.bottom > 0 &&
+            r.top < window.innerHeight &&
+            r.right > 0 &&
+            r.left < window.innerWidth
+          ) {
             blockerRects.push({
-              left: r.left - 10,
-              top: r.top - 10,
-              right: r.right + 10,
-              bottom: r.bottom + 10,
+              left: r.left - 8,
+              top: r.top - 8,
+              right: r.right + 8,
+              bottom: r.bottom + 8,
             });
           }
         });
@@ -554,13 +539,16 @@ export const ZopaCompanion: React.FC = () => {
       const hasOverlap = blockerRects.some((br) => rectsOverlap(curBox, br));
 
       if (hasOverlap) {
+        const bottomSafe = getBottomSafe();
         const candidates = [
+          clampPosition(window.innerWidth - wW - SIDE_MARGIN, window.innerHeight - wH - bottomSafe, wW, wH),
+          clampPosition(SIDE_MARGIN, window.innerHeight - wH - bottomSafe, wW, wH),
           clampPosition(window.innerWidth - wW - SIDE_MARGIN, clamped.y, wW, wH),
           clampPosition(SIDE_MARGIN, clamped.y, wW, wH),
           clampPosition(window.innerWidth - wW - SIDE_MARGIN, TOP_SAFE, wW, wH),
           clampPosition(SIDE_MARGIN, TOP_SAFE, wW, wH),
-          clampPosition(window.innerWidth - wW - SIDE_MARGIN, window.innerHeight - wH - BOTTOM_SAFE - 56, wW, wH),
-          clampPosition(SIDE_MARGIN, window.innerHeight - wH - BOTTOM_SAFE - 56, wW, wH),
+          clampPosition(window.innerWidth - wW - SIDE_MARGIN, window.innerHeight - wH - bottomSafe - 56, wW, wH),
+          clampPosition(SIDE_MARGIN, window.innerHeight - wH - bottomSafe - 56, wW, wH),
         ];
 
         for (const cand of candidates) {
@@ -864,15 +852,12 @@ export const ZopaCompanion: React.FC = () => {
   }
 
   const reducedMotion = effectiveReducedMotion || busSnap.settings.reducedMotion;
-  const forceHeadphones = isMusicRoute && busSnap.audioPlaying;
-  const showBookProp = isReadingRoute || activeExpression === 'reading';
-
   const clampedWidgetPos = clampPosition(pos.x, pos.y, activeWidgetW, activeWidgetH);
 
   return (
     <div
       data-testid="zopa-companion-widget"
-      data-zopa-rig-mode="threejs-webgl-3d"
+      data-zopa-rig-mode="official-2d-avatar"
       data-zopa-docked={dockedPeek ? 'true' : 'false'}
       data-zopa-bubbles-enabled={busSnap.settings.bubblesEnabled ? 'true' : 'false'}
       data-zopa-dragging-enabled={busSnap.settings.draggingEnabled ? 'true' : 'false'}
@@ -1092,22 +1077,14 @@ export const ZopaCompanion: React.FC = () => {
               handleTapZopa();
             }
           }}
-          className="flex h-full w-full cursor-pointer items-center justify-between gap-1 rounded-2xl border border-cyan-200/90 bg-white/90 px-2 py-1 shadow-lg backdrop-blur-md transition-transform hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 dark:border-teal-800/70 dark:bg-slate-900/90"
+          className="flex h-full w-full cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1 shadow-md transition-transform hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1761e6]"
         >
-          <ZopaDolphinRig
-            expression={activeExpression}
-            accessory={profile.equipped_accessory}
-            size={44}
-            reducedMotion={reducedMotion}
-            trackCursor={false}
-            forceHeadphones={forceHeadphones}
-            showBookProp={false}
-            intensity={busSnap.settings.intensity}
-            facing={-1}
-            swimSpeed={0.85}
-            roomTheme={profile.room_theme}
+          <img
+            src="/assets/brand/zopa-official-avatar.png"
+            alt={profile.nickname}
+            className="h-7 w-7 shrink-0 rounded-full object-cover"
           />
-          <span className="truncate text-[11px] font-extrabold text-teal-700 dark:text-teal-300">
+          <span className="truncate text-[11px] font-extrabold text-[#1761e6] dark:text-[#477ef2]">
             {profile.nickname}
           </span>
         </div>
@@ -1115,7 +1092,7 @@ export const ZopaCompanion: React.FC = () => {
         <div
           role="button"
           tabIndex={0}
-          aria-label={`Trợ lý cá heo ${profile.nickname}. ${
+          aria-label={`Trợ lý ${profile.nickname}. ${
             busSnap.settings.draggingEnabled
               ? 'Nhấn để tương tác hoặc kéo để di chuyển.'
               : 'Nhấn để tương tác.'
@@ -1128,27 +1105,18 @@ export const ZopaCompanion: React.FC = () => {
               handleTapZopa();
             }
           }}
-          className={`group relative flex h-full w-full items-center justify-center rounded-3xl transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 ${
+          className={`group relative flex h-full w-full items-center justify-center rounded-2xl border border-[#e1e7ef] bg-white p-2 shadow-md transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1761e6] dark:border-[#30425d] dark:bg-[#17263b] ${
             busSnap.settings.draggingEnabled
               ? isDragging
                 ? 'cursor-grabbing scale-[1.03]'
-                : 'cursor-grab hover:drop-shadow-lg'
-              : 'cursor-pointer hover:drop-shadow-lg'
+                : 'cursor-grab hover:shadow-lg'
+              : 'cursor-pointer hover:shadow-lg'
           }`}
         >
-          <DolphinMascot
-            pose={mapExpressionToDolphinPose(activeExpression, busSnap.aiState, busSnap.audioPlaying)}
-            hat={mapAccessoryToDolphinProps(profile.equipped_accessory, forceHeadphones).hat}
-            glasses={mapAccessoryToDolphinProps(profile.equipped_accessory, forceHeadphones).glasses}
-            ball={mapAccessoryToDolphinProps(profile.equipped_accessory, forceHeadphones).ball}
-            quality="high"
-            reducedMotion={reducedMotion}
-            showDemoControls={false}
-            registerGlobalBridge={true}
-            persistPrefs={true}
-            width={126}
-            height={122}
-            interactiveClick={!isDragging}
+          <img
+            src="/assets/brand/zopa-official-avatar.png"
+            alt={`Trợ lý ${profile.nickname}`}
+            className="h-24 w-24 rounded-2xl object-contain"
           />
 
           {/* Quick minimize button (top-right corner on hover/focus) */}

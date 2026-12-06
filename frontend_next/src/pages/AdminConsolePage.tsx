@@ -703,7 +703,7 @@ const AuthenticatedAdminConsole: React.FC<{ adminUser: UserProfile }> = ({ admin
   const [auditLoading, setAuditLoading] = useState(false);
   const [auditQuery, setAuditQuery] = useState('');
 
-  // Kho Tri Thức AI (Knowledge Engine)
+  // Kho Tri Thức AI (Knowledge Engine) + V24 Visit-Gated Cloud AI
   const [knowledgeStatus, setKnowledgeStatus] = useState<KnowledgeStatusResponse | null>(null);
   const [knowledgeOffline, setKnowledgeOffline] = useState(false);
   const [knowledgeLoading, setKnowledgeLoading] = useState(false);
@@ -714,6 +714,37 @@ const AuthenticatedAdminConsole: React.FC<{ adminUser: UserProfile }> = ({ admin
   const [bpExamSystem, setBpExamSystem] = useState('IELTS_AC');
   const [bpCefrLevel, setBpCefrLevel] = useState('B2');
   const [bpPreview, setBpPreview] = useState<ExamBlueprintPreview | null>(null);
+
+  const [v24AiStatus, setV24AiStatus] = useState<{
+    enabled?: boolean;
+    mode?: string;
+    concurrency?: number;
+    lease?: { status?: string; coalesced_visits?: number; lease_ttl_expires_at?: string } | null;
+    provenance_counts?: Record<string, number>;
+    active_bundle?: { version?: number; item_count?: number };
+    rss?: { rss_mb?: number; limit_mb?: number; ratio?: number; status?: string };
+    latency_breaker?: { p95_ms?: number; tripped?: boolean };
+    schedules?: Array<{ schedule_key: string; next_due_at?: string; last_status?: string; last_run_at?: string }>;
+  } | null>(null);
+  const [v24AiBusy, setV24AiBusy] = useState(false);
+  const [v24AiSchedKey, setV24AiSchedKey] = useState<'daily_ingest' | 'weekly_audit' | 'monthly_eval'>('daily_ingest');
+
+  const [v24StorageInv, setV24StorageInv] = useState<{
+    eligible_count?: number;
+    eligible_bytes?: number;
+    locked_or_referenced_count?: number;
+    tiers?: Record<string, { file_count?: number; total_bytes?: number }>;
+  } | null>(null);
+  const [v24CleanupResult, setV24CleanupResult] = useState<{
+    dry_run?: boolean;
+    deleted_count?: number;
+    bytes_freed?: number;
+    would_free_bytes?: number;
+    would_delete_count?: number;
+    rss_before_mb?: number;
+    rss_after_mb?: number;
+  } | null>(null);
+  const [v24StorageBusy, setV24StorageBusy] = useState(false);
 
   const loadAnalytics = useCallback(async () => {
     setAnalyticsLoading(true);
@@ -885,6 +916,120 @@ const AuthenticatedAdminConsole: React.FC<{ adminUser: UserProfile }> = ({ admin
       });
     } finally {
       setStorageCareBusy(false);
+    }
+  };
+
+  const loadV24StorageInventory = useCallback(async () => {
+    setV24StorageBusy(true);
+    try {
+      const inv = await apiGet<{
+        eligible_count?: number;
+        eligible_bytes?: number;
+        locked_or_referenced_count?: number;
+        tiers?: Record<string, { file_count?: number; total_bytes?: number }>;
+      }>('/api/v24/storage/inventory');
+      setV24StorageInv(inv);
+    } catch {
+      // Optional when backend offline
+    } finally {
+      setV24StorageBusy(false);
+    }
+  }, []);
+
+  const handleV24StorageCleanup = async (dryRun: boolean) => {
+    setV24StorageBusy(true);
+    setStatusBanner(null);
+    try {
+      const res = await apiPost<{
+        dry_run?: boolean;
+        deleted_count?: number;
+        bytes_freed?: number;
+        would_free_bytes?: number;
+        would_delete_count?: number;
+        rss_before_mb?: number;
+        rss_after_mb?: number;
+      }>('/api/v24/storage/cleanup', {
+        dry_run: dryRun,
+        include_tiers: ['REGENERABLE', 'QUARANTINE'],
+        stage_rollback: true,
+      });
+      setV24CleanupResult(res);
+      setStatusBanner({
+        type: 'ok',
+        text: dryRun
+          ? `Storage Care 2.0 Dry-Run: ${res.would_delete_count ?? 0} mục có thể dọn (${formatBytes(res.would_free_bytes)}).`
+          : `Storage Care 2.0 Cleanup: đã dọn ${res.deleted_count ?? 0} mục, thu hồi ${formatBytes(res.bytes_freed)}.`,
+      });
+      void loadV24StorageInventory();
+    } catch (err) {
+      setStatusBanner({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Storage Care 2.0 thất bại.',
+      });
+    } finally {
+      setV24StorageBusy(false);
+    }
+  };
+
+  const loadV24AiStatus = useCallback(async () => {
+    try {
+      const res = await apiGet<{
+        enabled?: boolean;
+        mode?: string;
+        concurrency?: number;
+        lease?: { status?: string; coalesced_visits?: number; lease_ttl_expires_at?: string } | null;
+        provenance_counts?: Record<string, number>;
+        active_bundle?: { version?: number; item_count?: number };
+        rss?: { rss_mb?: number; limit_mb?: number; ratio?: number; status?: string };
+        latency_breaker?: { p95_ms?: number; tripped?: boolean };
+        schedules?: Array<{ schedule_key: string; next_due_at?: string; last_status?: string; last_run_at?: string }>;
+      }>('/api/v24/admin/ai-learning/status');
+      setV24AiStatus(res);
+    } catch {
+      // Optional when backend offline
+    }
+  }, []);
+
+  const handleV24AiToggle = async () => {
+    setV24AiBusy(true);
+    setStatusBanner(null);
+    try {
+      const res = await apiPost<{ enabled?: boolean }>('/api/v24/admin/ai-learning/toggle', {});
+      setStatusBanner({
+        type: 'ok',
+        text: res.enabled ? 'Đã bật Cloud AI tự học theo phiên truy cập.' : 'Đã tạm dừng Cloud AI tự học.',
+      });
+      void loadV24AiStatus();
+    } catch (err) {
+      setStatusBanner({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Không thể đổi trạng thái Cloud AI.',
+      });
+    } finally {
+      setV24AiBusy(false);
+    }
+  };
+
+  const handleV24AiRunNow = async () => {
+    setV24AiBusy(true);
+    setStatusBanner(null);
+    try {
+      const res = await apiPost<{ status?: string; published_version?: number }>(
+        '/api/v24/admin/ai-learning/run-now',
+        { schedule_key: v24AiSchedKey }
+      );
+      setStatusBanner({
+        type: 'ok',
+        text: `Cloud AI (${v24AiSchedKey}) hoàn tất: ${res.status || 'ok'} · Version ${res.published_version ?? 0}.`,
+      });
+      void loadV24AiStatus();
+    } catch (err) {
+      setStatusBanner({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Không thể chạy Cloud AI.',
+      });
+    } finally {
+      setV24AiBusy(false);
     }
   };
 
@@ -1104,18 +1249,20 @@ const AuthenticatedAdminConsole: React.FC<{ adminUser: UserProfile }> = ({ admin
       void loadWorkflow();
     } else if (tab === 'knowledge_engine') {
       void loadKnowledgeEngine();
+      void loadV24AiStatus();
     } else if (tab === 'cloud_drive') {
       void loadStorage();
       void loadDeploymentCenter();
     } else if (tab === 'storage_care') {
       void loadStorageCare();
+      void loadV24StorageInventory();
     } else if (tab === 'deploy_backups') {
       void loadDeploymentCenter();
     } else if (tab === 'security_audit') {
       void loadAiConfig();
       void loadAudit();
     }
-  }, [tab, loadAiConfig, loadAnalytics, loadAudit, loadDeploymentCenter, loadStorage, loadStorageCare, loadUsers, loadWorkflow]);
+  }, [tab, loadAiConfig, loadAnalytics, loadAudit, loadDeploymentCenter, loadKnowledgeEngine, loadStorage, loadStorageCare, loadUsers, loadV24AiStatus, loadV24StorageInventory, loadWorkflow]);
 
   const handleUpdateUserRole = async (uid: string) => {
     const nextRole = pendingRoles[uid];
@@ -2107,6 +2254,83 @@ const AuthenticatedAdminConsole: React.FC<{ adminUser: UserProfile }> = ({ admin
             </div>
           )}
 
+          {/* V24 Visit-Gated Cloud AI Self-Learning Control Panel */}
+          <div className="zopa-card space-y-3 p-5" data-section="v24-cloud-ai-controls">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-extrabold text-[var(--ink)]">
+                  Cloud AI Tự học theo phiên truy cập (Visit-Gated Singleton)
+                </h3>
+                <p className="text-xs text-[var(--muted)]">
+                  Chạy trên Cloud với giới hạn RAM/SSRF/ngân sách, không chạy trên thiết bị người học, không ping đánh thức giả.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={v24AiBusy}
+                  onClick={() => void handleV24AiToggle()}
+                  className={`min-h-[44px] rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+                    v24AiStatus?.enabled
+                      ? 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                      : 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                  }`}
+                >
+                  {v24AiStatus?.enabled ? 'Tạm dừng AI nền' : 'Kích hoạt AI nền'}
+                </button>
+                <select
+                  aria-label="Chọn lịch chạy Cloud AI"
+                  value={v24AiSchedKey}
+                  onChange={(e) =>
+                    setV24AiSchedKey(e.target.value as 'daily_ingest' | 'weekly_audit' | 'monthly_eval')
+                  }
+                  className="min-h-[44px] rounded-xl border border-[var(--line)] bg-[var(--surface)] px-2.5 text-xs font-bold text-[var(--ink)]"
+                >
+                  <option value="daily_ingest">daily_ingest</option>
+                  <option value="weekly_audit">weekly_audit</option>
+                  <option value="monthly_eval">monthly_eval</option>
+                </select>
+                <button
+                  type="button"
+                  disabled={v24AiBusy}
+                  onClick={() => void handleV24AiRunNow()}
+                  className="min-h-[44px] rounded-xl bg-[var(--blue)] px-3.5 py-2 text-xs font-bold text-white hover:brightness-110 disabled:opacity-60"
+                >
+                  Chạy 1 lượt ngay
+                </button>
+              </div>
+            </div>
+
+            {v24AiStatus && (
+              <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
+                <div className="rounded-xl border border-[var(--line)] bg-[var(--bg)] p-3">
+                  <div className="text-[11px] font-bold text-[var(--muted)]">Trạng thái</div>
+                  <div className="mt-0.5 font-mono font-extrabold text-[var(--ink)]">
+                    {v24AiStatus.enabled ? 'ACTIVE' : 'PAUSED'} · {v24AiStatus.lease?.status || 'idle'}
+                  </div>
+                </div>
+                <div className="rounded-xl border border-[var(--line)] bg-[var(--bg)] p-3">
+                  <div className="text-[11px] font-bold text-[var(--muted)]">Bundle Version</div>
+                  <div className="mt-0.5 font-mono font-extrabold text-[var(--blue)]">
+                    v{v24AiStatus.active_bundle?.version ?? 0} ({v24AiStatus.active_bundle?.item_count ?? 0} mục)
+                  </div>
+                </div>
+                <div className="rounded-xl border border-[var(--line)] bg-[var(--bg)] p-3">
+                  <div className="text-[11px] font-bold text-[var(--muted)]">RSS / Circuit Breaker</div>
+                  <div className="mt-0.5 font-mono font-extrabold text-[var(--ink)]">
+                    {v24AiStatus.rss?.rss_mb ?? 0} MB ({v24AiStatus.rss?.status || 'ok'})
+                  </div>
+                </div>
+                <div className="rounded-xl border border-[var(--line)] bg-[var(--bg)] p-3">
+                  <div className="text-[11px] font-bold text-[var(--muted)]">Provenance (Allowed/Pub)</div>
+                  <div className="mt-0.5 font-mono font-extrabold text-[var(--green)]">
+                    {v24AiStatus.provenance_counts?.allowed ?? 0} / {v24AiStatus.provenance_counts?.published ?? 0}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
           {/* 4 Intelligence Summary Cards */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <article className="zopa-card p-4 space-y-1.5">
@@ -2714,6 +2938,75 @@ const AuthenticatedAdminConsole: React.FC<{ adminUser: UserProfile }> = ({ admin
                 Trigger: {storageCareStatus?.state.last_trigger || '—'}
               </div>
             </article>
+          </div>
+
+          <div className="zopa-card space-y-3 p-5" data-section="v24-storage-care-2">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-extrabold text-[var(--ink)]">
+                  Storage Care 2.0 (Phân tầng 3 lớp PROTECTED / REGENERABLE / QUARANTINE)
+                </h3>
+                <p className="text-xs text-[var(--muted)]">
+                  Tuyệt đối bảo vệ dữ liệu người học, DB và tài nguyên đã phát hành; chỉ dọn cache/tạm hết hạn với Tombstone &amp; Rollback guard.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={v24StorageBusy}
+                  onClick={() => void loadV24StorageInventory()}
+                  className="min-h-[44px] rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 py-1.5 text-xs font-bold text-[var(--ink)] hover:border-[var(--blue)]"
+                >
+                  Kiểm kê Inventory
+                </button>
+                <button
+                  type="button"
+                  disabled={v24StorageBusy}
+                  onClick={() => void handleV24StorageCleanup(true)}
+                  className="min-h-[44px] rounded-xl border border-[var(--line)] bg-[var(--soft)] px-3 py-1.5 text-xs font-bold text-[var(--blue)]"
+                >
+                  Dry-Run 2.0
+                </button>
+                <button
+                  type="button"
+                  disabled={v24StorageBusy}
+                  onClick={() => void handleV24StorageCleanup(false)}
+                  className="min-h-[44px] rounded-xl bg-[var(--blue)] px-3.5 py-1.5 text-xs font-bold text-white hover:brightness-110 disabled:opacity-60"
+                >
+                  Dọn dẹp an toàn 2.0
+                </button>
+              </div>
+            </div>
+
+            {v24StorageInv && (
+              <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-4">
+                {(['PROTECTED', 'REGENERABLE', 'QUARANTINE'] as const).map((tierKey) => {
+                  const info = v24StorageInv.tiers?.[tierKey];
+                  return (
+                    <div key={tierKey} className="rounded-xl border border-[var(--line)] bg-[var(--bg)] p-3">
+                      <div className="text-[11px] font-bold text-[var(--muted)]">{tierKey}</div>
+                      <div className="mt-0.5 font-mono text-sm font-extrabold text-[var(--ink)]">
+                        {info?.file_count ?? 0} tệp · {formatBytes(info?.total_bytes ?? 0)}
+                      </div>
+                    </div>
+                  );
+                })}
+                <div className="rounded-xl border border-[var(--line)] bg-[var(--bg)] p-3">
+                  <div className="text-[11px] font-bold text-[var(--muted)]">Có thể thu hồi</div>
+                  <div className="mt-0.5 font-mono text-sm font-extrabold text-[var(--blue)]">
+                    {v24StorageInv.eligible_count ?? 0} tệp · {formatBytes(v24StorageInv.eligible_bytes ?? 0)}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {v24CleanupResult && (
+              <div className="rounded-xl border border-[var(--line)] bg-[var(--soft)] px-3.5 py-2.5 text-xs font-semibold text-[var(--ink)]">
+                {v24CleanupResult.dry_run
+                  ? `Dry-Run: dự kiến xóa ${v24CleanupResult.would_delete_count ?? 0} tệp (${formatBytes(v24CleanupResult.would_free_bytes)}).`
+                  : `Đã xóa ${v24CleanupResult.deleted_count ?? 0} tệp, thu hồi ${formatBytes(v24CleanupResult.bytes_freed)} (RSS: ${v24CleanupResult.rss_before_mb ?? 0} MB → ${v24CleanupResult.rss_after_mb ?? 0} MB).`}
+              </div>
+            )}
           </div>
 
           <form onSubmit={handleSaveStorageCarePolicy} className="zopa-card space-y-4 p-5">

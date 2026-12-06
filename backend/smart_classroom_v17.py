@@ -71,10 +71,48 @@ def _uid_or_401(request: Request) -> str:
     check = _CTX.get("check_bearer")
     if check:
         check(request)
+    state = getattr(request, "state", None)
+    if state is not None and getattr(state, "is_authenticated", True) is False:
+        raise HTTPException(status_code=401, detail="Cần đăng nhập tài khoản học viên hoặc giáo viên.")
     uid = str(_CTX["resolve_uid"](request) or "").strip()
-    if not uid or uid.startswith("zopa_signed_out") or uid.startswith("g_"):
+    low_uid = uid.lower()
+    if (
+        not uid
+        or low_uid in ("guest", "anonymous", "signed_out", "none", "null")
+        or low_uid.startswith(("zopa_signed_out", "g_", "guest_"))
+    ):
         raise HTTPException(status_code=401, detail="Cần đăng nhập tài khoản học viên hoặc giáo viên.")
     return uid
+
+
+async def _ensure_exam_settings_table() -> None:
+    db = _db()
+    await db.execute(
+        """
+        CREATE TABLE IF NOT EXISTS classroom_exam_settings (
+            assessment_id INTEGER PRIMARY KEY,
+            answers_published INTEGER NOT NULL DEFAULT 0,
+            rubric_max REAL NOT NULL DEFAULT 10.0,
+            updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )
+        """
+    )
+
+
+async def _get_exam_settings(assessment_id: int) -> dict[str, Any]:
+    await _ensure_exam_settings_table()
+    db = _db()
+    row = await db.query_one(
+        "SELECT assessment_id, answers_published, rubric_max FROM classroom_exam_settings WHERE assessment_id = ?",
+        (assessment_id,),
+    )
+    if not row:
+        return {"assessment_id": assessment_id, "answers_published": False, "rubric_max": 10.0}
+    return {
+        "assessment_id": assessment_id,
+        "answers_published": bool(int(row.get("answers_published") or 0)),
+        "rubric_max": float(row.get("rubric_max") or 10.0),
+    }
 
 
 async def _get_member_role(classroom_id: int, uid: str) -> str | None:
@@ -110,6 +148,109 @@ async def _require_teacher(classroom_id: int, uid: str) -> str:
     return role
 
 
+MAX_UPLOAD_BYTES = 8 * 1024 * 1024
+MAX_ZIP_UNCOMPRESSED_BYTES = 32 * 1024 * 1024
+MAX_ZIP_ENTRY_BYTES = 16 * 1024 * 1024
+MAX_ZIP_ENTRIES = 500
+MAX_ZIP_RATIO = 100.0
+ALLOWED_UPLOAD_EXTENSIONS = {".pdf", ".docx", ".pptx", ".txt", ".md", ".png", ".jpg", ".jpeg", ".webp"}
+
+
+def _validate_upload_bytes(raw_bytes: bytes, filename: str, declared_content_type: str | None = None) -> str:
+    """Strict size, extension, magic-byte MIME, and zip-bomb verification for uploaded classroom files."""
+    if not raw_bytes:
+        raise HTTPException(status_code=400, detail="Tệp tải lên rỗng.")
+    if len(raw_bytes) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="Tệp vượt quá giới hạn tối đa 8 MB.")
+
+    safe_name = Path(filename or "document.txt").name
+    ext = Path(safe_name).suffix.lower()
+    if ext not in ALLOWED_UPLOAD_EXTENSIONS:
+        raise HTTPException(status_code=400, detail=f"Định dạng tệp '{ext or 'unknown'}' không được hỗ trợ.")
+
+    head = raw_bytes[:32]
+    head_low = head.lstrip().lower()
+    if head.startswith((b"MZ", b"\x7fELF", b"#!/")) or head_low.startswith((b"<script", b"<!doctype html", b"<html")):
+        raise HTTPException(status_code=400, detail="Tệp chứa nội dung thực thi hoặc HTML không hợp lệ.")
+
+    ct = (declared_content_type or "").split(";")[0].strip().lower()
+
+    if ext == ".pdf":
+        if b"%PDF-" not in raw_bytes[:16]:
+            raise HTTPException(status_code=400, detail="Chữ ký tệp (magic bytes) không phải PDF hợp lệ.")
+        if ct and ct not in ("application/pdf", "application/x-pdf", "application/octet-stream"):
+            raise HTTPException(status_code=400, detail="MIME type khai báo không khớp định dạng PDF.")
+        return "application/pdf"
+
+    if ext in (".docx", ".pptx"):
+        if not raw_bytes.startswith((b"PK\x03\x04", b"PK\x05\x06")):
+            raise HTTPException(status_code=400, detail=f"Chữ ký tệp không phải {ext.upper()} hợp lệ.")
+        try:
+            with zipfile.ZipFile(io.BytesIO(raw_bytes)) as zf:
+                infos = zf.infolist()
+                if len(infos) > MAX_ZIP_ENTRIES:
+                    raise HTTPException(status_code=400, detail="Tệp nén vượt quá số lượng thành phần cho phép.")
+                total_uncomp = 0
+                names: list[str] = []
+                for info in infos:
+                    if ".." in info.filename.split("/") or info.filename.startswith(("/", "\\")):
+                        raise HTTPException(status_code=400, detail="Đường dẫn bên trong tệp nén không hợp lệ.")
+                    if info.file_size > MAX_ZIP_ENTRY_BYTES:
+                        raise HTTPException(status_code=400, detail="Thành phần giải nén vượt quá kích thước an toàn.")
+                    total_uncomp += max(0, int(info.file_size))
+                    names.append(info.filename)
+                if total_uncomp > MAX_ZIP_UNCOMPRESSED_BYTES or (total_uncomp / max(1, len(raw_bytes))) > MAX_ZIP_RATIO:
+                    raise HTTPException(status_code=400, detail="Phát hiện tệp nén bất thường (vượt ngưỡng chống zip-bomb).")
+                if ext == ".docx" and "word/document.xml" not in names:
+                    raise HTTPException(status_code=400, detail="Tệp DOCX thiếu cấu trúc word/document.xml.")
+                if ext == ".pptx" and not any(re.match(r"ppt/slides/slide\d+\.xml$", n) for n in names):
+                    raise HTTPException(status_code=400, detail="Tệp PPTX thiếu slide hợp lệ.")
+        except HTTPException:
+            raise
+        except Exception:
+            raise HTTPException(status_code=400, detail=f"Không thể đọc cấu trúc nén {ext.upper()} hợp lệ.")
+        return (
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            if ext == ".docx"
+            else "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+        )
+
+    if ext == ".png":
+        if not raw_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
+            raise HTTPException(status_code=400, detail="Chữ ký tệp không phải PNG hợp lệ.")
+        return "image/png"
+
+    if ext in (".jpg", ".jpeg"):
+        if not raw_bytes.startswith(b"\xff\xd8\xff"):
+            raise HTTPException(status_code=400, detail="Chữ ký tệp không phải JPEG hợp lệ.")
+        return "image/jpeg"
+
+    if ext == ".webp":
+        if not (raw_bytes.startswith(b"RIFF") and len(raw_bytes) >= 12 and raw_bytes[8:12] == b"WEBP"):
+            raise HTTPException(status_code=400, detail="Chữ ký tệp không phải WEBP hợp lệ.")
+        return "image/webp"
+
+    # .txt / .md
+    if b"\x00" in raw_bytes or raw_bytes.startswith((b"%PDF-", b"PK\x03\x04", b"\x89PNG", b"\xff\xd8\xff", b"GIF8", b"RIFF")):
+        raise HTTPException(status_code=400, detail="Tệp văn bản chứa dữ liệu nhị phân không hợp lệ.")
+    try:
+        decoded = raw_bytes.decode("utf-8")
+    except UnicodeDecodeError:
+        decoded = raw_bytes.decode("latin-1", errors="ignore")
+    sample = decoded[:2000]
+    if sample:
+        printable = sum(1 for ch in sample if ch.isprintable() or ch in "\r\n\t")
+        if (printable / len(sample)) < 0.85:
+            raise HTTPException(status_code=400, detail="Tệp văn bản không phải mã hóa ký tự đọc được.")
+    return "text/markdown" if ext == ".md" else "text/plain"
+
+
+def _safe_xml_fromstring(xml_bytes: bytes) -> ET.Element:
+    if b"<!DOCTYPE" in xml_bytes[:1024].upper() or b"<!ENTITY" in xml_bytes[:4096].upper():
+        raise HTTPException(status_code=400, detail="XML trong tài liệu chứa khai báo thực thể không được phép.")
+    return ET.fromstring(xml_bytes)
+
+
 # ---------------------------------------------------------------------------
 # Pure-Python Document Parser (PDF / DOCX / PPTX / TXT / Image OCR)
 # ---------------------------------------------------------------------------
@@ -136,10 +277,12 @@ def _extract_pdf_text_pure_python(raw_bytes: bytes) -> tuple[str, int]:
             if re.search(r"[A-Za-zÀ-ỹ0-9]", tok):
                 text_segments.append(tok)
 
-    # Also decompress FlateDecode streams and inspect BT..ET
+    # Also decompress FlateDecode streams with bounded memory and inspect BT..ET
     for sm in re.finditer(rb"stream\r?\n(.*?)\r?\nendstream", raw_bytes, re.S):
         try:
-            decomp = zlib.decompress(sm.group(1)).decode("latin-1", errors="ignore")
+            dobj = zlib.decompressobj()
+            decomp_bytes = dobj.decompress(sm.group(1), 4 * 1024 * 1024)
+            decomp = decomp_bytes.decode("latin-1", errors="ignore")
         except Exception:
             continue
         for bm in re.finditer(r"BT(.*?)ET", decomp, re.S):
@@ -153,14 +296,13 @@ def _extract_pdf_text_pure_python(raw_bytes: bytes) -> tuple[str, int]:
     return cleaned, page_count
 
 
-async def extract_document_chunks(raw_bytes: bytes, filename: str) -> dict[str, Any]:
+async def extract_document_chunks(raw_bytes: bytes, filename: str, declared_content_type: str | None = None) -> dict[str, Any]:
+    mime = _validate_upload_bytes(raw_bytes, filename, declared_content_type)
     low = (filename or "doc.txt").lower()
     text = ""
     page_count = 1
-    mime = "text/plain"
 
     if low.endswith(".docx"):
-        mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         try:
             import docx  # type: ignore
 
@@ -171,11 +313,10 @@ async def extract_document_chunks(raw_bytes: bytes, filename: str) -> dict[str, 
         except Exception:
             with zipfile.ZipFile(io.BytesIO(raw_bytes)) as zf:
                 xml_bytes = zf.read("word/document.xml")
-                root = ET.fromstring(xml_bytes)
+                root = _safe_xml_fromstring(xml_bytes)
                 parts = [el.text for el in root.iter() if el.text and el.text.strip()]
                 text = " ".join(parts)
     elif low.endswith(".pptx"):
-        mime = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
         slides: list[str] = []
         with zipfile.ZipFile(io.BytesIO(raw_bytes)) as zf:
             slide_names = sorted(
@@ -183,21 +324,19 @@ async def extract_document_chunks(raw_bytes: bytes, filename: str) -> dict[str, 
                 key=lambda s: int(re.findall(r"\d+", s)[0]),
             )
             for sname in slide_names:
-                root = ET.fromstring(zf.read(sname))
+                root = _safe_xml_fromstring(zf.read(sname))
                 parts = [el.text.strip() for el in root.iter() if el.text and el.text.strip()]
                 if parts:
                     slides.append(" ".join(parts))
         text = "\n\n".join(slides)
         page_count = max(1, len(slides))
     elif low.endswith(".pdf"):
-        mime = "application/pdf"
         text, page_count = _extract_pdf_text_pure_python(raw_bytes)
         if len(text) < 25 and _CTX.get("ai"):
             ocr_res = await _CTX["ai"].ocr_extract_bytes(raw_bytes, filename)
             if ocr_res.get("extracted_text"):
                 text = str(ocr_res["extracted_text"])
     elif low.endswith((".png", ".jpg", ".jpeg", ".webp")):
-        mime = "image/png"
         if _CTX.get("ai"):
             ocr_res = await _CTX["ai"].ocr_extract_bytes(raw_bytes, filename)
             text = str(ocr_res.get("extracted_text") or "")
@@ -304,6 +443,34 @@ def _pick_bloom_level(idx: int, total: int, weights: dict[str, int]) -> tuple[st
     return "Vận dụng cao", "hard"
 
 
+def _allocate_exact_points(count: int, total_scale: float = 10.0) -> list[float]:
+    """Allocate per-question points in integer cents so their sum equals total_scale exactly (no 10.02 drift)."""
+    n = max(1, int(count))
+    total_cents = max(n, round(float(total_scale) * 100))
+    base = total_cents // n
+    rem = total_cents % n
+    return [round((base + (1 if i < rem else 0)) / 100.0, 2) for i in range(n)]
+
+
+def _normalize_exam_rubric(questions: list[dict[str, Any]], explicit_rubric_max: float | None = None) -> tuple[float, float]:
+    """Return (effective_rubric_max, objective_rubric_max), clamping legacy 10.02 rounding drift back to 10.0."""
+    raw_total = round(sum(max(0.0, float(q.get("points") or 1.0)) for q in questions), 2)
+    raw_obj = round(
+        sum(max(0.0, float(q.get("points") or 1.0)) for q in questions if str(q.get("type") or "mcq_single") != "essay"),
+        2,
+    )
+    if explicit_rubric_max is not None and explicit_rubric_max > 0:
+        rubric_max = round(float(explicit_rubric_max), 2)
+    elif raw_total > 10.0 and raw_total <= 10.5:
+        rubric_max = 10.0
+    elif raw_total <= 0:
+        rubric_max = 10.0
+    else:
+        rubric_max = raw_total
+    obj_cap = round(min(raw_obj, rubric_max), 2)
+    return rubric_max, obj_cap
+
+
 def validate_exam_questions(questions: list[dict[str, Any]]) -> dict[str, Any]:
     seen_stems: set[str] = set()
     issues: list[str] = []
@@ -324,7 +491,7 @@ def validate_exam_questions(questions: list[dict[str, Any]]) -> dict[str, Any]:
             norm_opts = [str(o).strip().lower() for o in opts]
             if len(set(norm_opts)) != len(norm_opts):
                 issues.append(f"Question {i+1}: duplicate options")
-        total_points += float(q.get("points") or 1.0)
+        total_points += max(0.0, float(q.get("points") or 1.0))
 
     return {"valid": len(issues) == 0, "issues": issues, "total_points": round(total_points, 2), "question_count": len(questions)}
 
@@ -353,7 +520,7 @@ def generate_grounded_exam_questions(
     target_cnt = int(blueprint.get("question_count") or 10)
     qtypes = list(blueprint.get("question_types") or ["mcq_single"])
     bloom_weights = dict(blueprint.get("bloom_weights") or {"remember": 25, "understand": 25, "apply": 30, "analyze": 20})
-    pts_each = round(total_score_scale / max(1, target_cnt), 2)
+    point_alloc = _allocate_exact_points(target_cnt, total_score_scale)
 
     # Extract key English/academic vocabulary tokens across all chunks for clean distractors
     vocab_pool: list[str] = []
@@ -388,7 +555,7 @@ def generate_grounded_exam_questions(
         base_meta = {
             "id": qid,
             "type": qtype,
-            "points": pts_each,
+            "points": point_alloc[i],
             "difficulty": difficulty,
             "bloom_level": bloom_label,
             "knowledge_target": f"{blueprint.get('scope', 'Unit')} · Trang {ch.get('page', 1)}",
@@ -481,7 +648,7 @@ async def generate_grounded_exam_questions_ai(
     """Generate source-grounded exam questions using configured cloud AI + deterministic safety validation."""
     target_cnt = int(blueprint.get("question_count") or 10)
     qtypes = list(blueprint.get("question_types") or ["mcq_single"])
-    pts_each = round(total_score_scale / max(1, target_cnt), 2)
+    point_alloc = _allocate_exact_points(target_cnt, total_score_scale)
 
     valid_doc_ids: set[int] = set()
     doc_chunk_buckets: list[list[dict[str, Any]]] = []
@@ -574,7 +741,7 @@ async def generate_grounded_exam_questions_ai(
                         {
                             "id": f"Q{len(ai_questions)+1:02d}-{hashlib.sha256(stem.encode()).hexdigest()[:6]}",
                             "type": qt,
-                            "points": pts_each,
+                            "points": point_alloc[min(len(ai_questions), len(point_alloc) - 1)],
                             "difficulty": str(item.get("difficulty") or "medium"),
                             "bloom_level": str(item.get("bloom_level") or "Understand"),
                             "knowledge_target": f"{blueprint.get('scope', 'Unit')} · Trang {int(item.get('source_page') or matched_chunk.get('page', 1))}",
@@ -616,6 +783,11 @@ async def generate_grounded_exam_questions_ai(
                 final_qs.append(q_copy)
                 existing.add(k)
 
+    # Re-balance allocated points across final_qs so sum == total_score_scale exactly
+    balanced = _allocate_exact_points(len(final_qs), total_score_scale)
+    for idx, q in enumerate(final_qs):
+        q["points"] = balanced[idx]
+
     val = validate_exam_questions(final_qs)
     return {
         "questions": final_qs,
@@ -630,7 +802,7 @@ async def generate_grounded_exam_questions_ai(
 def strip_answers_for_student(questions: list[dict[str, Any]]) -> list[dict[str, Any]]:
     sanitized = []
     for q in questions:
-        item = {k: v for k, v in q.items() if k not in ("correct_answer", "answer", "explanation")}
+        item = {k: v for k, v in q.items() if k not in ("correct_answer", "answer", "explanation", "rubric")}
         sanitized.append(item)
     return sanitized
 
@@ -817,9 +989,31 @@ async def v17_get_classroom_detail(classroom_id: int, request: Request) -> dict[
         "SELECT id, classroom_id, filename, mime_type, content_hash, page_count, uploaded_by, created_at FROM classroom_documents WHERE classroom_id = ? ORDER BY id DESC",
         (classroom_id,),
     )
-    assessments = await db.query_all(
+    assessments_raw = await db.query_all(
         "SELECT id, classroom_id, title, time_limit_mins, created_at FROM custom_assessments WHERE classroom_id = ? ORDER BY id DESC",
         (classroom_id,),
+    )
+    await _ensure_exam_settings_table()
+    settings_rows = await db.query_all("SELECT assessment_id, answers_published, rubric_max FROM classroom_exam_settings")
+    settings_map = {int(s["assessment_id"]): s for s in settings_rows}
+    assessments = []
+    for a in assessments_raw:
+        s = settings_map.get(int(a["id"]), {})
+        assessments.append(
+            {
+                **dict(a),
+                "answers_published": bool(int(s.get("answers_published") or 0)),
+                "rubric_max": float(s.get("rubric_max") or 10.0),
+            }
+        )
+    my_attempts = await db.query_all(
+        """
+        SELECT id, assessment_id, status, objective_score, teacher_score, max_score, started_at, submitted_at
+        FROM classroom_exam_attempts
+        WHERE classroom_id = ? AND user_id = ?
+        ORDER BY id DESC
+        """,
+        (classroom_id, uid),
     )
     return {
         "ok": True,
@@ -830,6 +1024,7 @@ async def v17_get_classroom_detail(classroom_id: int, request: Request) -> dict[
         "assignments": assignments,
         "documents": documents,
         "assessments": assessments,
+        "my_attempts": my_attempts,
     }
 
 
@@ -881,9 +1076,7 @@ async def v17_upload_document(
     uid = _uid_or_401(request)
     await _require_teacher(classroom_id, uid)
     raw = await file.read()
-    if not raw or len(raw) > 8 * 1024 * 1024:
-        raise HTTPException(status_code=400, detail="Tệp tài liệu không hợp lệ hoặc vượt quá 8 MB.")
-    parsed = await extract_document_chunks(raw, file.filename or "document.txt")
+    parsed = await extract_document_chunks(raw, file.filename or "document.txt", getattr(file, "content_type", None))
     db = _db()
     res = await db.execute(
         """
@@ -941,6 +1134,18 @@ async def v17_generate_exam_from_documents(classroom_id: int, payload: dict[str,
             (classroom_id, title, json.dumps(gen["questions"], ensure_ascii=False), blueprint["duration_mins"]),
         )
         assessment = await db.query_one("SELECT id, classroom_id, title, time_limit_mins, created_at FROM custom_assessments WHERE id = ?", (res.get("last_insert_rowid"),))
+        if assessment:
+            await _ensure_exam_settings_table()
+            pub_ans = 1 if payload.get("publish_answers") else 0
+            rubric_max, _ = _normalize_exam_rubric(gen["questions"], 10.0)
+            await db.execute(
+                """
+                INSERT INTO classroom_exam_settings(assessment_id, answers_published, rubric_max)
+                VALUES (?, ?, ?)
+                ON CONFLICT(assessment_id) DO UPDATE SET answers_published = excluded.answers_published, rubric_max = excluded.rubric_max
+                """,
+                (assessment["id"], pub_ans, rubric_max),
+            )
     else:
         assessment = None
 
@@ -1054,9 +1259,212 @@ async def v17_export_exam_docx(assessment_id: int, request: Request) -> Response
     )
 
 
+@router.get("/classrooms/{classroom_id}/documents/{doc_id}")
+async def v17_get_document_detail(classroom_id: int, doc_id: int, request: Request) -> dict[str, Any]:
+    uid = _uid_or_401(request)
+    await _require_member(classroom_id, uid)
+    db = _db()
+    row = await db.query_one(
+        "SELECT id, classroom_id, filename, mime_type, content_hash, extracted_text, page_count, chunks_json, uploaded_by, created_at FROM classroom_documents WHERE id = ? AND classroom_id = ?",
+        (doc_id, classroom_id),
+    )
+    if not row:
+        raise HTTPException(status_code=404, detail="Tài liệu không tồn tại.")
+    try:
+        chunks = json.loads(row.get("chunks_json") or "[]")
+    except Exception:
+        chunks = []
+    return {
+        "ok": True,
+        "document": {k: v for k, v in dict(row).items() if k != "chunks_json"},
+        "chunks": chunks[:40],
+    }
+
+
+@router.get("/classrooms/{classroom_id}/gradebook")
+async def v17_classroom_gradebook(classroom_id: int, request: Request) -> dict[str, Any]:
+    uid = _uid_or_401(request)
+    role = await _require_member(classroom_id, uid)
+    db = _db()
+    is_teacher = role in ("teacher", "admin")
+
+    if is_teacher:
+        exam_rows = await db.query_all(
+            """
+            SELECT e.id AS attempt_id, e.assessment_id, a.title AS assessment_title, e.user_id,
+                   COALESCE(u.display_name, u.username, e.user_id) AS display_name,
+                   e.status, e.objective_score, e.teacher_score, e.max_score, e.submitted_at
+            FROM classroom_exam_attempts e
+            JOIN custom_assessments a ON a.id = e.assessment_id
+            LEFT JOIN users u ON u.id = e.user_id
+            WHERE e.classroom_id = ?
+            ORDER BY e.id DESC
+            """,
+            (classroom_id,),
+        )
+        oral_rows = await db.query_all(
+            """
+            SELECT o.id, o.student_id AS user_id, COALESCE(u.display_name, u.username, o.student_id) AS display_name,
+                   o.round_no, o.topic, o.teacher_score, o.teacher_feedback, o.created_at
+            FROM classroom_oral_rounds o
+            LEFT JOIN users u ON u.id = o.student_id
+            WHERE o.classroom_id = ?
+            ORDER BY o.id DESC
+            """,
+            (classroom_id,),
+        )
+        att_rows = await db.query_all(
+            """
+            SELECT a.user_id, COALESCE(u.display_name, u.username, a.user_id) AS display_name, a.status, COUNT(*) AS cnt
+            FROM classroom_attendance a
+            LEFT JOIN users u ON u.id = a.user_id
+            WHERE a.classroom_id = ?
+            GROUP BY a.user_id, a.status
+            """,
+            (classroom_id,),
+        )
+    else:
+        exam_rows = await db.query_all(
+            """
+            SELECT e.id AS attempt_id, e.assessment_id, a.title AS assessment_title, e.user_id,
+                   COALESCE(u.display_name, u.username, e.user_id) AS display_name,
+                   e.status, e.objective_score, e.teacher_score, e.max_score, e.submitted_at
+            FROM classroom_exam_attempts e
+            JOIN custom_assessments a ON a.id = e.assessment_id
+            LEFT JOIN users u ON u.id = e.user_id
+            WHERE e.classroom_id = ? AND e.user_id = ?
+            ORDER BY e.id DESC
+            """,
+            (classroom_id, uid),
+        )
+        oral_rows = await db.query_all(
+            """
+            SELECT o.id, o.student_id AS user_id, COALESCE(u.display_name, u.username, o.student_id) AS display_name,
+                   o.round_no, o.topic, o.teacher_score, o.teacher_feedback, o.created_at
+            FROM classroom_oral_rounds o
+            LEFT JOIN users u ON u.id = o.student_id
+            WHERE o.classroom_id = ? AND o.student_id = ?
+            ORDER BY o.id DESC
+            """,
+            (classroom_id, uid),
+        )
+        att_rows = await db.query_all(
+            """
+            SELECT a.user_id, COALESCE(u.display_name, u.username, a.user_id) AS display_name, a.status, COUNT(*) AS cnt
+            FROM classroom_attendance a
+            LEFT JOIN users u ON u.id = a.user_id
+            WHERE a.classroom_id = ? AND a.user_id = ?
+            GROUP BY a.user_id, a.status
+            """,
+            (classroom_id, uid),
+        )
+
+    return {
+        "ok": True,
+        "caller_role": role,
+        "exam_attempts": exam_rows,
+        "oral_grades": oral_rows,
+        "attendance_summary": att_rows,
+    }
+
+
+@router.get("/exams/{assessment_id}/teacher-preview")
+async def v17_teacher_preview_exam(assessment_id: int, request: Request) -> dict[str, Any]:
+    uid = _uid_or_401(request)
+    db = _db()
+    row = await db.query_one("SELECT * FROM custom_assessments WHERE id = ?", (assessment_id,))
+    if not row:
+        raise HTTPException(status_code=404, detail="Đề kiểm tra không tồn tại.")
+    await _require_teacher(int(row["classroom_id"]), uid)
+    settings = await _get_exam_settings(assessment_id)
+    qs = json.loads(row["questions_json"] or "[]")
+    return {
+        "ok": True,
+        "assessment": {
+            "id": row["id"],
+            "classroom_id": row["classroom_id"],
+            "title": row["title"],
+            "time_limit_mins": row["time_limit_mins"],
+            "answers_published": settings["answers_published"],
+            "rubric_max": settings["rubric_max"],
+        },
+        "questions": qs,
+    }
+
+
+@router.post("/exams/{assessment_id}/publish-answers")
+async def v17_publish_exam_answers(assessment_id: int, payload: dict[str, Any], request: Request) -> dict[str, Any]:
+    uid = _uid_or_401(request)
+    db = _db()
+    row = await db.query_one("SELECT * FROM custom_assessments WHERE id = ?", (assessment_id,))
+    if not row:
+        raise HTTPException(status_code=404, detail="Đề kiểm tra không tồn tại.")
+    await _require_teacher(int(row["classroom_id"]), uid)
+    published = bool(payload.get("published", True))
+    await _ensure_exam_settings_table()
+    qs = json.loads(row["questions_json"] or "[]")
+    rubric_max, _ = _normalize_exam_rubric(qs)
+    await db.execute(
+        """
+        INSERT INTO classroom_exam_settings(assessment_id, answers_published, rubric_max, updated_at)
+        VALUES (?, ?, ?, datetime('now'))
+        ON CONFLICT(assessment_id) DO UPDATE SET answers_published = excluded.answers_published, updated_at = datetime('now')
+        """,
+        (assessment_id, 1 if published else 0, rubric_max),
+    )
+    await db.execute(
+        "UPDATE classroom_exam_attempts SET release_answers = ? WHERE assessment_id = ?",
+        (1 if published else 0, assessment_id),
+    )
+    return {"ok": True, "assessment_id": assessment_id, "answers_published": published}
+
+
 # ---------------------------------------------------------------------------
 # Real Exam Engine (Server Timer, Autosave, Grading, Analytics)
 # ---------------------------------------------------------------------------
+def _grade_exam_answers(
+    qs: list[dict[str, Any]],
+    answers: dict[str, Any],
+    *,
+    rubric_max: float,
+    obj_cap: float,
+    reveal_answers: bool,
+) -> tuple[float, list[dict[str, Any]], list[dict[str, Any]]]:
+    raw_obj = 0.0
+    essay_reviews: list[dict[str, Any]] = []
+    item_results: list[dict[str, Any]] = []
+    for q in qs:
+        qid = str(q.get("id"))
+        pts = max(0.0, float(q.get("points") or 1.0))
+        given = str(answers.get(qid) or "").strip()
+        qtype = str(q.get("type") or "mcq_single")
+        if qtype == "essay":
+            ai_hint = {
+                "question_id": qid,
+                "given_length": len(given.split()),
+                "suggested_points": round(pts * (0.8 if len(given.split()) >= 12 else 0.3 if given else 0.0), 2),
+                "status": "pending_teacher_review",
+            }
+            essay_reviews.append(ai_hint)
+            item_results.append({"id": qid, "type": "essay", "pending_review": True})
+        else:
+            expected = str(q.get("correct_answer") or "").strip()
+            ok = given.lower() == expected.lower() and bool(given)
+            if ok:
+                raw_obj += pts
+            item_results.append(
+                {
+                    "id": qid,
+                    "correct": ok if reveal_answers else None,
+                    "correct_answer": expected if reveal_answers else None,
+                    "explanation": q.get("explanation") if reveal_answers else None,
+                }
+            )
+
+    clamped_obj = round(max(0.0, min(raw_obj, obj_cap, rubric_max)), 2)
+    return clamped_obj, essay_reviews, item_results
+
+
 @router.post("/exams/{assessment_id}/start")
 async def v17_start_exam_attempt(assessment_id: int, request: Request) -> dict[str, Any]:
     uid = _uid_or_401(request)
@@ -1067,7 +1475,8 @@ async def v17_start_exam_attempt(assessment_id: int, request: Request) -> dict[s
     cid = int(row["classroom_id"])
     await _require_member(cid, uid)
     qs = json.loads(row["questions_json"] or "[]")
-    max_score = round(sum(float(q.get("points") or 1.0) for q in qs), 2)
+    settings = await _get_exam_settings(assessment_id)
+    max_score, _ = _normalize_exam_rubric(qs, settings["rubric_max"])
 
     existing = await db.query_one(
         "SELECT * FROM classroom_exam_attempts WHERE assessment_id = ? AND user_id = ? AND status = 'in_progress' ORDER BY id DESC LIMIT 1",
@@ -1090,10 +1499,10 @@ async def v17_start_exam_attempt(assessment_id: int, request: Request) -> dict[s
     res = await db.execute(
         """
         INSERT INTO classroom_exam_attempts(
-            assessment_id, classroom_id, user_id, started_at, expires_at, status, max_score
-        ) VALUES (?, ?, ?, ?, ?, 'in_progress', ?)
+            assessment_id, classroom_id, user_id, started_at, expires_at, status, max_score, release_answers
+        ) VALUES (?, ?, ?, ?, ?, 'in_progress', ?, ?)
         """,
-        (assessment_id, cid, uid, datetime.now(timezone.utc).isoformat(), exp_ts, max_score),
+        (assessment_id, cid, uid, datetime.now(timezone.utc).isoformat(), exp_ts, max_score, 1 if settings["answers_published"] else 0),
     )
     return {
         "ok": True,
@@ -1107,6 +1516,42 @@ async def v17_start_exam_attempt(assessment_id: int, request: Request) -> dict[s
     }
 
 
+@router.get("/exams/attempts/{attempt_id}")
+async def v17_get_exam_attempt(attempt_id: int, request: Request) -> dict[str, Any]:
+    uid = _uid_or_401(request)
+    db = _db()
+    att = await db.query_one("SELECT * FROM classroom_exam_attempts WHERE id = ?", (attempt_id,))
+    if not att:
+        raise HTTPException(status_code=404, detail="Bài làm không tồn tại.")
+    role = await _require_member(int(att["classroom_id"]), uid)
+    is_teacher = role in ("teacher", "admin")
+    if not is_teacher and str(att["user_id"]) != uid:
+        raise HTTPException(status_code=403, detail="Không có quyền xem bài làm của học sinh khác.")
+    row = await db.query_one("SELECT * FROM custom_assessments WHERE id = ?", (att["assessment_id"],))
+    if not row:
+        raise HTTPException(status_code=404, detail="Đề thi không còn tồn tại.")
+    qs = json.loads(row["questions_json"] or "[]")
+    settings = await _get_exam_settings(int(att["assessment_id"]))
+    is_submitted = str(att["status"]) != "in_progress"
+    reveal_answers = is_submitted and (is_teacher or settings["answers_published"])
+    rubric_max, obj_cap = _normalize_exam_rubric(qs, settings["rubric_max"])
+    answers = json.loads(att["answers_json"] or "{}")
+    _, _, item_results = _grade_exam_answers(qs, answers, rubric_max=rubric_max, obj_cap=obj_cap, reveal_answers=reveal_answers)
+    return {
+        "ok": True,
+        "attempt_id": att["id"],
+        "status": att["status"],
+        "objective_score": min(round(float(att["objective_score"] or 0.0), 2), rubric_max),
+        "teacher_score": att["teacher_score"],
+        "teacher_feedback": att["teacher_feedback"],
+        "max_score": rubric_max,
+        "submitted_at": att["submitted_at"],
+        "answers_published": reveal_answers,
+        "questions": qs if reveal_answers else strip_answers_for_student(qs),
+        "results": item_results if is_submitted else [],
+    }
+
+
 @router.put("/exams/attempts/{attempt_id}/autosave")
 async def v17_autosave_exam_attempt(attempt_id: int, payload: dict[str, Any], request: Request) -> dict[str, Any]:
     uid = _uid_or_401(request)
@@ -1114,18 +1559,21 @@ async def v17_autosave_exam_attempt(attempt_id: int, payload: dict[str, Any], re
     att = await db.query_one("SELECT * FROM classroom_exam_attempts WHERE id = ?", (attempt_id,))
     if not att:
         raise HTTPException(status_code=404, detail="Bài làm không tồn tại.")
+    await _require_member(int(att["classroom_id"]), uid)
     if str(att["user_id"]) != uid:
         raise HTTPException(status_code=403, detail="Không thể lưu bài làm của người dùng khác.")
     if att["status"] != "in_progress":
         raise HTTPException(status_code=409, detail="Bài thi đã nộp.")
     now_ts = int(time.time())
+    if now_ts > int(att["expires_at"]) + 10:
+        raise HTTPException(status_code=409, detail="Đã hết thời gian làm bài theo đồng hồ máy chủ.")
     answers = payload.get("answers") if isinstance(payload.get("answers"), dict) else {}
     flagged = payload.get("flagged") if isinstance(payload.get("flagged"), list) else []
     await db.execute(
         "UPDATE classroom_exam_attempts SET answers_json = ?, flagged_json = ? WHERE id = ?",
         (json.dumps(answers, ensure_ascii=False), json.dumps(flagged), attempt_id),
     )
-    return {"ok": True, "saved_at": now_ts, "expired": now_ts > int(att["expires_at"])}
+    return {"ok": True, "saved_at": now_ts, "expired": False}
 
 
 @router.post("/exams/attempts/{attempt_id}/submit")
@@ -1135,47 +1583,52 @@ async def v17_submit_exam_attempt(attempt_id: int, payload: dict[str, Any], requ
     att = await db.query_one("SELECT * FROM classroom_exam_attempts WHERE id = ?", (attempt_id,))
     if not att:
         raise HTTPException(status_code=404, detail="Bài làm không tồn tại.")
+    await _require_member(int(att["classroom_id"]), uid)
     if str(att["user_id"]) != uid:
         raise HTTPException(status_code=403, detail="Không thể nộp bài hộ học sinh khác.")
     row = await db.query_one("SELECT * FROM custom_assessments WHERE id = ?", (att["assessment_id"],))
     if not row:
         raise HTTPException(status_code=404, detail="Đề thi không còn tồn tại.")
+
     qs = json.loads(row["questions_json"] or "[]")
-    answers = payload.get("answers") if isinstance(payload.get("answers"), dict) else json.loads(att["answers_json"] or "{}")
+    settings = await _get_exam_settings(int(att["assessment_id"]))
+    rubric_max, obj_cap = _normalize_exam_rubric(qs, settings["rubric_max"])
+    reveal_answers = bool(settings["answers_published"])
 
-    obj_score = 0.0
-    max_score = 0.0
-    essay_reviews: list[dict[str, Any]] = []
-    item_results: list[dict[str, Any]] = []
-    for q in qs:
-        qid = str(q.get("id"))
-        pts = float(q.get("points") or 1.0)
-        max_score += pts
-        given = str(answers.get(qid) or "").strip()
-        qtype = str(q.get("type") or "mcq_single")
-        if qtype == "essay":
-            ai_hint = {
-                "question_id": qid,
-                "given_length": len(given.split()),
-                "suggested_points": round(pts * (0.8 if len(given.split()) >= 12 else 0.3 if given else 0.0), 2),
-                "status": "pending_teacher_review",
-            }
-            essay_reviews.append(ai_hint)
-            item_results.append({"id": qid, "type": "essay", "pending_review": True})
-        else:
-            expected = str(q.get("correct_answer") or "").strip()
-            ok = given.lower() == expected.lower() and bool(given)
-            if ok:
-                obj_score += pts
-            item_results.append(
-                {
-                    "id": qid,
-                    "correct": ok,
-                    "correct_answer": expected if att["release_answers"] else None,
-                    "explanation": q.get("explanation") if att["release_answers"] else None,
-                }
-            )
+    # Idempotent guard: once submitted, never mutate DB or accept new answers
+    if str(att["status"]) != "in_progress":
+        saved_answers = json.loads(att["answers_json"] or "{}")
+        _, saved_essays, saved_results = _grade_exam_answers(
+            qs, saved_answers, rubric_max=rubric_max, obj_cap=obj_cap, reveal_answers=reveal_answers
+        )
+        stored_obj = round(min(float(att["objective_score"] or 0.0), rubric_max), 2)
+        return {
+            "ok": True,
+            "idempotent": True,
+            "attempt_id": attempt_id,
+            "status": att["status"],
+            "submitted_at": att["submitted_at"],
+            "objective_score": stored_obj,
+            "max_score": rubric_max,
+            "answers_published": reveal_answers,
+            "essay_reviews": json.loads(att["essay_ai_json"] or "[]") or saved_essays,
+            "results": saved_results,
+        }
 
+    now_ts = int(time.time())
+    server_expired = now_ts > int(att["expires_at"]) + 30
+    saved_answers = json.loads(att["answers_json"] or "{}")
+    # Server clock enforcement: past deadline + grace, grade only server-saved autosaved answers
+    if server_expired:
+        answers = saved_answers
+        submitted_iso = datetime.fromtimestamp(int(att["expires_at"]), tz=timezone.utc).isoformat()
+    else:
+        answers = payload.get("answers") if isinstance(payload.get("answers"), dict) else saved_answers
+        submitted_iso = datetime.now(timezone.utc).isoformat()
+
+    clamped_obj, essay_reviews, item_results = _grade_exam_answers(
+        qs, answers, rubric_max=rubric_max, obj_cap=obj_cap, reveal_answers=reveal_answers
+    )
     final_status = "submitted_pending_essay" if essay_reviews else "graded"
     await db.execute(
         """
@@ -1185,20 +1638,24 @@ async def v17_submit_exam_attempt(attempt_id: int, payload: dict[str, Any], requ
         """,
         (
             json.dumps(answers, ensure_ascii=False),
-            datetime.now(timezone.utc).isoformat(),
+            submitted_iso,
             final_status,
-            round(obj_score, 2),
+            clamped_obj,
             json.dumps(essay_reviews, ensure_ascii=False),
-            round(max_score, 2),
+            rubric_max,
             attempt_id,
         ),
     )
     return {
         "ok": True,
+        "idempotent": False,
+        "server_clock_clamped": server_expired,
         "attempt_id": attempt_id,
         "status": final_status,
-        "objective_score": round(obj_score, 2),
-        "max_score": round(max_score, 2),
+        "submitted_at": submitted_iso,
+        "objective_score": clamped_obj,
+        "max_score": rubric_max,
+        "answers_published": reveal_answers,
         "essay_reviews": essay_reviews,
         "results": item_results,
     }
@@ -1212,13 +1669,15 @@ async def v17_teacher_grade_attempt(attempt_id: int, payload: dict[str, Any], re
     if not att:
         raise HTTPException(status_code=404, detail="Bài làm không tồn tại.")
     await _require_teacher(int(att["classroom_id"]), uid)
-    teacher_score = float(payload.get("teacher_score") if payload.get("teacher_score") is not None else att["objective_score"])
+    max_cap = float(att["max_score"] or 10.0)
+    raw_score = float(payload.get("teacher_score") if payload.get("teacher_score") is not None else att["objective_score"])
+    teacher_score = round(max(0.0, min(max_cap, raw_score)), 2)
     feedback = str(payload.get("teacher_feedback") or "").strip()[:800]
     await db.execute(
         "UPDATE classroom_exam_attempts SET teacher_score = ?, teacher_feedback = ?, status = 'graded' WHERE id = ?",
-        (round(teacher_score, 2), feedback, attempt_id),
+        (teacher_score, feedback, attempt_id),
     )
-    return {"ok": True, "attempt_id": attempt_id, "teacher_score": round(teacher_score, 2), "teacher_feedback": feedback}
+    return {"ok": True, "attempt_id": attempt_id, "teacher_score": teacher_score, "teacher_feedback": feedback}
 
 
 @router.get("/exams/{assessment_id}/analytics")
@@ -1249,7 +1708,12 @@ def _verify_qr_token(token: str) -> tuple[int, int, str, int]:
     parts = str(token or "").strip().split(":")
     if len(parts) != 6 or parts[0] != "ZQR1":
         raise HTTPException(status_code=400, detail="Mã QR điểm danh không đúng định dạng.")
-    cid, sid, nonce, exp_s, sig = int(parts[1]), int(parts[2]), parts[3], int(parts[4]), parts[5]
+    try:
+        cid, sid, nonce, exp_s, sig = int(parts[1]), int(parts[2]), parts[3], int(parts[4]), parts[5]
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Mã QR điểm danh không hợp lệ.")
+    if not nonce or not sig:
+        raise HTTPException(status_code=400, detail="Mã QR điểm danh thiếu chữ ký.")
     expected_token = _sign_qr_token(cid, sid, nonce, exp_s)
     if not hmac.compare_digest(expected_token, str(token).strip()):
         raise HTTPException(status_code=400, detail="Chữ ký mã QR không hợp lệ.")
@@ -1283,9 +1747,11 @@ async def v17_qr_checkin(classroom_id: int, session_id: int, payload: dict[str, 
         raise HTTPException(status_code=400, detail="Mã QR đã hết hạn.")
 
     db = _db()
-    sess = await db.query_one("SELECT qr_nonce FROM classroom_sessions WHERE id = ? AND classroom_id = ?", (session_id, classroom_id))
-    if not sess or (sess["qr_nonce"] and sess["qr_nonce"] != nonce):
+    sess = await db.query_one("SELECT qr_nonce, qr_expires_at FROM classroom_sessions WHERE id = ? AND classroom_id = ?", (session_id, classroom_id))
+    if not sess or not sess["qr_nonce"] or not hmac.compare_digest(str(sess["qr_nonce"]), nonce):
         raise HTTPException(status_code=409, detail="Mã QR đã bị thu hồi hoặc thay thế.")
+    if sess["qr_expires_at"] and int(time.time()) > int(sess["qr_expires_at"]):
+        raise HTTPException(status_code=400, detail="Mã QR đã hết hạn.")
 
     existing = await db.query_one(
         "SELECT id, status, token_nonce FROM classroom_attendance WHERE session_id = ? AND user_id = ?",
@@ -1510,13 +1976,13 @@ async def v17_grade_oral_round(classroom_id: int, round_record_id: int, payload:
     uid = _uid_or_401(request)
     await _require_teacher(classroom_id, uid)
     db = _db()
-    score = float(payload.get("teacher_score") or 0.0)
+    score = round(max(0.0, min(10.0, float(payload.get("teacher_score") or 0.0))), 2)
     feedback = str(payload.get("teacher_feedback") or "").strip()[:500]
     await db.execute(
         "UPDATE classroom_oral_rounds SET teacher_score = ?, teacher_feedback = ? WHERE id = ? AND classroom_id = ?",
-        (round(score, 2), feedback, round_record_id, classroom_id),
+        (score, feedback, round_record_id, classroom_id),
     )
-    return {"ok": True, "round_record_id": round_record_id, "teacher_score": round(score, 2), "teacher_feedback": feedback}
+    return {"ok": True, "round_record_id": round_record_id, "teacher_score": score, "teacher_feedback": feedback}
 
 
 @router.get("/classrooms/{classroom_id}/oral/history")

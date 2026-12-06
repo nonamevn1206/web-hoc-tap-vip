@@ -433,6 +433,51 @@ def classify_completeness_tier(
     return "mini_test" if effective_q >= 10 else "part_practice"
 
 
+TAXONOMY_LABELS_VI: dict[str, str] = {
+    "full_mock": "Thi thử toàn phần (Full Mock)",
+    "section_practice": "Luyện từng kỹ năng / phần (Section Practice)",
+    "official_sample": "Đề mẫu chuẩn hóa (Official Sample)",
+    "original_mock": "Đề mô phỏng biên soạn gốc (Original Mock)",
+}
+
+
+def classify_exam_taxonomy(
+    exam_type: str,
+    skill: str,
+    title: str,
+    content: dict[str, Any],
+    questions: list[Any],
+    variant: str = "",
+    completeness_tier: str = "",
+) -> str:
+    """
+    Classify an exam cleanly into one of 4 canonical V24 taxonomies:
+      - official_sample: explicitly verified official/authorized sample set
+      - full_mock:       full-length multi-skill/mock paper (completeness_tier == 'full_exam')
+      - original_mock:   original Zopalish multi-part mock / source-grounded mock
+      - section_practice: single-skill component, part practice, or targeted drill
+    """
+    cj = content if isinstance(content, dict) else {}
+    explicit = str(cj.get("exam_taxonomy") or "").strip().lower()
+    if explicit in TAXONOMY_LABELS_VI:
+        return explicit
+
+    prov = str(cj.get("source_provenance") or cj.get("source") or "").lower()
+    gen_mode = str(cj.get("generation_mode") or cj.get("mode") or "").lower()
+    if cj.get("is_official_sample") is True or gen_mode == "authorized_import" or "official sample" in prov:
+        return "official_sample"
+
+    tier = completeness_tier or classify_completeness_tier(exam_type, skill, title, cj, questions, variant=variant)
+    if tier == "full_exam":
+        return "full_mock"
+
+    sk = (skill or "").strip().lower()
+    if gen_mode == "source_grounded_mock" or cj.get("is_original_mock") is True or (sk == "mixed_full" and tier == "mini_test"):
+        return "original_mock"
+
+    return "section_practice"
+
+
 def align_truthful_title(
     exam_type: str,
     skill: str,

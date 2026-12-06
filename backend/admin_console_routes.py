@@ -1545,3 +1545,23 @@ async def admin_analytics_summary(
         },
         "audit_entries_total": audit_entries_total,
     }
+
+
+@router.get("/api/v24/admin/db-query-audit")
+async def admin_v24_db_query_audit(
+    admin: dict[str, Any] = Depends(require_admin_strict),
+) -> dict[str, Any]:
+    """Run EXPLAIN QUERY PLAN audit across hot exam_sets, music_tracks, and user_progress queries."""
+    _ = admin
+    try:
+        from backend.server import ensure_hot_query_indexes_safely, run_explain_query_plan_audit
+    except ImportError:  # pragma: no cover
+        from server import ensure_hot_query_indexes_safely, run_explain_query_plan_audit  # type: ignore
+
+    index_res = await ensure_hot_query_indexes_safely()
+    plans = await run_explain_query_plan_audit()
+    return {
+        "ok": True,
+        "index_status": index_res,
+        "query_plans": plans,
+    }

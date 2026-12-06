@@ -58,6 +58,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from starlette.datastructures import Headers
+from starlette.staticfiles import NotModifiedResponse
+from starlette.types import Scope
 from youtube_transcript_api import YouTubeTranscriptApi
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -80,6 +83,14 @@ except ImportError:
         import auto_storage_care as _auto_storage_care  # type: ignore
     except ImportError:
         _auto_storage_care = None
+
+try:
+    from backend import visit_ai_engine as _visit_ai_engine  # noqa: E402
+except ImportError:
+    try:
+        import visit_ai_engine as _visit_ai_engine  # type: ignore
+    except ImportError:
+        _visit_ai_engine = None
 
 BUILD_ID = os.environ.get("ZOPALISH_BUILD_ID", "LIQUID-GLASS-RELEASE-20261205-r1")
 CEFR_LEVELS = ("PRE-A1", "A1", "A2", "B1", "B2", "C1", "C2")
@@ -113,7 +124,7 @@ JWT_ALGO = "HS256"
 GUEST_COOKIE_NAME = "zopa_sid"
 AUTH_COOKIE_NAME = "zopa_auth"
 LOGGED_OUT_COOKIE_NAME = "zopa_logged_out"
-RELEASE_TAG = "ZOPALISH-V19.2-20261205"
+RELEASE_TAG = "ZOPALISH-V24-20261206"
 
 _REVOKED_JTI_RAM: dict[str, int] = {}
 _LOGIN_FAIL_BUCKETS: dict[str, list[float]] = {}
@@ -449,6 +460,109 @@ def _ro_columns(conn: sqlite3.Connection, table_name: str) -> set[str]:
     return {r["name"] for r in conn.execute(f"PRAGMA table_info({table_name})").fetchall()}
 
 
+async def ensure_hot_query_indexes_safely() -> dict[str, Any]:
+    """
+    Create non-destructive `CREATE INDEX IF NOT EXISTS` on hot exam_sets, music_tracks,
+    and user_progress filters. Gracefully skips if a SQLite schema is read-only.
+    """
+    results: dict[str, Any] = {}
+    try:
+        if cloud_db._initialized:
+            await cloud_db.execute(
+                "CREATE INDEX IF NOT EXISTS idx_prog_user_kind_item ON user_progress(user_id, kind, item_key)",
+                (),
+            )
+            results["cloud_db"] = "ok"
+    except Exception as exc:
+        results["cloud_db"] = f"skipped:{str(exc)[:80]}"
+
+    def _apply_local() -> dict[str, Any]:
+        out: dict[str, Any] = {}
+        targets: list[tuple[str, Path, list[str]]] = [
+            (
+                "omni_english.db",
+                DB_PATH,
+                [
+                    "CREATE INDEX IF NOT EXISTS idx_exam_sets_upper_type_cefr ON exam_sets(upper(exam_type), upper(COALESCE(cefr, '')))",
+                    "CREATE INDEX IF NOT EXISTS idx_exam_sets_lower_skill ON exam_sets(lower(skill))",
+                    "CREATE INDEX IF NOT EXISTS idx_music_tracks_lower_genre ON music_tracks(lower(genre), id)",
+                    "CREATE INDEX IF NOT EXISTS idx_music_tracks_upper_cefr ON music_tracks(upper(cefr), id)",
+                ],
+            ),
+            (
+                "aptis_practice.sqlite",
+                PROJECT_ROOT / "data" / "aptis_practice.sqlite",
+                [
+                    "CREATE INDEX IF NOT EXISTS idx_exam_sets_upper_type_cefr ON exam_sets(upper(exam_type), upper(COALESCE(cefr, '')))",
+                    "CREATE INDEX IF NOT EXISTS idx_exam_sets_lower_skill ON exam_sets(lower(skill))",
+                ],
+            ),
+            (
+                "ultra_exam_bank.sqlite",
+                PROJECT_ROOT / "data" / "ultra_exam_bank.sqlite",
+                [
+                    "CREATE INDEX IF NOT EXISTS idx_exam_sets_upper_type_cefr ON exam_sets(upper(exam_type), upper(COALESCE(cefr, '')))",
+                    "CREATE INDEX IF NOT EXISTS idx_exam_sets_lower_skill ON exam_sets(lower(skill))",
+                ],
+            ),
+        ]
+        for label, dbp, stmts in targets:
+            if not dbp.is_file():
+                out[label] = "missing"
+                continue
+            try:
+                conn = sqlite3.connect(str(dbp), timeout=3.0)
+                try:
+                    for sql in stmts:
+                        conn.execute(sql)
+                    conn.commit()
+                    out[label] = "ok"
+                finally:
+                    conn.close()
+            except Exception as exc:
+                out[label] = f"readonly_or_skipped:{str(exc)[:80]}"
+        return out
+
+    local_res = await asyncio.to_thread(_apply_local)
+    results.update(local_res)
+    return results
+
+
+async def run_explain_query_plan_audit() -> dict[str, Any]:
+    """Run EXPLAIN QUERY PLAN on hot exam_sets, music_tracks, and user_progress queries."""
+    def _ro_audit() -> dict[str, Any]:
+        plans: dict[str, Any] = {}
+        conn = _open_ro_conn(exam_catalog=False)
+        try:
+            hot_queries = {
+                "exam_sets_type_cefr": "SELECT count(*) FROM exam_sets WHERE upper(exam_type)='IELTS' AND upper(COALESCE(cefr,''))='B2'",
+                "exam_sets_id": "SELECT id, slug, title FROM exam_sets WHERE id=1",
+                "music_tracks_genre": "SELECT id, slug, title FROM music_tracks WHERE lower(genre)='pop' ORDER BY id ASC",
+                "music_tracks_cefr": "SELECT id, slug, title FROM music_tracks WHERE upper(cefr)='B1' ORDER BY id ASC",
+            }
+            for name, q in hot_queries.items():
+                try:
+                    rows = [list(r) for r in conn.execute("EXPLAIN QUERY PLAN " + q).fetchall()]
+                    plans[name] = rows
+                except Exception as exc:
+                    plans[name] = [f"error:{exc}"]
+        finally:
+            conn.close()
+        return plans
+
+    res = await asyncio.to_thread(_ro_audit)
+    if cloud_db.backend == "tmp_sqlite_fallback" and cloud_db._sqlite_conn is not None:
+        try:
+            rows = await cloud_db.query_all(
+                "EXPLAIN QUERY PLAN SELECT * FROM user_progress WHERE user_id = ? AND kind = ?",
+                ("guest", "placement_result"),
+            )
+            res["user_progress_lookup"] = rows
+        except Exception as exc:
+            res["user_progress_lookup"] = [f"error:{exc}"]
+    return res
+
+
 # ---------------------------------------------------------------------------
 # Lifespan: CloudUserDB + Background Audio Pre-Warming
 # ---------------------------------------------------------------------------
@@ -465,6 +579,15 @@ async def lifespan(app_instance: FastAPI):
     await cloud_db.init()
     await cloud_db.ensure_user("guest")
     await _seed_admin_account()
+    if _visit_ai_engine is not None:
+        try:
+            await _visit_ai_engine.ensure_v24_ai_tables()
+        except Exception:
+            pass
+    try:
+        await ensure_hot_query_indexes_safely()
+    except Exception:
+        pass
     _ai_warmup_task = asyncio.create_task(ai_engine.warmup_groq_connection())
     if os.environ.get("OMNI_SKIP_PREWARM", "").strip() != "1":
         _prewarm_task = asyncio.create_task(audio_engine.prewarm_top_clips())
@@ -609,7 +732,10 @@ async def zopa_identity_middleware(request: Request, call_next):
             content={"detail": "Phiên đăng nhập không hợp lệ hoặc đã đăng xuất."},
         )
 
+    t_req_start = time.perf_counter()
     response = await call_next(request)
+    if _visit_ai_engine is not None and path.startswith("/api/") and path != "/api/v24/visit-signal":
+        _visit_ai_engine.record_foreground_latency_ms((time.perf_counter() - t_req_start) * 1000.0)
     if mint_cookie:
         response.set_cookie(
             key=GUEST_COOKIE_NAME,
@@ -1523,7 +1649,8 @@ class GameSavePayload(BaseModel):
 # Health, Cloud Status & Read-Only DB Proof
 # ---------------------------------------------------------------------------
 @app.get("/health")
-async def health_check() -> dict[str, Any]:
+async def health_check(response: Response) -> dict[str, Any]:
+    response.headers["Cache-Control"] = "no-store"
     return {
         "status": "ok",
         "service": "zopalish",
@@ -4243,7 +4370,18 @@ async def list_youtube_lessons_alias(
     cefr: str = Query("", max_length=10),
     limit: int = Query(48, ge=1, le=100),
 ) -> dict[str, Any]:
-    res = await list_youtube_videos(request=request, tag=category, q="", cefr=cefr, has_transcript=None, page=1, limit=limit)
+    res = await list_youtube_videos(
+        request=request,
+        tag=category,
+        category="",
+        accent="",
+        q="",
+        cefr=cefr,
+        level="",
+        has_transcript=None,
+        page=1,
+        limit=limit,
+    )
     return {"lessons": res["items"], "items": res["items"], "total": res["total"]}
 
 
@@ -5340,6 +5478,17 @@ async def list_exams(
             d["part_code"] = item_part_code
             d["renderer"] = cj.get("renderer")
             d["completeness_tier"] = item_tier
+            item_taxonomy = exam_publishing_gate.classify_exam_taxonomy(
+                str(d.get("exam_type") or ""),
+                str(d.get("skill") or ""),
+                str(d.get("title") or ""),
+                cj,
+                qj_list,
+                variant=item_variant,
+                completeness_tier=item_tier,
+            )
+            d["exam_taxonomy"] = item_taxonomy
+            d["taxonomy_label_vi"] = exam_publishing_gate.TAXONOMY_LABELS_VI.get(item_taxonomy, "")
             d["publishing_gate_status"] = "verified"
             d["has_audio"] = item_has_audio
             d["has_image"] = item_has_image
@@ -6181,6 +6330,17 @@ async def get_exam_detail(exam_id: int) -> dict[str, Any]:
         item["title"] = exam_publishing_gate.sanitize_exam_text(str(item.get("title") or ""))
         item["subtitle_vi"] = exam_publishing_gate.sanitize_exam_text(str(item.get("subtitle_vi") or ""))
         item["completeness_tier"] = det_tier
+        det_taxonomy = exam_publishing_gate.classify_exam_taxonomy(
+            str(item.get("exam_type") or ""),
+            str(item.get("skill") or ""),
+            str(item.get("title") or ""),
+            cj_det,
+            qj_det,
+            variant=det_variant,
+            completeness_tier=det_tier,
+        )
+        item["exam_taxonomy"] = det_taxonomy
+        item["taxonomy_label_vi"] = exam_publishing_gate.TAXONOMY_LABELS_VI.get(det_taxonomy, "")
         item["question_count"] = computed_det_q
         item["official_q_count"] = computed_det_q
         item["publishing_gate_status"] = "verified"
@@ -10012,6 +10172,9 @@ app.include_router(_v17_cefr_router)
 if _auto_storage_care is not None and getattr(_auto_storage_care, "router", None) is not None:
     app.include_router(_auto_storage_care.router)
 
+if _visit_ai_engine is not None and getattr(_visit_ai_engine, "router", None) is not None:
+    app.include_router(_visit_ai_engine.router)
+
 try:
     from backend import real_media_routes as _real_media_routes
 except ImportError:
@@ -10051,6 +10214,111 @@ async def ws_arena_multiplayer_room(websocket: WebSocket, code: str) -> None:
 # ---------------------------------------------------------------------------
 NEXT_DIST_DIR = PROJECT_ROOT / "frontend_next" / "dist"
 NO_CACHE_HEADERS = {"Cache-Control": "no-cache, no-store, must-revalidate"}
+
+class RangeCachedStaticFiles(StaticFiles):
+    """StaticFiles with HTTP Range (206), Accept-Ranges, ETag/304, multi-dir fallback, and immutable Cache-Control."""
+
+    def __init__(
+        self,
+        *args: Any,
+        cache_control: str = "public, max-age=31536000, immutable",
+        extra_directories: list[str | os.PathLike[str]] | None = None,
+        **kwargs: Any,
+    ) -> None:
+        super().__init__(*args, **kwargs)
+        self.cache_control = cache_control
+        for extra in extra_directories or []:
+            p_str = os.fspath(extra)
+            if os.path.isdir(p_str) and p_str not in self.all_directories:
+                self.all_directories.append(p_str)
+
+    @staticmethod
+    def _parse_range_header(range_header: str, file_size: int) -> tuple[int, int] | None:
+        m = re.fullmatch(r"bytes=(\d*)-(\d*)", range_header.strip(), re.IGNORECASE)
+        if not m or file_size <= 0:
+            return None
+        s_raw, e_raw = m.group(1), m.group(2)
+        if not s_raw and not e_raw:
+            return None
+        if not s_raw:
+            suffix_len = int(e_raw)
+            if suffix_len <= 0:
+                return None
+            start = max(0, file_size - suffix_len)
+            end = file_size - 1
+            return start, end
+        start = int(s_raw)
+        end = int(e_raw) if e_raw else (file_size - 1)
+        if start >= file_size or start > end:
+            return None
+        return start, min(end, file_size - 1)
+
+    def file_response(
+        self,
+        full_path: str | os.PathLike[str],
+        stat_result: os.stat_result,
+        scope: Scope,
+        status_code: int = 200,
+    ) -> Response:
+        request_headers = Headers(scope=scope)
+        base_resp = FileResponse(full_path, status_code=status_code, stat_result=stat_result)
+        base_resp.headers["Accept-Ranges"] = "bytes"
+        base_resp.headers["Cache-Control"] = self.cache_control
+        etag = f'"{stat_result.st_size:x}-{stat_result.st_mtime_ns:x}"'
+        base_resp.headers["ETag"] = etag
+
+        range_hdr = request_headers.get("range", "").strip()
+        if not range_hdr and self.is_not_modified(base_resp.headers, request_headers):
+            return NotModifiedResponse(base_resp.headers)
+
+        if range_hdr:
+            file_size = int(stat_result.st_size)
+            parsed = self._parse_range_header(range_hdr, file_size)
+            if parsed is None:
+                return Response(
+                    status_code=416,
+                    headers={
+                        "Content-Range": f"bytes */{file_size}",
+                        "Accept-Ranges": "bytes",
+                        "Cache-Control": self.cache_control,
+                        "ETag": etag,
+                    },
+                )
+            start, end = parsed
+            length = end - start + 1
+            headers = {
+                "Content-Range": f"bytes {start}-{end}/{file_size}",
+                "Content-Length": str(length),
+                "Accept-Ranges": "bytes",
+                "Cache-Control": self.cache_control,
+                "ETag": etag,
+            }
+            if "last-modified" in base_resp.headers:
+                headers["Last-Modified"] = base_resp.headers["last-modified"]
+
+            if scope.get("method") == "HEAD":
+                return Response(status_code=206, media_type=base_resp.media_type, headers=headers)
+
+            def _iter_slice():
+                with open(full_path, "rb") as fh:
+                    fh.seek(start)
+                    rem = length
+                    while rem > 0:
+                        chunk = fh.read(min(32768, rem))
+                        if not chunk:
+                            break
+                        rem -= len(chunk)
+                        yield chunk
+
+            return StreamingResponse(
+                _iter_slice(),
+                status_code=206,
+                media_type=base_resp.media_type,
+                headers=headers,
+            )
+
+        return base_resp
+
 
 if (NEXT_DIST_DIR / "index.html").is_file():
     @app.get("/")
@@ -10092,26 +10360,44 @@ if (NEXT_DIST_DIR / "index.html").is_file():
 
     app_assets_dir = NEXT_DIST_DIR / "app-assets"
     if app_assets_dir.is_dir():
-        app.mount("/app-assets", StaticFiles(directory=str(app_assets_dir)), name="zopalish_app_assets")
+        app.mount("/app-assets", RangeCachedStaticFiles(directory=str(app_assets_dir)), name="zopalish_app_assets")
 
     next_games_dir = NEXT_DIST_DIR / "games"
     if next_games_dir.is_dir():
         app.mount("/games", StaticFiles(directory=str(next_games_dir), html=True), name="zopalish_next_games")
 
-    dist_zopa_dir = NEXT_DIST_DIR / "assets" / "zopa"
-    web_zopa_dir = WEB_DIR / "assets" / "zopa"
-    if dist_zopa_dir.is_dir() and not web_zopa_dir.is_dir():
-        app.mount("/assets/zopa", StaticFiles(directory=str(dist_zopa_dir)), name="zopalish_dist_zopa")
 
-    dist_arcade_dir = NEXT_DIST_DIR / "assets" / "arcade"
-    if dist_arcade_dir.is_dir():
-        app.mount("/assets/arcade", StaticFiles(directory=str(dist_arcade_dir)), name="zopalish_dist_arcade")
+def _mount_multi_dir_asset(
+    mount_path: str,
+    subdir: str,
+    name: str,
+    *,
+    cache_control: str = "public, max-age=86400",
+) -> None:
+    candidates = [
+        NEXT_DIST_DIR / "assets" / subdir,
+        PROJECT_ROOT / "frontend_next" / "public" / "assets" / subdir,
+        WEB_DIR / "assets" / subdir,
+    ]
+    existing = [d for d in candidates if d.is_dir()]
+    if existing:
+        app.mount(
+            mount_path,
+            RangeCachedStaticFiles(
+                directory=str(existing[0]),
+                extra_directories=existing[1:],
+                cache_control=cache_control,
+            ),
+            name=name,
+        )
 
-    dist_vocals_dir = NEXT_DIST_DIR / "assets" / "music_vocals"
-    if not dist_vocals_dir.is_dir():
-        dist_vocals_dir = PROJECT_ROOT / "frontend_next" / "public" / "assets" / "music_vocals"
-    if dist_vocals_dir.is_dir():
-        app.mount("/assets/music_vocals", StaticFiles(directory=str(dist_vocals_dir)), name="zopalish_pd_vocals")
+
+_mount_multi_dir_asset("/assets/music_vocals", "music_vocals", "zopalish_pd_vocals", cache_control="public, max-age=31536000, immutable")
+_mount_multi_dir_asset("/assets/pixel_games", "pixel_games", "zopalish_pixel_games", cache_control="public, max-age=604800")
+_mount_multi_dir_asset("/assets/brand", "brand", "zopalish_brand_assets", cache_control="public, max-age=86400")
+_mount_multi_dir_asset("/assets/arcade", "arcade", "zopalish_dist_arcade", cache_control="public, max-age=86400")
+_mount_multi_dir_asset("/assets/zopa", "zopa", "zopalish_dist_zopa", cache_control="public, max-age=86400")
+_mount_multi_dir_asset("/assets/real-media", "real-media", "zopalish_real_media", cache_control="public, max-age=604800")
 
 if WEB_DIR.exists():
     if not (NEXT_DIST_DIR / "index.html").is_file():

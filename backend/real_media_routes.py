@@ -334,3 +334,102 @@ async def get_media_coverage_summary() -> dict[str, Any]:
         "age_group_distribution": age_dist,
         "license_distribution": catalog["license_distribution"],
     }
+
+
+_NO_VOCALIZATION_KEYWORDS: tuple[str, ...] = (
+    "do not produce",
+    "do not vocalize",
+    "do not emit",
+    "silent",
+    "non-vocal",
+    "lack vocal organs",
+    "lack swim bladders",
+    "no vocal",
+    "no airborne vocalization",
+    "produce no sound",
+    "produce no vocalizations",
+    "lack standard vocalizations",
+    "near-inaudible",
+)
+
+
+def _classify_animal_sound_entry(item: dict[str, Any]) -> dict[str, Any]:
+    raw_status = str(item.get("audio_verification_status") or "").strip()
+    reason = str(item.get("missing_media_reason") or item.get("quarantine_reason") or "").strip()
+    low_reason = reason.lower()
+    has_ready_audio = bool(item.get("has_audio") and item.get("audio_url") and raw_status == "verified_category_match")
+
+    if has_ready_audio:
+        audit_status = "ready"
+        sound_type = str(item.get("sound_type") or "").strip() or (
+            "whistle_echolocation" if item.get("category") == "dolphin" else "species_vocalization"
+        )
+    elif item.get("no_known_vocalization") or (
+        raw_status == "unavailable_unverified" and any(kw in low_reason for kw in _NO_VOCALIZATION_KEYWORDS)
+    ):
+        audit_status = "no_known_vocalization"
+        sound_type = "no_known_vocalization"
+    else:
+        audit_status = "pending"
+        sound_type = str(item.get("sound_type") or "").strip() or "pending_verified_recording"
+
+    return {
+        "content_id": str(item.get("content_id") or ""),
+        "species": str(item.get("english") or ""),
+        "vietnamese": str(item.get("vietnamese") or ""),
+        "scientific_name": str(item.get("scientific_name") or ""),
+        "category": str(item.get("category") or ""),
+        "subcategory": str(item.get("subcategory") or ""),
+        "sound_type": sound_type,
+        "status": audit_status,
+        "audio_verification_status": raw_status,
+        "license": str(item.get("audio_license") or item.get("license") or ""),
+        "image_license": str(item.get("image_license") or item.get("license") or ""),
+        "has_audio": has_ready_audio,
+        "audio_url": str(item.get("audio_url") or "") if has_ready_audio else "",
+        "audio_duration_sec": item.get("audio_duration_sec"),
+        "reason": reason,
+        "tts_fallback_allowed": False,
+    }
+
+
+@router.get("/api/media/animal-sounds/audit")
+async def get_animal_sounds_audit(
+    status_filter: str = Query("all", description="all | ready | pending | no_known_vocalization"),
+    include_environment: bool = Query(False),
+) -> dict[str, Any]:
+    """
+    Full animal sounds catalog audit (species, sound_type, license, ready vs pending vs
+    no_known_vocalization). Never fakes TTS or synthetic tones as animal calls.
+    """
+    catalog = _load_verified_catalog()
+    target_cats = {"animals", "dolphin"} | ({"environment"} if include_environment else set())
+    entries = [
+        _classify_animal_sound_entry(it)
+        for it in catalog["items"]
+        if it.get("category") in target_cats
+    ]
+    ready_count = sum(1 for e in entries if e["status"] == "ready")
+    pending_count = sum(1 for e in entries if e["status"] == "pending")
+    silent_count = sum(1 for e in entries if e["status"] == "no_known_vocalization")
+    quarantined_count = sum(1 for e in entries if e["audio_verification_status"] == "quarantined_semantic_mismatch")
+
+    sf = (status_filter or "all").strip().lower()
+    if sf in ("ready", "pending", "no_known_vocalization"):
+        filtered = [e for e in entries if e["status"] == sf]
+    elif sf == "all":
+        filtered = entries
+    else:
+        raise HTTPException(status_code=400, detail="Invalid status_filter. Use all, ready, pending, or no_known_vocalization.")
+
+    return {
+        "status": "ok",
+        "tts_fallback_allowed": False,
+        "total_species": len(entries),
+        "ready_count": ready_count,
+        "pending_count": pending_count,
+        "no_known_vocalization_count": silent_count,
+        "quarantined_count": quarantined_count,
+        "filtered_count": len(filtered),
+        "items": filtered,
+    }

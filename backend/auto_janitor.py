@@ -10,6 +10,7 @@ Runs every 60 seconds inside FastAPI lifespan to prevent RAM creep on
 from __future__ import annotations
 
 import asyncio
+import ctypes
 import gc
 import os
 import tempfile
@@ -39,6 +40,29 @@ def _read_rss_mb() -> float:
                         return round(int(line.split()[1]) / 1024.0, 2)
     except Exception:
         pass
+    if os.name == "nt":
+        try:
+            class _PROCESS_MEMORY_COUNTERS(ctypes.Structure):
+                _fields_ = [
+                    ("cb", ctypes.c_ulong),
+                    ("PageFaultCount", ctypes.c_ulong),
+                    ("PeakWorkingSetSize", ctypes.c_size_t),
+                    ("WorkingSetSize", ctypes.c_size_t),
+                    ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                    ("PagefileUsage", ctypes.c_size_t),
+                    ("PeakPagefileUsage", ctypes.c_size_t),
+                ]
+
+            counters = _PROCESS_MEMORY_COUNTERS()
+            counters.cb = ctypes.sizeof(_PROCESS_MEMORY_COUNTERS)
+            handle = ctypes.windll.kernel32.GetCurrentProcess()
+            if ctypes.windll.psapi.GetProcessMemoryInfo(handle, ctypes.byref(counters), counters.cb):
+                return round(counters.WorkingSetSize / (1024.0 * 1024.0), 2)
+        except Exception:
+            pass
     return 0.0
 
 
@@ -102,6 +126,14 @@ async def run_janitor_pass(
                 for k in list(obj.keys())[: len(obj) - 25]:
                     obj.pop(k, None)
                     purged += 1
+
+    if high_pressure:
+        try:
+            from backend import ai_engine  # type: ignore
+            if hasattr(ai_engine, "purge_ephemeral_caches"):
+                purged += int(ai_engine.purge_ephemeral_caches(max_age_sec=300))
+        except Exception:
+            pass
 
     purged += _purge_scratch_tmp_files(max_age_sec=300 if high_pressure else EPHEMERAL_TTL_SEC)
     if high_pressure or _janitor_state["cycles"] % 5 == 0:
