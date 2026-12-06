@@ -55,5 +55,20 @@
 - **Smart Classroom Real Playwright E2E + RBAC:**
   - Teacher creates class (`ZOP-063F8D`), Student joins, Teacher uploads real `%PDF-1.4` via `<input type="file">`, generates AI exam (`deterministic_fallback` badge shown honestly with source citation), Student starts/autosaves/submits (`objective_score = 3.33/10`, `answers_hidden_before_publish = true`), Teacher grades & publishes answers, QR check-in (`ZQR1:`) + oral draw, reload persistence, and `401` Guest / `403` cross-class isolation.
 
-### `VERIFIED_PRODUCTION`
-- Pending live Render deployment verification on `https://zopalish.id.vn/` (Step 4).
+### `VERIFIED_PRODUCTION` (`https://zopalish.id.vn/`, `#219`)
+- **Health & Tag:** `GET https://zopalish.id.vn/health` -> `200 OK`, `release_tag: "ZOPALISH-V24-20261206"`, `cloud_backend: "turso"`, `monetization_enabled: false`.
+- **Assets, Range & Visit-Gated Cloud AI:**
+  - `/assets/brand/zopa-official-avatar.png` (`200`, `513,560 B`), `/assets/brand/favicon.ico` (`200`), `/assets/pixel_games/ASSET_LICENSE_MANIFEST.json` (`200`), `89` CC0 pixel-art assets loaded `200 OK` (`asset_failures: []`, `0` 404s, `0` console/5xx errors).
+  - HTTP Range `206 Partial Content` on `/assets/music_vocals/schumann_heink_danny_boy_1917.ogg` (`bytes 0-1023/3135302`, `Accept-Ranges: bytes`, `Cache-Control: public, max-age=31536000, immutable`).
+  - `POST /api/v24/visit-signal` -> `202 Accepted` (`acquired_singleton_lease`, `lease_c4dbdc8c1c1e`).
+  - `GET /api/media/animal-sounds/audit` -> `200 OK` (`184` species: `106` ready, `48` pending, `30` `no_known_vocalization`).
+- **Live Render Production Performance Before vs After (`PERF_BEFORE_AFTER.json` -> `after_live_production`):**
+  - Desktop `1440x900` cold: `LCP = 2020 ms` (vs `5772 ms` baseline, `-65.0%`), `FCP = 2020 ms` (vs `3396 ms`, `-40.5%`), `CLS = 0.0008`, `DCL = 1590.4 ms`, `js_transfer = 158,404 B`, `heavy_chunks_loaded_on_home: []`; warm reload: `LCP = 340 ms`, `FCP = 340 ms`.
+  - Mobile `390x844` cold: `LCP = 1624 ms`, `FCP = 1624 ms`, `CLS = 0` (vs `0.4635` baseline), `0px` overflow, `small_touch_targets: []` (all `>= 44px`).
+  - 20 warm hash transitions: `p50 = 24.8 ms`, `p95 = 49.34 ms` (vs `603.8 ms`, `-91.8%`).
+  - 25-req warm keep-alive APIs: `/api/v17/cefr/matrix` `p50 = 210.64 ms` (vs `1300.91 ms` baseline, `-83.8%`, `p95 = 806.13 ms`), `/api/music/tracks` `p50 = 267.83 ms`, `/api/exams/200387` `p50 = 468.88 ms`.
+- **Live Gameplay, Media & Classroom E2E:**
+  - **Lexicon: The Hollow** (`142.6 FPS` desktop) & **Aether Village Chronicles** (`144.2 FPS` desktop) rendered live CC0 textures with `0` asset failures.
+  - **Media Studio (`#music`):** `America the Beautiful` `click_to_audible = 268.6 ms`, `5` seeks `raw_err p50 = 0 ms / p95 = 7.2 ms`; `Shape of You` seek-sync verified (`5` seeks `raw_err p50 = 0 ms / p95 = 0 ms`).
+  - **Smart Classroom (`#classroom`):** Live Teacher/Student E2E on test class `[QA-TEST-V24] Class` (`ZOP-97A454`, id=`11`) verified PDF upload, AI exam gen, `1.66/10 <= 10.0` submit, grading & answer publish, `ZQR1:` QR check-in + reload persistence (`qr_and_persist: ok=true`), `401` guest & `403` cross-class RBAC.
+
