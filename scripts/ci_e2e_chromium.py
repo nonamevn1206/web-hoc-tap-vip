@@ -140,7 +140,7 @@ def verify_chromium(base: str) -> dict[str, Any]:
             page.wait_for_timeout(700)
 
             # Lexicon: The Hollow is default spotlight
-            page.get_by_role("button", name="CHƠI NGAY").click()
+            page.locator("main").get_by_role("button", name="CHƠI NGAY").first.click()
             page.wait_for_selector("canvas", timeout=15000)
             page.wait_for_timeout(1200)
             lex_box = page.evaluate(
