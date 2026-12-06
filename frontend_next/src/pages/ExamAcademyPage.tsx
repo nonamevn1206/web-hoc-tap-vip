@@ -16,7 +16,7 @@ import {
   Shield,
   Volume2,
 } from 'lucide-react';
-import { apiGet } from '../lib/api';
+import { apiGet, createAbortController } from '../lib/api';
 import { usePrefersReducedMotion } from '../lib/motion';
 import { zopaBus } from '../lib/zopaBus';
 import { ListeningRoom } from '../components/ListeningRoom';
@@ -226,12 +226,15 @@ function isSpeakingExam(ex: { skill?: string; content?: { renderer?: string } })
   );
 }
 
+const PAGE_SIZE = 24;
+
 export const ExamAcademyPage: React.FC<ExamAcademyPageProps> = ({ examType }) => {
   const reducedMotion = usePrefersReducedMotion();
   const meta = EXAM_META[examType];
   const BannerIcon = meta.icon;
 
-  const [allMatchingExams, setAllMatchingExams] = useState<ExamSummary[]>([]);
+  const [examsPageItems, setExamsPageItems] = useState<ExamSummary[]>([]);
+  const [serverTotal, setServerTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -246,69 +249,70 @@ export const ExamAcademyPage: React.FC<ExamAcademyPageProps> = ({ examType }) =>
   const [openingId, setOpeningId] = useState<number | null>(null);
   const [activeExam, setActiveExam] = useState<ExamDetail | null>(null);
 
-  const loadExams = useCallback(async () => {
+  const loadExams = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     setError(null);
     try {
+      const needsClientCompositeFilter =
+        tierFilter === 'mini_or_part' || (examType === 'TOEIC' && toeicSuiteFilter !== '');
       const params = new URLSearchParams({
         exam_type: examType,
-        page: '1',
-        page_size: '200',
+        page: needsClientCompositeFilter ? '1' : String(page),
+        page_size: needsClientCompositeFilter ? '120' : String(PAGE_SIZE),
       });
       if (skillFilter) params.set('skill', skillFilter);
       if (variantFilter) params.set('exam_variant', variantFilter);
       if (cefrFilter) params.set('cefr', cefrFilter);
+      if (tierFilter === 'full_exam' || tierFilter === 'skill_component') {
+        params.set('completeness_tier', tierFilter);
+      }
       if (query.trim()) params.set('q', query.trim());
 
-      const first = await apiGet<{ exams?: ExamSummary[]; items?: ExamSummary[]; total?: number }>(
-        `/api/exams?${params.toString()}`
+      const res = await apiGet<{ exams?: ExamSummary[]; items?: ExamSummary[]; total?: number }>(
+        `/api/exams?${params.toString()}`,
+        { signal }
       );
-      let list = [...(first.exams || first.items || [])];
-      const serverTotal = Number(first.total ?? list.length);
-      if (serverTotal > list.length) {
-        const extraPages = Math.min(5, Math.ceil(serverTotal / 200));
-        for (let p = 2; p <= extraPages; p++) {
-          const nextParams = new URLSearchParams(params);
-          nextParams.set('page', String(p));
-          const nxt = await apiGet<{ exams?: ExamSummary[]; items?: ExamSummary[] }>(
-            `/api/exams?${nextParams.toString()}`
-          );
-          list = list.concat(nxt.exams || nxt.items || []);
-        }
-      }
+      if (signal?.aborted) return;
+
+      let list = [...(res.exams || res.items || [])];
       if (examType === 'TOEIC' && toeicSuiteFilter !== '') {
         list = list.filter((ex) => resolveToeicSuite(ex) === toeicSuiteFilter);
       }
-      setAllMatchingExams(list);
+      if (tierFilter === 'mini_or_part') {
+        list = list.filter((ex) => {
+          const t = normalizeExamTier(ex.completeness_tier);
+          return t === 'mini_test' || t === 'part_practice';
+        });
+      }
+
+      if (needsClientCompositeFilter) {
+        setServerTotal(list.length);
+        setExamsPageItems(list.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE));
+      } else {
+        setServerTotal(Number(res.total ?? list.length));
+        setExamsPageItems(list);
+      }
     } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
       setError(err instanceof Error ? err.message : 'Không thể tải danh sách đề thi.');
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
     }
-  }, [examType, skillFilter, toeicSuiteFilter, variantFilter, cefrFilter, query]);
+  }, [examType, page, skillFilter, tierFilter, toeicSuiteFilter, variantFilter, cefrFilter, query]);
 
   const tierCounts = useMemo(() => {
     const counts = { full_exam: 0, skill_component: 0, mini_test: 0, part_practice: 0 };
-    for (const ex of allMatchingExams) {
+    for (const ex of examsPageItems) {
       const t = normalizeExamTier(ex.completeness_tier);
       counts[t] += 1;
     }
     return counts;
-  }, [allMatchingExams]);
+  }, [examsPageItems]);
 
-  const filteredExams = useMemo(() => {
-    if (!tierFilter) return allMatchingExams;
-    return allMatchingExams.filter((ex) => {
-      const t = normalizeExamTier(ex.completeness_tier);
-      if (tierFilter === 'mini_or_part') {
-        return t === 'mini_test' || t === 'part_practice';
-      }
-      return t === tierFilter;
-    });
-  }, [allMatchingExams, tierFilter]);
-
-  const total = filteredExams.length;
-  const exams = useMemo(() => filteredExams.slice((page - 1) * 24, page * 24), [filteredExams, page]);
+  const total = serverTotal;
+  const exams = examsPageItems;
 
   useEffect(() => {
     setActiveExam(null);
@@ -323,10 +327,14 @@ export const ExamAcademyPage: React.FC<ExamAcademyPageProps> = ({ examType }) =>
   }, [examType]);
 
   useEffect(() => {
+    const ctrl = createAbortController(true);
     const timer = window.setTimeout(() => {
-      void loadExams();
-    }, 150);
-    return () => window.clearTimeout(timer);
+      void loadExams(ctrl.signal);
+    }, 120);
+    return () => {
+      window.clearTimeout(timer);
+      ctrl.abort();
+    };
   }, [loadExams]);
 
   const handleOpenExam = async (examId: number) => {
@@ -348,7 +356,7 @@ export const ExamAcademyPage: React.FC<ExamAcademyPageProps> = ({ examType }) =>
     setActiveExam(null);
   };
 
-  const totalPages = useMemo(() => Math.max(1, Math.ceil(total / 24)), [total]);
+  const totalPages = useMemo(() => Math.max(1, Math.ceil(total / PAGE_SIZE)), [total]);
 
   if (activeExam) {
     if (isListeningExam(activeExam)) {
@@ -415,16 +423,13 @@ export const ExamAcademyPage: React.FC<ExamAcademyPageProps> = ({ examType }) =>
             <div className="flex flex-wrap items-center gap-2 pt-1 font-mono text-xs text-[var(--ink)]">
               <span className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--bg)] px-2.5 py-1">
                 <BookOpen className="h-3.5 w-3.5 text-[var(--blue)]" />
-                {allMatchingExams.length} bộ đề khả dụng
+                {total} bộ đề khả dụng
               </span>
               <span className="inline-flex items-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--bg)] px-2.5 py-1">
-                Full Mock: {tierCounts.full_exam}
+                Trang {page}/{totalPages}
               </span>
               <span className="inline-flex items-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--bg)] px-2.5 py-1">
-                Kỹ năng chuẩn: {tierCounts.skill_component}
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--bg)] px-2.5 py-1">
-                Luyện phần: {tierCounts.mini_test + tierCounts.part_practice}
+                Hiển thị: {exams.length} đề
               </span>
             </div>
           </div>
@@ -525,12 +530,13 @@ export const ExamAcademyPage: React.FC<ExamAcademyPageProps> = ({ examType }) =>
                 const active = tierFilter === opt.key;
                 const optCount =
                   opt.key === ''
-                    ? allMatchingExams.length
+                    ? total
                     : opt.key === 'full_exam'
                       ? tierCounts.full_exam
                       : opt.key === 'skill_component'
                         ? tierCounts.skill_component
                         : tierCounts.mini_test + tierCounts.part_practice;
+                const showOptCount = opt.key === '' || tierFilter === opt.key;
                 return (
                   <button
                     key={opt.key || 'all-tiers'}
@@ -555,13 +561,15 @@ export const ExamAcademyPage: React.FC<ExamAcademyPageProps> = ({ examType }) =>
                       />
                     )}
                     <span className="relative z-10">{opt.label}</span>
-                    <span
-                      className={`relative z-10 rounded-full px-1.5 py-0.5 font-mono text-[10px] ${
-                        active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
-                      }`}
-                    >
-                      {optCount}
-                    </span>
+                    {showOptCount && (
+                      <span
+                        className={`relative z-10 rounded-full px-1.5 py-0.5 font-mono text-[10px] ${
+                          active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
+                        }`}
+                      >
+                        {optCount}
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -571,26 +579,24 @@ export const ExamAcademyPage: React.FC<ExamAcademyPageProps> = ({ examType }) =>
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50/90 px-3.5 py-2 text-[11px] text-slate-700 dark:border-slate-700/80 dark:bg-slate-900/70 dark:text-slate-300">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono">
               <span className="font-sans font-bold text-slate-900 dark:text-white">
-                Minh bạch dữ liệu ({examType}):
+                Trang {page}/{totalPages} ({exams.length}/{total} đề):
               </span>
               <span>
-                Đề mô phỏng đầy đủ: <strong>{tierCounts.full_exam}</strong>
+                Full Mock: <strong>{tierCounts.full_exam}</strong>
               </span>
               <span>
-                Bài thi kỹ năng chuẩn: <strong>{tierCounts.skill_component}</strong>
+                Kỹ năng chuẩn: <strong>{tierCounts.skill_component}</strong>
               </span>
               <span>
-                Đề rút gọn (Mini Test): <strong>{tierCounts.mini_test}</strong>
+                Mini Test: <strong>{tierCounts.mini_test}</strong>
               </span>
               <span>
-                Luyện theo phần: <strong>{tierCounts.part_practice}</strong>
+                Luyện phần: <strong>{tierCounts.part_practice}</strong>
               </span>
             </div>
-            {tierCounts.full_exam === 0 && (
-              <span className="text-[11px] font-medium text-amber-700 dark:text-amber-300">
-                Hiện có 0 đề Full Mock tổng hợp; mọi đề rút gọn được gắn nhãn trung thực theo số câu thực tế.
-              </span>
-            )}
+            <span className="text-[11px] font-medium text-slate-600 dark:text-slate-400">
+              Hiển thị theo trang 24 đề · Nhãn minh bạch theo số câu thực tế.
+            </span>
           </div>
         </div>
 
@@ -825,7 +831,12 @@ export const ExamAcademyPage: React.FC<ExamAcademyPageProps> = ({ examType }) =>
                 const tierBadge = resolveExamTierBadge(ex.completeness_tier);
                 const taxonomyBadge = resolveExamTaxonomyLabel(ex);
                 const cleanTitle = sanitizeExamText(ex.title);
-                const verifiedQuestions = ex.question_count ?? 0;
+                const verifiedQuestions =
+                  ex.question_count && ex.question_count > 0
+                    ? ex.question_count
+                    : skLow.includes('writing') || skLow.includes('speaking')
+                      ? 1
+                      : 0;
                 const rawPart = ex.part ? sanitizeExamText(ex.part) : '';
                 const cleanPart =
                   examType === 'APTIS' && skLow === 'grammar_vocab'

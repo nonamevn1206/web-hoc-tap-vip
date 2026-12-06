@@ -134,18 +134,18 @@ ALLOWED_ACCESSORY_IDS: frozenset[str] = frozenset(
 ALLOWED_ROOM_THEMES: tuple[dict[str, str], ...] = (
     {
         "id": "aurora_lagoon",
-        "name_vi": "Đầm Phá Cực Quang (Aurora Lagoon)",
-        "desc_vi": "Làn nước ngọc lam dịu êm dưới ánh cực quang",
+        "name_vi": "Studio Cực Quang (Aurora Studio)",
+        "desc_vi": "Không gian học tập ánh sáng dịu êm, tập trung cao độ",
     },
     {
         "id": "coral_library",
-        "name_vi": "Thư Viện San Hô (Coral Library)",
-        "desc_vi": "Góc đọc sách ấm áp giữa rạn san hô lung linh",
+        "name_vi": "Phòng Đọc Ấm Áp (Warm Study Room)",
+        "desc_vi": "Góc đọc sách và luyện thi yên tĩnh với tông màu ấm",
     },
     {
         "id": "starlight_cove",
-        "name_vi": "Vịnh Ánh Sao (Starlight Cove)",
-        "desc_vi": "Vịnh biển đêm tĩnh lặng đầy sao và đom đóm biển",
+        "name_vi": "Studio Đêm Tĩnh (Starlight Studio)",
+        "desc_vi": "Nền tối dịu mắt cho các buổi ôn luyện buổi tối",
     },
 )
 

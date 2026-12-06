@@ -19,7 +19,14 @@ REQUIRED_BUILT_ASSETS = (
     DIST_DIR / "assets" / "pixel_games" / "ASSET_LICENSE_MANIFEST.json",
     DIST_DIR / "assets" / "pixel_games" / "hollow" / "hero" / "hero-idle.png",
     DIST_DIR / "assets" / "pixel_games" / "village" / "tiny_town" / "tile_0000.png",
+    DIST_DIR / "assets" / "pixel_games" / "village" / "aether_village_cover.png",
+    DIST_DIR / "assets" / "mascot" / "RobotExpressive.glb",
+    DIST_DIR / "assets" / "mascot" / "Fox.glb",
+    DIST_DIR / "assets" / "mascot" / "MASCOT_LICENSE_MANIFEST.json",
     DIST_DIR / "assets" / "music_vocals" / "schumann_heink_danny_boy_1917.ogg",
+)
+FORBIDDEN_BUILT_ASSETS = (
+    DIST_DIR / "assets" / "zopa" / "glb" / "Dolphin.glb",
 )
 
 
@@ -71,6 +78,11 @@ def main() -> int:
     for asset in REQUIRED_BUILT_ASSETS:
         if not asset.exists() or asset.stat().st_size == 0:
             print(f"FAIL: Missing or empty required built asset: {asset}", file=sys.stderr)
+            return 1
+
+    for forbidden in FORBIDDEN_BUILT_ASSETS:
+        if forbidden.exists():
+            print(f"FAIL: Legacy forbidden asset present in dist: {forbidden}", file=sys.stderr)
             return 1
 
     print(

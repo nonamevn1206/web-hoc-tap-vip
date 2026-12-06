@@ -1,32 +1,28 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import * as THREE from 'three';
 import {
   Award,
   BookOpen,
+  Bot,
   Check,
+  Crown,
+  Glasses,
+  GraduationCap,
+  Headphones,
   Heart,
   Lock,
   Music2,
+  Pencil,
   RefreshCw,
   Settings,
+  Shell,
   Shirt,
   Smile,
   Sparkles,
-  Waves,
+  Wand2,
 } from 'lucide-react';
 import { useLearnerPreferences } from '../components/Layout';
-import {
-  ZopaAquariumWorld,
-  type AquariumActionEventType,
-} from '../components/ZopaAquariumWorld';
-import { DolphinMascot } from '../components/DolphinMascot';
-import type { ZopaRigExpression } from '../components/ZopaDolphinRig';
-import {
-  buildDetailedAccessoryMesh,
-  createZopaDolphinRig3D,
-  normalizeZopaAccessoryId,
-} from '../lib/zopa3dModel';
+import type { ZopaMascotClipAction, ZopaMascotModelId } from '../components/ZopaMascot3D';
 import { apiGet, apiPost, apiPut } from '../lib/api';
 import { ZOPA_MOTION_TOKENS } from '../lib/motion';
 import {
@@ -34,12 +30,15 @@ import {
   ZOPA_EXPRESSIONS,
   zopaBus,
   type ZopaAccessoryId,
+  type ZopaBackendEventType,
   type ZopaDisplaySettings,
   type ZopaExpressionState,
   type ZopaIntensity,
   type ZopaRoomThemeId,
   type ZopaSettingsPatch,
 } from '../lib/zopaBus';
+
+const ZopaMascot3D = React.lazy(() => import('../components/ZopaMascot3D'));
 
 interface CompanionAccessoryInfo {
   id: ZopaAccessoryId;
@@ -95,8 +94,8 @@ const FALLBACK_ACCESSORIES_CATALOG: CompanionAccessoryInfo[] = [
   },
   {
     id: 'pearl_shell',
-    name_vi: 'Vỏ Sò Ngọc Trai',
-    desc_vi: 'Huy hiệu vỏ sò lấp lánh (mặc định)',
+    name_vi: 'Huy Hiệu Ngọc Trai',
+    desc_vi: 'Huy hiệu lấp lánh (mặc định)',
     unlock_hint_vi: 'Mở khóa sẵn cho người bạn mới',
     unlocked: true,
     equipped: false,
@@ -112,7 +111,7 @@ const FALLBACK_ACCESSORIES_CATALOG: CompanionAccessoryInfo[] = [
   {
     id: 'aurora_headphones',
     name_vi: 'Tai Nghe Aurora',
-    desc_vi: 'Tai nghe phát sáng chữ Z theo nhịp nhạc tiếng Anh',
+    desc_vi: 'Tai nghe phát sáng theo nhịp nhạc tiếng Anh',
     unlock_hint_vi: 'Cần 50 XP hoặc nghe 1 bài hát / audio',
     unlocked: false,
     equipped: false,
@@ -120,16 +119,16 @@ const FALLBACK_ACCESSORIES_CATALOG: CompanionAccessoryInfo[] = [
   {
     id: 'explorer_hat',
     name_vi: 'Mũ Thám Hiểm',
-    desc_vi: 'Mũ đồng hành chinh phục các hòn đảo kiến thức',
+    desc_vi: 'Mũ đồng hành chinh phục các cột mốc kiến thức',
     unlock_hint_vi: 'Cần Cấp 2 (100 XP) hoặc 10 hoạt động',
     unlocked: false,
     equipped: false,
   },
   {
     id: 'diving_goggles',
-    name_vi: 'Kính Lặn San Hô',
-    desc_vi: 'Kính lặn đại dương giúp Zopa săn bóng nước',
-    unlock_hint_vi: 'Cần 5 bóng nước hoặc 120 XP',
+    name_vi: 'Kính Phi Hành Gia',
+    desc_vi: 'Kính bảo hộ giúp Zopa săn sao kiến thức',
+    unlock_hint_vi: 'Cần 5 hoạt động tương tác hoặc 120 XP',
     unlocked: false,
     equipped: false,
   },
@@ -143,7 +142,7 @@ const FALLBACK_ACCESSORIES_CATALOG: CompanionAccessoryInfo[] = [
   },
   {
     id: 'star_wand',
-    name_vi: 'Đũa Phép Sao Biển',
+    name_vi: 'Đũa Phép Ánh Sao',
     desc_vi: 'Đũa sao phát sáng cổ vũ khi luyện AI & Game',
     unlock_hint_vi: 'Cần 2 game thắng, 3 AI Tutor hoặc 300 XP',
     unlocked: false,
@@ -151,8 +150,8 @@ const FALLBACK_ACCESSORIES_CATALOG: CompanionAccessoryInfo[] = [
   },
   {
     id: 'pearl_crown',
-    name_vi: 'Vương Miện Ngọc Trai',
-    desc_vi: 'Vương miện tình bạn sâu sắc vùng Vịnh Aurora',
+    name_vi: 'Vương Miện Tri Kỷ',
+    desc_vi: 'Vương miện tình bạn sâu sắc cùng Zopa',
     unlock_hint_vi: 'Cần Cấp 5 (400 XP) hoặc 250 điểm thân thiết',
     unlocked: false,
     equipped: false,
@@ -164,17 +163,17 @@ const EXPRESSION_META: Record<
   { label: string; hint: string; glyph: string }
 > = {
   idle: { label: 'Thư giãn', hint: 'Mở khóa sẵn', glyph: '😌' },
-  swimming: { label: 'Bơi lội', hint: 'Mở khóa sẵn', glyph: '🐬' },
+  swimming: { label: 'Di chuyển', hint: 'Mở khóa sẵn', glyph: '🚀' },
   greeting: { label: 'Chào hỏi', hint: 'Mở khóa sẵn', glyph: '👋' },
-  floating: { label: 'Trôi nhẹ', hint: 'Mở khóa sẵn', glyph: '🫧' },
-  blinking: { label: 'Chớp mắt', hint: 'Mở khóa sẵn', glyph: '✨' },
-  looking_around: { label: 'Quan sát', hint: 'Mở khóa sẵn', glyph: '👀' },
-  following_cursor: { label: 'Theo con trỏ', hint: 'Mở khóa sẵn', glyph: '🧭' },
+  floating: { label: 'Nhẹ nhàng', hint: 'Mở khóa sẵn', glyph: '✨' },
+  blinking: { label: 'Chớp mắt', hint: 'Mở khóa sẵn', glyph: '👀' },
+  looking_around: { label: 'Quan sát', hint: 'Mở khóa sẵn', glyph: '🧭' },
+  following_cursor: { label: 'Tương tác', hint: 'Mở khóa sẵn', glyph: '🎯' },
   happy: { label: 'Vui vẻ', hint: 'Mở khóa sẵn', glyph: '😄' },
   curious: { label: 'Tò mò', hint: 'Mở khóa sẵn', glyph: '🧐' },
-  playing: { label: 'Nô đùa', hint: 'Vuốt ve hoặc bấm bóng nước 1 lần (10 XP)', glyph: '🎈' },
-  waking_up: { label: 'Thức giấc', hint: 'Vuốt ve hoặc bấm bóng nước 1 lần (10 XP)', glyph: '🌅' },
-  sleeping: { label: 'Ngủ yên', hint: 'Vuốt ve hoặc bấm bóng nước 1 lần (10 XP)', glyph: '💤' },
+  playing: { label: 'Nô đùa', hint: 'Tương tác cùng Zopa 1 lần (10 XP)', glyph: '🎈' },
+  waking_up: { label: 'Thức giấc', hint: 'Tương tác cùng Zopa 1 lần (10 XP)', glyph: '🌅' },
+  sleeping: { label: 'Ngủ yên', hint: 'Tương tác cùng Zopa 1 lần (10 XP)', glyph: '💤' },
   reading: { label: 'Đọc sách', hint: 'Đọc 1 truyện, đúng 1 câu hoặc 15 XP', glyph: '📖' },
   thinking: { label: 'Suy nghĩ', hint: 'Đọc 1 truyện, đúng 1 câu hoặc 15 XP', glyph: '💭' },
   speaking: { label: 'Trò chuyện', hint: 'Hỏi AI Tutor, luyện câu hoặc 20 XP', glyph: '💬' },
@@ -188,12 +187,18 @@ const EXPRESSION_META: Record<
   leveling_up: { label: 'Thăng cấp', hint: 'Đạt Cấp 2 (100 XP)', glyph: '👑' },
 };
 
+const STUDIO_THEMES: Array<{ id: ZopaRoomThemeId; label: string }> = [
+  { id: 'aurora_lagoon', label: 'Studio Cực Quang' },
+  { id: 'coral_library', label: 'Thư Viện Ấm Áp' },
+  { id: 'starlight_cove', label: 'Studio Đêm Sao' },
+];
+
 const FRIENDSHIP_MILESTONES = [
   { tier: 1, name: 'Bạn Mới Quen', minPts: 0, note: 'Khởi đầu hành trình dịu êm cùng Zopa' },
   { tier: 2, name: 'Bạn Đồng Hành', minPts: 50, note: 'Cùng nhau duy trì thói quen học nhẹ nhàng' },
-  { tier: 3, name: 'Bạn Thân Đại Dương', minPts: 150, note: 'Zopa luôn hiểu nhịp học của riêng bạn' },
+  { tier: 3, name: 'Bạn Thân Học Tập', minPts: 150, note: 'Zopa luôn hiểu nhịp học của riêng bạn' },
   { tier: 4, name: 'Tri Kỷ Aurora', minPts: 300, note: 'Đồng hành qua hàng trăm bài học và câu chuyện' },
-  { tier: 5, name: 'Huyền Thoại San Hô', minPts: 600, note: 'Tình bạn rực sáng giữa vịnh biển Aurora' },
+  { tier: 5, name: 'Huyền Thoại Tri Thức', minPts: 600, note: 'Tình bạn rực sáng qua mọi cột mốc luyện tập' },
 ];
 
 const DEFAULT_ROOM_STATE: CompanionRoomState = {
@@ -231,141 +236,35 @@ const DEFAULT_ROOM_STATE: CompanionRoomState = {
   settings: { ...DEFAULT_ZOPA_DISPLAY_SETTINGS },
 };
 
-const THUMB_LOGICAL_SIZE = 76;
-const accessoryThumbDataUrlCache = new Map<string, string>();
-let sharedThumbRenderer: THREE.WebGLRenderer | null = null;
-let sharedThumbFailed = false;
+const MASCOT_MODEL_STORAGE_KEY = 'zopa_mascot_model_v24_2';
 
-function renderAccessoryThumbnailToDataUrl(id: ZopaAccessoryId | string): string | null {
-  const key = normalizeZopaAccessoryId(id);
-  const cached = accessoryThumbDataUrlCache.get(key);
-  if (cached) return cached;
-  if (sharedThumbFailed || typeof document === 'undefined') return null;
-
-  try {
-    if (!sharedThumbRenderer) {
-      sharedThumbRenderer = new THREE.WebGLRenderer({
-        antialias: true,
-        alpha: true,
-        preserveDrawingBuffer: true,
-      });
-      sharedThumbRenderer.setSize(THUMB_LOGICAL_SIZE, THUMB_LOGICAL_SIZE, false);
-      sharedThumbRenderer.setClearColor(0x000000, 0);
-      sharedThumbRenderer.outputColorSpace = THREE.SRGBColorSpace;
-      sharedThumbRenderer.toneMapping = THREE.ACESFilmicToneMapping;
-      sharedThumbRenderer.toneMappingExposure = 1.12;
+const AccessoryIconBadge: React.FC<{ id: ZopaAccessoryId | string }> = ({ id }) => {
+  const iconCls = 'h-5 w-5 text-teal-700 dark:text-teal-300';
+  const renderIcon = () => {
+    switch (id) {
+      case 'reading_glasses':
+      case 'diving_goggles':
+        return <Glasses className={iconCls} />;
+      case 'aurora_headphones':
+        return <Headphones className={iconCls} />;
+      case 'pearl_crown':
+        return <Crown className="h-5 w-5 text-amber-500" />;
+      case 'star_wand':
+        return <Wand2 className="h-5 w-5 text-violet-600 dark:text-violet-300" />;
+      case 'explorer_hat':
+      case 'scholar_ribbon':
+        return <GraduationCap className={iconCls} />;
+      case 'pearl_shell':
+        return <Shell className={iconCls} />;
+      case 'aurora_scarf':
+        return <Shirt className={iconCls} />;
+      default:
+        return <Sparkles className={iconCls} />;
     }
-
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(34, 1, 0.05, 20);
-    const hemi = new THREE.HemisphereLight(0xe0f9ff, 0x0b4a6f, 1.65);
-    const keyLight = new THREE.DirectionalLight(0xfffef8, 2.0);
-    keyLight.position.set(2.2, 2.8, 3.0);
-    const rimLight = new THREE.DirectionalLight(0x38ddf0, 1.25);
-    rimLight.position.set(-2.4, 1.6, -2.0);
-    scene.add(hemi, keyLight, rimLight);
-
-    let disposeSubject: () => void;
-    const pivot = new THREE.Group();
-
-    if (key === 'none') {
-      const miniRig = createZopaDolphinRig3D();
-      miniRig.setAccessory('none', false, false);
-      miniRig.updateAnimation({
-        timeSec: 0,
-        expression: 'happy',
-        intensity: 'normal',
-        swimSpeed: 1,
-        blinkAmount: 0,
-        gazeX: 0.25,
-        gazeY: -0.1,
-        reducedMotion: true,
-      });
-      miniRig.rootGroup.rotation.set(0.08, -0.45, 0);
-      pivot.add(miniRig.rootGroup);
-      disposeSubject = () => miniRig.dispose();
-    } else {
-      const accMesh = buildDetailedAccessoryMesh(key);
-      // Reset local rig offsets so accessory centers cleanly in thumbnail frame
-      accMesh.position.set(0, 0, 0);
-      accMesh.rotation.set(0.18, -0.58, 0.06);
-      pivot.add(accMesh);
-      disposeSubject = () => {
-        const geoms = new Set<THREE.BufferGeometry>();
-        const mats = new Set<THREE.Material>();
-        accMesh.traverse((obj) => {
-          const m = obj as THREE.Mesh;
-          if (m.geometry) geoms.add(m.geometry);
-          if (Array.isArray(m.material)) m.material.forEach((mt) => mats.add(mt));
-          else if (m.material) mats.add(m.material);
-        });
-        geoms.forEach((g) => g.dispose());
-        mats.forEach((m) => m.dispose());
-      };
-    }
-
-    scene.add(pivot);
-    pivot.updateMatrixWorld(true);
-
-    const box = new THREE.Box3().setFromObject(pivot);
-    const center = new THREE.Vector3();
-    const size = new THREE.Vector3();
-    box.getCenter(center);
-    box.getSize(size);
-
-    const maxDim = Math.max(size.x, size.y, size.z, 0.18);
-    const dist = (maxDim * 1.48) / Math.tan((camera.fov * Math.PI) / 360);
-    camera.position.set(center.x, center.y + maxDim * 0.08, center.z + dist * 0.62);
-    camera.lookAt(center);
-
-    sharedThumbRenderer.render(scene, camera);
-    const dataUrl = sharedThumbRenderer.domElement.toDataURL('image/png');
-    accessoryThumbDataUrlCache.set(key, dataUrl);
-    disposeSubject();
-    return dataUrl;
-  } catch {
-    sharedThumbFailed = true;
-    return null;
-  }
-}
-
-const Accessory3DCanvasThumbnail: React.FC<{ id: ZopaAccessoryId | string }> = ({ id }) => {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const normalized = normalizeZopaAccessoryId(id);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const dataUrl = renderAccessoryThumbnailToDataUrl(normalized);
-    if (!dataUrl) return;
-
-    let cancelled = false;
-    const img = new Image();
-    img.onload = () => {
-      if (cancelled) return;
-      ctx.clearRect(0, 0, THUMB_LOGICAL_SIZE, THUMB_LOGICAL_SIZE);
-      ctx.drawImage(img, 0, 0, THUMB_LOGICAL_SIZE, THUMB_LOGICAL_SIZE);
-    };
-    img.src = dataUrl;
-    return () => {
-      cancelled = true;
-    };
-  }, [normalized]);
-
+  };
   return (
-    <div className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-cyan-200/70 bg-gradient-to-br from-sky-100/90 via-cyan-50/80 to-indigo-100/80 shadow-inner dark:border-cyan-800/60 dark:from-slate-800/90 dark:via-cyan-950/70 dark:to-indigo-950/80">
-      <canvas
-        ref={canvasRef}
-        width={THUMB_LOGICAL_SIZE}
-        height={THUMB_LOGICAL_SIZE}
-        data-zopa-thumb="3d-webgl"
-        data-zopa-accessory-preview={normalized}
-        aria-hidden="true"
-        className="h-full w-full"
-      />
+    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-teal-200/70 bg-gradient-to-br from-teal-50 via-sky-50 to-indigo-50 dark:border-teal-800/60 dark:from-slate-800 dark:via-slate-800 dark:to-indigo-950/70">
+      {renderIcon()}
     </div>
   );
 };
@@ -373,7 +272,18 @@ const Accessory3DCanvasThumbnail: React.FC<{ id: ZopaAccessoryId | string }> = (
 export const ZopaRoomPage: React.FC = () => {
   const { effectiveReducedMotion } = useLearnerPreferences();
   const [state, setState] = useState<CompanionRoomState>(DEFAULT_ROOM_STATE);
-  const [previewMood, setPreviewMood] = useState<ZopaRigExpression>('floating');
+  const [previewMood, setPreviewMood] = useState<ZopaExpressionState>('floating');
+  const [modelId, setModelId] = useState<ZopaMascotModelId>(() => {
+    try {
+      const saved = localStorage.getItem(MASCOT_MODEL_STORAGE_KEY);
+      if (saved === 'fox' || saved === 'robot') return saved;
+    } catch {
+      // ignore storage errors
+    }
+    return 'robot';
+  });
+  const [clipAction, setClipAction] = useState<ZopaMascotClipAction>('Idle');
+  const [loadedClips, setLoadedClips] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [editingName, setEditingName] = useState(false);
@@ -387,6 +297,20 @@ export const ZopaRoomPage: React.FC = () => {
 
   const notifyFloatingSync = () => {
     window.dispatchEvent(new CustomEvent('zopa:companion-state-updated'));
+  };
+
+  const handleSelectModel = (nextModel: ZopaMascotModelId) => {
+    setModelId(nextModel);
+    try {
+      localStorage.setItem(MASCOT_MODEL_STORAGE_KEY, nextModel);
+    } catch {
+      // ignore
+    }
+    setStatusNote(
+      nextModel === 'robot'
+        ? 'Đã chuyển sang linh vật 3D Zopa Robot (CC0 1.0).'
+        : 'Đã chuyển sang linh vật 3D Zopa Fox (CC0 1.0).'
+    );
   };
 
   const fetchState = useCallback(() => {
@@ -441,11 +365,13 @@ export const ZopaRoomPage: React.FC = () => {
   }, [fetchState]);
 
   const handleRoomEvent = async (
-    eventType: AquariumActionEventType,
-    mood: ZopaRigExpression,
+    eventType: ZopaBackendEventType,
+    mood: ZopaExpressionState,
+    action: ZopaMascotClipAction,
     message: string
   ) => {
     setPreviewMood(mood);
+    setClipAction(action);
     setStatusNote(message);
     setBusy(true);
     try {
@@ -486,6 +412,7 @@ export const ZopaRoomPage: React.FC = () => {
         setEditingName(false);
         setStatusNote(`Đã đổi tên bạn đồng hành thành "${res.nickname}"!`);
         setPreviewMood('happy');
+        setClipAction('Wave');
         notifyFloatingSync();
       }
     } catch {
@@ -510,7 +437,7 @@ export const ZopaRoomPage: React.FC = () => {
           settings: syncedSettings ?? prev.settings,
         }));
         setPreviewMood('discovering');
-        setStatusNote('Đã thay đổi không gian thủy cung 3D của Zopa!');
+        setStatusNote('Đã thay đổi không gian Studio 3D của Zopa!');
         notifyFloatingSync();
       }
     } catch {
@@ -533,8 +460,9 @@ export const ZopaRoomPage: React.FC = () => {
           settings: syncedSettings ?? prev.settings,
         }));
         setPreviewMood('happy');
+        setClipAction('Wave');
         setStatusNote(
-          accId === 'none' ? 'Zopa đã cất phụ kiện gọn gàng.' : 'Zopa đã đeo phụ kiện 3D mới!'
+          accId === 'none' ? 'Zopa đã cất phụ kiện gọn gàng.' : 'Zopa đã trang bị phụ kiện mới!'
         );
         notifyFloatingSync();
       }
@@ -550,7 +478,7 @@ export const ZopaRoomPage: React.FC = () => {
   const reducedMotion = effectiveReducedMotion || state.settings.reducedMotion;
   const xpPct = Math.min(100, Math.round((state.xp_in_level / (state.xp_for_next_level || 100)) * 100));
   const expressionLabel =
-    EXPRESSION_META[previewMood as ZopaExpressionState]?.label || String(previewMood);
+    EXPRESSION_META[previewMood]?.label || String(previewMood);
   const accessoriesCatalog =
     state.accessories_catalog.length > 0
       ? state.accessories_catalog
@@ -562,8 +490,8 @@ export const ZopaRoomPage: React.FC = () => {
       <div className="zopa-card flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
         <div className="min-w-0">
           <div className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-2.5 py-0.5 text-[11px] font-extrabold text-teal-700 dark:bg-teal-950/60 dark:text-teal-300">
-            <Waves className="h-3.5 w-3.5" />
-            <span>Thủy Cung 3D Thời Gian Thực · WebGL Sanctuary</span>
+            <Bot className="h-3.5 w-3.5" />
+            <span>Phòng Đồng Hành 3D · CC0 Mascot Studio</span>
           </div>
           <h1 className="mt-1 text-xl font-extrabold text-slate-900 sm:text-2xl dark:text-white">
             Phòng 3D của {state.nickname}
@@ -596,42 +524,171 @@ export const ZopaRoomPage: React.FC = () => {
         </div>
       </div>
 
-      {/* 60/40 Split Workspace: Left 62% Immersive 3D Aquarium + Right 38% Companion Control Panel */}
+      {/* Split Workspace: Left 3D Mascot Studio + Right Companion Control Panel */}
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
-        {/* LEFT (~62% / lg:col-span-7): Tall Immersive WebGL 3D Aquarium */}
-        <div className="lg:col-span-7">
-          <ZopaAquariumWorld
-            nickname={state.nickname}
-            expression={previewMood}
-            accessory={state.equipped_accessory}
-            roomTheme={state.room_theme}
-            intensity={state.settings.intensity}
-            reducedMotion={reducedMotion}
-            soundEnabled={state.settings.soundEnabled}
-            bubblesEnabled={state.settings.bubblesEnabled}
-            busy={busy}
-            editingName={editingName}
-            nicknameDraft={nicknameDraft}
-            expressionLabel={expressionLabel}
-            statusNote={statusNote}
-            onNicknameDraftChange={setNicknameDraft}
-            onStartEditName={() => setEditingName(true)}
-            onSaveNickname={handleSaveNickname}
-            onSelectRoomTheme={handleSelectRoomTheme}
-            onExpressionChange={setPreviewMood}
-            onStatusNoteChange={setStatusNote}
-            onCompanionEvent={handleRoomEvent}
-          />
+        {/* LEFT (~58% / lg:col-span-7): Clean 3D Studio Stage */}
+        <div className="zopa-card flex flex-col gap-3.5 rounded-3xl p-4 sm:p-5 lg:col-span-7">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {editingName ? (
+                <form onSubmit={handleSaveNickname} className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    value={nicknameDraft}
+                    onChange={(e) => setNicknameDraft(e.target.value)}
+                    maxLength={32}
+                    aria-label="Tên mới của Zopa"
+                    className="w-32 rounded-lg border border-teal-400 bg-white px-2.5 py-1 text-xs font-bold text-slate-900 dark:bg-slate-900 dark:text-white"
+                  />
+                  <button
+                    type="submit"
+                    disabled={busy}
+                    className="rounded-lg bg-teal-600 px-2.5 py-1 text-xs font-bold text-white hover:bg-teal-700"
+                  >
+                    Lưu
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditingName(false)}
+                    className="rounded-lg border border-slate-300 px-2 py-1 text-xs font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300"
+                  >
+                    Hủy
+                  </button>
+                </form>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setEditingName(true)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                >
+                  <Pencil className="h-3 w-3" />
+                  <span>Đổi tên: {state.nickname}</span>
+                </button>
+              )}
+            </div>
+
+            {/* Mascot Character Selector (CC0 1.0 Robot / Fox) */}
+            <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-0.5 text-xs font-bold dark:border-slate-700 dark:bg-slate-800">
+              <button
+                type="button"
+                onClick={() => handleSelectModel('robot')}
+                className={`rounded-lg px-3 py-1 transition ${
+                  modelId === 'robot'
+                    ? 'bg-teal-600 text-white shadow-xs'
+                    : 'text-slate-700 hover:text-slate-950 dark:text-slate-300'
+                }`}
+              >
+                Zopa Robot
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSelectModel('fox')}
+                className={`rounded-lg px-3 py-1 transition ${
+                  modelId === 'fox'
+                    ? 'bg-amber-600 text-white shadow-xs'
+                    : 'text-slate-700 hover:text-slate-950 dark:text-slate-300'
+                }`}
+              >
+                Zopa Fox
+              </button>
+            </div>
+          </div>
+
+          <Suspense
+            fallback={
+              <div className="flex h-[390px] items-center justify-center rounded-2xl bg-slate-900">
+                <img
+                  src="/assets/brand/zopa-official-avatar.png"
+                  alt={`Linh vật ${state.nickname}`}
+                  className="h-44 w-44 object-contain"
+                />
+              </div>
+            }
+          >
+            <ZopaMascot3D
+              modelId={modelId}
+              action={clipAction}
+              expression={previewMood}
+              roomTheme={state.room_theme}
+              reducedMotion={reducedMotion}
+              height={390}
+              nickname={state.nickname}
+              onModelLoaded={setLoadedClips}
+              onInteract={() => {
+                void handleRoomEvent(
+                  'pet',
+                  'happy',
+                  'Wave',
+                  `${state.nickname} đang vẫy tay chào bạn! (+2 XP)`
+                );
+              }}
+            />
+          </Suspense>
+
+          {/* Real Animation Action Bar + Studio Backdrop */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                Động tác:
+              </span>
+              {(['Idle', 'Wave', 'Dance', 'Jump'] as ZopaMascotClipAction[]).map((act) => (
+                <button
+                  key={act}
+                  type="button"
+                  onClick={() => {
+                    setClipAction(act);
+                    setStatusNote(`Đang phát động tác 3D "${act}" trên ${modelId === 'robot' ? 'RobotExpressive.glb' : 'Fox.glb'}.`);
+                  }}
+                  className={`rounded-lg border px-2.5 py-1 text-xs font-bold transition ${
+                    clipAction === act
+                      ? 'border-teal-600 bg-teal-600 text-white'
+                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                  }`}
+                >
+                  {act}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1">
+              {STUDIO_THEMES.map((th) => (
+                <button
+                  key={th.id}
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void handleSelectRoomTheme(th.id)}
+                  className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${
+                    state.room_theme === th.id
+                      ? 'border-indigo-600 bg-indigo-600 text-white'
+                      : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                  }`}
+                >
+                  {th.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {(statusNote || loadedClips.length > 0) && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-300">
+              <span>{statusNote || `Studio 3D sẵn sàng · Biểu cảm: ${expressionLabel}`}</span>
+              {loadedClips.length > 0 && (
+                <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
+                  {loadedClips.length} animations (CC0 1.0)
+                </span>
+              )}
+            </div>
+          )}
         </div>
 
-        {/* RIGHT (~38% / lg:col-span-5): Compact Liquid Glass Companion Control Panel */}
-        <div className="liquid-glass-card flex flex-col gap-3.5 overflow-hidden rounded-3xl p-4 sm:p-5 lg:col-span-5 lg:h-[580px]">
+        {/* RIGHT (~42% / lg:col-span-5): Companion Control Panel */}
+        <div className="zopa-card flex flex-col gap-3.5 overflow-hidden rounded-3xl p-4 sm:p-5 lg:col-span-5 lg:h-[580px]">
           {/* Live Emotion + Lv/XP + Friendship Progress */}
           <div className="rounded-2xl border border-slate-200/80 bg-white/70 p-3.5 dark:border-slate-700/70 dark:bg-slate-900/60">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-teal-400/25 to-cyan-500/25 text-base">
-                  {EXPRESSION_META[previewMood as ZopaExpressionState]?.glyph || '🐬'}
+                  {EXPRESSION_META[previewMood]?.glyph || '✨'}
                 </span>
                 <div>
                   <div className="text-xs font-extrabold text-slate-900 dark:text-white">
@@ -671,29 +728,29 @@ export const ZopaRoomPage: React.FC = () => {
               type="button"
               disabled={busy}
               onClick={() =>
-                handleRoomEvent('pet', 'happy', `${state.nickname} rất thích được vuốt ve! (+2 XP)`)
+                handleRoomEvent('pet', 'happy', 'Wave', `${state.nickname} rất thích được tương tác! (+2 XP)`)
               }
               className="flex flex-col items-center justify-center gap-1 rounded-2xl border border-rose-200/80 bg-rose-50/70 px-2 py-2 text-[11px] font-bold text-rose-700 transition hover:bg-rose-100/80 dark:border-rose-900/60 dark:bg-rose-950/35 dark:text-rose-300"
             >
               <Heart className="h-3.5 w-3.5 fill-rose-400" />
-              <span>Vuốt ve</span>
+              <span>Tương tác</span>
             </button>
             <button
               type="button"
               disabled={busy}
               onClick={() =>
-                handleRoomEvent('bubble_pop', 'playing', 'Chơi bóng nước vui nhộn! (+3 XP)')
+                handleRoomEvent('bubble_pop', 'playing', 'Jump', 'Vui đùa cùng Zopa! (+3 XP)')
               }
               className="flex flex-col items-center justify-center gap-1 rounded-2xl border border-sky-200/80 bg-sky-50/70 px-2 py-2 text-[11px] font-bold text-sky-700 transition hover:bg-sky-100/80 dark:border-sky-900/60 dark:bg-sky-950/35 dark:text-sky-300"
             >
               <Sparkles className="h-3.5 w-3.5" />
-              <span>Chơi bóng</span>
+              <span>Chơi vui</span>
             </button>
             <button
               type="button"
               disabled={busy}
               onClick={() =>
-                handleRoomEvent('story_read', 'reading', `${state.nickname} đang đọc sách cùng bạn! (+15 XP)`)
+                handleRoomEvent('story_read', 'reading', 'Idle', `${state.nickname} đang đọc sách cùng bạn! (+15 XP)`)
               }
               className="flex flex-col items-center justify-center gap-1 rounded-2xl border border-amber-200/80 bg-amber-50/70 px-2 py-2 text-[11px] font-bold text-amber-700 transition hover:bg-amber-100/80 dark:border-amber-900/60 dark:bg-amber-950/35 dark:text-amber-300"
             >
@@ -704,7 +761,7 @@ export const ZopaRoomPage: React.FC = () => {
               type="button"
               disabled={busy}
               onClick={() =>
-                handleRoomEvent('music_listen', 'dancing', `${state.nickname} đang nhún nhảy theo nhạc! (+8 XP)`)
+                handleRoomEvent('music_listen', 'dancing', 'Dance', `${state.nickname} đang nhún nhảy theo nhạc! (+8 XP)`)
               }
               className="flex flex-col items-center justify-center gap-1 rounded-2xl border border-indigo-200/80 bg-indigo-50/70 px-2 py-2 text-[11px] font-bold text-indigo-700 transition hover:bg-indigo-100/80 dark:border-indigo-900/60 dark:bg-indigo-950/35 dark:text-indigo-300"
             >
@@ -714,10 +771,10 @@ export const ZopaRoomPage: React.FC = () => {
           </div>
 
           {/* Animated Tabs */}
-          <div className="liquid-glass-pill grid grid-cols-4 gap-1 p-1">
+          <div className="grid grid-cols-4 gap-1 rounded-full border border-slate-200 bg-slate-100 p-1 dark:border-slate-700 dark:bg-slate-900">
             {(
               [
-                { id: 'wardrobe' as const, label: 'Phụ kiện 3D', icon: <Shirt className="h-3 w-3" /> },
+                { id: 'wardrobe' as const, label: 'Phụ kiện', icon: <Shirt className="h-3 w-3" /> },
                 { id: 'expressions' as const, label: '23 Biểu cảm', icon: <Smile className="h-3 w-3" /> },
                 { id: 'milestones' as const, label: 'Nhiệm vụ', icon: <Award className="h-3 w-3" /> },
                 { id: 'settings' as const, label: 'Cài đặt', icon: <Settings className="h-3 w-3" /> },
@@ -755,7 +812,6 @@ export const ZopaRoomPage: React.FC = () => {
 
           {/* Scrollable Tab Body */}
           <div className="min-h-0 flex-1 overflow-y-auto pr-1">
-            {/* Tab 1: Tủ phụ kiện 3D (10 options) */}
             {activeTab === 'wardrobe' && (
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
                 <button
@@ -768,7 +824,7 @@ export const ZopaRoomPage: React.FC = () => {
                       : 'border-slate-200 bg-white/80 hover:border-teal-300 dark:border-slate-700 dark:bg-slate-900/55'
                   }`}
                 >
-                  <Accessory3DCanvasThumbnail id="none" />
+                  <AccessoryIconBadge id="none" />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-1">
                       <span className="truncate text-xs font-extrabold text-slate-900 dark:text-white">
@@ -802,7 +858,7 @@ export const ZopaRoomPage: React.FC = () => {
                           : 'cursor-not-allowed border-slate-200/70 bg-slate-100/75 opacity-80 dark:border-slate-800 dark:bg-slate-900/35'
                       }`}
                     >
-                      <Accessory3DCanvasThumbnail id={acc.id} />
+                      <AccessoryIconBadge id={acc.id} />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-1">
                           <span className="flex items-center gap-1 truncate text-xs font-extrabold text-slate-900 dark:text-white">
@@ -834,7 +890,6 @@ export const ZopaRoomPage: React.FC = () => {
               </div>
             )}
 
-            {/* Tab 2: 23 Biểu cảm */}
             {activeTab === 'expressions' && (
               <div className="grid grid-cols-3 gap-2">
                 {ZOPA_EXPRESSIONS.map((expr) => {
@@ -873,7 +928,6 @@ export const ZopaRoomPage: React.FC = () => {
               </div>
             )}
 
-            {/* Tab 3: Cột mốc & Nhiệm vụ ngày */}
             {activeTab === 'milestones' && (
               <div className="space-y-3">
                 <div>
@@ -908,7 +962,7 @@ export const ZopaRoomPage: React.FC = () => {
                       ))
                     ) : (
                       <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 p-3 text-xs text-slate-600 dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-300">
-                        Vuốt ve Zopa, chạm bóng nước hoặc đọc sách san hô để tích lũy nhịp học hôm nay.
+                        Tương tác cùng Zopa, đọc sách hoặc nghe nhạc để tích lũy nhịp học hôm nay.
                       </div>
                     )}
                   </div>
@@ -955,7 +1009,6 @@ export const ZopaRoomPage: React.FC = () => {
               </div>
             )}
 
-            {/* Tab 4: Cài đặt 7 tùy chỉnh (đồng bộ zopaBus) */}
             {activeTab === 'settings' && (
               <div className="space-y-2" data-testid="zopa-room-settings-card">
                 {(settingSaving || settingFeedback) && (
@@ -989,7 +1042,7 @@ export const ZopaRoomPage: React.FC = () => {
                   <div>
                     <div className="font-bold text-slate-800 dark:text-slate-100">2. Âm thanh &amp; Giọng đọc</div>
                     <div className="text-[10px] text-slate-500 dark:text-slate-400">
-                      Tiếng chạm bóng nước và giọng cổ vũ dịu êm
+                      Âm thanh tương tác và giọng cổ vũ dịu êm
                     </div>
                   </div>
                   <input
@@ -1003,9 +1056,9 @@ export const ZopaRoomPage: React.FC = () => {
 
                 <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white/80 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900/60">
                   <div>
-                    <div className="font-bold text-slate-800 dark:text-slate-100">3. Bóng nước tương tác</div>
+                    <div className="font-bold text-slate-800 dark:text-slate-100">3. Hiệu ứng tương tác</div>
                     <div className="text-[10px] text-slate-500 dark:text-slate-400">
-                      Thả bóng nước nổi để chạm vỡ nhận XP
+                      Bong bóng cảm xúc nổi khi tương tác nhận XP
                     </div>
                   </div>
                   <input
@@ -1105,31 +1158,6 @@ export const ZopaRoomPage: React.FC = () => {
             )}
           </div>
         </div>
-      </div>
-
-      {/* Cute Dolphin Mascot 3D Studio (V16 SOURCE_DOLPHIN.html Interactive Showcase) */}
-      <div className="liquid-glass-card rounded-3xl p-5 space-y-3" data-testid="dolphin-3d-studio">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
-              🐬 Cute Dolphin 3D Studio · V16 Interactive Rig
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Thử nghiệm trực tiếp 6 tư thế chuyển động &amp; 5 phụ kiện 3D (Vương miện, Mũ thủy thủ, Tai nghe, Kính sao, Bóng biển).
-            </p>
-          </div>
-          <span className="rounded-full bg-sky-500/15 px-3 py-1 font-mono text-[11px] font-bold text-sky-700 dark:text-sky-300">
-            window.DolphinMascot Ready
-          </span>
-        </div>
-        <DolphinMascot
-          showDemoControls={true}
-          registerGlobalBridge={true}
-          persistPrefs={true}
-          width={360}
-          height={290}
-          className="mx-auto w-full max-w-xl"
-        />
       </div>
     </div>
   );

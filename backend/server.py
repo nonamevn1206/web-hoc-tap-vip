@@ -28,6 +28,7 @@ import sqlite3
 import ssl
 from email.message import EmailMessage
 import sys
+import threading
 import time
 import uuid
 from collections import OrderedDict
@@ -92,7 +93,7 @@ except ImportError:
     except ImportError:
         _visit_ai_engine = None
 
-BUILD_ID = os.environ.get("ZOPALISH_BUILD_ID", "ZOPALISH-V24-20261206-ci-hardened")
+BUILD_ID = os.environ.get("ZOPALISH_BUILD_ID", "ZOPALISH-V24.2-20261206-turbo")
 CEFR_LEVELS = ("PRE-A1", "A1", "A2", "B1", "B2", "C1", "C2")
 MONETIZATION_ENABLED = os.environ.get("MONETIZATION_ENABLED", "false").lower() == "true"
 DB_PATH = PROJECT_ROOT / "data" / "omni_english.db"
@@ -124,7 +125,7 @@ JWT_ALGO = "HS256"
 GUEST_COOKIE_NAME = "zopa_sid"
 AUTH_COOKIE_NAME = "zopa_auth"
 LOGGED_OUT_COOKIE_NAME = "zopa_logged_out"
-RELEASE_TAG = "ZOPALISH-V24-20261206-ci1"
+RELEASE_TAG = "ZOPALISH-V24.2-20261206"
 
 _REVOKED_JTI_RAM: dict[str, int] = {}
 _LOGIN_FAIL_BUCKETS: dict[str, list[float]] = {}
@@ -5304,6 +5305,179 @@ def _exam_question_types(cj: dict[str, Any], qj: list[Any]) -> set[str]:
     return types
 
 
+_EXAM_CATALOG_LOCK = threading.Lock()
+_EXAM_CATALOG_CACHE: dict[str, Any] = {
+    "sig": None,
+    "epoch": 0,
+    "items": [],
+    "by_id": {},
+}
+
+
+def invalidate_exam_catalog_cache() -> None:
+    with _EXAM_CATALOG_LOCK:
+        _EXAM_CATALOG_CACHE["epoch"] = int(_EXAM_CATALOG_CACHE.get("epoch") or 0) + 1
+        _EXAM_CATALOG_CACHE["sig"] = None
+        _EXAM_CATALOG_CACHE["items"] = []
+        _EXAM_CATALOG_CACHE["by_id"] = {}
+
+
+def _exam_db_files_sig() -> tuple[Any, ...]:
+    sig_parts: list[Any] = [int(_EXAM_CATALOG_CACHE.get("epoch") or 0)]
+    for fname in ("omni_english.db", "aptis_practice.sqlite", "ultra_exam_bank.sqlite"):
+        p = PROJECT_ROOT / "data" / fname
+        try:
+            st = p.stat()
+            sig_parts.append((fname, st.st_mtime_ns, st.st_size))
+        except OSError:
+            sig_parts.append((fname, 0, 0))
+    return tuple(sig_parts)
+
+
+def _summarize_exam_row(r: sqlite3.Row) -> tuple[dict[str, Any], dict[str, Any]]:
+    d = dict(r)
+    try:
+        cj = json.loads(d.pop("content_json", "{}") or "{}")
+    except Exception:
+        cj = {}
+    try:
+        qj = json.loads(d.pop("questions_json", "[]") or "[]")
+    except Exception:
+        qj = []
+    qj_list = qj if isinstance(qj, list) else []
+    item_variant = str(cj.get("variant") or cj.get("exam_variant") or "").strip().lower()
+    item_part = str(cj.get("part") or d.get("skill") or "")
+    item_part_code = str(cj.get("part_code") or "")
+    item_target = str(cj.get("target_level") or cj.get("target_band") or cj.get("target_score") or d.get("difficulty_label") or "").strip().lower()
+    item_grade = str(cj.get("grade") or "").strip().lower()
+    item_curr = str(cj.get("curriculum") or cj.get("edition") or "").strip().lower()
+    item_sem = str(cj.get("semester") or "").strip().lower()
+    item_unit = str(cj.get("unit") or "").strip().lower()
+    item_topic = str(cj.get("topic") or "").strip().lower()
+    item_diff = str(cj.get("difficulty") or d.get("difficulty_label") or "").strip().lower()
+    item_has_audio = _exam_has_audio(cj, qj_list, str(d.get("skill") or ""))
+    item_has_image = _exam_has_image(cj, qj_list)
+    item_qtypes = _exam_question_types(cj, qj_list)
+    item_tier = exam_publishing_gate.classify_completeness_tier(
+        str(d.get("exam_type") or ""),
+        str(d.get("skill") or ""),
+        str(d.get("title") or ""),
+        cj,
+        qj_list,
+        variant=item_variant,
+    )
+    computed_q_count = (
+        sum(len(q["jumbled_sentences"]) if isinstance(q, dict) and q.get("item_type") == "reorder" and isinstance(q.get("jumbled_sentences"), list) else 1 for q in qj_list)
+        if cj.get("renderer") == "aptis_reading_parts"
+        else len(qj_list)
+    )
+    task_count = int(cj.get("task_count") or len(qj_list) or computed_q_count)
+    item_taxonomy = exam_publishing_gate.classify_exam_taxonomy(
+        str(d.get("exam_type") or ""),
+        str(d.get("skill") or ""),
+        str(d.get("title") or ""),
+        cj,
+        qj_list,
+        variant=item_variant,
+        completeness_tier=item_tier,
+    )
+    qj_str = json.dumps(qj_list, ensure_ascii=False)
+    raw_title = str(d.get("title") or "")
+    raw_sub = str(d.get("subtitle_vi") or "")
+    raw_slug = str(d.get("slug") or "")
+    raw_diff_lbl = str(d.get("difficulty_label") or "")
+
+    summary = {
+        "id": int(d["id"]),
+        "slug": raw_slug,
+        "exam_type": d.get("exam_type") or "",
+        "skill": d.get("skill") or "",
+        "title": exam_publishing_gate.sanitize_exam_text(video_exam_normalizer.sanitize_learner_text(raw_title)),
+        "subtitle_vi": exam_publishing_gate.sanitize_exam_text(video_exam_normalizer.sanitize_learner_text(raw_sub)),
+        "duration_mins": int(d.get("duration_mins") or 0),
+        "difficulty_label": raw_diff_lbl,
+        "cefr": str(d.get("cefr") or ""),
+        "volume": cj.get("volume") or "",
+        "exam_variant": item_variant,
+        "variant": item_variant if item_variant in ("academic", "general-training") else (item_variant or None),
+        "part": item_part,
+        "part_code": item_part_code,
+        "renderer": cj.get("renderer"),
+        "completeness_tier": item_tier,
+        "exam_taxonomy": item_taxonomy,
+        "taxonomy_label_vi": exam_publishing_gate.TAXONOMY_LABELS_VI.get(item_taxonomy, ""),
+        "publishing_gate_status": "verified",
+        "has_audio": item_has_audio,
+        "has_image": item_has_image,
+        "official_q_count": computed_q_count,
+        "question_count": computed_q_count,
+        "task_count": task_count,
+        "audio_provenance": cj.get("audio_provenance") or "",
+        "has_cc0_photo": (
+            "CC0" in str(cj.get("source_provenance") or "")
+            or "/assets/v05/photos/" in qj_str
+            or "/assets/master-practice/" in qj_str
+            or "/assets/v43-photos/" in qj_str
+        ),
+        "source_provenance": cj.get("source_provenance") or cj.get("source") or "Bài luyện tập trên Zopalish",
+    }
+    meta = {
+        "variant": item_variant,
+        "part": item_part.lower(),
+        "part_code": item_part_code.lower(),
+        "q_parts": {
+            p
+            for qq in qj_list
+            if isinstance(qq, dict)
+            for p in (str(qq.get("part", "")).lower(), str(qq.get("number", "")).lower())
+            if p
+        },
+        "qtypes": item_qtypes,
+        "target": item_target,
+        "grade": item_grade,
+        "curr": item_curr,
+        "sem": item_sem,
+        "unit": item_unit,
+        "topic": item_topic,
+        "q_topics": " ".join(str(qq.get("topic_tag") or "") for qq in qj_list if isinstance(qq, dict)).lower(),
+        "diff": item_diff,
+        "tier": item_tier,
+        "has_audio": item_has_audio,
+        "has_image": item_has_image,
+        "search_blob": f"{raw_title}\n{raw_sub}\n{raw_diff_lbl}\n{raw_slug}".lower(),
+    }
+    return summary, meta
+
+
+def _get_exam_catalog_index(conn: sqlite3.Connection) -> tuple[list[tuple[dict[str, Any], dict[str, Any]]], dict[int, dict[str, Any]]]:
+    sig = _exam_db_files_sig()
+    with _EXAM_CATALOG_LOCK:
+        if _EXAM_CATALOG_CACHE["sig"] == sig and _EXAM_CATALOG_CACHE["items"]:
+            return _EXAM_CATALOG_CACHE["items"], _EXAM_CATALOG_CACHE["by_id"]
+
+    rows = conn.execute(
+        f"""
+        SELECT id, slug, exam_type, skill, title, subtitle_vi, duration_mins, difficulty_label,
+               COALESCE(cefr, '') AS cefr, content_json, questions_json
+        FROM exam_sets
+        WHERE {_available_exam_sql(conn)}
+        ORDER BY id
+        """
+    ).fetchall()
+    items: list[tuple[dict[str, Any], dict[str, Any]]] = []
+    by_id: dict[int, dict[str, Any]] = {}
+    for r in rows:
+        summary, meta = _summarize_exam_row(r)
+        items.append((summary, meta))
+        by_id[int(summary["id"])] = summary
+
+    with _EXAM_CATALOG_LOCK:
+        _EXAM_CATALOG_CACHE["sig"] = sig
+        _EXAM_CATALOG_CACHE["items"] = items
+        _EXAM_CATALOG_CACHE["by_id"] = by_id
+    return items, by_id
+
+
 @app.get("/api/exams")
 async def list_exams(
     request: Request,
@@ -5334,6 +5508,8 @@ async def list_exams(
 ) -> dict[str, Any]:
     uid = resolve_user_id(request)
     eff_cefr = (cefr or level).strip().upper()
+    if eff_cefr and eff_cefr not in CEFR_LEVELS and eff_cefr not in ("UNCLASSIFIED", "ALL"):
+        raise HTTPException(status_code=422, detail="Unknown CEFR filter")
     norm_variant = (exam_variant or variant).strip().lower()
     norm_part = part.strip().lower()
     norm_qtype = question_type.strip().lower()
@@ -5348,6 +5524,7 @@ async def list_exams(
     norm_audio = has_audio.strip().lower()
     norm_image = has_image.strip().lower()
     norm_status = status.strip().lower()
+    q_low = q.strip().lower()
     needs_python_filter = any((
         norm_variant, norm_part, norm_qtype, norm_target, norm_grade,
         norm_curriculum, norm_semester, norm_unit, norm_topic, norm_diff, norm_tier,
@@ -5356,159 +5533,99 @@ async def list_exams(
     ))
 
     def _q(conn: sqlite3.Connection) -> tuple[list[dict[str, Any]], int]:
-        where = [_available_exam_sql(conn)]
-        params: list[Any] = []
-        if exam_type and exam_type.upper() != "ALL":
-            where.append("upper(exam_type) = upper(?)")
-            params.append(exam_type.strip())
-        if skill:
-            where.append("lower(skill) = lower(?)")
-            params.append(skill.strip())
-        if eff_cefr in CEFR_LEVELS:
-            where.append("upper(COALESCE(cefr, '')) = ?")
-            params.append(eff_cefr)
-        elif eff_cefr == "UNCLASSIFIED":
-            where.append("trim(coalesce(cefr, '')) = ''")
-        elif eff_cefr and eff_cefr != "ALL":
-            raise HTTPException(status_code=422, detail="Unknown CEFR filter")
-        if max_minutes is not None:
-            where.append("duration_mins <= ?")
-            params.append(max_minutes)
-        if q.strip():
-            like = f"%{q.strip()}%"
-            where.append("(title LIKE ? OR subtitle_vi LIKE ? OR difficulty_label LIKE ? OR slug LIKE ?)")
-            params.extend([like, like, like, like])
-        where_sql = " AND ".join(where)
-        order = {"id": "id", "duration": "duration_mins, id", "title": "title COLLATE NOCASE, id"}[sort]
-
+        items, by_id = _get_exam_catalog_index(conn)
         use_sql_paging = page_size is not None and not needs_python_filter and not norm_status
-        total = 0
-        paging = ""
-        sql_params = list(params)
         if use_sql_paging:
+            where = [_available_exam_sql(conn)]
+            params: list[Any] = []
+            if exam_type and exam_type.upper() != "ALL":
+                where.append("upper(exam_type) = upper(?)")
+                params.append(exam_type.strip())
+            if skill:
+                where.append("lower(skill) = lower(?)")
+                params.append(skill.strip())
+            if eff_cefr in CEFR_LEVELS:
+                where.append("upper(COALESCE(cefr, '')) = ?")
+                params.append(eff_cefr)
+            elif eff_cefr == "UNCLASSIFIED":
+                where.append("trim(coalesce(cefr, '')) = ''")
+            if max_minutes is not None:
+                where.append("duration_mins <= ?")
+                params.append(max_minutes)
+            if q.strip():
+                like = f"%{q.strip()}%"
+                where.append("(title LIKE ? OR subtitle_vi LIKE ? OR difficulty_label LIKE ? OR slug LIKE ?)")
+                params.extend([like, like, like, like])
+            where_sql = " AND ".join(where)
+            order = {"id": "id", "duration": "duration_mins, id", "title": "title COLLATE NOCASE, id"}[sort]
             total = conn.execute(f"SELECT count(*) FROM exam_sets WHERE {where_sql}", params).fetchone()[0]
-            paging = "LIMIT ? OFFSET ?"
-            sql_params.extend([page_size, (page - 1) * page_size])
-        rows = conn.execute(
-            f"""
-            SELECT id, slug, exam_type, skill, title, subtitle_vi, duration_mins, difficulty_label,
-                   COALESCE(cefr, '') AS cefr, content_json, questions_json
-            FROM exam_sets
-            WHERE {where_sql}
-            ORDER BY {order} {paging}
-            """,
-            sql_params,
-        ).fetchall()
-        out = []
-        for r in rows:
-            d = dict(r)
-            try:
-                cj = json.loads(d.pop("content_json", "{}") or "{}")
-            except Exception:
-                cj = {}
-            try:
-                qj = json.loads(d.pop("questions_json", "[]") or "[]")
-            except Exception:
-                qj = []
-            qj_list = qj if isinstance(qj, list) else []
-            item_variant = str(cj.get("variant") or cj.get("exam_variant") or "").strip().lower()
-            item_part = str(cj.get("part") or d.get("skill") or "")
-            item_part_code = str(cj.get("part_code") or "")
-            item_target = str(cj.get("target_level") or cj.get("target_band") or cj.get("target_score") or d.get("difficulty_label") or "").strip().lower()
-            item_grade = str(cj.get("grade") or "").strip().lower()
-            item_curr = str(cj.get("curriculum") or cj.get("edition") or "").strip().lower()
-            item_sem = str(cj.get("semester") or "").strip().lower()
-            item_unit = str(cj.get("unit") or "").strip().lower()
-            item_topic = str(cj.get("topic") or "").strip().lower()
-            item_diff = str(cj.get("difficulty") or d.get("difficulty_label") or "").strip().lower()
-            item_has_audio = _exam_has_audio(cj, qj_list, str(d.get("skill") or ""))
-            item_has_image = _exam_has_image(cj, qj_list)
-            item_qtypes = _exam_question_types(cj, qj_list)
+            sql_params = [*params, page_size, (page - 1) * page_size]
+            id_rows = conn.execute(
+                f"SELECT id FROM exam_sets WHERE {where_sql} ORDER BY {order} LIMIT ? OFFSET ?",
+                sql_params,
+            ).fetchall()
+            out_sql: list[dict[str, Any]] = []
+            for ir in id_rows:
+                eid = int(ir[0])
+                summary = by_id.get(eid)
+                if summary is not None:
+                    out_sql.append(dict(summary))
+            return out_sql, int(total)
 
-            if norm_variant and item_variant != norm_variant:
+        # Fast in-memory cached summary filtering (zero JSON re-parsing)
+        out: list[dict[str, Any]] = []
+        req_exam_type = exam_type.strip().upper()
+        req_skill = skill.strip().lower()
+        for summary, meta in items:
+            if req_exam_type and req_exam_type != "ALL" and str(summary["exam_type"]).upper() != req_exam_type:
                 continue
-            if norm_part and norm_part not in item_part.lower() and norm_part != item_part_code.lower() and not any(norm_part == str(qq.get("part", "")).lower() or norm_part == str(qq.get("number", "")).lower() for qq in qj_list if isinstance(qq, dict)):
+            if req_skill and str(summary["skill"]).lower() != req_skill:
                 continue
-            if norm_qtype and norm_qtype not in item_qtypes:
+            if eff_cefr in CEFR_LEVELS and str(summary["cefr"]).upper() != eff_cefr:
                 continue
-            if norm_target and norm_target not in item_target:
+            if eff_cefr == "UNCLASSIFIED" and str(summary["cefr"]).strip() != "":
                 continue
-            if norm_grade and item_grade != norm_grade:
+            if max_minutes is not None and int(summary["duration_mins"]) > max_minutes:
                 continue
-            if norm_curriculum and norm_curriculum not in item_curr:
+            if q_low and q_low not in meta["search_blob"]:
                 continue
-            if norm_semester and item_sem != norm_semester:
+            if norm_variant and meta["variant"] != norm_variant:
                 continue
-            if norm_unit and norm_unit not in item_unit:
+            if norm_part and norm_part not in meta["part"] and norm_part != meta["part_code"] and norm_part not in meta["q_parts"]:
                 continue
-            if norm_topic:
-                q_topics = " ".join(str(qq.get("topic_tag") or "") for qq in qj_list if isinstance(qq, dict)).lower()
-                if norm_topic not in item_topic and norm_topic not in q_topics and norm_topic not in str(d.get("title") or "").lower():
-                    continue
-            if norm_diff and norm_diff not in item_diff:
+            if norm_qtype and norm_qtype not in meta["qtypes"]:
                 continue
-            item_tier = exam_publishing_gate.classify_completeness_tier(
-                str(d.get("exam_type") or ""),
-                str(d.get("skill") or ""),
-                str(d.get("title") or ""),
-                cj,
-                qj_list,
-                variant=item_variant,
-            )
-            if norm_tier and norm_tier != item_tier:
+            if norm_target and norm_target not in meta["target"]:
                 continue
-            if norm_audio in ("true", "1") and not item_has_audio:
+            if norm_grade and meta["grade"] != norm_grade:
                 continue
-            if norm_audio in ("false", "0") and item_has_audio:
+            if norm_curriculum and norm_curriculum not in meta["curr"]:
                 continue
-            if norm_image in ("true", "1") and not item_has_image:
+            if norm_semester and meta["sem"] != norm_semester:
                 continue
-            if norm_image in ("false", "0") and item_has_image:
+            if norm_unit and norm_unit not in meta["unit"]:
                 continue
+            if norm_topic and norm_topic not in meta["topic"] and norm_topic not in meta["q_topics"] and norm_topic not in str(summary["title"]).lower():
+                continue
+            if norm_diff and norm_diff not in meta["diff"]:
+                continue
+            if norm_tier and meta["tier"] != norm_tier:
+                continue
+            if norm_audio in ("true", "1") and not meta["has_audio"]:
+                continue
+            if norm_audio in ("false", "0") and meta["has_audio"]:
+                continue
+            if norm_image in ("true", "1") and not meta["has_image"]:
+                continue
+            if norm_image in ("false", "0") and meta["has_image"]:
+                continue
+            out.append(dict(summary))
 
-            computed_q_count = (
-                sum(len(q["jumbled_sentences"]) if isinstance(q, dict) and q.get("item_type") == "reorder" and isinstance(q.get("jumbled_sentences"), list) else 1 for q in qj_list)
-                if cj.get("renderer") == "aptis_reading_parts"
-                else len(qj_list)
-            )
-            d["volume"] = cj.get("volume") or ""
-            d["exam_variant"] = item_variant
-            d["variant"] = item_variant if item_variant in ("academic", "general-training") else (item_variant or None)
-            d["part"] = item_part
-            d["part_code"] = item_part_code
-            d["renderer"] = cj.get("renderer")
-            d["completeness_tier"] = item_tier
-            item_taxonomy = exam_publishing_gate.classify_exam_taxonomy(
-                str(d.get("exam_type") or ""),
-                str(d.get("skill") or ""),
-                str(d.get("title") or ""),
-                cj,
-                qj_list,
-                variant=item_variant,
-                completeness_tier=item_tier,
-            )
-            d["exam_taxonomy"] = item_taxonomy
-            d["taxonomy_label_vi"] = exam_publishing_gate.TAXONOMY_LABELS_VI.get(item_taxonomy, "")
-            d["publishing_gate_status"] = "verified"
-            d["has_audio"] = item_has_audio
-            d["has_image"] = item_has_image
-            d["official_q_count"] = computed_q_count
-            d["audio_provenance"] = cj.get("audio_provenance") or ""
-            qj_str = json.dumps(qj_list, ensure_ascii=False)
-            d["has_cc0_photo"] = (
-                "CC0" in str(cj.get("source_provenance") or "")
-                or "/assets/v05/photos/" in qj_str
-                or "/assets/master-practice/" in qj_str
-                or "/assets/v43-photos/" in qj_str
-            )
-            d["source_provenance"] = cj.get("source_provenance") or cj.get("source") or "Bài luyện tập trên Zopalish"
-            d["title"] = exam_publishing_gate.sanitize_exam_text(video_exam_normalizer.sanitize_learner_text(d.get("title", "")))
-            d["subtitle_vi"] = exam_publishing_gate.sanitize_exam_text(video_exam_normalizer.sanitize_learner_text(d.get("subtitle_vi", "")))
-            d["question_count"] = computed_q_count
-            out.append(d)
-        if not use_sql_paging:
-            total = len(out)
-        return out, total
+        if sort == "duration":
+            out.sort(key=lambda x: (int(x["duration_mins"]), int(x["id"])))
+        elif sort == "title":
+            out.sort(key=lambda x: (str(x["title"]).lower(), int(x["id"])))
+        return out, len(out)
 
     exams, total = await run_ro_db(_q, exam_catalog=True)
     attempts = await cloud_db.query_all("SELECT exam_id, exam_type, score_converted FROM exam_attempts WHERE user_id = ?", (uid,))
@@ -5534,7 +5651,8 @@ async def list_exams(
         total = len(exams)
         start = (page - 1) * page_size
         exams = exams[start : start + page_size]
-    return {"exams": exams, "total": total, "page": page, "page_size": page_size}
+    has_next = bool(page_size is not None and (page * page_size) < total)
+    return {"exams": exams, "total": total, "page": page, "page_size": page_size, "has_next": has_next}
 
 
 @app.get("/api/exams/drill/{tag:path}")
@@ -6352,6 +6470,220 @@ async def get_exam_detail(exam_id: int) -> dict[str, Any]:
     return {"exam": exam}
 
 
+def _round_half_band(val: float) -> float:
+    return round(max(0.0, min(9.0, val)) * 2.0) / 2.0
+
+
+def _grade_writing_with_rubric(
+    *,
+    exam_type: str,
+    skill: str,
+    questions: list[dict[str, Any]],
+    answers: dict[str, Any],
+    notes: str,
+    ai_score: float | None = None,
+) -> dict[str, Any]:
+    """
+    Deterministic rubric + error-feedback evaluator for single-task & pair IELTS/Aptis Writing.
+    Returns item_results, rubric_feedback, score_raw, max_score, score_converted, assessment_status.
+    """
+    tasks = [q for q in questions if isinstance(q, dict)]
+    if not tasks:
+        tasks = [{"id": "task1", "part": "Writing Task", "min_words": 150, "question": ""}]
+
+    cohesive_markers = (
+        "however", "moreover", "furthermore", "therefore", "consequently", "in addition",
+        "overall", "in conclusion", "whereas", "although", "while", "firstly", "secondly",
+        "for example", "for instance", "respectively", "compared to", "on the other hand",
+        "meanwhile", "specifically", "nevertheless",
+    )
+    complex_markers = ("which", "that", "although", "because", "whereas", "since", "unless", "if ", "despite", "who ")
+
+    item_results: list[dict[str, Any]] = []
+    task_bands: list[tuple[float, float]] = []  # (band, weight)
+    any_non_empty = False
+
+    for idx, q in enumerate(tasks):
+        qid = str(q.get("id") or f"task{idx + 1}")
+        text = str(answers.get(qid) or "").strip()
+        if not text and len(tasks) == 1 and notes.strip():
+            text = notes.strip()
+        if not text and len(answers) == 1 and idx == 0 and next(iter(answers.values()), ""):
+            # Fallback if caller keyed single task by "notes" or "task1"
+            pass
+
+        min_words = int(q.get("min_words") or (q.get("word_range")[0] if isinstance(q.get("word_range"), list) and q.get("word_range") else 0) or (250 if "task 2" in str(q.get("part") or "").lower() else 150))
+        words = re.findall(r"[A-Za-z0-9'-]+", text)
+        wc = len(words)
+        errors: list[dict[str, str]] = []
+
+        if wc == 0:
+            item_results.append(
+                {
+                    "id": qid,
+                    "part": q.get("part") or f"Task {idx + 1}",
+                    "user_answer": "",
+                    "correct_answer": str(q.get("answer") or ""),
+                    "is_correct": False,
+                    "word_count": 0,
+                    "min_words": min_words,
+                    "band": 0.0,
+                    "rubric": {"TA": 0.0, "CC": 0.0, "LR": 0.0, "GR": 0.0},
+                    "error_feedback": [{"issue": "empty_submission", "message_vi": "Chưa có bài viết cho phần này."}],
+                    "explanation_vi": q.get("explanation_vi") or "Hãy viết đủ số từ tối thiểu và bám sát đề bài.",
+                }
+            )
+            w_weight = 2.0 if ("task 2" in str(q.get("part") or "").lower() or qid == "task2") else 1.0
+            task_bands.append((0.0, w_weight))
+            continue
+
+        any_non_empty = True
+        low_text = text.lower()
+        sents = [s.strip() for s in re.split(r"[.!?]+", text) if s.strip()]
+        paras = [p.strip() for p in re.split(r"\n\s*\n+|\n+", text) if p.strip()]
+        unique_ratio = len({w.lower() for w in words}) / max(1, wc)
+        long_words = sum(1 for w in words if len(w) >= 7)
+
+        # Detect concrete writing/grammar errors
+        if wc < min_words:
+            errors.append({
+                "issue": "under_word_count",
+                "message_vi": f"Thiếu dung lượng từ ({wc}/{min_words} từ). Cần mở rộng luận điểm và dẫn chứng cụ thể.",
+            })
+        if re.search(r"\bi\b", text):
+            errors.append({
+                "issue": "lowercase_pronoun_i",
+                "message_vi": "Đại từ 'I' cần viết hoa trong văn phong học thuật/chính thức.",
+            })
+        dup_m = re.search(r"\b([A-Za-z]{2,})\s+\1\b", low_text)
+        if dup_m:
+            errors.append({
+                "issue": "repeated_word",
+                "message_vi": f"Lặp từ liên tiếp '{dup_m.group(1)} {dup_m.group(1)}'.",
+            })
+        if text and text[-1] not in ".!?":
+            errors.append({
+                "issue": "missing_end_punctuation",
+                "message_vi": "Câu cuối cùng bị thiếu dấu kết câu (., !, ?).",
+            })
+        if len(paras) < 2 and min_words >= 100:
+            errors.append({
+                "issue": "single_paragraph",
+                "message_vi": "Nên tách thành ít nhất 2–4 đoạn rõ ràng (Mở bài, Tổng quan/Thân bài, Kết luận).",
+            })
+
+        # Score 4 rubric dimensions (on 0..9 scale)
+        wc_ratio = min(1.15, wc / max(1, min_words))
+        prompt_tokens = {
+            w.lower() for w in re.findall(r"[A-Za-z]{4,}", str(q.get("question") or ""))
+            if w.lower() not in {"that", "this", "with", "from", "below", "shows", "about", "write", "summarise", "summarize"}
+        }
+        overlap = len(prompt_tokens & {w.lower() for w in words})
+        ta = 4.0 + min(3.0, wc_ratio * 2.6) + min(1.0, overlap * 0.25) + (0.5 if len(paras) >= 3 else 0.0)
+        if wc < min_words * 0.6:
+            ta = min(ta, 4.5)
+
+        cohesive_hits = sum(1 for mk in cohesive_markers if mk in low_text)
+        cc = 4.0 + min(2.5, cohesive_hits * 0.55) + min(1.5, len(paras) * 0.45)
+
+        lr = 4.0 + min(2.5, unique_ratio * 3.8) + min(1.8, (long_words / max(1, wc)) * 7.5)
+
+        complex_hits = sum(1 for mk in complex_markers if mk in low_text)
+        avg_sent_len = wc / max(1, len(sents))
+        gr = 4.2 + min(2.2, complex_hits * 0.45) + (1.2 if 11 <= avg_sent_len <= 24 else 0.5) - min(1.5, len(errors) * 0.35)
+
+        ta_b = _round_half_band(ta)
+        cc_b = _round_half_band(cc)
+        lr_b = _round_half_band(lr)
+        gr_b = _round_half_band(gr)
+        task_band = _round_half_band((ta_b + cc_b + lr_b + gr_b) / 4.0)
+
+        w_weight = 2.0 if ("task 2" in str(q.get("part") or "").lower() or qid == "task2") else 1.0
+        task_bands.append((task_band, w_weight))
+
+        if not errors:
+            errors.append({
+                "issue": "none",
+                "message_vi": "Cấu trúc đoạn văn rõ ràng, không phát hiện lỗi chính tả/ngắt câu cơ bản.",
+            })
+
+        feedback_vi = (
+            f"Số từ: {wc}/{min_words} · TA/TR {ta_b} · CC {cc_b} · LR {lr_b} · GR {gr_b} -> Band {task_band}."
+        )
+        item_results.append(
+            {
+                "id": qid,
+                "part": q.get("part") or f"Task {idx + 1}",
+                "user_answer": text,
+                "correct_answer": str(q.get("answer") or ""),
+                "is_correct": task_band >= 5.5,
+                "points": task_band,
+                "possible": 9.0,
+                "word_count": wc,
+                "min_words": min_words,
+                "band": task_band,
+                "rubric": {"TA": ta_b, "CC": cc_b, "LR": lr_b, "GR": gr_b},
+                "error_feedback": errors,
+                "feedback_vi": feedback_vi,
+                "explanation_vi": q.get("explanation_vi") or feedback_vi,
+            }
+        )
+
+    if not any_non_empty:
+        return {
+            "item_results": item_results,
+            "score_raw": None,
+            "max_score": None,
+            "score_converted": None,
+            "assessment_status": "unanswered",
+            "rubric_feedback": {"overall_band": None, "tasks": item_results, "summary_vi": "Chưa nhập nội dung bài viết."},
+        }
+
+    total_w = sum(w for _, w in task_bands) or 1.0
+    weighted_band = _round_half_band(sum(b * w for b, w in task_bands) / total_w)
+    if ai_score is not None and 0 <= ai_score <= 9:
+        weighted_band = _round_half_band(float(ai_score))
+
+    et_upper = exam_type.upper()
+    if et_upper == "APTIS":
+        max_sc = float(len(item_results) * 5)
+        raw_sc = round(sum((it["band"] / 9.0) * 5.0 for it in item_results), 2)
+        conv_sc = round((weighted_band / 9.0) * 50.0, 1)
+        cefr_est = "C" if weighted_band >= 7.0 else ("B2" if weighted_band >= 5.5 else ("B1" if weighted_band >= 4.0 else "A2"))
+        summary_vi = f"Điểm Rubric Aptis Writing: {conv_sc}/50 (Ước lượng CEFR {cefr_est})."
+    else:
+        max_sc = 9.0
+        raw_sc = weighted_band
+        conv_sc = weighted_band
+        cefr_est = "C1+" if weighted_band >= 7.0 else ("B2" if weighted_band >= 5.5 else "B1")
+        summary_vi = f"Điểm Rubric IELTS Writing: Band {weighted_band} (CEFR {cefr_est})."
+
+    return {
+        "item_results": item_results,
+        "score_raw": raw_sc,
+        "max_score": max_sc,
+        "score_converted": conv_sc,
+        "assessment_status": "rubric_graded",
+        "rubric_feedback": {
+            "overall_band": weighted_band,
+            "cefr_estimate": cefr_est,
+            "summary_vi": summary_vi,
+            "tasks": [
+                {
+                    "id": it["id"],
+                    "part": it.get("part"),
+                    "word_count": it["word_count"],
+                    "min_words": it["min_words"],
+                    "band": it["band"],
+                    "rubric": it["rubric"],
+                    "error_feedback": it["error_feedback"],
+                }
+                for it in item_results
+            ],
+        },
+    }
+
+
 @app.post("/api/exams/{exam_id}/submit")
 async def submit_exam(exam_id: int, payload: ExamSubmitPayload, request: Request) -> dict[str, Any]:
     uid = resolve_user_id(request)
@@ -6401,12 +6733,14 @@ async def submit_exam(exam_id: int, payload: ExamSubmitPayload, request: Request
         questions = json.loads(row["questions_json"] or "[]")
         skill = str(row["skill"])
         exam_type = str(row["exam_type"])
-        is_writing_pair = json.loads(row.get("content_json") or "{}").get("renderer") in ("ielts_writing_pair", "toeic_writing_fields", "recorded_productive_practice", "toeic_writing_8", "toeic_speaking_11")
+        renderer_val = str(json.loads(row.get("content_json") or "{}").get("renderer") or "")
+        is_writing_pair = renderer_val in ("ielts_writing_pair", "aptis_writing_fields", "toeic_writing_fields", "recorded_productive_practice", "toeic_writing_8", "toeic_speaking_11")
         if is_writing_pair:
-            allowed_ids = {str(q["id"]) for q in questions}
+            allowed_ids = {str(q.get("id") or f"q{idx + 1}") for idx, q in enumerate(questions) if isinstance(q, dict)}
             if set(payload.answers) - allowed_ids or set(payload.subset_ids) - allowed_ids:
                 raise HTTPException(status_code=422, detail="Unknown Writing/Speaking task")
     item_results: list[dict[str, Any]] = []
+    rubric_feedback: dict[str, Any] | None = None
     correct_count = 0
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     weak_stmts: list[tuple[str, list[Any]]] = []
@@ -6479,6 +6813,24 @@ async def submit_exam(exam_id: int, payload: ExamSubmitPayload, request: Request
         raw_score = float(correct_count)
         converted = round(raw_score / max_score * 10, 2) if exam_type == "SCHOOL" else None
         assessment_status = "raw_partial_ungraded" if productive_qs else "raw"
+    elif skill.lower() == "writing":
+        if payload.ai_score is not None and not 0 <= payload.ai_score <= 9:
+            raise HTTPException(status_code=422, detail="Invalid estimated writing band")
+        effective_ai_score = payload.ai_score if (payload.ai_score is not None and payload.ai_score > 0) else None
+        graded_w = _grade_writing_with_rubric(
+            exam_type=exam_type,
+            skill=skill,
+            questions=questions if isinstance(questions, list) else [],
+            answers=payload.answers,
+            notes=payload.notes,
+            ai_score=effective_ai_score,
+        )
+        item_results = graded_w["item_results"]
+        raw_score = graded_w["score_raw"]
+        max_score = graded_w["max_score"]
+        converted = graded_w["score_converted"]
+        assessment_status = graded_w["assessment_status"]
+        rubric_feedback = graded_w["rubric_feedback"]
     else:
         raw_score = max_score = converted = None
         assessment_status = "ungraded" if payload.notes.strip() or any(str(v).strip() for v in payload.answers.values()) else "unanswered"
@@ -6490,8 +6842,8 @@ async def submit_exam(exam_id: int, payload: ExamSubmitPayload, request: Request
 
     assessment = {"score_raw": raw_score, "max_score": max_score, "score_converted": converted,
                   "assessment_status": assessment_status}
-    details = {"assessment": assessment, "item_results": item_results, "notes": payload.notes,
-               "answers": payload.answers, "merged_exam_ids": payload.merged_exam_ids}
+    details = {"assessment": assessment, "item_results": item_results, "rubric_feedback": rubric_feedback,
+               "notes": payload.notes, "answers": payload.answers, "merged_exam_ids": payload.merged_exam_ids}
     if weak_stmts:
         await cloud_db.execute_batch(weak_stmts)
 
@@ -6521,6 +6873,7 @@ async def submit_exam(exam_id: int, payload: ExamSubmitPayload, request: Request
         "skill": skill,
         **assessment,
         "item_results": item_results,
+        "rubric_feedback": rubric_feedback,
         "weak_topics": weak,
         "profile": {k: v for k, v in profile.items() if k != "password_hash"},
     }
@@ -7532,7 +7885,7 @@ async def ai_evaluate(payload: AiEvaluatePayload, request: Request) -> dict[str,
     ctx.setdefault("part", payload.part)
     ctx.setdefault("duration_sec", payload.duration_sec)
     ctx.setdefault("model_answer", payload.model_answer)
-    return await ai_engine.evaluate_submission(
+    res = await ai_engine.evaluate_submission(
         mode=payload.mode,
         prompt=payload.prompt,
         answer=answer_text,
@@ -7540,6 +7893,39 @@ async def ai_evaluate(payload: AiEvaluatePayload, request: Request) -> dict[str,
         settings=settings,
         db_path=DB_PATH,
     )
+    if (
+        isinstance(res, dict)
+        and float(res.get("band_overall") or 0.0) <= 0.0
+        and answer_text.strip()
+        and "speaking" not in str(payload.mode or "").lower()
+    ):
+        task_part = str(payload.part or payload.task_type or "Task 1")
+        min_w = 250 if "task 2" in task_part.lower() or "task2" in task_part.lower() else 150
+        graded = _grade_writing_with_rubric(
+            exam_type="IELTS",
+            skill="writing",
+            questions=[{"id": "eval1", "part": task_part, "min_words": min_w, "question": payload.prompt}],
+            answers={"eval1": answer_text},
+            notes="",
+        )
+        tasks = (graded.get("rubric_feedback") or {}).get("tasks") or []
+        if tasks:
+            t0 = tasks[0]
+            rub = t0.get("rubric") or {}
+            errs = t0.get("error_feedback") or []
+            res["band_overall"] = float(t0.get("band") or 0.0)
+            res["band_ta_tr"] = float(rub.get("TA") or 0.0)
+            res["band_cc"] = float(rub.get("CC") or 0.0)
+            res["band_lr"] = float(rub.get("LR") or 0.0)
+            res["band_gra"] = float(rub.get("GR") or 0.0)
+            res["engine"] = "deterministic_rubric"
+            res["examiner_summary_vi"] = (graded.get("rubric_feedback") or {}).get("summary_vi") or ""
+            res["inline_errors"] = [
+                {"matched": e.get("issue", ""), "replacement": "", "explanation_vi": e.get("message_vi", "")}
+                for e in errs
+                if e.get("issue") != "none"
+            ]
+    return res
 
 
 @app.post("/api/ai/check-errors")
@@ -7768,33 +8154,221 @@ async def ocr_scan(
     return res
 
 
+def _ocr_analyzer_mod():
+    try:
+        from backend import ocr_vocab_analyzer as mod
+    except ImportError:
+        import ocr_vocab_analyzer as mod  # type: ignore
+    return mod
+
+
+async def _scanner_ocr_fallback(img_bytes: bytes, filename: str) -> str:
+    res = await ai_engine.ocr_extract_bytes(image_bytes=img_bytes, filename=filename)
+    return str(res.get("extracted_text") or "").strip()
+
+
+async def _require_scanner_job(job_id: str, uid: str) -> dict[str, Any]:
+    mod = _ocr_analyzer_mod()
+    job = await mod.get_streaming_job(cloud_db, job_id, include_text=True)
+    if not job or job.get("scope") != "scanner":
+        raise HTTPException(status_code=404, detail="Không tìm thấy tác vụ OCR.")
+    if str(job.get("user_id") or "") != uid:
+        raise HTTPException(status_code=403, detail="Không có quyền truy cập tác vụ OCR của người dùng khác.")
+    return job
+
+
+@app.post("/api/ocr/jobs/init")
+async def ocr_job_init(payload: dict[str, Any], request: Request) -> dict[str, Any]:
+    _require_not_revoked_bearer(request)
+    uid = resolve_user_id(request)
+    mod = _ocr_analyzer_mod()
+    try:
+        job = await mod.init_streaming_job(
+            cloud_db,
+            scope="scanner",
+            classroom_id=0,
+            user_id=uid,
+            filename=str(payload.get("filename") or "document.pdf"),
+            total_bytes=int(payload.get("total_bytes") or 0),
+            mime_type=str(payload.get("mime_type") or ""),
+            chunk_size=int(payload.get("chunk_size") or mod.DEFAULT_UPLOAD_CHUNK_BYTES),
+            sha256=str(payload.get("sha256") or ""),
+            page_start=int(payload["page_start"]) if payload.get("page_start") is not None else None,
+            page_end=int(payload["page_end"]) if payload.get("page_end") is not None else None,
+            chapter_title=str(payload.get("chapter_title") or ""),
+        )
+    except OverflowError as exc:
+        raise HTTPException(status_code=413, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"ok": True, "job": job, "max_upload_bytes": mod.MAX_STREAM_UPLOAD_BYTES}
+
+
+@app.put("/api/ocr/jobs/{job_id}/chunk")
+async def ocr_job_chunk(
+    job_id: str,
+    request: Request,
+    chunk_index: int = Query(0, ge=0),
+    offset: int | None = Query(None, ge=0),
+) -> dict[str, Any]:
+    _require_not_revoked_bearer(request)
+    uid = resolve_user_id(request)
+    await _require_scanner_job(job_id, uid)
+    mod = _ocr_analyzer_mod()
+    try:
+        job = await mod.stream_chunk_to_job(
+            cloud_db,
+            job_id=job_id,
+            chunk_index=chunk_index,
+            offset=offset,
+            byte_iter=mod.iter_request_chunk_bytes(request),
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except PermissionError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except OverflowError as exc:
+        raise HTTPException(status_code=413, detail=str(exc)) from exc
+    return {"ok": True, "job": job}
+
+
+@app.post("/api/ocr/jobs/{job_id}/complete")
+async def ocr_job_complete(
+    job_id: str,
+    request: Request,
+    payload: dict[str, Any] | None = None,
+    wait: bool = Query(False),
+) -> dict[str, Any]:
+    _require_not_revoked_bearer(request)
+    uid = resolve_user_id(request)
+    await _require_scanner_job(job_id, uid)
+    mod = _ocr_analyzer_mod()
+    do_wait = bool(wait or (payload or {}).get("wait"))
+    try:
+        job = await mod.complete_streaming_job(
+            cloud_db,
+            job_id=job_id,
+            wait=do_wait,
+            ocr_callback=_scanner_ocr_fallback,
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except PermissionError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    matched_vocab: list[dict[str, Any]] = []
+    if job.get("status") == "completed" and job.get("extracted_text"):
+        overlay_path = PROJECT_ROOT / "data" / "vocab_vi_overlay.sqlite"
+        analysis = await run_ro_db(
+            lambda conn: mod.analyze_ocr_text_and_match_vocab(
+                conn,
+                str(job["extracted_text"])[:16000],
+                _serialize_vocab,
+                overlay_path=overlay_path,
+                max_items=60,
+            )
+        )
+        matched_vocab = analysis["matched_vocab"]
+    return {"ok": True, "job": job, "matched_vocab": matched_vocab}
+
+
+@app.get("/api/ocr/jobs/{job_id}")
+async def ocr_job_status(job_id: str, request: Request) -> dict[str, Any]:
+    _require_not_revoked_bearer(request)
+    uid = resolve_user_id(request)
+    job = await _require_scanner_job(job_id, uid)
+    matched_vocab: list[dict[str, Any]] = []
+    if job.get("status") == "completed" and job.get("extracted_text"):
+        mod = _ocr_analyzer_mod()
+        overlay_path = PROJECT_ROOT / "data" / "vocab_vi_overlay.sqlite"
+        analysis = await run_ro_db(
+            lambda conn: mod.analyze_ocr_text_and_match_vocab(
+                conn,
+                str(job["extracted_text"])[:16000],
+                _serialize_vocab,
+                overlay_path=overlay_path,
+                max_items=60,
+            )
+        )
+        matched_vocab = analysis["matched_vocab"]
+    return {"ok": True, "job": job, "matched_vocab": matched_vocab}
+
+
+@app.post("/api/ocr/jobs/{job_id}/cancel")
+async def ocr_job_cancel(job_id: str, request: Request) -> dict[str, Any]:
+    _require_not_revoked_bearer(request)
+    uid = resolve_user_id(request)
+    await _require_scanner_job(job_id, uid)
+    job = await _ocr_analyzer_mod().cancel_streaming_job(cloud_db, job_id=job_id)
+    return {"ok": True, "job": job}
+
+
+@app.post("/api/ocr/jobs/{job_id}/retry")
+async def ocr_job_retry(
+    job_id: str,
+    request: Request,
+    payload: dict[str, Any] | None = None,
+    wait: bool = Query(False),
+) -> dict[str, Any]:
+    _require_not_revoked_bearer(request)
+    uid = resolve_user_id(request)
+    await _require_scanner_job(job_id, uid)
+    mod = _ocr_analyzer_mod()
+    do_wait = bool(wait or (payload or {}).get("wait"))
+    job = await mod.retry_streaming_job(
+        cloud_db,
+        job_id=job_id,
+        wait=do_wait,
+        ocr_callback=_scanner_ocr_fallback,
+    )
+    return {"ok": True, "job": job}
+
+
 @app.post("/api/ocr/analyze-document")
 async def ocr_analyze_document(request: Request) -> dict[str, Any]:
     """Optional opt-in document structure & practice exercise generator strictly isolated per user."""
     _require_not_revoked_bearer(request)
     uid = resolve_user_id(request)
-    body = await request.json()
-    text = str((body or {}).get("extracted_text") or (body or {}).get("text") or "").strip()
+    body = await request.json() or {}
+    mod = _ocr_analyzer_mod()
+    text = str(body.get("extracted_text") or body.get("text") or "").strip()
+    job_id = str(body.get("job_id") or "").strip()
+    if job_id:
+        await _require_scanner_job(job_id, uid)
+        raw_job = await cloud_db.query_one("SELECT chunks_json, extracted_text FROM ocr_streaming_jobs WHERE job_id = ?", (job_id,))
+        if raw_job:
+            try:
+                all_chunks = json.loads(raw_job.get("chunks_json") or "[]")
+            except Exception:
+                all_chunks = []
+            ps = int(body["page_start"]) if body.get("page_start") is not None else None
+            pe = int(body["page_end"]) if body.get("page_end") is not None else None
+            ct = str(body.get("chapter_title") or "").strip()
+            ranged = mod.filter_chunks_by_range(all_chunks, page_start=ps, page_end=pe, chapter_title=ct)
+            if ranged:
+                text = "\n".join(str(c.get("text") or "") for c in ranged if c.get("text"))
+            elif not text:
+                text = str(raw_job.get("extracted_text") or "").strip()
+            await mod.record_job_ai_stages(cloud_db, job_id, ("AI_GENERATE", "VERIFY", "COMPLETE"))
+
     if not text:
         raise HTTPException(status_code=400, detail="Cần văn bản OCR hợp lệ trước khi phân tích tài liệu.")
 
-    try:
-        from backend.ocr_vocab_analyzer import analyze_document_structure, analyze_ocr_text_and_match_vocab
-    except ImportError:
-        from ocr_vocab_analyzer import analyze_document_structure, analyze_ocr_text_and_match_vocab
-
     overlay_path = PROJECT_ROOT / "data" / "vocab_vi_overlay.sqlite"
     vocab_res = await run_ro_db(
-        lambda conn: analyze_ocr_text_and_match_vocab(
+        lambda conn: mod.analyze_ocr_text_and_match_vocab(
             conn,
-            text,
+            text[:24000],
             _serialize_vocab,
             overlay_path=overlay_path,
             max_items=60,
         )
     )
-    doc_analysis = analyze_document_structure(text, vocab_res["matched_vocab"])
+    doc_analysis = mod.analyze_document_structure(text[:24000], vocab_res["matched_vocab"])
     doc_analysis["user_id"] = uid
+    doc_analysis["matched_vocab"] = vocab_res["matched_vocab"]
     doc_analysis["matched_vocab_count"] = len(vocab_res["matched_vocab"])
     doc_analysis["dictionary_total_entries"] = vocab_res["dictionary_total_entries"]
     doc_analysis["sentence_count"] = len(vocab_res.get("sentences") or [])
@@ -10395,6 +10969,7 @@ def _mount_multi_dir_asset(
 _mount_multi_dir_asset("/assets/music_vocals", "music_vocals", "zopalish_pd_vocals", cache_control="public, max-age=31536000, immutable")
 _mount_multi_dir_asset("/assets/pixel_games", "pixel_games", "zopalish_pixel_games", cache_control="public, max-age=604800")
 _mount_multi_dir_asset("/assets/brand", "brand", "zopalish_brand_assets", cache_control="public, max-age=86400")
+_mount_multi_dir_asset("/assets/mascot", "mascot", "zopalish_mascot_assets", cache_control="public, max-age=86400")
 _mount_multi_dir_asset("/assets/arcade", "arcade", "zopalish_dist_arcade", cache_control="public, max-age=86400")
 _mount_multi_dir_asset("/assets/zopa", "zopa", "zopalish_dist_zopa", cache_control="public, max-age=86400")
 _mount_multi_dir_asset("/assets/real-media", "real-media", "zopalish_real_media", cache_control="public, max-age=604800")

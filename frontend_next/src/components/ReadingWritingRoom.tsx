@@ -99,6 +99,48 @@ interface ReadingWritingRoomProps {
   onSubmitted?: () => void;
 }
 
+type ErrorFeedbackItem =
+  | string
+  | {
+      issue?: string;
+      message_vi?: string;
+      message?: string;
+      explanation_vi?: string;
+      matched?: string;
+      replacement?: string;
+    };
+
+function safeDisplayText(val: unknown): string {
+  if (val === null || val === undefined) return '';
+  if (typeof val === 'string' || typeof val === 'number' || typeof val === 'boolean') {
+    return String(val);
+  }
+  if (typeof val === 'object') {
+    const obj = val as Record<string, unknown>;
+    if (typeof obj.message_vi === 'string') return obj.message_vi;
+    if (typeof obj.explanation_vi === 'string') return obj.explanation_vi;
+    if (typeof obj.message === 'string') return obj.message;
+    try {
+      return JSON.stringify(val);
+    } catch {
+      return '';
+    }
+  }
+  return '';
+}
+
+function formatErrorFeedbackItem(ef: ErrorFeedbackItem): string {
+  if (typeof ef === 'string') return ef;
+  if (!ef || typeof ef !== 'object') return safeDisplayText(ef);
+  if (ef.matched && ef.replacement) {
+    const desc = ef.explanation_vi || ef.message_vi || ef.message || '';
+    return desc ? `${ef.matched} → ${ef.replacement}: ${desc}` : `${ef.matched} → ${ef.replacement}`;
+  }
+  const issueLabel = ef.issue && ef.issue !== 'none' ? ef.issue.replace(/_/g, ' ') : '';
+  const msg = ef.message_vi || ef.message || ef.explanation_vi || '';
+  return [issueLabel, msg].filter(Boolean).join(': ') || safeDisplayText(ef);
+}
+
 interface GradedItem {
   id: string;
   user_answer: string;
@@ -106,6 +148,23 @@ interface GradedItem {
   is_correct: boolean;
   explanation_vi?: string;
   evidence_id?: string;
+  part?: string;
+  word_count?: number;
+  min_words?: number;
+  band?: number;
+  rubric?: Record<string, number>;
+  error_feedback?: ErrorFeedbackItem[];
+  feedback_vi?: string;
+}
+
+interface RubricTaskFeedback {
+  id?: string | number;
+  part?: string;
+  word_count?: number;
+  min_words?: number;
+  band?: number;
+  rubric?: Record<string, number>;
+  error_feedback?: ErrorFeedbackItem[];
 }
 
 interface SubmitResponse {
@@ -115,6 +174,12 @@ interface SubmitResponse {
   score_converted?: number | null;
   assessment_status?: string;
   item_results?: GradedItem[];
+  rubric_feedback?: {
+    overall_band?: number | null;
+    cefr_estimate?: string;
+    summary_vi?: string;
+    tasks?: RubricTaskFeedback[];
+  } | null;
 }
 
 interface AiEvalResponse {
@@ -133,12 +198,106 @@ interface ChartSpec {
   kind?: string;
   type?: string;
   title?: string;
+  unit?: string;
   labels?: string[];
   categories?: string[];
   values?: number[];
-  series?: Array<{ name?: string; data?: number[]; values?: number[] }>;
-  datasets?: Array<{ name?: string; data?: number[]; values?: number[] }>;
+  bars?: number[];
+  line?: number[];
+  bar_label?: string;
+  line_label?: string;
+  before_label?: string;
+  after_label?: string;
+  before_zones?: Array<{ name?: string; tone?: string }>;
+  after_zones?: Array<{ name?: string; tone?: string }>;
+  headers?: string[];
+  rows?: Array<Array<string | number>>;
+  series?: Array<{ name?: string; color?: string; data?: number[]; values?: number[] }>;
+  datasets?: Array<{ name?: string; color?: string; data?: number[]; values?: number[] }>;
   nodes?: Array<{ x?: number; y?: number; label?: string; color?: string }>;
+}
+
+/** Parse JSON or Python-style single-quoted dict strings safely without eval. */
+function parsePythonOrJsonSpec(raw: string): ChartSpec | null {
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith('{') && !trimmed.startsWith('[')) return null;
+  try {
+    return JSON.parse(trimmed) as ChartSpec;
+  } catch {
+    // Convert Python-style single-quoted literals to JSON safely
+    let out = '';
+    let inSingle = false;
+    let inDouble = false;
+    let escaped = false;
+    for (let i = 0; i < trimmed.length; i++) {
+      const ch = trimmed[i];
+      if (escaped) {
+        if (inSingle && ch === "'") {
+          out += "'";
+        } else {
+          out += '\\' + ch;
+        }
+        escaped = false;
+        continue;
+      }
+      if (ch === '\\') {
+        escaped = true;
+        continue;
+      }
+      if (ch === "'" && !inDouble) {
+        inSingle = !inSingle;
+        out += '"';
+        continue;
+      }
+      if (ch === '"' && !inSingle) {
+        inDouble = !inDouble;
+        out += '"';
+        continue;
+      }
+      if (ch === '"' && inSingle) {
+        out += '\\"';
+        continue;
+      }
+      if (!inSingle && !inDouble) {
+        if (trimmed.startsWith('True', i) && !/[A-Za-z0-9_]/.test(trimmed[i + 4] || '')) {
+          out += 'true';
+          i += 3;
+          continue;
+        }
+        if (trimmed.startsWith('False', i) && !/[A-Za-z0-9_]/.test(trimmed[i + 5] || '')) {
+          out += 'false';
+          i += 4;
+          continue;
+        }
+        if (trimmed.startsWith('None', i) && !/[A-Za-z0-9_]/.test(trimmed[i + 4] || '')) {
+          out += 'null';
+          i += 3;
+          continue;
+        }
+      }
+      out += ch;
+    }
+    try {
+      return JSON.parse(out) as ChartSpec;
+    } catch {
+      return null;
+    }
+  }
+}
+
+function parseListLikeString(raw: unknown): string[] {
+  if (Array.isArray(raw)) return raw.map((x) => String(x)).filter(Boolean);
+  if (typeof raw !== 'string') return [];
+  const trimmed = raw.trim();
+  if (!trimmed) return [];
+  if (trimmed.startsWith('[')) {
+    const parsed = parsePythonOrJsonSpec(trimmed);
+    if (Array.isArray(parsed)) return (parsed as unknown[]).map((x) => String(x)).filter(Boolean);
+  }
+  return trimmed
+    .split(/\n|•/)
+    .map((s) => s.trim())
+    .filter(Boolean);
 }
 
 interface VocabLookupInfo {
@@ -236,11 +395,69 @@ const SvgChartView: React.FC<{ spec: unknown }> = ({ spec }) => {
       />
     );
   }
-  if (typeof spec !== 'object') return null;
+  const parsedSpec = typeof spec === 'string' ? parsePythonOrJsonSpec(spec) : spec;
+  if (!parsedSpec || typeof parsedSpec !== 'object') return null;
 
-  const s = spec as ChartSpec;
+  const s = parsedSpec as ChartSpec;
   const chartType = String(s.kind || s.type || 'bar').toLowerCase();
   const palette = ['#4F46E5', '#059669', '#0284C7', '#D97706'];
+
+  // Map Comparison (Before vs Today zones)
+  if (chartType === 'map' && (Array.isArray(s.before_zones) || Array.isArray(s.after_zones))) {
+    const toneCls = (tone?: string) => {
+      switch (String(tone || '').toLowerCase()) {
+        case 'indigo':
+          return 'border-indigo-400/50 bg-indigo-500/20 text-indigo-100';
+        case 'sky':
+          return 'border-sky-400/50 bg-sky-500/20 text-sky-100';
+        case 'emerald':
+        case 'green':
+          return 'border-emerald-400/50 bg-emerald-500/20 text-emerald-100';
+        case 'teal':
+          return 'border-teal-400/50 bg-teal-500/20 text-teal-100';
+        case 'amber':
+          return 'border-amber-400/50 bg-amber-500/20 text-amber-100';
+        case 'purple':
+          return 'border-purple-400/50 bg-purple-500/20 text-purple-100';
+        default:
+          return 'border-slate-500/50 bg-slate-700/40 text-slate-100';
+      }
+    };
+    return (
+      <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-900 p-4 text-slate-100">
+        <div className="flex items-center justify-between text-xs font-bold">
+          <span>{s.title || 'Site Plan Comparison'}</span>
+          <span className="font-mono text-[10px] text-sky-400">N ↑ · E → · S ↓ · W ←</span>
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="space-y-2 rounded-lg border border-slate-700 bg-slate-950/60 p-3">
+            <div className="font-mono text-[11px] font-extrabold uppercase tracking-wider text-amber-300">
+              {s.before_label || 'Before'}
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {(s.before_zones || []).map((z, i) => (
+                <div key={i} className={`rounded-md border p-2 text-[11px] font-semibold ${toneCls(z.tone)}`}>
+                  {z.name}
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="space-y-2 rounded-lg border border-slate-700 bg-slate-950/60 p-3">
+            <div className="font-mono text-[11px] font-extrabold uppercase tracking-wider text-emerald-300">
+              {s.after_label || 'After'}
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {(s.after_zones || []).map((z, i) => (
+                <div key={i} className={`rounded-md border p-2 text-[11px] font-semibold ${toneCls(z.tone)}`}>
+                  {z.name}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (chartType === 'map' && Array.isArray(s.nodes)) {
     return (
@@ -280,9 +497,95 @@ const SvgChartView: React.FC<{ spec: unknown }> = ({ spec }) => {
     );
   }
 
+  // Mixed Dual-Axis Bar + Line Chart
+  if (chartType === 'mixed' && Array.isArray(s.bars) && Array.isArray(s.line)) {
+    const labels = s.labels || s.categories || s.bars.map((_, i) => `#${i + 1}`);
+    const maxBar = Math.max(1, ...s.bars) * 1.2;
+    const maxLine = Math.max(1, ...s.line) * 1.15;
+    const w = 480;
+    const h = 215;
+    const padL = 40;
+    const padR = 44;
+    const padT = 22;
+    const padB = 28;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+    const groupW = plotW / Math.max(1, labels.length);
+    const barW = Math.min(34, groupW * 0.48);
+    const linePts = s.line.map((val, i) => {
+      const x = padL + (i + 0.5) * groupW;
+      const y = padT + plotH - (val / maxLine) * plotH;
+      return { x, y, val };
+    });
+
+    return (
+      <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-900 p-4 text-slate-100">
+        {s.title && <div className="text-xs font-bold">{s.title}</div>}
+        <svg viewBox={`0 0 ${w} ${h}`} className="h-auto w-full">
+          <line x1={padL} y1={padT} x2={padL} y2={padT + plotH} stroke="rgba(148,163,184,0.35)" />
+          <line x1={w - padR} y1={padT} x2={w - padR} y2={padT + plotH} stroke="rgba(148,163,184,0.35)" />
+          <line x1={padL} y1={padT + plotH} x2={w - padR} y2={padT + plotH} stroke="rgba(148,163,184,0.35)" />
+          {s.bars.map((val, li) => {
+            const bh = (val / maxBar) * plotH;
+            const x = padL + li * groupW + (groupW - barW) / 2;
+            const y = padT + plotH - bh;
+            return (
+              <g key={li}>
+                <rect x={x} y={y} width={barW} height={bh} rx="4" fill="#38bdf8" opacity="0.85" />
+                <text x={x + barW / 2} y={y - 5} textAnchor="middle" fontSize="9.5" fill="#bae6fd">
+                  {val}
+                </text>
+              </g>
+            );
+          })}
+          <polyline
+            fill="none"
+            stroke="#f59e0b"
+            strokeWidth="2.8"
+            points={linePts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}
+          />
+          {linePts.map((p, idx) => (
+            <g key={idx}>
+              <circle cx={p.x} cy={p.y} r="4.2" fill="#f59e0b" />
+              <text x={p.x} y={p.y - 8} textAnchor="middle" fontSize="9.5" fill="#fde68a" fontWeight="700">
+                {p.val}
+              </text>
+            </g>
+          ))}
+          {labels.map((lb, i) => (
+            <text
+              key={i}
+              x={padL + (i + 0.5) * groupW}
+              y={h - 8}
+              textAnchor="middle"
+              fontSize="10"
+              fill="#94A3B8"
+            >
+              {lb}
+            </text>
+          ))}
+        </svg>
+        <div className="flex flex-wrap gap-4 text-[11px] text-slate-300">
+          <span className="flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-sm bg-[#38bdf8]" />
+            <span>{s.bar_label || 'Bar'}</span>
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-full bg-[#f59e0b]" />
+            <span>{s.line_label || 'Line'}</span>
+          </span>
+        </div>
+      </div>
+    );
+  }
+
   const labels = s.labels || s.categories || ['2015', '2018', '2021', '2024'];
   const rawSeries = s.series || s.datasets || [{ name: 'Value', data: s.values || [25, 42, 58, 74] }];
-  const series = rawSeries.map((sr) => ({ name: sr.name, data: sr.data || sr.values || [] }));
+  const series = rawSeries.map((sr, idx) => ({
+    name: sr.name || `Series ${idx + 1}`,
+    color: sr.color || palette[idx % palette.length],
+    data: sr.data || sr.values || [],
+  }));
   const allVals = series.flatMap((sr) => sr.data);
   const maxVal = Math.max(10, ...allVals) * 1.15;
   const w = 480;
@@ -296,7 +599,12 @@ const SvgChartView: React.FC<{ spec: unknown }> = ({ spec }) => {
 
   return (
     <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-900 p-4 text-slate-100">
-      {s.title && <div className="text-xs font-bold">{s.title}</div>}
+      {s.title && (
+        <div className="flex items-center justify-between text-xs font-bold">
+          <span>{s.title}</span>
+          {s.unit && <span className="font-mono text-[10px] text-slate-400">Unit: {s.unit}</span>}
+        </div>
+      )}
       <svg viewBox={`0 0 ${w} ${h}`} className="h-auto w-full">
         <line x1={padL} y1={padT} x2={padL} y2={padT + plotH} stroke="rgba(148,163,184,0.35)" />
         <line x1={padL} y1={padT + plotH} x2={w - padR} y2={padT + plotH} stroke="rgba(148,163,184,0.35)" />
@@ -311,13 +619,13 @@ const SvgChartView: React.FC<{ spec: unknown }> = ({ spec }) => {
                 <g key={si}>
                   <polyline
                     fill="none"
-                    stroke={palette[si % palette.length]}
+                    stroke={sr.color}
                     strokeWidth="3"
                     points={pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}
                   />
                   {pts.map((p, idx) => (
                     <g key={idx}>
-                      <circle cx={p.x} cy={p.y} r="4" fill={palette[si % palette.length]} />
+                      <circle cx={p.x} cy={p.y} r="4" fill={sr.color} />
                       <text x={p.x} y={p.y - 7} textAnchor="middle" fontSize="9.5" fill="#CBD5E1">
                         {p.val}
                       </text>
@@ -336,7 +644,7 @@ const SvgChartView: React.FC<{ spec: unknown }> = ({ spec }) => {
                 const y = padT + plotH - bh;
                 return (
                   <g key={`${li}-${si}`}>
-                    <rect x={x} y={y} width={Math.max(4, barW - 2)} height={bh} rx="3" fill={palette[si % palette.length]} />
+                    <rect x={x} y={y} width={Math.max(4, barW - 2)} height={bh} rx="3" fill={sr.color} />
                     <text x={x + barW / 2} y={y - 4} textAnchor="middle" fontSize="9" fill="#CBD5E1">
                       {val}
                     </text>
@@ -359,8 +667,8 @@ const SvgChartView: React.FC<{ spec: unknown }> = ({ spec }) => {
       <div className="flex flex-wrap gap-3 text-[11px] text-slate-300">
         {series.map((sr, idx) => (
           <span key={idx} className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: palette[idx % palette.length] }} />
-            <span>{sr.name || `Series ${idx + 1}`}</span>
+            <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: sr.color }} />
+            <span>{sr.name}</span>
           </span>
         ))}
       </div>
@@ -379,11 +687,6 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
   const skill = String(exam.skill || '').toLowerCase();
   const content = (exam.content || {}) as Record<string, unknown>;
   const renderer = String(content.renderer || '').toLowerCase();
-  const questions = useMemo(() => exam.questions || [], [exam.questions]);
-
-  const cleanExamTitle = useMemo(() => sanitizeExamText(exam.title), [exam.title]);
-  const tierBadge = useMemo(() => resolveExamTierBadge(exam.completeness_tier), [exam.completeness_tier]);
-  const verifiedQuestionCount = exam.question_count ?? questions.length;
 
   const isAptisGrammarVocab = useMemo(() => {
     if (!isAptis) return false;
@@ -396,13 +699,64 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
   }, [isAptis, skill, renderer, exam.slug]);
 
   const isWritingMode =
-    skill.includes('writing') &&
-    !skill.includes('reading') &&
-    renderer !== 'cambridge_a2_rw' &&
-    renderer !== 'cambridge_b1';
-  const isPureWriting =
-    isWritingMode ||
+    (skill.includes('writing') &&
+      !skill.includes('reading') &&
+      renderer !== 'cambridge_a2_rw' &&
+      renderer !== 'cambridge_b1') ||
     renderer === 'ielts_writing_pair' ||
+    renderer === 'ielts_writing_single' ||
+    renderer === 'aptis_writing_fields' ||
+    renderer === 'toeic_writing_8' ||
+    renderer === 'toeic_writing_fields';
+
+  const questions = useMemo<ExamQuestion[]>(() => {
+    const raw = Array.isArray(exam.questions) ? exam.questions : [];
+    if (raw.length > 0) return raw;
+    if (isWritingMode) {
+      const rawTaskType = String(content.task_type || '').toLowerCase();
+      const hasChart = Boolean(content.chart_spec || content.chart || content.visual_html);
+      const isTask1 = rawTaskType.includes('1') || (!rawTaskType.includes('2') && hasChart);
+      const inferredMinWords = isAptis ? 50 : isTask1 ? 150 : 250;
+      const promptText = sanitizeExamText(
+        content.prompt_en || content.prompt || exam.subtitle_vi || exam.title || ''
+      );
+      return [
+        {
+          id: isTask1 ? 'task1' : 'task2',
+          number: isTask1 ? 1 : 2,
+          part: isAptis ? 'Writing Task' : isTask1 ? 'Task 1' : 'Task 2',
+          item_type: 'writing_prompt',
+          task_type: rawTaskType || (isTask1 ? 'task1' : 'task2'),
+          question: promptText,
+          prompt_vi: sanitizeExamText(content.prompt_vi || ''),
+          min_words: inferredMinWords,
+          chart_spec: content.chart_spec || content.chart,
+          guidance_minutes: exam.duration_mins || (isTask1 ? 20 : 40),
+        } as ExamQuestion,
+      ];
+    }
+    return [];
+  }, [exam.questions, exam.subtitle_vi, exam.title, exam.duration_mins, isWritingMode, isAptis, content]);
+
+  const cleanExamTitle = useMemo(() => sanitizeExamText(exam.title), [exam.title]);
+  const tierBadge = useMemo(() => resolveExamTierBadge(exam.completeness_tier), [exam.completeness_tier]);
+  const verifiedQuestionCount = Math.max(questions.length, Number(exam.question_count || 0));
+
+  const hasMcqOrReorder = useMemo(
+    () =>
+      questions.some(
+        (q) =>
+          (Array.isArray(q.options) && q.options.length > 0) ||
+          (Array.isArray(q.choices) && q.choices.length > 0) ||
+          q.item_type === 'reorder'
+      ),
+    [questions]
+  );
+
+  const isPureWriting =
+    (isWritingMode && !hasMcqOrReorder) ||
+    renderer === 'ielts_writing_pair' ||
+    renderer === 'ielts_writing_single' ||
     renderer === 'aptis_writing_fields' ||
     renderer === 'toeic_writing_8' ||
     renderer === 'toeic_writing_fields';
@@ -463,6 +817,21 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
 
   const [activePartKey, setActivePartKey] = useState<string>(() => partGroups[0]?.key || '1');
   const [activeQuestionIdx, setActiveQuestionIdx] = useState<number>(0);
+  const [restoredDraftNotice, setRestoredDraftNotice] = useState<boolean>(() => {
+    try {
+      const raw = localStorage.getItem(draftStorageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { answers?: Record<string, string> };
+        return Boolean(
+          parsed.answers && Object.values(parsed.answers).some((v) => String(v || '').trim().length > 0)
+        );
+      }
+    } catch {
+      // ignore
+    }
+    return false;
+  });
+  const [showModelGuide, setShowModelGuide] = useState<boolean>(false);
   const [answers, setAnswers] = useState<Record<string, string>>(() => {
     try {
       const raw = localStorage.getItem(draftStorageKey);
@@ -684,6 +1053,7 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
     renderer === 'aptis_reading_parts' && activePartKey === '3' && Boolean(content.people);
 
   const hasPassage =
+    isWritingMode ||
     isPureWriting ||
     Boolean(content.visual_html) ||
     Boolean(content.chart_spec) ||
@@ -773,9 +1143,16 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
         mode: 'writing',
         text: essay,
         task_type: String(q.task_type || (Number(q.number) === 1 ? 'task1' : 'task2')),
-        prompt: sanitizeExamText(q.question || content.prompt || ''),
+        prompt: sanitizeExamText(q.question || content.prompt_en || content.prompt || ''),
       });
-      setAiEvalMap((prev) => ({ ...prev, [qid]: res }));
+      if (typeof res.band_overall === 'number' && res.band_overall > 0) {
+        setAiEvalMap((prev) => ({ ...prev, [qid]: res }));
+      } else {
+        setSubmitError(
+          res.examiner_summary_vi ||
+            'Hệ thống AI trực tuyến đang bận; hãy bấm "Nộp bài" để chấm theo Rubric chuẩn.'
+        );
+      }
       zopaBus.emitEvent('ai_reply', { examId: exam.id, qid });
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : 'Lỗi chấm bài AI.');
@@ -790,19 +1167,55 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
     setSubmitting(true);
     setSubmitError(null);
     try {
-      const firstAiBand =
-        Object.values(aiEvalMap).find((e) => typeof e.band_overall === 'number')?.band_overall ?? null;
+      let currentAiMap = { ...aiEvalMap };
+      if (isWritingMode && Object.keys(currentAiMap).length === 0) {
+        const firstEssayEntry = questions.find((q, idx) => {
+          const qid = String(q.id || `q${idx + 1}`);
+          const opts = q.options || q.choices || [];
+          return opts.length === 0 && (answers[qid] || '').trim().length >= 25;
+        });
+        if (firstEssayEntry) {
+          const qIdx = questions.indexOf(firstEssayEntry);
+          const qid = String(firstEssayEntry.id || `q${qIdx + 1}`);
+          try {
+            const evalRes = await apiPost<AiEvalResponse>('/api/ai/evaluate', {
+              mode: 'writing',
+              text: (answers[qid] || '').trim(),
+              task_type: String(
+                firstEssayEntry.task_type ||
+                  content.task_type ||
+                  (Number(firstEssayEntry.number) === 1 ? 'task1' : 'task2')
+              ),
+              prompt: sanitizeExamText(
+                firstEssayEntry.question || content.prompt_en || content.prompt || ''
+              ),
+            });
+            if (typeof evalRes.band_overall === 'number' && evalRes.band_overall > 0) {
+              currentAiMap = { ...currentAiMap, [qid]: evalRes };
+              setAiEvalMap(currentAiMap);
+            }
+          } catch {
+            // Keep submit non-blocking if AI evaluator is unavailable
+          }
+        }
+      }
+
+      const validAiBand = Object.values(currentAiMap).find(
+        (e) => typeof e.band_overall === 'number' && e.band_overall > 0
+      )?.band_overall;
+      const firstAiBand = typeof validAiBand === 'number' && validAiBand > 0 ? validAiBand : null;
       const combinedNotes = Object.values(answers).join('\n\n').trim();
       const res = await apiPost<SubmitResponse>(`/api/exams/${exam.id}/submit`, {
         answers,
         duration_sec: elapsedSec,
         ai_score: firstAiBand,
-        notes: isPureWriting ? combinedNotes : '',
+        notes: isWritingMode ? combinedNotes : '',
         merged_exam_ids: [],
         subset_ids: [],
         attempt_id: '',
       });
       setResult(res);
+      setRestoredDraftNotice(false);
       try {
         localStorage.removeItem(draftStorageKey);
       } catch {
@@ -1118,46 +1531,122 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
         </div>
       )}
 
+      {restoredDraftNotice && !result && (
+        <div className="mx-4 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-200 bg-sky-50 px-4 py-2 text-xs text-sky-800 dark:border-sky-800 dark:bg-sky-950/50 dark:text-sky-200">
+          <span className="font-semibold">
+            Đã khôi phục bản nháp bài làm tự động từ lần truy cập trước.
+          </span>
+          <button
+            type="button"
+            onClick={() => setRestoredDraftNotice(false)}
+            className="text-[11px] font-bold underline hover:no-underline"
+          >
+            Ẩn thông báo
+          </button>
+        </div>
+      )}
+
       {submitError && (
         <div className="mx-4 mt-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
           {submitError}
         </div>
       )}
 
-      {result && (
-        <div className="mx-4 mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 dark:border-emerald-800 dark:bg-emerald-950/40">
-          <div className="flex items-center gap-3">
-            <CheckCircle2 className="h-6 w-6 text-emerald-600 dark:text-emerald-400" />
-            <div>
-              <div className="text-sm font-extrabold text-slate-900 dark:text-white">
-                {result.score_raw !== null
-                  ? `Kết quả: ${result.score_raw}/${result.max_score ?? questions.length} câu đúng`
-                  : 'Đã nộp bài thi Writing / Tự luận (+50 XP)'}
+      {result && (() => {
+        const isWritingResult =
+          isWritingMode ||
+          isPureWriting ||
+          result.assessment_status === 'rubric_graded' ||
+          Boolean(result.rubric_feedback);
+        const rf = result.rubric_feedback;
+        const overallBand = rf?.overall_band ?? result.score_converted ?? result.score_raw;
+        return (
+          <div className="mx-4 mt-3 space-y-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 dark:border-emerald-800 dark:bg-emerald-950/40">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <CheckCircle2 className="h-6 w-6 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                <div>
+                  <div className="text-sm font-extrabold text-slate-900 dark:text-white">
+                    {isWritingResult
+                      ? safeDisplayText(rf?.summary_vi) ||
+                        (overallBand !== null && overallBand !== undefined
+                          ? `Band ${safeDisplayText(overallBand)} / ${safeDisplayText(result.max_score ?? 9)}${rf?.cefr_estimate ? ` · CEFR ${safeDisplayText(rf.cefr_estimate)}` : ''}`
+                          : 'Đã nộp bài thi Writing (+50 XP)')
+                      : result.score_raw !== null
+                        ? `Kết quả: ${safeDisplayText(result.score_raw)}/${safeDisplayText(result.max_score ?? questions.length)} câu đúng`
+                        : 'Đã nộp bài thi Writing / Tự luận (+50 XP)'}
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-300">
+                    {isWritingResult
+                      ? 'Xem nhận xét Rubric TA / CC / LR / GR và gợi ý sửa lỗi tiếng Việt & tiếng Anh bên dưới.'
+                      : 'Xem giải thích chi tiết từng câu bên dưới.'}
+                  </p>
+                </div>
               </div>
-              <p className="text-xs text-slate-600 dark:text-slate-300">
-                Xem giải thích chi tiết từng câu bên dưới.
-              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setResult(null);
+                  setAnswers({});
+                  setFlagged({});
+                  try {
+                    localStorage.removeItem(draftStorageKey);
+                  } catch {
+                    // ignore
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>Làm lại</span>
+              </button>
             </div>
+
+            {isWritingResult && rf?.tasks && rf.tasks.length > 0 && (
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {rf.tasks.map((t, ti) => (
+                  <div
+                    key={String(t.id ?? ti)}
+                    className="space-y-1.5 rounded-lg border border-emerald-200/80 bg-white/90 p-3 text-xs dark:border-emerald-800/70 dark:bg-slate-900/70"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 font-bold">
+                      <span className="text-slate-900 dark:text-white">
+                        {safeDisplayText(t.part) || `Task ${ti + 1}`} · {t.word_count ?? 0}
+                        {t.min_words ? `/${t.min_words}+` : ''} từ
+                      </span>
+                      {t.band !== undefined && t.band !== null && (
+                        <span className="rounded-full bg-emerald-600 px-2 py-0.5 font-mono text-[11px] font-extrabold text-white">
+                          Band {safeDisplayText(t.band)}
+                        </span>
+                      )}
+                    </div>
+                    {t.rubric && typeof t.rubric === 'object' && (
+                      <div className="flex flex-wrap gap-1.5 font-mono text-[11px]">
+                        {Object.entries(t.rubric).map(([k, v]) => (
+                          <span
+                            key={k}
+                            className="rounded bg-slate-100 px-1.5 py-0.5 font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                          >
+                            {k}: {safeDisplayText(v)}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {Array.isArray(t.error_feedback) && t.error_feedback.length > 0 && (
+                      <ul className="list-disc space-y-0.5 pl-4 text-[11px] text-slate-700 dark:text-slate-300">
+                        {t.error_feedback.map((ef, ei) => {
+                          const text = formatErrorFeedbackItem(ef);
+                          return text ? <li key={ei}>{text}</li> : null;
+                        })}
+                      </ul>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setResult(null);
-              setAnswers({});
-              setFlagged({});
-              try {
-                localStorage.removeItem(draftStorageKey);
-              } catch {
-                // ignore
-              }
-            }}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            <span>Làm lại</span>
-          </button>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Main Workspace: Split-Pane when hasPassage === true, Centered --surface-paper sheet when !hasPassage */}
       <div ref={splitContainerRef} className="flex flex-1 flex-col lg:min-h-0 lg:flex-row">
@@ -1186,16 +1675,18 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
                 </h2>
               )}
 
-              {Boolean(content.visual_html) && (
-                <div
-                  className="overflow-hidden rounded-xl border border-slate-200 bg-white p-2 text-slate-900"
-                  dangerouslySetInnerHTML={{ __html: String(content.visual_html) }}
-                />
-              )}
-
-              {(Boolean(content.chart_spec) || Boolean(content.chart)) && (
-                <SvgChartView spec={content.chart_spec || content.chart} />
-              )}
+              {/* Non-writing visual stimulus (single matched chart/visual) */}
+              {!isWritingMode &&
+                (Boolean(content.chart_spec) || Boolean(content.chart) ? (
+                  <SvgChartView spec={content.chart_spec || content.chart} />
+                ) : (
+                  Boolean(content.visual_html) && (
+                    <div
+                      className="overflow-hidden rounded-xl border border-slate-200 bg-white p-2 text-slate-900"
+                      dangerouslySetInnerHTML={{ __html: String(content.visual_html) }}
+                    />
+                  )
+                ))}
 
               {/* Cambridge A2/B1 specific passages & Part 7 Storyboard */}
               {renderer === 'cambridge_a2_rw' && (
@@ -1256,79 +1747,183 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
                 </div>
               )}
 
-              {/* Writing Task Stimulus */}
-              {isPureWriting && activeWritingQuestion && (
+              {/* Writing Task Stimulus (SINGLE matched visual per task + bilingual prompt + outline/model guide) */}
+              {isWritingMode && (
                 <div className="space-y-3 text-sm leading-relaxed text-slate-800 dark:text-slate-200">
-                  {Boolean(content.prompt) && (
-                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs dark:border-slate-800 dark:bg-slate-900">
-                      {sanitizeExamText(content.prompt)}
-                    </div>
-                  )}
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 font-medium dark:border-slate-800 dark:bg-slate-900">
-                    {sanitizeExamText(activeWritingQuestion.question || '')}
-                  </div>
-                  {Boolean(activeWritingQuestion.chart_svg) && (
-                    <div
-                      className="overflow-x-auto rounded-xl border border-slate-200 bg-white p-2 text-slate-900"
-                      dangerouslySetInnerHTML={{ __html: String(activeWritingQuestion.chart_svg) }}
-                    />
-                  )}
-                  {Array.isArray(activeWritingQuestion.bullets) && (
-                    <ul className="list-disc space-y-1 pl-5 text-xs">
-                      {(activeWritingQuestion.bullets as string[]).map((b, i) => (
-                        <li key={i}>{sanitizeExamText(b)}</li>
-                      ))}
-                    </ul>
-                  )}
-                  {Boolean(activeWritingQuestion.chart_spec) && (
-                    <SvgChartView spec={activeWritingQuestion.chart_spec} />
-                  )}
-                  {Boolean(activeWritingQuestion.figure_url) && (
-                    <img
-                      src={String(activeWritingQuestion.figure_url)}
-                      alt={String(activeWritingQuestion.figure_alt || 'Writing Task figure')}
-                      className="w-full rounded-xl border border-slate-200 object-contain"
-                    />
-                  )}
-                  {Array.isArray(activeWritingQuestion.photos) && (
-                    <div className="space-y-2">
-                      {(activeWritingQuestion.photos as Array<{ url: string; credit?: string }>).map((p, i) => (
-                        <img
-                          key={i}
-                          src={p.url}
-                          alt={`Prompt ${i + 1}`}
-                          className="max-h-56 w-full rounded-xl object-cover"
-                        />
-                      ))}
-                    </div>
-                  )}
-                  {Array.isArray(activeWritingQuestion.keywords) && (
-                    <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-100 p-2.5 text-xs dark:bg-slate-900">
-                      <span className="font-bold text-slate-700 dark:text-slate-300">Từ bắt buộc:</span>
-                      {(activeWritingQuestion.keywords as string[]).map((kw) => (
-                        <span
-                          key={kw}
-                          className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 font-mono font-bold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                        >
-                          {kw}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                  {Boolean(activeWritingQuestion.email_body) && (
-                    <div className="space-y-1 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs dark:border-slate-800 dark:bg-slate-900">
-                      <div className="font-mono text-slate-500">From: {String(activeWritingQuestion.email_from || '')}</div>
-                      <div className="font-bold">Subject: {String(activeWritingQuestion.email_subject || '')}</div>
-                      <p className="whitespace-pre-line pt-1 text-slate-700 dark:text-slate-200">
-                        {sanitizeExamText(activeWritingQuestion.email_body)}
-                      </p>
-                    </div>
-                  )}
+                  {(() => {
+                    const qPrompt = sanitizeExamText(activeWritingQuestion?.question || '');
+                    const topPrompt = sanitizeExamText(content.prompt_en || content.prompt || '');
+                    const showTopPrompt = Boolean(topPrompt) && (!qPrompt || !isPureWriting || topPrompt !== qPrompt);
+                    const promptVi = sanitizeExamText(
+                      (activeWritingQuestion?.prompt_vi as string | undefined) || content.prompt_vi || ''
+                    );
+                    const taskTypeLow = String(
+                      activeWritingQuestion?.task_type || content.task_type || ''
+                    ).toLowerCase();
+                    const hasTaskVisual = (() => {
+                      if (activeWritingQuestion?.chart_svg) {
+                        return (
+                          <div
+                            className="overflow-x-auto rounded-xl border border-slate-200 bg-white p-2 text-slate-900"
+                            dangerouslySetInnerHTML={{ __html: String(activeWritingQuestion.chart_svg) }}
+                          />
+                        );
+                      }
+                      if (activeWritingQuestion?.chart_spec) {
+                        return <SvgChartView spec={activeWritingQuestion.chart_spec} />;
+                      }
+                      if (activeWritingQuestion?.figure_url) {
+                        return (
+                          <img
+                            src={String(activeWritingQuestion.figure_url)}
+                            alt={String(activeWritingQuestion.figure_alt || 'Writing Task figure')}
+                            className="w-full rounded-xl border border-slate-200 object-contain"
+                          />
+                        );
+                      }
+                      if (Array.isArray(activeWritingQuestion?.photos) && activeWritingQuestion.photos.length > 0) {
+                        return (
+                          <div className="space-y-2">
+                            {(activeWritingQuestion.photos as Array<{ url: string; credit?: string }>).map((p, i) => (
+                              <img
+                                key={i}
+                                src={p.url}
+                                alt={`Prompt ${i + 1}`}
+                                className="max-h-56 w-full rounded-xl object-cover"
+                              />
+                            ))}
+                          </div>
+                        );
+                      }
+                      if (content.chart_spec || content.chart) {
+                        return <SvgChartView spec={content.chart_spec || content.chart} />;
+                      }
+                      if (content.visual_html && taskTypeLow !== 'task2') {
+                        return (
+                          <div
+                            className="overflow-hidden rounded-xl border border-slate-200 bg-white p-2 text-slate-900"
+                            dangerouslySetInnerHTML={{ __html: String(content.visual_html) }}
+                          />
+                        );
+                      }
+                      return null;
+                    })();
+
+                    const outlineLines = parseListLikeString(content.outline_vi || content.tips_vi);
+                    const vocabList = parseListLikeString(content.vocab);
+                    const modelEssay = sanitizeExamText(content.model_essay || content.model_answer || '');
+                    const canShowGuide = !isStrictMode || Boolean(result);
+
+                    return (
+                      <>
+                        {showTopPrompt && (
+                          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-sm font-medium dark:border-slate-800 dark:bg-slate-900">
+                            {topPrompt}
+                          </div>
+                        )}
+
+                        {isPureWriting && qPrompt && (
+                          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 font-medium dark:border-slate-800 dark:bg-slate-900">
+                            {qPrompt}
+                          </div>
+                        )}
+
+                        {canShowGuide && promptVi && (
+                          <div className="rounded-xl border border-sky-200/80 bg-sky-50/70 p-3 text-xs text-sky-900 dark:border-sky-900/60 dark:bg-sky-950/30 dark:text-sky-200">
+                            <span className="font-bold">Dịch đề (VI): </span>
+                            {promptVi}
+                          </div>
+                        )}
+
+                        {hasTaskVisual}
+
+                        {Array.isArray(activeWritingQuestion?.bullets) && (
+                          <ul className="list-disc space-y-1 pl-5 text-xs">
+                            {(activeWritingQuestion.bullets as string[]).map((b, i) => (
+                              <li key={i}>{sanitizeExamText(b)}</li>
+                            ))}
+                          </ul>
+                        )}
+
+                        {Array.isArray(activeWritingQuestion?.keywords) && (
+                          <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-100 p-2.5 text-xs dark:bg-slate-900">
+                            <span className="font-bold text-slate-700 dark:text-slate-300">Từ bắt buộc:</span>
+                            {(activeWritingQuestion.keywords as string[]).map((kw) => (
+                              <span
+                                key={kw}
+                                className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 font-mono font-bold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                              >
+                                {kw}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+
+                        {Boolean(activeWritingQuestion?.email_body) && (
+                          <div className="space-y-1 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs dark:border-slate-800 dark:bg-slate-900">
+                            <div className="font-mono text-slate-500">From: {String(activeWritingQuestion?.email_from || '')}</div>
+                            <div className="font-bold">Subject: {String(activeWritingQuestion?.email_subject || '')}</div>
+                            <p className="whitespace-pre-line pt-1 text-slate-700 dark:text-slate-200">
+                              {sanitizeExamText(activeWritingQuestion?.email_body)}
+                            </p>
+                          </div>
+                        )}
+
+                        {canShowGuide && (outlineLines.length > 0 || vocabList.length > 0 || Boolean(modelEssay)) && (
+                          <div className="rounded-xl border border-indigo-200/80 bg-indigo-50/50 p-3 dark:border-indigo-900/60 dark:bg-indigo-950/20">
+                            <button
+                              type="button"
+                              onClick={() => setShowModelGuide((p) => !p)}
+                              className="flex w-full items-center justify-between text-xs font-extrabold text-indigo-800 dark:text-indigo-200"
+                            >
+                              <span>Dàn ý gợi ý, Từ vựng &amp; Bài mẫu tham khảo</span>
+                              <span>{showModelGuide ? 'Thu gọn ▲' : 'Mở xem ▼'}</span>
+                            </button>
+                            {showModelGuide && (
+                              <div className="mt-2.5 space-y-2.5 border-t border-indigo-200/70 pt-2.5 text-xs dark:border-indigo-800">
+                                {outlineLines.length > 0 && (
+                                  <div>
+                                    <div className="mb-1 font-bold text-slate-800 dark:text-slate-100">Dàn ý &amp; Chiến lược:</div>
+                                    <ul className="list-disc space-y-1 pl-4 text-slate-700 dark:text-slate-300">
+                                      {outlineLines.map((line, li) => (
+                                        <li key={li}>{line}</li>
+                                      ))}
+                                    </ul>
+                                  </div>
+                                )}
+                                {vocabList.length > 0 && (
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="font-bold text-slate-800 dark:text-slate-100">Từ vựng gợi ý:</span>
+                                    {vocabList.map((v) => (
+                                      <span
+                                        key={v}
+                                        className="rounded-full border border-indigo-200 bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-indigo-700 dark:border-indigo-800 dark:bg-slate-900 dark:text-indigo-300"
+                                      >
+                                        {v}
+                                      </span>
+                                    ))}
+                                  </div>
+                                )}
+                                {modelEssay && (
+                                  <div>
+                                    <div className="mb-1 font-bold text-slate-800 dark:text-slate-100">Bài mẫu tham khảo:</div>
+                                    <p className="whitespace-pre-line rounded-lg border border-slate-200 bg-white p-3 leading-relaxed text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+                                      {modelEssay}
+                                    </p>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </>
+                    );
+                  })()}
                 </div>
               )}
 
               {/* Reading Paragraphs */}
-              {!isPureWriting && renderer !== 'cambridge_a2_rw' && !hasAptisPeopleStimulus && displayedParagraphs.length > 0 && (
+              {!isWritingMode && renderer !== 'cambridge_a2_rw' && !hasAptisPeopleStimulus && displayedParagraphs.length > 0 && (
                 <div className="space-y-4 text-[15px] leading-7 text-slate-800 dark:text-slate-200">
                   {displayedParagraphs.map((p) => (
                     <div
@@ -1411,7 +2006,7 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
               </div>
             )}
 
-            {isPureWriting && !isStrictMode && (
+            {isPureWriting && (!isStrictMode || Boolean(result)) && (
               <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-900">
                 <div className="flex flex-wrap items-center gap-1.5 font-mono text-xs">
                   <span className="text-slate-500">Rubric:</span>
@@ -1442,8 +2037,16 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
               const val = answers[qid] || '';
               const graded = resultMap.get(qid);
               const itemType = String(q.item_type || '');
-              const isWritingField = itemType === 'writing_prompt' || isPureWriting;
-              const minWords = Number(q.min_words || (Array.isArray(q.word_range) ? q.word_range[0] : 0) || 0);
+              const isWritingField =
+                itemType === 'writing_prompt' ||
+                itemType === 'short_form' ||
+                (isWritingMode && opts.length === 0 && itemType !== 'mcq');
+              const inferredTaskLow = String(q.task_type || content.task_type || q.part || '').toLowerCase();
+              const defaultIeltsMin =
+                isIelts && isWritingField ? (inferredTaskLow.includes('1') || Number(q.number) === 1 ? 150 : 250) : 0;
+              const minWords = Number(
+                q.min_words || (Array.isArray(q.word_range) ? q.word_range[0] : 0) || defaultIeltsMin
+              );
               const aiRep = aiEvalMap[qid];
               const isActiveQ = activeQuestionIdx === idx;
               const cleanPrompt = sanitizeExamText(q.question || q.prompt || q.stem || '');
@@ -1502,7 +2105,7 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
                         >
                           {idx + 1}
                         </span>
-                        {!isPureWriting && (
+                        {(!isPureWriting || !isWritingField) && cleanPrompt && (
                           <p className="text-sm font-medium leading-relaxed text-slate-900 dark:text-white">
                             {cleanPrompt}
                           </p>
@@ -1616,19 +2219,62 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
 
                         {aiRep && (!isStrictMode || Boolean(result)) && (
                           <div className="space-y-2 rounded-lg border border-indigo-200 bg-indigo-50/70 p-3 text-xs dark:border-indigo-900 dark:bg-indigo-950/30">
-                            <div className="flex items-center justify-between font-bold text-indigo-800 dark:text-indigo-200">
-                              <span>{aiRep.engine || 'AI Examiner'}</span>
+                            <div className="flex flex-wrap items-center justify-between gap-2 font-bold text-indigo-800 dark:text-indigo-200">
+                              <span>{safeDisplayText(aiRep.engine) || 'AI Examiner'}</span>
                               <span className="font-mono text-sm text-emerald-600 dark:text-emerald-400">
-                                Band {aiRep.band_overall ?? '—'}
+                                Band {aiRep.band_overall != null ? safeDisplayText(aiRep.band_overall) : '—'}
                               </span>
                             </div>
-                            {aiRep.examiner_summary_vi && <p className="text-slate-700 dark:text-slate-200">{aiRep.examiner_summary_vi}</p>}
-                            {aiRep.inline_errors && aiRep.inline_errors.length > 0 && (
+                            {(aiRep.band_ta_tr !== undefined ||
+                              aiRep.band_cc !== undefined ||
+                              aiRep.band_lr !== undefined ||
+                              aiRep.band_gra !== undefined) && (
+                              <div className="flex flex-wrap gap-1.5 font-mono text-[11px]">
+                                {aiRep.band_ta_tr !== undefined && (
+                                  <span className="rounded bg-white px-2 py-0.5 font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                                    TA/TR: {safeDisplayText(aiRep.band_ta_tr)}
+                                  </span>
+                                )}
+                                {aiRep.band_cc !== undefined && (
+                                  <span className="rounded bg-white px-2 py-0.5 font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                                    CC: {safeDisplayText(aiRep.band_cc)}
+                                  </span>
+                                )}
+                                {aiRep.band_lr !== undefined && (
+                                  <span className="rounded bg-white px-2 py-0.5 font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                                    LR: {safeDisplayText(aiRep.band_lr)}
+                                  </span>
+                                )}
+                                {aiRep.band_gra !== undefined && (
+                                  <span className="rounded bg-white px-2 py-0.5 font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                                    GRA: {safeDisplayText(aiRep.band_gra)}
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                            {Boolean(aiRep.examiner_summary_vi) && (
+                              <p className="text-slate-700 dark:text-slate-200">{safeDisplayText(aiRep.examiner_summary_vi)}</p>
+                            )}
+                            {Array.isArray(aiRep.inline_errors) && aiRep.inline_errors.length > 0 && (
                               <div className="space-y-1 border-t border-indigo-200/70 pt-2 dark:border-indigo-800">
+                                <div className="font-bold text-rose-700 dark:text-rose-300">Phát hiện lỗi &amp; Sửa trực tiếp:</div>
                                 {aiRep.inline_errors.map((err, ei) => (
                                   <div key={ei} className="text-slate-700 dark:text-slate-300">
-                                    <span className="line-through text-rose-500">{err.matched}</span> →{' '}
-                                    <span className="font-bold text-emerald-600">{err.replacement}</span>: {err.explanation_vi}
+                                    <span className="line-through text-rose-500">{safeDisplayText(err.matched)}</span> →{' '}
+                                    <span className="font-bold text-emerald-600">{safeDisplayText(err.replacement)}</span>:{' '}
+                                    {safeDisplayText(err.explanation_vi)}
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                            {Array.isArray(aiRep.upgrades) && aiRep.upgrades.length > 0 && (
+                              <div className="space-y-1 border-t border-indigo-200/70 pt-2 dark:border-indigo-800">
+                                <div className="font-bold text-indigo-700 dark:text-indigo-300">Nâng cấp diễn đạt (Band 7.5+):</div>
+                                {aiRep.upgrades.map((up, ui) => (
+                                  <div key={ui} className="text-slate-700 dark:text-slate-300">
+                                    <span className="text-slate-500">{safeDisplayText(up.original)}</span> →{' '}
+                                    <span className="font-bold text-indigo-700 dark:text-indigo-300">{safeDisplayText(up.upgraded)}</span> (
+                                    {safeDisplayText(up.reason_vi)})
                                   </div>
                                 ))}
                               </div>
@@ -1705,27 +2351,70 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
 
                     {/* Post-Submit Explanations ONLY (zero answers/hints leaked in Strict Mode before submit) */}
                     {graded && (
-                      <div
-                        className={`rounded-lg border px-3 py-2 text-xs ${
-                          graded.is_correct
-                            ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200'
-                            : 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-200'
-                        }`}
-                      >
-                        <div className="flex items-center gap-1.5 font-bold">
-                          {graded.is_correct ? <CheckCircle2 className="h-3.5 w-3.5" /> : <XCircle className="h-3.5 w-3.5" />}
-                          <span>
-                            {graded.is_correct
-                              ? 'Chính xác!'
-                              : `Đáp án đúng: ${sanitizeExamText(graded.correct_answer) || 'Xem giải thích'}`}
-                          </span>
+                      isWritingField || graded.rubric || graded.band !== undefined ? (
+                        <div className="space-y-1.5 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2.5 text-xs text-slate-800 dark:border-emerald-800 dark:bg-emerald-950/35 dark:text-slate-200">
+                          <div className="flex flex-wrap items-center justify-between gap-2 font-bold">
+                            <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300">
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                              {graded.band !== undefined && graded.band !== null
+                                ? `Đánh giá Rubric · Band ${safeDisplayText(graded.band)}`
+                                : 'Đã chấm bài Writing'}
+                            </span>
+                            {graded.word_count !== undefined && (
+                              <span className="font-mono text-[11px] text-slate-600 dark:text-slate-300">
+                                {graded.word_count}{graded.min_words ? `/${graded.min_words}+` : ''} từ
+                              </span>
+                            )}
+                          </div>
+                          {graded.rubric && typeof graded.rubric === 'object' && (
+                            <div className="flex flex-wrap gap-1.5 font-mono text-[11px]">
+                              {Object.entries(graded.rubric).map(([k, v]) => (
+                                <span
+                                  key={k}
+                                  className="rounded bg-white px-1.5 py-0.5 font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                                >
+                                  {k}: {safeDisplayText(v)}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                          {(graded.feedback_vi || graded.explanation_vi) && (
+                            <p className="text-slate-700 dark:text-slate-300">
+                              {sanitizeExamText(safeDisplayText(graded.feedback_vi || graded.explanation_vi))}
+                            </p>
+                          )}
+                          {Array.isArray(graded.error_feedback) && graded.error_feedback.length > 0 && (
+                            <ul className="list-disc space-y-0.5 pl-4 text-[11px] text-slate-700 dark:text-slate-300">
+                              {graded.error_feedback.map((ef, ei) => {
+                                const text = formatErrorFeedbackItem(ef);
+                                return text ? <li key={ei}>{text}</li> : null;
+                              })}
+                            </ul>
+                          )}
                         </div>
-                        {graded.explanation_vi && (
-                          <p className="mt-1 text-slate-700 dark:text-slate-300">
-                            {sanitizeExamText(graded.explanation_vi)}
-                          </p>
-                        )}
-                      </div>
+                      ) : (
+                        <div
+                          className={`rounded-lg border px-3 py-2 text-xs ${
+                            graded.is_correct
+                              ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200'
+                              : 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-200'
+                          }`}
+                        >
+                          <div className="flex items-center gap-1.5 font-bold">
+                            {graded.is_correct ? <CheckCircle2 className="h-3.5 w-3.5" /> : <XCircle className="h-3.5 w-3.5" />}
+                            <span>
+                              {graded.is_correct
+                                ? 'Chính xác!'
+                                : `Đáp án đúng: ${sanitizeExamText(graded.correct_answer) || 'Xem giải thích'}`}
+                            </span>
+                          </div>
+                          {graded.explanation_vi && (
+                            <p className="mt-1 text-slate-700 dark:text-slate-300">
+                              {sanitizeExamText(graded.explanation_vi)}
+                            </p>
+                          )}
+                        </div>
+                      )
                     )}
                   </div>
                 </React.Fragment>

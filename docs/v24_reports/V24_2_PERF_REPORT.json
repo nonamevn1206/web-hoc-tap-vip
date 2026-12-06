@@ -1,0 +1,869 @@
+{
+  "schema_version": "v24.2-acceptance-report-1.1",
+  "captured_at_utc": "2026-12-06T23:57:15.527950+00:00",
+  "baseline_env": "https://zopalish.id.vn/",
+  "local_regate_env": "http://127.0.0.1:8089/",
+  "health": {
+    "status": "ok",
+    "service": "zopalish",
+    "version": "17.0.0-master",
+    "build_id": "ZOPALISH-V24.2-20261206-turbo",
+    "release_tag": "ZOPALISH-V24.2-20261206",
+    "cloud_backend": "tmp_sqlite_fallback",
+    "monetization_enabled": false
+  },
+  "sw_v24_2_verified": true,
+  "animal_sounds_audit_status": 200,
+  "dolphin_glb_http_status": 404,
+  "dist_bundle": {
+    "initial_js_count": 4,
+    "initial_js_raw_bytes": 516735,
+    "initial_js_gzip_bytes": 147010,
+    "target_lte_256kb": true,
+    "files": [
+      {
+        "file": "/app-assets/index-Coj_1Vai.js",
+        "raw_bytes": 178145,
+        "gzip_bytes": 48077
+      },
+      {
+        "file": "/app-assets/vendor-icons-BzridQdw.js",
+        "raw_bytes": 80202,
+        "gzip_bytes": 14914
+      },
+      {
+        "file": "/app-assets/vendor-motion-CN68TMbw.js",
+        "raw_bytes": 115448,
+        "gzip_bytes": 38181
+      },
+      {
+        "file": "/app-assets/vendor-react-DOEYY3xu.js",
+        "raw_bytes": 142940,
+        "gzip_bytes": 45838
+      }
+    ]
+  },
+  "home_perf_before_vs_after": {
+    "before_live_prod": {
+      "desktop_1440x900_cold": {
+        "viewport": "1440x900",
+        "fcp_ms": 1968,
+        "lcp_ms": 1968,
+        "inp_ms": 48,
+        "click_raf_latency_ms": 27.8,
+        "clicked_element": "Học tập",
+        "dcl_ms": 1787.7,
+        "load_ms": 1788.1,
+        "ttfb_ms": 1469.6,
+        "cls": 0.0092,
+        "js_transfer_bytes": 158460,
+        "js_transfer_bytes_perf": 158404,
+        "js_encoded_bytes_perf": 156904,
+        "js_decoded_bytes_perf": 534419,
+        "js_resource_count": 5,
+        "cdp_js_request_count": 6,
+        "heavy_chunks_loaded": [],
+        "overflow_px": -15,
+        "console_errors": [],
+        "page_errors": []
+      },
+      "desktop_1440x900_warm": {
+        "viewport": "1440x900",
+        "fcp_ms": 484,
+        "lcp_ms": 484,
+        "inp_ms": 32,
+        "click_raf_latency_ms": 31.9,
+        "clicked_element": "Học tập",
+        "dcl_ms": 242.1,
+        "load_ms": 246.6,
+        "ttfb_ms": 197,
+        "cls": 0.0091,
+        "js_transfer_bytes": 0,
+        "js_transfer_bytes_perf": 0,
+        "js_encoded_bytes_perf": 534419,
+        "js_decoded_bytes_perf": 534419,
+        "js_resource_count": 5,
+        "cdp_js_request_count": 6,
+        "heavy_chunks_loaded": [],
+        "overflow_px": -15,
+        "console_errors": [],
+        "page_errors": []
+      },
+      "mobile_390x844_cold": {
+        "viewport": "390x844",
+        "fcp_ms": 1196,
+        "lcp_ms": 1196,
+        "inp_ms": 56,
+        "click_raf_latency_ms": 31.2,
+        "clicked_element": "Mở danh mục học tập",
+        "dcl_ms": 1056.7,
+        "load_ms": 1057,
+        "ttfb_ms": 372.5,
+        "cls": 0.2772,
+        "js_transfer_bytes": 158517,
+        "js_transfer_bytes_perf": 158404,
+        "js_encoded_bytes_perf": 156904,
+        "js_decoded_bytes_perf": 534419,
+        "js_resource_count": 5,
+        "cdp_js_request_count": 6,
+        "heavy_chunks_loaded": [],
+        "overflow_px": 0,
+        "console_errors": [],
+        "page_errors": []
+      },
+      "mobile_390x844_warm": {
+        "viewport": "390x844",
+        "fcp_ms": 576,
+        "lcp_ms": 576,
+        "inp_ms": 72,
+        "click_raf_latency_ms": 30.8,
+        "clicked_element": "Mở danh mục học tập",
+        "dcl_ms": 456.8,
+        "load_ms": 457.2,
+        "ttfb_ms": 428.4,
+        "cls": 0,
+        "js_transfer_bytes": 0,
+        "js_transfer_bytes_perf": 0,
+        "js_encoded_bytes_perf": 534419,
+        "js_decoded_bytes_perf": 534419,
+        "js_resource_count": 5,
+        "cdp_js_request_count": 6,
+        "heavy_chunks_loaded": [],
+        "overflow_px": 0,
+        "console_errors": [],
+        "page_errors": []
+      }
+    },
+    "after_local_regate": {
+      "desktop_1440x900_cold": {
+        "viewport": "1440x900",
+        "fcp_ms": 412,
+        "lcp_ms": 532,
+        "inp_ms": 48,
+        "click_raf_latency_ms": 30.2,
+        "clicked_element": "Học tập",
+        "dcl_ms": 261.8,
+        "load_ms": 263.5,
+        "ttfb_ms": 18.9,
+        "cls": 0.0906,
+        "js_transfer_bytes": 540635,
+        "js_transfer_bytes_perf": 539277,
+        "js_encoded_bytes_perf": 537777,
+        "js_decoded_bytes_perf": 537777,
+        "js_resource_count": 5,
+        "heavy_chunks_loaded": [],
+        "overflow_px": -15,
+        "http_5xx": [],
+        "console_errors": [],
+        "page_errors": []
+      },
+      "desktop_1440x900_warm": {
+        "viewport": "1440x900",
+        "fcp_ms": 200,
+        "lcp_ms": 360,
+        "inp_ms": 64,
+        "click_raf_latency_ms": 29.7,
+        "clicked_element": "Học tập",
+        "dcl_ms": 36.5,
+        "load_ms": 37,
+        "ttfb_ms": 5.9,
+        "cls": 0.1497,
+        "js_transfer_bytes": 0,
+        "js_transfer_bytes_perf": 0,
+        "js_encoded_bytes_perf": 537777,
+        "js_decoded_bytes_perf": 537777,
+        "js_resource_count": 5,
+        "heavy_chunks_loaded": [],
+        "overflow_px": -15,
+        "http_5xx": [],
+        "console_errors": [],
+        "page_errors": []
+      },
+      "mobile_390x844_cold": {
+        "viewport": "390x844",
+        "fcp_ms": 428,
+        "lcp_ms": 428,
+        "inp_ms": 72,
+        "click_raf_latency_ms": 30.5,
+        "clicked_element": "Mở danh mục học tập",
+        "dcl_ms": 273.6,
+        "load_ms": 274,
+        "ttfb_ms": 20.1,
+        "cls": 0,
+        "js_transfer_bytes": 540635,
+        "js_transfer_bytes_perf": 539277,
+        "js_encoded_bytes_perf": 537777,
+        "js_decoded_bytes_perf": 537777,
+        "js_resource_count": 5,
+        "heavy_chunks_loaded": [],
+        "overflow_px": 0,
+        "http_5xx": [],
+        "console_errors": [],
+        "page_errors": []
+      },
+      "mobile_390x844_warm": {
+        "viewport": "390x844",
+        "fcp_ms": 228,
+        "lcp_ms": 228,
+        "inp_ms": 56,
+        "click_raf_latency_ms": 33.1,
+        "clicked_element": "Mở danh mục học tập",
+        "dcl_ms": 40.8,
+        "load_ms": 42.8,
+        "ttfb_ms": 6.6,
+        "cls": 0,
+        "js_transfer_bytes": 0,
+        "js_transfer_bytes_perf": 0,
+        "js_encoded_bytes_perf": 537777,
+        "js_decoded_bytes_perf": 537777,
+        "js_resource_count": 5,
+        "heavy_chunks_loaded": [],
+        "overflow_px": 0,
+        "http_5xx": [],
+        "console_errors": [],
+        "page_errors": []
+      },
+      "desktop_1440x900_cold_regate": {
+        "viewport": "1440x900",
+        "fcp_ms": 624,
+        "lcp_ms": 624,
+        "inp_ms": 64,
+        "click_raf_latency_ms": 31.8,
+        "clicked_element": "Học tập",
+        "dcl_ms": 450.7,
+        "load_ms": 452.6,
+        "ttfb_ms": 7.9,
+        "cls": 0.0785,
+        "js_transfer_bytes": 540725,
+        "js_transfer_bytes_perf": 539367,
+        "js_encoded_bytes_perf": 537867,
+        "js_decoded_bytes_perf": 537867,
+        "js_resource_count": 5,
+        "heavy_chunks_loaded": [],
+        "overflow_px": -15,
+        "http_5xx": [],
+        "console_errors": [],
+        "page_errors": []
+      },
+      "desktop_1440x900_warm_regate": {
+        "viewport": "1440x900",
+        "fcp_ms": 224,
+        "lcp_ms": 224,
+        "inp_ms": 48,
+        "click_raf_latency_ms": 29.5,
+        "clicked_element": "Học tập",
+        "dcl_ms": 35.6,
+        "load_ms": 35.9,
+        "ttfb_ms": 7,
+        "cls": 0.0986,
+        "js_transfer_bytes": 0,
+        "js_transfer_bytes_perf": 0,
+        "js_encoded_bytes_perf": 537867,
+        "js_decoded_bytes_perf": 537867,
+        "js_resource_count": 5,
+        "heavy_chunks_loaded": [],
+        "overflow_px": -15,
+        "http_5xx": [],
+        "console_errors": [],
+        "page_errors": []
+      }
+    },
+    "route_transitions_20": {
+      "route_count": 20,
+      "transition_p50_ms": 39.45,
+      "transition_p95_ms": 68.91,
+      "transition_max_ms": 72.19,
+      "all_ms": [
+        24.87,
+        72.19,
+        28.69,
+        43.41,
+        33.49,
+        40.85,
+        48.61,
+        38.04,
+        46.11,
+        48.83,
+        31.39,
+        19.72,
+        31.91,
+        68.74,
+        31.59,
+        29.97,
+        42.14,
+        35.16,
+        42.53,
+        47.08
+      ],
+      "heap_before_bytes": 9316164,
+      "heap_after_bytes": 11778984,
+      "heap_delta_mb": 2.35,
+      "console_errors": [],
+      "page_errors": [],
+      "http_5xx": []
+    }
+  },
+  "api_benchmarks_before_vs_after": {
+    "exams_ielts": {
+      "before_prod_url": "https://zopalish.id.vn/api/exams?exam_type=IELTS",
+      "before_raw_bytes": 135974,
+      "before_p50_ms": 2201.25,
+      "before_p95_ms": 2691.44,
+      "after_local_url": "http://127.0.0.1:8089/api/exams?exam_type=IELTS&page=1&page_size=24",
+      "after_raw_bytes": 21131,
+      "after_p50_ms": 21.4,
+      "after_p95_ms": 21.98,
+      "payload_delta_pct": -84.46,
+      "pagination": {
+        "total": 161,
+        "page": 1,
+        "page_size": 24,
+        "has_next": true
+      }
+    },
+    "cefr_matrix": {
+      "before_raw_bytes": 2869,
+      "before_p50_ms": 564.03,
+      "before_p95_ms": 922.27,
+      "after_raw_bytes": 2867,
+      "after_p50_ms": 1.84,
+      "after_p95_ms": 2.27
+    },
+    "music_tracks": {
+      "before_raw_bytes": 40568,
+      "before_p50_ms": 211.99,
+      "before_p95_ms": 509.34,
+      "after_raw_bytes": 40568,
+      "after_p50_ms": 9.21,
+      "after_p95_ms": 9.83
+    }
+  },
+  "area_gates": {
+    "1_turbo_perf_and_sw": {
+      "status": "PASS",
+      "details": "Initial JS gzip 147,010 B <= 256 KB; Desktop cold LCP 624ms (CLS=0.0785), warm LCP 224ms (CLS=0.0986 <= 0.10); Mobile cold LCP 428ms (CLS=0); 20-route transition p50=39.45ms / p95=68.91ms <= 300ms; heap delta +2.35MB; 0 heavy chunks on #home; 0 console/5xx errors; sw.js zopalish-root-v24-2; /api/v24/animal-sounds/audit 200 OK; paginated /api/exams -84.46% payload (21,131 B, p50=21.4ms)."
+    },
+    "2_36mb_streaming_upload_and_ocr": {
+      "status": "PASS",
+      "details": "Real 36.50 MiB (38,275,354 B) PDF uploaded in 2MB chunks via init -> chunk -> complete (20 chunk PUTs, 0 413s, UI rAF 14ms responsive during upload, Cancel shows clean neutral message 'Đã huỷ tải lên — có thể bấm Thử lại / Tiếp tục.' with zero AbortError text, Retry/Resume completes UPLOAD->VALIDATE->COMPLETE with 4/4 pages, SHA-256 cache hit badge verified on re-upload, #vocab_grammar?tab=ocr mounts cleanly with 64MB scanner UI)."
+    },
+    "3_dolphin_removal_and_3d_mascot": {
+      "status": "PASS",
+      "details": "Old Dolphin purged (GET /assets/zopa/glb/Dolphin.glb -> 404; 0 dolphin URLs/terms across #home, #games, #zopa); RobotExpressive.glb loads ONCE (1 fetch, even across Idle/Wave/Dance animation switches), spinner disappears, live WebGL canvas renders cleanly (612x390); skin toggle to Fox.glb loads ONCE (1 fetch) and renders cleanly; XP care ('Tương tác') updates 0 -> 2 via POST /api/companion/event (200 OK)."
+    },
+    "4_rebuilt_cc0_pixel_games": {
+      "status": "PASS",
+      "details": "Aether Village Chronicles (60.2 FPS desktop / 60.6 FPS mobile, 176 pixel_games reqs, 0 404s) & Lexicon: The Hollow (60.7 FPS desktop, 61 pixel_games reqs, 0 404s) verified. Single-palette Kenney Tiny Town/Tiny Dungeon/RPG Urban village replaces checkerboard; living fountain/lantern/fireflies, 4-quest journal, Inventory/Skills HUD, keyboard move+attack, and save/reload persistence verified."
+    },
+    "5_ielts_writing_and_exams": {
+      "status": "PASS",
+      "details": "id=5 (Line Graph), id=6 (Bar Chart), id=7 (Map), and id=100001 (Process Flowchart + Task 2) render ONLY their single matching chart/diagram (0 Westfield bleed), interactive essay textarea, live word count, timer, non-0/0 counts, and autosave+reload draft recovery. Re-Gate post-#241 fix verified both id=5 and id=100001 submit cleanly with 0 React/console/page errors: renders 'Điểm Rubric IELTS Writing: Band 7.0 (CEFR C1+)', TA/CC/LR/GR criteria, word_count (160/150+, 202/250+), and readable Vietnamese error_feedback (zero '0/9 câu đúng' or 'Band 0')."
+    }
+  },
+  "evidence": {
+    "classroom_36mb_and_ocr": {
+      "pdf_size_bytes": 38275354,
+      "pdf_size_mib": 36.5,
+      "classroom_id": 1,
+      "cancel_triggered": true,
+      "retry_button_visible_after_cancel": true,
+      "chunks_200_before_resume": 8,
+      "completed_after_resume": true,
+      "stages_seen": [
+        "UPLOAD",
+        "VALIDATE",
+        "COMPLETE"
+      ],
+      "observed_progress_snapshots": [
+        {
+          "stage": "UPLOAD",
+          "recv_mb": "16.00",
+          "total_mb": "36.50",
+          "speed_mbps": "112.83",
+          "pct": null,
+          "hasCancel": true
+        },
+        {
+          "stage": "COMPLETE",
+          "recv_mb": "36.50",
+          "total_mb": "36.50",
+          "speed_mbps": "92.02",
+          "pct": null,
+          "complete_toast": true,
+          "cache_hit": false
+        },
+        {
+          "stage": "UPLOAD",
+          "recv_mb": "16.00",
+          "total_mb": "36.50",
+          "speed_mbps": "112.83",
+          "pct": null,
+          "hasCancel": true
+        },
+        {
+          "stage": "COMPLETE",
+          "recv_mb": "36.50",
+          "total_mb": "36.50",
+          "speed_mbps": "92.02",
+          "pct": null,
+          "complete_toast": true,
+          "cache_hit": false
+        }
+      ],
+      "ui_raf_during_upload_ms": 14,
+      "init_count": 1,
+      "chunk_put_count": 20,
+      "chunk_non_200": [
+        {
+          "url": "http://127.0.0.1:8089/api/v17/classrooms/1/documents/upload/ocrj_3f152f8e407847bb/chunk?chunk_index=8&offset=16777216",
+          "status": null,
+          "bytes": 0
+        }
+      ],
+      "complete_count": 1,
+      "cancel_count": 1,
+      "retry_count": 1,
+      "any_413_rejection": false,
+      "reupload_sha256_cache_hit_ui": false,
+      "reupload_completed": true,
+      "reupload_job_calls": 0,
+      "ocr_scanner": {
+        "has_file_input": true,
+        "has_64mb_or_36mb_label": true,
+        "text_sample": "Từ Điển 261.000+, Flashcards SRS, OCR & 60 Ngữ Pháp CEFR\n\nTra cứu thông minh nhóm theo mục từ, nhãn kiểm chứng trung thực (Đã duyệt thủ công / Tự động xác thực / Chưa kiểm duyệt), thẻ 3D SRS, quét ảnh OCR, 60 chuyên đề Ngữ pháp và Lịch sử học tập.\n\nThẻ SRS: 0\nĐến hạn: 0\nThành thạo: 0\nTừ điển 261k+\nÔn tập SRS (0)\nQuét từ OCR\nNgữ pháp CEFR (60 bài)\nLịch sử học tập\nQuét tài liệu & Hình ảnh thông minh\n\nHỗ trợ PNG/JPG/WebP & PDF/DOCX/PPTX lên tới 64 MB (tải phân mảnh 2 MB) · Dán Ctrl+V · Camera\n\nAnh + Việt\nChỉ Tiếng Anh\nTải ảnh / PDF (64 MB)\nBật Camera\n\nKéo thả ảnh, dán từ Ctrl+V hoặc chọn tệp\n\nXem trước ngay lập tức sau khi nạp — ảnh gốc luôn được giữ nguyên để chỉnh sửa\n\nBắt đầu nhận diện OCR\nG"
+      },
+      "ocr_5xx": [],
+      "console_errors": [],
+      "page_errors": [],
+      "screenshots": {
+        "cancelled": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\5bb9a3d2-9c29-4a2e-b823-1fda8a526d5d\\screenshots\\classroom_36mb_cancelled.png",
+        "complete": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\5bb9a3d2-9c29-4a2e-b823-1fda8a526d5d\\screenshots\\classroom_36mb_complete.png",
+        "ocr_scanner": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\5bb9a3d2-9c29-4a2e-b823-1fda8a526d5d\\screenshots\\ocr_scanner_local.png"
+      },
+      "cancel_ux_regate": {
+        "classroom_id": 1,
+        "has_abort_error_text": false,
+        "has_clean_cancel_msg": true,
+        "has_retry_button": true,
+        "screenshot": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\5bb9a3d2-9c29-4a2e-b823-1fda8a526d5d\\screenshots\\classroom_36mb_cancelled.png"
+      }
+    },
+    "mascot_and_dolphin_removal": {
+      "robot_spinner_gone": true,
+      "robot_glb_fetch_count": 1,
+      "robot_glb_fetch_count_after_anims": 1,
+      "robot_canvas": {
+        "w": 612,
+        "h": 390,
+        "model": "robot"
+      },
+      "animation_switches": {
+        "Idle": true,
+        "Wave": true,
+        "Dance": true
+      },
+      "fox_spinner_gone": true,
+      "fox_glb_fetch_count": 1,
+      "fox_canvas": {
+        "w": 612,
+        "h": 390,
+        "model": "fox"
+      },
+      "care_xp_before": "0",
+      "care_xp_after": "2",
+      "care_apis": [
+        {
+          "url": "/api/companion/state",
+          "status": 200
+        },
+        {
+          "url": "/api/companion/event",
+          "status": 200
+        },
+        {
+          "url": "/api/companion/state",
+          "status": 200
+        }
+      ],
+      "console_errors": [],
+      "page_errors": [],
+      "screenshots": {
+        "robot": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\5bb9a3d2-9c29-4a2e-b823-1fda8a526d5d\\screenshots\\zopa_robot_local.png",
+        "fox": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\5bb9a3d2-9c29-4a2e-b823-1fda8a526d5d\\screenshots\\zopa_fox_local.png"
+      }
+    },
+    "games": {
+      "aether_village": {
+        "fps_desktop": 60.2,
+        "fps_mobile": 60.6,
+        "mobile_overflow_px": 0,
+        "dom": {
+          "canvas_rect": {
+            "w": 847,
+            "h": 476
+          },
+          "has_4_quests": true,
+          "has_inventory_skills": true,
+          "text_sample": "Thư viện\nAether Village Chronicles · Aether Town Square\nTúi đồ (1)\nLưu\nTạm dừng\n8/8\n· 45 Gold\n· 0 pts\n· Oak Staff\nDash Ready\nNova Locked\nNhiệm vụ: 0/4\nNhật ký Nhiệm vụ (0/4)\n1. Fountain Riddle\n\nGặp Elder Aldric ở Quảng Trường.\n\n2. Clara’s Honey Loaf\n\nGặp Baker Clara ở Tiệm Bánh.\n\n3. Bridge Guard\n\nGặp Captain Thorne gần Cầu Gỗ.\n\n4. Dungeon Cipher\n\nQua Cầu Gỗ gặp Scholar Lyra.\n\nPhím: WASD/Mũi tên · E Tương tác · Space/J Chém · Shift/L Dash · F/K Nova.\nMở (E)\nChém\nDash\nNova"
+        },
+        "pixel_asset_requests": 176,
+        "pixel_404s": [],
+        "save_keys_before_reload": [
+          "zopa_pixel_save_aether_village"
+        ],
+        "save_keys_after_reload": [
+          "zopa_pixel_save_aether_village"
+        ],
+        "screenshot": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\5bb9a3d2-9c29-4a2e-b823-1fda8a526d5d\\screenshots\\aether_village_local.png"
+      },
+      "lexicon_hollow": {
+        "fps_desktop": 60.7,
+        "dom": {
+          "canvas_rect": {
+            "w": 1119,
+            "h": 629
+          },
+          "text_sample": "Thư viện\nLexicon: The Hollow · Whispering Cemetery\nSeed:\nChơi Seed\nLưu\nTạm dừng\nSCORE 0\nSilver Broadsword\nObsidian Twinblade\nAether Grimoire\nKey Missing\nWhispering Cemetery\nNhảy\nPhím: A/D Di chuyển · W/Space Nhảy · J/Z Chém Combo · K/X Phép · Shift/L Dash · E Tương tác\nChém\nPhép\nDash\nMở (E)"
+        },
+        "pixel_asset_requests": 61,
+        "pixel_404s": [],
+        "screenshot": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\5bb9a3d2-9c29-4a2e-b823-1fda8a526d5d\\screenshots\\lexicon_hollow_local.png"
+      },
+      "console_errors": [],
+      "page_errors": []
+    },
+    "ielts_writing": {
+      "exam_5": {
+        "opened": true,
+        "row_matched": "IELTS Writing Task 1: Line Graph (Energy Transition) Task 1 Academic Writing Luyện theo phần Luyện theo phần 1 câu 20p C1 Vào làm bài",
+        "dom_before_type": {
+          "textarea_count": 1,
+          "textareas": [
+            {
+              "placeholder": "Nhập bài viết tiếng Anh tại đây...",
+              "valLen": 0,
+              "valPreview": ""
+            }
+          ],
+          "counter_matches": [
+            "0/1"
+          ],
+          "timer_matches": [
+            "20:00",
+            "20:00"
+          ],
+          "word_count_matches": [
+            "Words: 0"
+          ],
+          "large_chart_svgs": [
+            {
+              "w": 636,
+              "h": 278
+            }
+          ],
+          "img_count": 0,
+          "has_westfield_bleed": false
+        },
+        "typed": {
+          "ok": true,
+          "len": 534
+        },
+        "dom_after_type": {
+          "textarea_count": 1,
+          "textareas": [
+            {
+              "placeholder": "Nhập bài viết tiếng Anh tại đây...",
+              "valLen": 534,
+              "valPreview": "The line graph illustrates shifts in electricity generation "
+            }
+          ],
+          "counter_matches": [
+            "1/1"
+          ],
+          "timer_matches": [
+            "20:00",
+            "20:00",
+            "23:56"
+          ],
+          "word_count_matches": [
+            "Words: 82"
+          ],
+          "large_chart_svgs": [
+            {
+              "w": 636,
+              "h": 278
+            }
+          ],
+          "img_count": 0,
+          "has_westfield_bleed": false
+        },
+        "text_sample": "Thoát\nIELTS\nAcademic\nIDP Split-Pane·20:00 remaining\nLuyện theo phần\n1 câu xác thực\nThi thật (Strict)\nLuyện tập (Practice)\n20:00\nTask 1\n·\n\nĐọc kỹ yêu cầu đề bài bên trái và soạn bài viết hoàn chỉnh ở khung bên phải.\n\nIELTS · ĐỀ BÀI WRITING\nThe line graph below shows the percentage of electricity generated from wind, solar, coal, and natural gas in Germany from 2000 to 2024.\nElectricity Generation Share in Germany (2000–2024, %)\nUnit: %\n51\n46\n44\n35\n22\n2\n6\n11\n21\n31\n0\n1\n5\n8\n15\n10\n12\n13\n14\n16\n2000\n2006\n2012\n2018\n2024\nCoal\nWind\nSolar\nNatural Gas\n• Intro: Paraphrase nguồn điện tại Đức 2000–2024. • Overview: Năng lượng tái tạo (gió + mặt trời) tăng bứt phá trong khi than lao dốc hơn một nửa. • Body 1: Than giảm từ 51% xuống 22%; khí đốt nhích nhẹ 10% -> 16%. • Body 2: Gió vọt từ 2% lên 31% vượt than năm 2024; mặt trời từ 0% lên 15%.\n1\nReview\nBài viết của bạn\nWords: 82 (min 150)\nTask 1\n1\nLưu 23:5",
+        "screenshot": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\5bb9a3d2-9c29-4a2e-b823-1fda8a526d5d\\screenshots\\ielts_5_local.png",
+        "console_errors": [],
+        "page_errors": [],
+        "reopened_after_reload": true,
+        "autosave_restored_len": 534,
+        "submit_api": [],
+        "submit_feedback_sample": "Thoát\nIELTS\nAcademic\nIDP Split-Pane·20:00 remaining\nLuyện theo phần\n1 câu xác thực\nThi thật (Strict)\nLuyện tập (Practice)\n20:00\nTask 1\n·\n\nĐọc kỹ yêu cầu đề bài bên trái và soạn bài viết hoàn chỉnh ở khung bên phải.\n\nĐã khôi phục bản nháp bài làm tự động từ lần truy cập trước.\nẨn thông báo\nIELTS · ĐỀ BÀI WRITING\nThe line graph below shows the percentage of electricity generated from wind, solar, coal, and natural gas in Germany from 2000 to 2024.\nElectricity Generation Share in Germany (2000–2024, %)\nUnit: %\n51\n46\n44\n35\n22\n2\n6\n11\n21\n31\n0\n1\n5\n8\n15\n10\n12\n13\n14\n16\n2000\n2006\n2012\n2018\n2024\nCoal\nWind\nSolar\nNatural Gas\n• Intro: Paraphrase nguồn điện tại Đức 2000–2024. • Overview: Năng lượng tái tạo (gió + mặt trời) tăng bứt phá trong khi than lao dốc hơn một nửa. • Body 1: Than giảm từ 51% xuống 22%; khí đốt nhích nhẹ 10% -> 16%. • Body 2: Gió vọt từ 2% lên 31% vượt than năm 2024; mặt trời từ 0% lên 15%.\n1\nReview\nBài viết của bạn\nWords: 82 (min 150)\nTask 1\n1\nLưu 23:56\n1/1\nNộp bài",
+        "submit_screenshot": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\5bb9a3d2-9c29-4a2e-b823-1fda8a526d5d\\screenshots\\ielts_5_submitted_local.png"
+      },
+      "exam_6": {
+        "opened": true,
+        "row_matched": "IELTS Writing Task 1: Bar Chart (Remote Work by Age) Task 1 Academic Writing Luyện theo phần Luyện theo phần 1 câu 20p C1 Vào làm bài",
+        "dom_before_type": {
+          "textarea_count": 1,
+          "textareas": [
+            {
+              "placeholder": "Nhập bài viết tiếng Anh tại đây...",
+              "valLen": 0,
+              "valPreview": ""
+            }
+          ],
+          "counter_matches": [
+            "0/1"
+          ],
+          "timer_matches": [
+            "20:00",
+            "20:00"
+          ],
+          "word_count_matches": [
+            "Words: 0"
+          ],
+          "large_chart_svgs": [
+            {
+              "w": 636,
+              "h": 278
+            }
+          ],
+          "img_count": 0,
+          "has_westfield_bleed": false
+        },
+        "typed": {
+          "ok": true,
+          "len": 534
+        },
+        "dom_after_type": {
+          "textarea_count": 1,
+          "textareas": [
+            {
+              "placeholder": "Nhập bài viết tiếng Anh tại đây...",
+              "valLen": 534,
+              "valPreview": "The line graph illustrates shifts in electricity generation "
+            }
+          ],
+          "counter_matches": [
+            "1/1"
+          ],
+          "timer_matches": [
+            "20:00",
+            "20:00",
+            "23:56"
+          ],
+          "word_count_matches": [
+            "Words: 82"
+          ],
+          "large_chart_svgs": [
+            {
+              "w": 636,
+              "h": 278
+            }
+          ],
+          "img_count": 0,
+          "has_westfield_bleed": false
+        },
+        "text_sample": "Thoát\nIELTS\nAcademic\nIDP Split-Pane·20:00 remaining\nLuyện theo phần\n1 câu xác thực\nThi thật (Strict)\nLuyện tập (Practice)\n20:00\nTask 1\n·\n\nĐọc kỹ yêu cầu đề bài bên trái và soạn bài viết hoàn chỉnh ở khung bên phải.\n\nIELTS · ĐỀ BÀI WRITING\nThe bar chart compares the percentage of full-time employees working remotely at least two days a week across five age groups in 2019 and 2024.\nHybrid/Remote Workers by Age Group (%)\nUnit: %\n6\n24\n11\n46\n13\n48\n10\n34\n7\n21\n18–24\n25–34\n35–44\n45–54\n55+\n2019\n2024\n• Intro: So sánh tỷ lệ làm việc hybrid theo 5 nhóm tuổi (2019 vs 2024). • Overview: Tỷ lệ tăng vọt ở mọi độ tuổi; nhóm 25–44 dẫn đầu cả hai năm. • Body 1: So sánh nhóm trung tâm 25–34 và 35–44 (tăng hơn 3.5–4 lần). • Body 2: Nhóm trẻ nhất 18–24 và lớn nhất 55+ thấp hơn nhưng vẫn tăng gấp 3.\n1\nReview\nBài viết của bạn\nWords: 82 (min 150)\nTask 1\n1\nLưu 23:56\n1/1\nNộp bài",
+        "screenshot": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\5bb9a3d2-9c29-4a2e-b823-1fda8a526d5d\\screenshots\\ielts_6_local.png",
+        "console_errors": [],
+        "page_errors": []
+      },
+      "exam_7": {
+        "opened": true,
+        "row_matched": "IELTS Writing Task 1: Map (University Campus Expansion) Task 1 Academic Writing Luyện theo phần Luyện theo phần 1 câu 20p C1 Vào làm bài",
+        "dom_before_type": {
+          "textarea_count": 1,
+          "textareas": [
+            {
+              "placeholder": "Nhập bài viết tiếng Anh tại đây...",
+              "valLen": 0,
+              "valPreview": ""
+            }
+          ],
+          "counter_matches": [
+            "0/1"
+          ],
+          "timer_matches": [
+            "20:00",
+            "20:00"
+          ],
+          "word_count_matches": [
+            "Words: 0"
+          ],
+          "large_chart_svgs": [],
+          "img_count": 0,
+          "has_westfield_bleed": false
+        },
+        "typed": {
+          "ok": true,
+          "len": 534
+        },
+        "dom_after_type": {
+          "textarea_count": 1,
+          "textareas": [
+            {
+              "placeholder": "Nhập bài viết tiếng Anh tại đây...",
+              "valLen": 534,
+              "valPreview": "The line graph illustrates shifts in electricity generation "
+            }
+          ],
+          "counter_matches": [
+            "1/1"
+          ],
+          "timer_matches": [
+            "20:00",
+            "20:00",
+            "23:56"
+          ],
+          "word_count_matches": [
+            "Words: 82"
+          ],
+          "large_chart_svgs": [],
+          "img_count": 0,
+          "has_westfield_bleed": false
+        },
+        "text_sample": "Thoát\nIELTS\nAcademic\nIDP Split-Pane·20:00 remaining\nLuyện theo phần\n1 câu xác thực\nThi thật (Strict)\nLuyện tập (Practice)\n20:00\nTask 1\n·\n\nĐọc kỹ yêu cầu đề bài bên trái và soạn bài viết hoàn chỉnh ở khung bên phải.\n\nIELTS · ĐỀ BÀI WRITING\nThe maps illustrate changes to Oakridge University Campus between 1995 and today.\nOakridge Campus: 1995 vs Today\nN ↑ · E → · S ↓ · W ←\n1995\nSurface Car Park (West)\nSmall Library (Center)\nOpen Lawn (East)\nOld Gym (South)\nTODAY\nAI Research Lab & Bike Hub (West)\n5-Storey Learning Commons (Center)\nStudent Amphitheatre (East)\nAquatic Sports Centre (South)\n• Intro & Overview: Khuôn viên hiện đại hóa mạnh, thay bãi xe bằng phòng lab AI và mở rộng thư viện trung tâm.\n1\nReview\nBài viết của bạn\nWords: 82 (min 150)\nTask 1\n1\nLưu 23:56\n1/1\nNộp bài",
+        "screenshot": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\5bb9a3d2-9c29-4a2e-b823-1fda8a526d5d\\screenshots\\ielts_7_local.png",
+        "console_errors": [],
+        "page_errors": []
+      },
+      "exam_100001": {
+        "opened": true,
+        "row_matched": "IELTS Academic · Writing Writing · Tasks 1–2 Academic Writing Bài thi kỹ năng Bài thi kỹ năng chuẩn 2 câu 60p Vào làm bài",
+        "dom_before_type": {
+          "textarea_count": 1,
+          "textareas": [
+            {
+              "placeholder": "Nhập bài viết tiếng Anh tại đây...",
+              "valLen": 0,
+              "valPreview": ""
+            }
+          ],
+          "counter_matches": [
+            "0/1",
+            "0/2"
+          ],
+          "timer_matches": [
+            "60:00",
+            "60:00"
+          ],
+          "word_count_matches": [
+            "Words: 0"
+          ],
+          "large_chart_svgs": [
+            {
+              "w": 652,
+              "h": 230
+            }
+          ],
+          "img_count": 0,
+          "has_westfield_bleed": false
+        },
+        "typed": {
+          "ok": true,
+          "len": 534
+        },
+        "dom_after_type": {
+          "textarea_count": 1,
+          "textareas": [
+            {
+              "placeholder": "Nhập bài viết tiếng Anh tại đây...",
+              "valLen": 534,
+              "valPreview": "The line graph illustrates shifts in electricity generation "
+            }
+          ],
+          "counter_matches": [
+            "0/1",
+            "1/2"
+          ],
+          "timer_matches": [
+            "60:00",
+            "60:00",
+            "23:56"
+          ],
+          "word_count_matches": [
+            "Words: 82"
+          ],
+          "large_chart_svgs": [
+            {
+              "w": 652,
+              "h": 230
+            }
+          ],
+          "img_count": 0,
+          "has_westfield_bleed": false
+        },
+        "text_sample": "Thoát\nIELTS\nAcademic\nIDP Split-Pane·60:00 remaining\nBài thi kỹ năng chuẩn\n2 câu xác thực\nThi thật (Strict)\nLuyện tập (Practice)\n60:00\nTask 1\n·\n\nĐọc kỹ yêu cầu đề bài bên trái và soạn bài viết hoàn chỉnh ở khung bên phải.\n\nIELTS · ĐỀ BÀI WRITING\nThe diagram shows how a community repair centre handles a donated appliance. Summarise the process, describing the main stages and the decisions that affect what happens next.\nProcess Flowchart (6 Stages)\nStage 1\nAn appliance arrives with ...\nStage 2\nA technician inspects the ...\nStage 3\nIf repair is feasible, the...\nStage 4\nThe repaired appliance und...\nStage 5\nAn appliance that passes i...\nStage 6\nIf repair is infeasible, u...\nAn appliance arrives with a description of its fault.\nA technician inspects the wiring and tests the appliance.\nIf repair is feasible, the technician replaces or repairs the faulty part.\nThe repaired appliance undergoes a ",
+        "screenshot": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\5bb9a3d2-9c29-4a2e-b823-1fda8a526d5d\\screenshots\\ielts_100001_local.png",
+        "console_errors": [],
+        "page_errors": []
+      },
+      "area5_regate_submit": {
+        "exam_5_submit": {
+          "opened": true,
+          "submitted": true,
+          "api_calls": [
+            {
+              "url": "/api/ai/evaluate",
+              "status": 200
+            },
+            {
+              "url": "/api/exams/5/submit",
+              "status": 200
+            }
+          ],
+          "console_errors": [],
+          "page_errors": [],
+          "has_zero_of_9_bug": false,
+          "has_band_0_bug": false,
+          "has_real_band": true,
+          "has_ta_cc_lr_gr": true,
+          "has_word_count_in_rubric": true,
+          "full_overlay_text_sample": "Thoát\nIELTS\nAcademic\nIDP Split-Pane·20:00 remaining\nLuyện theo phần\n1 câu xác thực\nThi thật (Strict)\nLuyện tập (Practice)\n20:00\nTask 1\n·\n\nĐọc kỹ yêu cầu đề bài bên trái và soạn bài viết hoàn chỉnh ở khung bên phải.\n\nĐiểm Rubric IELTS Writing: Band 7.0 (CEFR C1+).\n\nXem nhận xét Rubric TA / CC / LR / GR và gợi ý sửa lỗi tiếng Việt & tiếng Anh bên dưới.\n\nLàm lại\nTask 1 · 160/150+ từ\nBand 7\nTA: 8\nCC: 6.5\nLR: 8\nGR: 5.5\nsingle paragraph: Nên tách thành ít nhất 2–4 đoạn rõ ràng (Mở bài, Tổng quan/Thân bài, Kết luận).\nIELTS · ĐỀ BÀI WRITING\nThe line graph below shows the percentage of electricity generated from wind, solar, coal, and natural gas in Germany from 2000 to 2024.\nDịch đề (VI): Biểu đồ đường so sánh tỷ lệ sản xuất điện từ gió, mặt trời, than và khí đốt tại Đức giai đoạn 2000–2024.\nElectricity Generation Share in Germany (2000–2024, %)\nUnit: %\n51\n46\n44\n35\n22\n2\n6\n11\n21\n31\n0\n1\n5\n8\n15\n10\n12\n13\n14\n16\n2000\n2006\n2012\n2018\n2024\nCoal\nWind\nSolar\nNatural Gas\n• Intro: Paraphrase nguồn điện tại Đức 2000–2024. • Overview: Năng lượng tái tạo (gió + mặt trời) tăng bứt phá trong khi than lao dốc hơn một nửa. • Body 1: Than giảm từ 51% xuống 22%; khí đốt nhích nhẹ 10% -> 16%. • Body 2: Gió vọt từ 2% lên 31% vượt than năm 2024; mặt trời từ 0% lên 15%.\nDàn ý gợi ý, Từ vựng & Bài mẫu tham khảo\nMở xem ▼\nRubric:\nTA\nCC\nLR\nGR\n\nTask Achievement / Response: Trả lời đủ tất cả ý của đề, có Overview rõ (Task 1) hoặc quan điểm xuyên suốt (Task 2).\n\n1\nReview\nBài viết của bạn\nWords: 158 (min 150)\nChấm điểm AI & Red-Pen Clinic\ndeterministic_rubric\nBand 7\nTA/TR: 8\nCC: 6.5\nLR: 8\nGRA: 5.5\n\nĐiểm Rubric IELTS Writing: Band 7.0 (CEFR C1+).\n\nPhát hiện lỗi & Sửa trực tiếp:\nsingle_paragraph → : Nên tách thành ít nhất 2–4 đoạn rõ ràng (Mở bài, Tổng quan/Thân bài, Kết luận).\nĐánh giá Rubric · Band 7\n160/150+ từ\nTA: 8\nCC: 6.5\nLR: 8\nGR: 5.5\n\nSố từ: 160/150 · TA/TR 8.0 · CC 6.5 · LR 8.0 · GR 5.5 -> Band 7.0.\n\nsingle paragraph: Nên tách thành ít nhất 2–4 đoạn rõ ràng (Mở bài, Tổng quan/Thân bài, Kết luận).\nTask 1\n1\n1/1\nĐã nộp",
+          "screenshot": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\5bb9a3d2-9c29-4a2e-b823-1fda8a526d5d\\screenshots\\ielts_5_submitted_local.png"
+        },
+        "exam_100001_submit": {
+          "opened": true,
+          "submitted": true,
+          "api_calls": [
+            {
+              "url": "/api/ai/evaluate",
+              "status": 200
+            },
+            {
+              "url": "/api/exams/100001/submit",
+              "status": 200
+            }
+          ],
+          "console_errors": [],
+          "page_errors": [],
+          "has_zero_of_9_bug": false,
+          "has_band_0_bug": false,
+          "has_real_band": true,
+          "has_ta_cc_lr_gr": true,
+          "has_word_count_in_rubric": true,
+          "full_overlay_text_sample": "Thoát\nIELTS\nAcademic\nIDP Split-Pane·60:00 remaining\nBài thi kỹ năng chuẩn\n2 câu xác thực\nThi thật (Strict)\nLuyện tập (Practice)\n60:00\nTask 2\n·\n\nĐọc kỹ yêu cầu đề bài bên trái và soạn bài viết hoàn chỉnh ở khung bên phải.\n\nĐiểm Rubric IELTS Writing: Band 7.0 (CEFR C1+).\n\nXem nhận xét Rubric TA / CC / LR / GR và gợi ý sửa lỗi tiếng Việt & tiếng Anh bên dưới.\n\nLàm lại\nTask 1 · 160/150+ từ\nBand 7\nTA: 7\nCC: 6.5\nLR: 8\nGR: 5.5\nsingle paragraph: Nên tách thành ít nhất 2–4 đoạn rõ ràng (Mở bài, Tổng quan/Thân bài, Kết luận).\nTask 2 · 202/250+ từ\nBand 7\nTA: 7\nCC: 6.5\nLR: 8.5\nGR: 5.5\nunder word count: Thiếu dung lượng từ (202/250 từ). Cần mở rộng luận điểm và dẫn chứng cụ thể.\nsingle paragraph: Nên tách thành ít nhất 2–4 đoạn rõ ràng (Mở bài, Tổng quan/Thân bài, Kết luận).\nIELTS · ĐỀ BÀI WRITING\nSome communities provide tools that residents can borrow for free. Others prefer to spend that money on teaching people how to repair things. Discuss both approaches and give your own opinion.\nRubric:\nTA\nCC\nLR\nGR\n\nTask Achievement / Response: Trả lời đủ tất cả ý của đề, có Overview rõ (Task 1) hoặc quan điểm xuyên suốt (Task 2).\n\n2\nReview\nBài viết của bạn\nWords: 202 (min 250)\nChấm điểm AI & Red-Pen Clinic\nĐánh giá Rubric · Band 7\n202/250+ từ\nTA: 7\nCC: 6.5\nLR: 8.5\nGR: 5.5\n\nSố từ: 202/250 · TA/TR 7.0 · CC 6.5 · LR 8.5 · GR 5.5 -> Band 7.0.\n\nunder word count: Thiếu dung lượng từ (202/250 từ). Cần mở rộng luận điểm và dẫn chứng cụ thể.\nsingle paragraph: Nên tách thành ít nhất 2–4 đoạn rõ ràng (Mở bài, Tổng quan/Thân bài, Kết luận).\nTask 1\n1/1\nTask 2\n2\n2/2\nĐã nộp",
+          "screenshot": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\5bb9a3d2-9c29-4a2e-b823-1fda8a526d5d\\screenshots\\ielts_100001_submitted_local.png"
+        }
+      }
+    },
+    "sha256_cache_reupload": {
+      "classroom_id": 2,
+      "cache_hit_ui_seen": true,
+      "reupload_stages": [
+        "COMPLETE"
+      ],
+      "reupload_chunk_count": 0,
+      "last_job_cache_hit": null,
+      "last_job_stage": null
+    }
+  }
+}

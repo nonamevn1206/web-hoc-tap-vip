@@ -2,10 +2,11 @@
    Zopalish Root Portal — Resilient Service Worker with Safe Storage Care
    Official single origin scope: https://zopalish.id.vn/ (root '/').
    Never stalls /api/*, /ws/*, /health, SSE, or user IndexedDB/localStorage.
-   Prunes ONLY obsolete zopalish-next-v* / zopalish-aurora-v* shell caches.
+   Prunes obsolete zopalish-root-v2 / zopalish-next-v* / zopalish-aurora-v*
+   and any cached Dolphin.glb entries immediately on activate.
    ========================================================================== */
-const CACHE_NAME = 'zopalish-root-v2';
-const ACTIVE_CACHES = new Set(['zopalish-root-v2']);
+const CACHE_NAME = 'zopalish-root-v24-2';
+const ACTIVE_CACHES = new Set([CACHE_NAME]);
 const PROTECTED_PREFIXES = ['zopa-offline-', 'zopa-saved-media-', 'zopa-offline-ocr-'];
 
 function isObsoleteBuildCache(key) {
@@ -15,6 +16,28 @@ function isObsoleteBuildCache(key) {
     key.startsWith('zopalish-root-v') ||
     key.startsWith('zopalish-next-v') ||
     key.startsWith('zopalish-aurora-v')
+  );
+}
+
+async function purgeLegacyCachesAndDolphin() {
+  const keys = await caches.keys();
+  await Promise.all(
+    keys.map(async (k) => {
+      if (isObsoleteBuildCache(k)) {
+        return caches.delete(k);
+      }
+      try {
+        const cache = await caches.open(k);
+        const reqs = await cache.keys();
+        await Promise.all(
+          reqs
+            .filter((r) => /dolphin\.glb/i.test(r.url))
+            .map((r) => cache.delete(r))
+        );
+      } catch {
+        // Ignore individual cache inspection errors
+      }
+    })
   );
 }
 
@@ -28,21 +51,12 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches
-      .keys()
-      .then((keys) => Promise.all(keys.filter((k) => isObsoleteBuildCache(k)).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim())
-  );
+  event.waitUntil(purgeLegacyCachesAndDolphin().then(() => self.clients.claim()));
 });
 
 self.addEventListener('message', (event) => {
   if (event?.data?.type === 'ZOPA_STORAGE_CARE_PRUNE') {
-    event.waitUntil(
-      caches
-        .keys()
-        .then((keys) => Promise.all(keys.filter((k) => isObsoleteBuildCache(k)).map((k) => caches.delete(k))))
-    );
+    event.waitUntil(purgeLegacyCachesAndDolphin());
   }
 });
 
@@ -52,6 +66,7 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  if (/dolphin\.glb/i.test(url.pathname)) return;
   if (
     url.pathname.startsWith('/api/') ||
     url.pathname.startsWith('/ws/') ||

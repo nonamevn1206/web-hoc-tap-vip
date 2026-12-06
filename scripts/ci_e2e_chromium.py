@@ -39,10 +39,22 @@ def verify_http_contracts(base: str) -> dict[str, Any]:
             "/assets/pixel_games/ASSET_LICENSE_MANIFEST.json",
             "/assets/pixel_games/hollow/hero/hero-idle.png",
             "/assets/pixel_games/village/tiny_town/tile_0000.png",
+            "/assets/pixel_games/village/aether_village_cover.png",
+            "/assets/mascot/RobotExpressive.glb",
+            "/assets/mascot/Fox.glb",
+            "/assets/mascot/MASCOT_LICENSE_MANIFEST.json",
         ):
             r = client.get(asset_path)
             assert r.status_code == 200, f"{asset_path} -> {r.status_code}"
             assert len(r.content) > 0, f"Empty asset: {asset_path}"
+
+        old_dolphin = client.get("/assets/zopa/glb/Dolphin.glb")
+        assert old_dolphin.status_code == 404, f"Legacy Dolphin.glb must not be served: {old_dolphin.status_code}"
+
+        pg_exams = client.get("/api/exams?exam_type=IELTS&page=1&page_size=24")
+        assert pg_exams.status_code == 200, pg_exams.text
+        pgj = pg_exams.json()
+        assert len(pgj.get("exams") or []) <= 24 and pgj.get("total", 0) >= 100, pgj
 
         rng = client.get(
             "/assets/music_vocals/schumann_heink_danny_boy_1917.ogg",

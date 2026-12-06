@@ -171,12 +171,12 @@ const GAME_CATALOG: GameCatalogItem[] = [
   {
     id: 'aether_village',
     title: 'Aether Village Chronicles',
-    subtitle: 'Phaser 3 Top-Down Pixel RPG • Quests & Branching Dialogue',
+    subtitle: 'Phaser 3 16x16 CC0 Pixel RPG • 4-Zone World & Clue Synthesis',
     categories: ['RPG', 'ADVENTURE', 'SIMULATION'],
     categoryLabel: 'Pixel RPG • Dialogue',
     skills: ['Speaking', 'Vocabulary', 'Grammar'],
-    desc: 'Nhập vai thám hiểm ngôi làng Pixel CC0 và Khu Hoang Dã: hội thoại tiếng Anh phân nhánh (kèm gợi ý Việt), 3 nhiệm vụ đa bước, túi đồ trang bị và đồng bộ điểm kinh nghiệm.',
-    art: '/assets/pixel_games/village/props/house-a.png',
+    desc: 'Nhập vai thám hiểm ngôi làng Pixel CC0 đồng nhất (Quảng trường, Sông & Cầu gỗ, Rừng Thì Thầm, Cổng Hầm Ngục): hội thoại tiếng Anh phân nhánh, 4 nhiệm vụ tìm vật phẩm & tổng hợp manh mối, kỹ năng chiến đấu và lưu/nạp tiến độ.',
+    art: '/assets/pixel_games/village/aether_village_cover.png',
     badgeSvg: '/assets/arcade/gem.svg',
     cefrLevels: ['A1', 'A2', 'B1', 'B2'],
     cefrLabel: 'A1–B2',
@@ -185,7 +185,7 @@ const GAME_CATALOG: GameCatalogItem[] = [
     ctaStyle: 'bg-emerald-600 hover:bg-emerald-500 text-white',
     iconBg: 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-300',
     icon: Compass,
-    sourceLabel: 'Phaser 3 · CC0 Kenney + Town',
+    sourceLabel: 'Phaser 3 · CC0 Kenney Pixel Pack',
   },
   {
     id: 'arcade_memory',
@@ -841,7 +841,10 @@ export const GameWorldPage: React.FC = () => {
         <PhaserLexiconHollow
           cefr={cefr}
           sfxEnabled={sfxEnabled}
-          onBackToHub={() => setActiveMode('hub')}
+          onBackToHub={() => {
+            zopaAudio.stopAll();
+            setActiveMode('hub');
+          }}
           onStatsUpdated={() => void loadGameWorldData()}
         />
       </Suspense>
@@ -861,7 +864,10 @@ export const GameWorldPage: React.FC = () => {
         <PhaserAetherVillage
           cefr={cefr}
           sfxEnabled={sfxEnabled}
-          onBackToHub={() => setActiveMode('hub')}
+          onBackToHub={() => {
+            zopaAudio.stopAll();
+            setActiveMode('hub');
+          }}
           onStatsUpdated={() => void loadGameWorldData()}
         />
       </Suspense>

@@ -863,7 +863,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       )}
 
       {/* Busuu Primary Hero + Age Track Switcher */}
-      <LiquidGlassCard className="relative overflow-hidden p-5 sm:p-7">
+      <LiquidGlassCard className="relative min-h-[148px] overflow-hidden p-5 sm:p-7">
         <div className="relative flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
           <div className="min-w-0 space-y-2.5">
             <div className="flex flex-wrap items-center gap-2 text-xs text-[#505F7D] dark:text-slate-300">
@@ -916,7 +916,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       <LiquidGlassCard
         interactive
         data-testid="home-zopa-companion-card"
-        className="relative overflow-hidden p-4 sm:p-5"
+        className="relative min-h-[118px] overflow-hidden p-4 sm:p-5"
       >
           <div className="relative flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div className="flex items-center gap-4">
@@ -967,69 +967,23 @@ export const HomePage: React.FC<HomePageProps> = ({
         </div>
       )}
 
-      {showPlacementOnboarding && (
-        <LiquidGlassCard
-          data-testid="home-placement-onboarding-banner"
-          className="flex flex-col justify-between gap-4 border-indigo-300/70 bg-gradient-to-r from-indigo-50/85 via-white/85 to-teal-50/75 p-4 sm:flex-row sm:items-center sm:p-5 dark:border-indigo-700/50 dark:from-indigo-950/45 dark:via-slate-900/70 dark:to-teal-950/35"
-        >
-          <div className="space-y-1">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-500/12 px-2.5 py-0.5 text-[11px] font-bold text-indigo-700 dark:bg-indigo-400/20 dark:text-indigo-200">
-              <Sparkles className="h-3 w-3" />
-              <span>Gợi ý khởi đầu nhẹ nhàng</span>
-            </span>
-            <h2 className="text-sm font-extrabold text-[#1A2642] sm:text-base dark:text-white">
-              Bạn chưa đánh giá trình độ tiếng Anh — kiểm tra nhanh 5 phút để Zopa tạo lộ trình riêng nhé!
-            </h2>
-            <p className="text-xs text-[#505F7D] dark:text-slate-300">
-              Không bắt buộc và không giới hạn thời gian — bạn có thể làm ngay hoặc bỏ qua để tự do khám phá.
-            </p>
-          </div>
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <MagneticGlassButton
-              variant="ocean"
-              size="sm"
-              onClick={() => onNavigate('roadmap', 'tab=placement')}
-              data-testid="home-onboarding-start-btn"
-            >
-              <span>Bắt đầu kiểm tra</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </MagneticGlassButton>
-            <button
-              type="button"
-              onClick={() => {
-                try {
-                  localStorage.setItem('zopa_placement_onboarding_skipped', '1');
-                } catch {
-                  // ignore
-                }
-                setOnboardingSkipped(true);
-              }}
-              data-testid="home-onboarding-skip-btn"
-              className={`rounded-xl border border-slate-200 bg-white/85 px-3.5 py-2 text-xs font-bold text-slate-600 hover:bg-white dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-300 ${FOCUS_RING}`}
-            >
-              Bỏ qua lúc này
-            </button>
-          </div>
-        </LiquidGlassCard>
-      )}
-
       {/* Top Bento Row: Continue Learning (7 cols) + Personal Progress & CEFR (5 cols) */}
       {loading && !data ? (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12" aria-label="Đang tải bảng điều khiển">
-          <div className="aurora-glass rounded-2xl p-6 lg:col-span-7 space-y-3">
+        <div className="grid grid-cols-1 gap-5 lg:min-h-[268px] lg:grid-cols-12" aria-label="Đang tải bảng điều khiển">
+          <div className="aurora-glass min-h-[250px] rounded-2xl p-6 lg:col-span-7 space-y-3">
             <div className="zopa-skeleton h-5 w-44" />
             <div className="zopa-skeleton h-8 w-3/4" />
             <div className="zopa-skeleton h-4 w-full" />
             <div className="zopa-skeleton mt-4 h-10 w-44 rounded-full" />
           </div>
-          <div className="aurora-glass rounded-2xl p-6 lg:col-span-5 space-y-4">
+          <div className="aurora-glass min-h-[250px] rounded-2xl p-6 lg:col-span-5 space-y-4">
             <div className="zopa-skeleton h-5 w-36" />
             <div className="zopa-skeleton h-10 w-full" />
             <div className="zopa-skeleton h-16 w-full" />
           </div>
         </div>
       ) : (
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-5 lg:min-h-[268px] lg:grid-cols-12">
         {/* Continue Learning (Busuu Hero Card) */}
         <ScrollRevealBlock className="lg:col-span-7">
           <div
@@ -1181,6 +1135,52 @@ export const HomePage: React.FC<HomePageProps> = ({
           </LiquidGlassCard>
         </ScrollRevealBlock>
       </div>
+      )}
+
+      {showPlacementOnboarding && (
+        <LiquidGlassCard
+          data-testid="home-placement-onboarding-banner"
+          className="flex flex-col justify-between gap-4 border-indigo-300/70 bg-gradient-to-r from-indigo-50/85 via-white/85 to-teal-50/75 p-4 sm:flex-row sm:items-center sm:p-5 dark:border-indigo-700/50 dark:from-indigo-950/45 dark:via-slate-900/70 dark:to-teal-950/35"
+        >
+          <div className="space-y-1">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-500/12 px-2.5 py-0.5 text-[11px] font-bold text-indigo-700 dark:bg-indigo-400/20 dark:text-indigo-200">
+              <Sparkles className="h-3 w-3" />
+              <span>Gợi ý khởi đầu nhẹ nhàng</span>
+            </span>
+            <h2 className="text-sm font-extrabold text-[#1A2642] sm:text-base dark:text-white">
+              Bạn chưa đánh giá trình độ tiếng Anh — kiểm tra nhanh 5 phút để Zopa tạo lộ trình riêng nhé!
+            </h2>
+            <p className="text-xs text-[#505F7D] dark:text-slate-300">
+              Không bắt buộc và không giới hạn thời gian — bạn có thể làm ngay hoặc bỏ qua để tự do khám phá.
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <MagneticGlassButton
+              variant="ocean"
+              size="sm"
+              onClick={() => onNavigate('roadmap', 'tab=placement')}
+              data-testid="home-onboarding-start-btn"
+            >
+              <span>Bắt đầu kiểm tra</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </MagneticGlassButton>
+            <button
+              type="button"
+              onClick={() => {
+                try {
+                  localStorage.setItem('zopa_placement_onboarding_skipped', '1');
+                } catch {
+                  // ignore
+                }
+                setOnboardingSkipped(true);
+              }}
+              data-testid="home-onboarding-skip-btn"
+              className={`rounded-xl border border-slate-200 bg-white/85 px-3.5 py-2 text-xs font-bold text-slate-600 hover:bg-white dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-300 ${FOCUS_RING}`}
+            >
+              Bỏ qua lúc này
+            </button>
+          </div>
+        </LiquidGlassCard>
       )}
 
       {/* Apple Editorial Exploration Rail + Brilliant Interactive Micro-Lesson */}
