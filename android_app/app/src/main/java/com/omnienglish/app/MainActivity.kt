@@ -58,7 +58,7 @@ import java.util.Locale
 class MainActivity : AppCompatActivity() {
 
     private lateinit var swipeRefreshLayout: SwipeRefreshLayout
-    private lateinit var webView: WebView
+    internal lateinit var webView: WebView
     private lateinit var loadingBar: ProgressBar
     private lateinit var offlineOverlay: LinearLayout
     private lateinit var offlineTitle: TextView
