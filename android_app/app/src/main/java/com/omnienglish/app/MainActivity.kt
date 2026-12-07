@@ -39,8 +39,11 @@ import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import org.json.JSONObject
 import java.io.File
@@ -138,6 +141,18 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+
+        val rootContainer = findViewById<View>(R.id.rootContainer)
+        ViewCompat.setOnApplyWindowInsetsListener(rootContainer) { v, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or
+                    WindowInsetsCompat.Type.displayCutout() or
+                    WindowInsetsCompat.Type.ime()
+            )
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            insets
+        }
+        ViewCompat.requestApplyInsets(rootContainer)
 
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         storageCareManager = StorageCareManager(applicationContext)
@@ -269,7 +284,22 @@ class MainActivity : AppCompatActivity() {
             ): Boolean {
                 val uri = request?.url ?: return false
                 val scheme = uri.scheme?.lowercase(Locale.ROOT) ?: return false
-                // Keep app routes, Google/Facebook OAuth, and YouTube embeds inside WebView
+                val host = uri.host?.lowercase(Locale.ROOT) ?: ""
+                val path = uri.path?.lowercase(Locale.ROOT) ?: ""
+                // Google OAuth MUST open in Chrome Custom Tabs / system browser (disallowed in embedded WebView)
+                if (host == "accounts.google.com" || path.startsWith("/api/auth/google/start")) {
+                    return try {
+                        CustomTabsIntent.Builder().build().launchUrl(this@MainActivity, uri)
+                        true
+                    } catch (_: Exception) {
+                        try {
+                            startActivity(Intent(Intent.ACTION_VIEW, uri))
+                        } catch (_: Exception) {
+                        }
+                        true
+                    }
+                }
+                // Keep app routes and YouTube embeds inside WebView
                 if (scheme == "http" || scheme == "https" || scheme == "about" || scheme == "blob" || scheme == "data") {
                     return false
                 }

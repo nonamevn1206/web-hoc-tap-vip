@@ -1,14 +1,21 @@
-# ZOPALISH V24.6 — UNIFIED RECOVERY, ZOPACRAWL, ZOPASPEECH & ZOPAGAMEHUB RELEASE REPORT (`17.0.0-master`)
+# ZOPALISH V24.9.1 — MEDIA CLOCK, TRANSCRIPT, OAUTH, ANDROID & MASCOT RECOVERY REPORT (`17.0.0-master`)
 
-- **Release Tag:** `ZOPALISH-V24.6-20261207` (`build_id: "ZOPALISH-V24.6-20261207-unified"`)
-- **OWNER_ACCEPTED:** `0` (Pending owner review; legacy Dolphin removed (`404` live), CC0 `RobotExpressive.glb`/`Fox.glb` active, Neverwell Moor & Gothicvania Cemetery open-source builds integrated, ZopaCrawl & ZopaSpeech integrated)
+- **Release Tag:** `ZOPALISH-V24.9.1-20261207` (`build_id: "ZOPALISH-V24.9.1-20261207-media-lock"`)
+- **OWNER_ACCEPTED:** `0` (Pending owner review; legacy Dolphin removed (`404` live), `#companion` defaults to approved 2D `/assets/brand/zopa-official-avatar.png` with 3D behind staging toggle per `MASCOT_SHORTLIST_V24_9.json`)
 - **Service URL:** `https://zopalish.id.vn/`
-- **Health Check (`200 OK`):** `status: "ok"`, `version: "17.0.0-master"`, `release_tag: "ZOPALISH-V24.6-20261207"`, `build_id: "ZOPALISH-V24.6-20261207-unified"`, `cloud_backend: "turso"`, `monetization_enabled: false`
+- **Health Check (`200 OK` target):** `status: "ok"`, `version: "17.0.0-master"`, `release_tag: "ZOPALISH-V24.9.1-20261207"`, `build_id: "ZOPALISH-V24.9.1-20261207-media-lock"`, `cloud_backend: "turso"`, `monetization_enabled: false`
 - **GitHub Repository:** `https://github.com/nonamevn1206/web-hoc-tap-vip`
-- **Prior V24.2 Verified Release Commits:**
-  - `release/soft-aurora-zopa`: `4afef770c7fe0fa798da692fe4bf74beb7bfafb0` -> `2de890a0cd9a949e95afb6ebb56ac401349664e2` (Run `47719385075` & `47721324771` 6/6 `success`)
-  - `main`: `7a450b197abbb160b0bf044cec2a1711ba507957` -> `10243cc40fcea7a22b536de00f781e6c7ef51ebc` (`prod-verified-7a450b1-47720816811`, Runs `47720502536`, `47720816811`, `47721332270`, `47721697186` `success`)
-- **Latest V24.6 Report:** `docs/v24_reports/V24_6_RECOVERY_REPORT.md` & `docs/v24_reports/V24_6_PERF_REPORT.json`
+- **Prior V24.6 Verified Release Commits:**
+  - `release/soft-aurora-zopa`: `67f9b1f90f301d391fd68467005fa13d9f340282` (CI Run `47743091780`: `6/6 completed/success`)
+  - `main`: `c87af23b52c8b5e4a44f4f224249c0bc3e6efdf2` (CI Run `47743097459`: `6/6 completed/success`; Post-Deploy Guard Run `47743432365`: `completed/success`)
+- **Latest V24.9.1 Report & Audits:** `docs/v24_reports/V24_9_1_RECOVERY_REPORT.md`, `docs/v24_reports/MEDIA_COVERAGE_AUDIT.json`, `docs/v24_reports/MEDIA_SYNC_E2E_REPORT.json`, `docs/v24_reports/BUG_REGISTER.json`, `docs/v24_reports/MASCOT_SHORTLIST_V24_9.json`
+
+## 0. V24.9.1 Summary (Inheriting V24.2 – V24.6)
+
+- **Unified Media Clock & YouTube/Audio Sync (`mediaController.ts`, `SharedMusicVideoStudio.tsx`, `VideoPodcastPage.tsx`, `ListeningRoom.tsx`):** Replaced timer drift and `IDLE 00:00` sentence-0 false highlights with a 9-state playback machine (`IDLE|LOADING|READY|PLAYING|PAUSED|BUFFERING|SEEKING|ENDED|ERROR`), 8-state sync badge (`SYNCED_LIVE`, never falling back to `0%`), `O(log N)` binary-search `findActiveLyricIndex`, `YT.Player` `origin` + `onPlaybackRateChange` without parent remount churn, and genuine `el.pause()`/`el.play()` in `ListeningRoom.tsx` preserving `currentTime` (`00:04 -> 00:04` across `2.5s` pause -> `00:07` on resume; `Strict` hides transcript).
+- **Preschool Media & 10-Status Audit (`repair_preschool_media_v24_9.py`, `audit_and_recover_media_coverage.py`, `PreschoolWorldPage.tsx`, `ZopaSpeech/classifier.py`):** Separated sound cues (`(chimes)`, `(gentle music)`) into `instrumental_gaps`; recovered `song-05-are-you-sleeping` (`chxQb4YRC2U`) with `14` real Baby Bear cues (`10298..113925 ms`, `cov=0.54`, zero `"Brother John"` in `lyrics_youtube`); isolated WebAudio `lyrics_timed` from YouTube `lyrics_youtube`. Audited `3,607` items (`VERIFIED_SYNCED: 533`, `REAL_TRANSCRIPT_UNALIGNED: 83`, `PARTIAL_TRANSCRIPT: 9`, `MISSING_TRANSCRIPT: 2916` [including `2,908` videos due to YouTube `IpBlocked` throttling], `WRONG_RECORDING: 2`, `QUARANTINED: 64`, `placeholder_detected: 0`).
+- **OAuth Validation & Android Wrapper (`server.py`, `App.tsx`, `android_app/`):** Added `_is_valid_google_client_id()`, `/api/auth/oauth/health`, `?oauth_error=` UI alert, `WindowInsets` (`systemBars | displayCutout | ime`) and `CustomTabsIntent` + `zopalish://auth` (`versionCode = 4`, `2.2.0`; CI `android-build-check`; physical Android device `NOT_TESTED`; live Google OAuth `BLOCKED` pending valid Render Cloud Console env vars).
+- **Mobile Liquid Glass & Mascot 2D Gate (`Layout.tsx`, `HomePage.tsx`, `ZopaCompanion.tsx`, `ZopaRoomPage.tsx`):** De-crowded mobile top bar (`360px`/`390px` `0px` overflow, zero `"T..."` truncation, zero Zopa overlay `< 1024px`), gated `#companion` to approved 2D avatar until `OWNER_ACCEPTED=1`, and verified `initial_js_gzip_bytes = 147,498 B <= 256,000 B` (`sw.js` `zopalish-root-v24-9-1`).
 
 ## 1. V24.2 Before vs After Performance (`docs/v24_reports/V24_2_PERF_REPORT.json` & Live Prod)
 
@@ -60,3 +67,30 @@
   - `zopa_fox_local.png`: `1RQVLtYpIX_6xWyZg5JkouNFGGChVlhGh`
   - `aether_village_local.png`: `12eU6iyt7ztnQm2yhBF4Y7XME7V8ZZsoB`
   - `ielts_5_submitted_local.png`: `166w6OSjXXJcMg4xw0wOc0ee4_EKoNyVg`
+- **V24.6 Drive Artifacts (`15Fk8kW16QzOkBsgxHjcy4PHkcj6fZIEL`):**
+  - `V24_6_RECOVERY_REPORT.md`: `1Jomy0VBvHm1m1dGWSQT5zt3D_upVYxNY`
+  - `V24_6_PERF_REPORT.json`: `1aI4gyZuuDC7bumHQqAZwqup2HFdyNwR0`
+  - `ZOPACRAWL_SOURCE_MANIFEST.json`: `11xuUMIgIaKY6MBfXSEuEaYZrUnMsrLX3`
+  - `ZOPASPEECH_MEDIA_AUDIT.json`: `1xn68gbFBM5WooiMsiZI1MH4BMIulpUL1`
+  - `GAME_LICENSE_MANIFEST.json`: `1QnIEDttmpWLWEn3PUiofODuqf4xdUOuY`
+  - `qa_admin_zopacrawl.png`: `1NtPOQvad_npN9uWgiDGnyFyu0GY61k-z`
+  - `qa_game_neverwell_moor.png`: `1W5FFy7xWVcYOTZFAi_tt-nLc4U8RhIIz`
+  - `qa_game_gothicvania.png`: `1fUhepBZNBd9unKihSE07qmAnws5HTKtT`
+  - `qa_exams_listening_ielts.png`: `1BYuHpvDg4V-olcJxIsVA07YQ8anIQnz6`
+  - `qa_mascot_3d.png`: `1_NjP57r7jRehyefDVrY3ruTJrW4bZ3Zq`
+
+## 4. V24.6 Verified Commits, CI Runs & Live Production Parity
+
+- **Initial V24.6 Feature Commits:**
+  - `release/soft-aurora-zopa`: `835ce6c56c0f8b4c2b0ed864ccd19ae44be8123d` (CI Run `47741449328`: `6/6 success`)
+  - `main`: `fdd0d23c65bdead24e184210be91c1f5d54c7ff9` (CI Run `47741463288`: `6/6 success`; Post-Deploy Guard Run `47741911222`: `success`)
+- **Final V24.6 Docker & CI Parity Commits (Live Deployed):**
+  - `release/soft-aurora-zopa`: `67f9b1f90f301d391fd68467005fa13d9f340282` (CI Run `47743091780`: `6/6 completed/success` including `docker-parity-check`)
+  - `main`: `c87af23b52c8b5e4a44f4f224249c0bc3e6efdf2` (CI Run `47743097459`: `6/6 completed/success`; Post-Deploy Guard Run `47743432365`: `completed/success`)
+- **Live Render Checks (`https://zopalish.id.vn/`, verified after `c87af23` rollout):**
+  - `GET /health` -> `200 OK` (`release_tag: "ZOPALISH-V24.6-20261207"`, `build_id: "ZOPALISH-V24.6-20261207-unified"`, `cloud_backend: "turso"`)
+  - `GET /assets/mascot/RobotExpressive.glb` -> `200 OK` (`450,369 B` compressed transfer) | `GET /assets/zopa/glb/Dolphin.glb` -> `404`
+  - `GET /games/neverwell-moor/index.html` -> `200 OK` (`3,514 B`) | `GET /games/gothicvania-cemetery/index.html` -> `200 OK` (`1,192 B`)
+  - `GET /api/zopaspeech/audit` -> `200 OK` (`videos_total: 2950`, `videos_with_real_transcript: 42`, `placeholder_detected: 0`)
+  - `GET /api/v24/gamehub/catalog` -> `200 OK` (`schema: "zopalish-gamehub-license-manifest-1.0"`, `neverwell_moor` present)
+  - `GET /api/v24/admin/zopacrawl/status` -> `401` (`Authentication required.`)

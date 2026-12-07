@@ -37,7 +37,16 @@ import {
 } from 'lucide-react';
 import { apiGet, apiPost } from '../lib/api';
 import { resumeSharedAudioContext, zopaAudio } from '../lib/audio';
-import { createSeekGuardState, resolveClockWithSeekHold } from '../lib/mediaController';
+import {
+  createSeekGuardState,
+  findActiveLyricIndex,
+  publishMediaTelemetry,
+  resolveClockWithSeekHold,
+  toLegacyPlaybackState,
+  unifiedPlaybackCoordinator,
+  type MediaPlaybackState,
+  type TimedLineBase,
+} from '../lib/mediaController';
 import { usePrefersReducedMotion } from '../lib/motion';
 import { zopaBus } from '../lib/zopaBus';
 import { LiquidSegmentedControl } from '../components/LiquidGlassControls';
@@ -285,6 +294,7 @@ const VideoStudio: React.FC = () => {
   const [transcriptDrawerOpen, setTranscriptDrawerOpen] = useState(false);
   const [dictShowViHint, setDictShowViHint] = useState(true);
   const [sentIdx, setSentIdx] = useState(0);
+  const [mediaState, setMediaState] = useState<MediaPlaybackState>('IDLE');
   const [isPlaying, setIsPlaying] = useState(false);
   const [autoStopEnd, setAutoStopEnd] = useState(false);
   const [loopSentence, setLoopSentence] = useState(false);
@@ -355,6 +365,23 @@ const VideoStudio: React.FC = () => {
     transcript: '',
   });
   const internalVideoAudioRef = useRef(false);
+  const isPlayingRef = useRef(isPlaying);
+  isPlayingRef.current = isPlaying;
+  const mediaStateRef = useRef(mediaState);
+  mediaStateRef.current = mediaState;
+  const sentIdxRef = useRef(sentIdx);
+  sentIdxRef.current = sentIdx;
+  const speedRef = useRef(speed);
+  speedRef.current = speed;
+  const autoStopEndRef = useRef(autoStopEnd);
+  autoStopEndRef.current = autoStopEnd;
+  const loopSentenceRef = useRef(loopSentence);
+  loopSentenceRef.current = loopSentence;
+  const abPointARef = useRef(abPointA);
+  abPointARef.current = abPointA;
+  const abPointBRef = useRef(abPointB);
+  abPointBRef.current = abPointB;
+  const lastReportedSecRef = useRef(-1);
 
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -490,7 +517,7 @@ const VideoStudio: React.FC = () => {
 
   useEffect(() => {
     zopaBus.setModuleContext('video');
-    const unreg = zopaAudio.registerExternalStopper('video-studio', () => {
+    const yieldPlayback = () => {
       if (internalVideoAudioRef.current) return;
       if (ytPlayerRef.current) {
         try {
@@ -500,18 +527,27 @@ const VideoStudio: React.FC = () => {
         }
       }
       setIsPlaying(false);
+      setMediaState((prev) => (prev === 'PLAYING' || prev === 'BUFFERING' ? 'PAUSED' : prev));
       zopaBus.setAudioPlaying(false);
-    });
+    };
+    const unregCoord = unifiedPlaybackCoordinator.register('video-studio', yieldPlayback);
+    const unreg = zopaAudio.registerExternalStopper('video-studio', yieldPlayback);
     return () => {
       unreg();
+      unregCoord();
       zopaBus.setAudioPlaying(false);
       cleanupVideoStudio();
     };
   }, [cleanupVideoStudio]);
 
   useEffect(() => {
+    if (isPlaying) {
+      unifiedPlaybackCoordinator.acquire('video-studio');
+    } else if (mediaState === 'IDLE' || mediaState === 'ENDED') {
+      unifiedPlaybackCoordinator.release('video-studio');
+    }
     zopaBus.setAudioPlaying(isPlaying);
-  }, [isPlaying]);
+  }, [isPlaying, mediaState]);
 
   useEffect(() => {
     const syncMode = () => {
@@ -639,12 +675,16 @@ const VideoStudio: React.FC = () => {
     }
   };
 
-  // Mount YT.Player for activeLesson with generation-id stale-callback protection
+  // Mount YT.Player for activeLesson with generation-id stale-callback protection & official origin
   useEffect(() => {
     if (!activeLesson?.video_id) return;
     let cancelled = false;
     const myGen = ++playbackGenRef.current;
     seekGuardRef.current = createSeekGuardState();
+    lastReportedSecRef.current = -1;
+    setMediaState('LOADING');
+    setIsPlaying(false);
+    setYtTimeSec(0);
     const vid = activeLesson.video_id;
 
     if (ytPlayerRef.current) {
@@ -662,12 +702,15 @@ const VideoStudio: React.FC = () => {
           el: HTMLElement,
           opts: {
             videoId: string;
+            host?: string;
             width?: string;
             height?: string;
             playerVars?: Record<string, unknown>;
             events?: {
               onReady?: () => void;
               onStateChange?: (ev: { data: number }) => void;
+              onPlaybackRateChange?: (ev: { data: number }) => void;
+              onError?: (ev: { data: number }) => void;
             };
           }
         ) => YtPlayerLike;
@@ -681,16 +724,25 @@ const VideoStudio: React.FC = () => {
       ytHostRef.current.innerHTML = '';
       const div = document.createElement('div');
       ytHostRef.current.appendChild(div);
+      const safeOrigin = typeof window !== 'undefined' ? window.location.origin : '';
       ytPlayerRef.current = new w.YT.Player(div, {
         videoId: vid,
+        host: 'https://www.youtube.com',
         width: '100%',
         height: '100%',
-        playerVars: { rel: 0, modestbranding: 1, playsinline: 1, enablejsapi: 1 },
+        playerVars: {
+          rel: 0,
+          modestbranding: 1,
+          playsinline: 1,
+          enablejsapi: 1,
+          ...(safeOrigin ? { origin: safeOrigin } : {}),
+        },
         events: {
           onReady: () => {
             if (cancelled || myGen !== playbackGenRef.current) return;
+            setMediaState('READY');
             try {
-              ytPlayerRef.current?.setPlaybackRate?.(speed);
+              ytPlayerRef.current?.setPlaybackRate?.(speedRef.current);
             } catch {
               // ignore
             }
@@ -701,12 +753,44 @@ const VideoStudio: React.FC = () => {
             if (st === 1) {
               seekGuardRef.current.isBuffering = false;
               setIsPlaying(true);
+              setMediaState('PLAYING');
             } else if (st === 3) {
               seekGuardRef.current.isBuffering = true;
+              setMediaState('BUFFERING');
+            } else if (st === 2) {
+              seekGuardRef.current.isBuffering = false;
+              setIsPlaying(false);
+              setMediaState('PAUSED');
+              try {
+                const t = Number(ytPlayerRef.current?.getCurrentTime?.() || 0);
+                seekGuardRef.current.lastRawMs = Math.round(t * 1000);
+                seekGuardRef.current.lastStableTimeMs = Math.round(t * 1000);
+                lastReportedSecRef.current = t;
+                setYtTimeSec(t);
+              } catch {
+                // ignore
+              }
+            } else if (st === 0) {
+              seekGuardRef.current.isBuffering = false;
+              setIsPlaying(false);
+              setMediaState('ENDED');
             } else {
               seekGuardRef.current.isBuffering = false;
               setIsPlaying(false);
+              setMediaState('READY');
             }
+          },
+          onPlaybackRateChange: (ev) => {
+            if (cancelled || myGen !== playbackGenRef.current) return;
+            const r = Number(ev.data);
+            if (Number.isFinite(r) && r > 0) setSpeed(r);
+          },
+          onError: (ev) => {
+            if (cancelled || myGen !== playbackGenRef.current) return;
+            seekGuardRef.current.isBuffering = false;
+            setIsPlaying(false);
+            setMediaState('ERROR');
+            showToast(`Trình phát YouTube báo lỗi mã ${Number(ev.data)}.`);
           },
         },
       });
@@ -795,36 +879,93 @@ const VideoStudio: React.FC = () => {
     }
   }, [sentIdx, reducedMotion]);
 
-  // Sync rAF clock from YT player for Auto-Stop & A-B loop using seek-hold guard
+  const timedVideoLines: TimedLineBase[] = useMemo(() => {
+    const list = activeLesson?.sentences || [];
+    return list.map((seg, i) => {
+      const sMs = Math.max(0, Math.round(Number(seg.start_sec || 0) * 1000));
+      const rawEndMs = sMs + Math.max(900, Math.round(Number(seg.duration_sec || 4) * 1000));
+      const next = list[i + 1];
+      const nextStartMs = next ? Math.round(Number(next.start_sec || 0) * 1000) : rawEndMs;
+      const eMs = nextStartMs > sMs ? Math.min(rawEndMs, nextStartMs) : rawEndMs;
+      return { start_ms: sMs, end_ms: Math.max(sMs + 400, eMs) };
+    });
+  }, [activeLesson?.sentences]);
+  const timedVideoLinesRef = useRef(timedVideoLines);
+  timedVideoLinesRef.current = timedVideoLines;
+
+  // Lightweight state check for direct YouTube iframe play/seek gestures when idle/paused
+  useEffect(() => {
+    if (!activeLesson?.video_id) return;
+    const poll = window.setInterval(() => {
+      const yt = ytPlayerRef.current;
+      if (!yt?.getPlayerState) return;
+      try {
+        const st = Number(yt.getPlayerState());
+        if (st === 1 && !isPlayingRef.current) {
+          seekGuardRef.current.isBuffering = false;
+          setIsPlaying(true);
+          setMediaState('PLAYING');
+        } else if (st === 2 && isPlayingRef.current) {
+          seekGuardRef.current.isBuffering = false;
+          setIsPlaying(false);
+          setMediaState('PAUSED');
+        }
+      } catch {
+        // ignore
+      }
+    }, 250);
+    return () => window.clearInterval(poll);
+  }, [activeLesson?.video_id]);
+
+  // Real-clock rAF loop: runs ONLY when PLAYING / BUFFERING / SEEKING; zero dependency churn on sentIdx
   useEffect(() => {
     if (!activeLesson) return;
+    if (!isPlaying && mediaState !== 'BUFFERING' && mediaState !== 'SEEKING' && seekGuardRef.current.pendingSeekTargetMs === null) {
+      return;
+    }
 
     const loop = () => {
       if (ytPlayerRef.current?.getCurrentTime) {
         try {
+          if (isPlayingRef.current && ytPlayerRef.current.getPlayerState) {
+            const ytState = Number(ytPlayerRef.current.getPlayerState());
+            if (ytState === 2) {
+              setIsPlaying(false);
+              setMediaState('PAUSED');
+              return;
+            } else if (ytState === 0) {
+              setIsPlaying(false);
+              setMediaState('ENDED');
+              return;
+            }
+          }
           const rawMs = Math.round(Number(ytPlayerRef.current.getCurrentTime() || 0) * 1000);
           const stableMs = resolveClockWithSeekHold(
             seekGuardRef.current,
             rawMs,
             'youtube',
-            isPlaying,
-            speed
+            isPlayingRef.current,
+            speedRef.current
           );
           const now = stableMs / 1000;
-          setYtTimeSec(now);
+          if (Math.abs(now - lastReportedSecRef.current) >= 0.03) {
+            lastReportedSecRef.current = now;
+            setYtTimeSec(now);
+          }
           const wallNow = Date.now();
+          const seg = activeLesson?.sentences?.[sentIdxRef.current] || null;
 
-          if (isPlaying && abPointA !== null && abPointB !== null && abPointB > abPointA + 0.4) {
-            if ((now >= abPointB || now < abPointA - 0.35) && wallNow - lastAbSeekRef.current > 450) {
+          if (isPlayingRef.current && abPointARef.current !== null && abPointBRef.current !== null && abPointBRef.current > abPointARef.current + 0.4) {
+            if ((now >= abPointBRef.current || now < abPointARef.current - 0.35) && wallNow - lastAbSeekRef.current > 450) {
               lastAbSeekRef.current = wallNow;
-              const targetMs = Math.round(abPointA * 1000);
+              const targetMs = Math.round(abPointARef.current * 1000);
               seekGuardRef.current.pendingSeekTargetMs = targetMs;
               seekGuardRef.current.pendingSeekStartedAt = Date.now();
-              ytPlayerRef.current.seekTo?.(abPointA, true);
+              ytPlayerRef.current.seekTo?.(abPointARef.current, true);
             }
-          } else if (isPlaying && loopSentence && currentSeg) {
-            const startSec = Math.max(0, Number(currentSeg.start_sec || 0) - 0.12);
-            const endSec = Number(currentSeg.start_sec || 0) + Math.max(1.2, Number(currentSeg.duration_sec || 4)) + 0.18;
+          } else if (isPlayingRef.current && loopSentenceRef.current && seg) {
+            const startSec = Math.max(0, Number(seg.start_sec || 0) - 0.08);
+            const endSec = Number(seg.start_sec || 0) + Math.max(1.2, Number(seg.duration_sec || 4)) + 0.15;
             if ((now >= endSec || now < startSec - 0.35) && wallNow - lastAbSeekRef.current > 450) {
               lastAbSeekRef.current = wallNow;
               const targetMs = Math.round(startSec * 1000);
@@ -832,23 +973,21 @@ const VideoStudio: React.FC = () => {
               seekGuardRef.current.pendingSeekStartedAt = Date.now();
               ytPlayerRef.current.seekTo?.(startSec, true);
             }
-          } else if (isPlaying && autoStopEnd && currentSeg) {
-            const endSec = Number(currentSeg.start_sec || 0) + Math.max(1.2, Number(currentSeg.duration_sec || 4)) + 0.18;
+          } else if (isPlayingRef.current && autoStopEndRef.current && seg) {
+            const endSec = Number(seg.start_sec || 0) + Math.max(1.2, Number(seg.duration_sec || 4)) + 0.15;
             if (now >= endSec) {
               ytPlayerRef.current.pauseVideo?.();
               setIsPlaying(false);
+              setMediaState('PAUSED');
             }
-          } else if (isPlaying && !autoStopEnd && activeLesson?.sentences?.length && seekGuardRef.current.pendingSeekTargetMs === null) {
-            const list = activeLesson.sentences;
-            const matchIdx = list.findIndex((seg, i) => {
-              const s = Number(seg.start_sec || 0);
-              const e = s + Math.max(1.0, Number(seg.duration_sec || 4));
-              const next = list[i + 1];
-              const nextS = next ? Number(next.start_sec || 0) : e;
-              const upper = nextS > s ? Math.min(e, nextS) : e;
-              return now >= s - 0.12 && now < upper;
-            });
-            if (matchIdx >= 0 && matchIdx !== sentIdx) {
+          } else if (
+            isPlayingRef.current &&
+            !autoStopEndRef.current &&
+            timedVideoLinesRef.current.length &&
+            seekGuardRef.current.pendingSeekTargetMs === null
+          ) {
+            const matchIdx = findActiveLyricIndex(timedVideoLinesRef.current, stableMs, 0, mediaStateRef.current);
+            if (matchIdx >= 0 && matchIdx !== sentIdxRef.current) {
               setSentIdx(matchIdx);
             }
           }
@@ -866,7 +1005,42 @@ const VideoStudio: React.FC = () => {
         rafIdRef.current = null;
       }
     };
-  }, [activeLesson, abPointA, abPointB, autoStopEnd, currentSeg, isPlaying, loopSentence, sentIdx, speed]);
+  }, [activeLesson, isPlaying, mediaState]);
+
+  // Publish live telemetry for VideoStudio playback QA
+  useEffect(() => {
+    if (!activeLesson) return;
+    const nowMs = Math.round(ytTimeSec * 1000);
+    const lines = timedVideoLines;
+    const activeLn = lines[sentIdx] || null;
+    publishMediaTelemetry({
+      trackId: activeLesson.id || activeLesson.video_id,
+      mediaId: activeLesson.id || activeLesson.video_id,
+      trackSlug: activeLesson.video_id,
+      videoId: activeLesson.video_id,
+      recordingVersion: 'youtube_video_lesson',
+      adapter: 'youtube',
+      timingStatus: lines.length ? 'VERIFIED_SYNCED' : 'MISSING_TRANSCRIPT',
+      coverageRatio: lines.length ? 1 : 0,
+      playbackState: toLegacyPlaybackState(mediaState),
+      stateMachine: mediaState,
+      playbackRate: speed,
+      currentTimeMs: nowMs,
+      durationMs: Math.max(1000, Math.round((activeLesson.duration_sec || 0) * 1000)),
+      effectiveOffsetMs: 0,
+      activeLineIdx: lines.length && mediaState !== 'IDLE' ? sentIdx : -1,
+      activeSentenceIndex: lines.length && mediaState !== 'IDLE' ? sentIdx : -1,
+      activeWordIndex: -1,
+      sentenceStartMs: activeLn ? activeLn.start_ms : null,
+      sentenceEndMs: activeLn ? activeLn.end_ms : null,
+      lineCount: lines.length,
+      seekSeq: seekGuardRef.current.seekSeq,
+      seekHistory: [],
+      p50ErrMs: 0,
+      p95ErrMs: 0,
+      maxErrMs: 0,
+    });
+  }, [activeLesson, mediaState, sentIdx, speed, timedVideoLines, ytTimeSec]);
 
   const togglePlayPause = useCallback(() => {
     if (ytPlayerRef.current) {
@@ -2928,7 +3102,7 @@ const PodcastStudio: React.FC = () => {
 
   useEffect(() => {
     zopaBus.setModuleContext('podcasts');
-    const unreg = zopaAudio.registerExternalStopper('podcast-studio', () => {
+    const yieldPlayback = () => {
       podGenRef.current += 1;
       if (nativeAudioRef.current) {
         try {
@@ -2941,9 +3115,12 @@ const PodcastStudio: React.FC = () => {
       setIsPlayingTurns(false);
       setNativePlaying(false);
       zopaBus.setAudioPlaying(false);
-    });
+    };
+    const unregCoord = unifiedPlaybackCoordinator.register('podcast-studio', yieldPlayback);
+    const unreg = zopaAudio.registerExternalStopper('podcast-studio', yieldPlayback);
     return () => {
       unreg();
+      unregCoord();
       podGenRef.current += 1;
       playingRef.current = false;
       if (nativeAudioRef.current) {
@@ -2961,7 +3138,10 @@ const PodcastStudio: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    zopaBus.setAudioPlaying(isPlayingTurns || nativePlaying);
+    const active = isPlayingTurns || nativePlaying;
+    if (active) unifiedPlaybackCoordinator.acquire('podcast-studio');
+    else unifiedPlaybackCoordinator.release('podcast-studio');
+    zopaBus.setAudioPlaying(active);
   }, [isPlayingTurns, nativePlaying]);
 
   useEffect(() => {

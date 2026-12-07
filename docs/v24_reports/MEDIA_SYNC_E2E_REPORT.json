@@ -1,0 +1,126 @@
+{
+  "generated_at_utc": "2026-12-07T04:39:29.709549+00:00",
+  "baby_bear": {
+    "init": {
+      "badge": "✓ Đồng bộ chuẩn (54%)",
+      "badgeState": "SYNCED_LIVE",
+      "ifrSrc": "https://www.youtube.com/embed/chxQb4YRC2U?rel=0&modestbranding=1&playsinline=1&enablejsapi=1&origin=http%3A%2F%2F127.0.0.1%3A8089&widgetid=3&forigin=http%3A%2F%2F127.0.0.1%3A8089%2F%23preschool&aoriginsup=1&vf=1",
+      "lineCount": 14,
+      "sampleLines": [
+        "Are you sleepingBạn có đang ngủ không▶ Câu00:10",
+        "Baby bearBé gấu ơi▶ Câu00:14",
+        "The morning sun is risingMặt trời buổi sáng đang lên▶ Câu00:18",
+        "Come and playRa chơi cùng nhau nào▶ Câu00:23"
+      ],
+      "hasBrotherJohn": false,
+      "hasBabyBear": true,
+      "idleActiveIdx": -1,
+      "stateMachine": "READY"
+    },
+    "playing_samples": [
+      {
+        "ms": 3602,
+        "idx": -1,
+        "state": "PLAYING",
+        "badge": "✓ Đồng bộ chuẩn (54%)"
+      },
+      {
+        "ms": 12106,
+        "idx": 0,
+        "state": "PLAYING",
+        "badge": "✓ Đồng bộ chuẩn (54%)"
+      },
+      {
+        "ms": 16101,
+        "idx": 1,
+        "state": "PLAYING",
+        "badge": "✓ Đồng bộ chuẩn (54%)"
+      },
+      {
+        "ms": 21153,
+        "idx": 2,
+        "state": "PLAYING",
+        "badge": "✓ Đồng bộ chuẩn (54%)"
+      }
+    ],
+    "pause_freeze": {
+      "before_ms": 21706,
+      "after_10s_ms": 21706,
+      "idx_before": 2,
+      "idx_after": 2
+    },
+    "resumed_ms": 25224,
+    "direct_iframe": {
+      "pause_state": "PAUSED",
+      "play_state": "PLAYING"
+    },
+    "seek_checks": [
+      {
+        "target_ms": 42000,
+        "ms": 44013,
+        "idx": 5,
+        "p50": 0,
+        "p95": 0
+      },
+      {
+        "target_ms": 65000,
+        "ms": 66211,
+        "idx": -1,
+        "p50": 0,
+        "p95": 0
+      },
+      {
+        "target_ms": 92000,
+        "ms": 93391,
+        "idx": 9,
+        "p50": 0,
+        "p95": 0
+      },
+      {
+        "target_ms": 108000,
+        "ms": 109736,
+        "idx": 13,
+        "p50": 0,
+        "p95": 0
+      }
+    ],
+    "rate_125": 1.25,
+    "screencast_frames_captured": 40
+  },
+  "video_studio": {
+    "opened_title": "But what is a neural network? | Deep learning chapter 1",
+    "videoId": "aircAruvnKk",
+    "ms": 5687,
+    "idx": 0,
+    "lineCount": 252,
+    "state": "PLAYING",
+    "pause_before_ms": 5851,
+    "pause_after_2_5s_ms": 5851
+  },
+  "listening_room": {
+    "opened_exam": "IELTS Listening Section 1: Campus Accommodation InquiryListening Section 1",
+    "strict_has_transcript_toggle": false,
+    "strict_lock_visible": true,
+    "before_pause": {
+      "clock": "00:04",
+      "isPlayingBtn": true
+    },
+    "paused_t0": "00:04",
+    "paused_t2500": "00:04",
+    "resumed_after_3s": "00:07"
+  },
+  "mobile_390": {
+    "title": "Trang chủ & Tổng quan",
+    "zopaOverlayPresent": false,
+    "overflowPx": 0
+  },
+  "mobile_360": {
+    "title": "Không gian lớp học",
+    "zopaOverlayPresent": false,
+    "overflowPx": 0
+  },
+  "companion_2d_default": {
+    "has2dStage": true,
+    "hasCanvas3d": false
+  }
+}

@@ -282,6 +282,7 @@ export const ZopaRoomPage: React.FC = () => {
     }
     return 'robot';
   });
+  const [staging3dOpen, setStaging3dOpen] = useState(false);
   const [clipAction, setClipAction] = useState<ZopaMascotClipAction>('Idle');
   const [loadedClips, setLoadedClips] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
@@ -567,63 +568,114 @@ export const ZopaRoomPage: React.FC = () => {
               )}
             </div>
 
-            {/* Mascot Character Selector (CC0 1.0 Robot / Fox) */}
-            <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-0.5 text-xs font-bold dark:border-slate-700 dark:bg-slate-800">
+            {/* Gate M0–M3: Staging 3D Toggle (default 2D Avatar until OWNER_ACCEPTED=1) */}
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => handleSelectModel('robot')}
-                className={`rounded-lg px-3 py-1 transition ${
-                  modelId === 'robot'
-                    ? 'bg-teal-600 text-white shadow-xs'
-                    : 'text-slate-700 hover:text-slate-950 dark:text-slate-300'
+                onClick={() => {
+                  setStaging3dOpen((prev) => !prev);
+                  setStatusNote(
+                    !staging3dOpen
+                      ? 'Đang mở chế độ Xem trước 3D Staging (OWNER_ACCEPTED=0 — chờ chủ sở hữu duyệt).'
+                      : 'Đã quay về linh vật 2D Zopa chính thức đã duyệt.'
+                  );
+                }}
+                className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                  staging3dOpen
+                    ? 'border-indigo-500 bg-indigo-600 text-white'
+                    : 'border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
                 }`}
               >
-                Zopa Robot
+                {staging3dOpen ? '← Quay về Avatar 2D chính thức' : 'Xem trước 3D (Staging — chờ duyệt)'}
               </button>
-              <button
-                type="button"
-                onClick={() => handleSelectModel('fox')}
-                className={`rounded-lg px-3 py-1 transition ${
-                  modelId === 'fox'
-                    ? 'bg-amber-600 text-white shadow-xs'
-                    : 'text-slate-700 hover:text-slate-950 dark:text-slate-300'
-                }`}
-              >
-                Zopa Fox
-              </button>
+
+              {staging3dOpen && (
+                <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-0.5 text-xs font-bold dark:border-slate-700 dark:bg-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => handleSelectModel('robot')}
+                    className={`rounded-lg px-3 py-1 transition ${
+                      modelId === 'robot'
+                        ? 'bg-teal-600 text-white shadow-xs'
+                        : 'text-slate-700 hover:text-slate-950 dark:text-slate-300'
+                    }`}
+                  >
+                    Robot (Staging)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectModel('fox')}
+                    className={`rounded-lg px-3 py-1 transition ${
+                      modelId === 'fox'
+                        ? 'bg-amber-600 text-white shadow-xs'
+                        : 'text-slate-700 hover:text-slate-950 dark:text-slate-300'
+                    }`}
+                  >
+                    Fox (Staging)
+                  </button>
+                </div>
+              )}
             </div>
           </div>
 
-          <Suspense
-            fallback={
-              <div className="flex h-[390px] items-center justify-center rounded-2xl bg-slate-900">
-                <img
-                  src="/assets/brand/zopa-official-avatar.png"
-                  alt={`Linh vật ${state.nickname}`}
-                  className="h-44 w-44 object-contain"
-                />
-              </div>
-            }
-          >
-            <ZopaMascot3D
-              modelId={modelId}
-              action={clipAction}
-              expression={previewMood}
-              roomTheme={state.room_theme}
-              reducedMotion={reducedMotion}
-              height={390}
-              nickname={state.nickname}
-              onModelLoaded={setLoadedClips}
-              onInteract={() => {
+          {!staging3dOpen ? (
+            <div
+              data-testid="zopa-approved-2d-stage"
+              onClick={() => {
                 void handleRoomEvent(
                   'pet',
                   'happy',
                   'Wave',
-                  `${state.nickname} đang vẫy tay chào bạn! (+2 XP)`
+                  `${state.nickname} rất vui khi được bạn đồng hành! (+2 XP)`
                 );
               }}
-            />
-          </Suspense>
+              className="relative flex h-[390px] cursor-pointer flex-col items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 p-6 text-center text-white select-none"
+            >
+              <span className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-3 py-1 text-[11px] font-bold text-emerald-200">
+                Avatar 2D Zopa chính thức · 3D đang chờ chủ sở hữu duyệt (OWNER_ACCEPTED=0)
+              </span>
+              <div className="relative flex h-48 w-48 items-center justify-center rounded-full border border-sky-300/30 bg-sky-500/15 shadow-2xl">
+                <img
+                  src="/assets/brand/zopa-official-avatar.png"
+                  alt={`Linh vật ${state.nickname}`}
+                  className="h-40 w-40 object-contain drop-shadow-xl transition-transform duration-300 hover:scale-105"
+                />
+              </div>
+              <p className="mt-4 text-sm font-extrabold">{state.nickname} · {expressionLabel}</p>
+              <p className="mt-1 text-xs text-slate-300">Chạm vào Zopa để vuốt ve (+2 XP)</p>
+            </div>
+          ) : (
+            <Suspense
+              fallback={
+                <div className="flex h-[390px] items-center justify-center rounded-2xl bg-slate-900">
+                  <img
+                    src="/assets/brand/zopa-official-avatar.png"
+                    alt={`Linh vật ${state.nickname}`}
+                    className="h-44 w-44 object-contain"
+                  />
+                </div>
+              }
+            >
+              <ZopaMascot3D
+                modelId={modelId}
+                action={clipAction}
+                expression={previewMood}
+                roomTheme={state.room_theme}
+                reducedMotion={reducedMotion}
+                height={390}
+                nickname={state.nickname}
+                onModelLoaded={setLoadedClips}
+                onInteract={() => {
+                  void handleRoomEvent(
+                    'pet',
+                    'happy',
+                    'Wave',
+                    `${state.nickname} đang vẫy tay chào bạn! (+2 XP)`
+                  );
+                }}
+              />
+            </Suspense>
+          )}
 
           {/* Real Animation Action Bar + Studio Backdrop */}
           <div className="flex flex-wrap items-center justify-between gap-2">

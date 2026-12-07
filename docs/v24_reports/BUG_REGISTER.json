@@ -1,0 +1,59 @@
+{
+  "schema": "zopalish-bug-register-v24.9.1",
+  "bugs": [
+    {
+      "id": "E01",
+      "area": "CI",
+      "status": "VERIFIED_FIXED",
+      "summary": "CI backend checks + docker parity fixed (V24.6 & V24.9.1)"
+    },
+    {
+      "id": "E02",
+      "area": "Game",
+      "status": "VERIFIED_FIXED",
+      "summary": "Neverwell Moor & Gothicvania Cemetery open-source pixel games integrated"
+    },
+    {
+      "id": "E03",
+      "area": "IELTS Writing",
+      "status": "VERIFIED_FIXED",
+      "summary": "Task 1/2 split, figure mapping, and rubric scoring fixed"
+    },
+    {
+      "id": "E04",
+      "area": "OCR",
+      "status": "VERIFIED_FIXED",
+      "summary": "2 MB chunked streaming upload & SHA-256 cached batch OCR fixed"
+    },
+    {
+      "id": "E05",
+      "area": "Mascot",
+      "status": "VERIFIED_FIXED",
+      "summary": "Legacy Dolphin.glb removed (404 live); ZopaRoom defaults to approved 2D Zopa avatar until OWNER_ACCEPTED=1"
+    },
+    {
+      "id": "E06",
+      "area": "Media & Preschool",
+      "status": "VERIFIED_FIXED",
+      "summary": "UnifiedMediaController binary-search clock fixed, Baby Bear (chxQb4YRC2U) matched with 14 official cues, Sync badge fixed (no 0% fallback), placeholders eradicated"
+    },
+    {
+      "id": "E07",
+      "area": "Mobile/Android Layout",
+      "status": "VERIFIED_FIXED",
+      "summary": "Android WindowInsets systemBars+cutout+ime added; mobile top header de-crowded (zero T... truncation); floating Zopa hidden <1024px; Liquid Glass bottom nav"
+    },
+    {
+      "id": "E08",
+      "area": "Google OAuth",
+      "status": "PARTIAL",
+      "summary": "Malformed client_id format blocked safely with clear UI/diagnostic (/api/auth/oauth/health); live Google login still BLOCKED until valid Google Cloud Web Client ID & Secret are configured in Render env"
+    },
+    {
+      "id": "E09",
+      "area": "Swarm",
+      "status": "VERIFIED_FIXED",
+      "summary": "No new Swarm started; legacy V24.3 workers cleanly closed"
+    }
+  ]
+}

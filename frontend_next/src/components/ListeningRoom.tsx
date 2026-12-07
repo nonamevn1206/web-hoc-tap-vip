@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { apiPost } from '../lib/api';
 import { zopaAudio } from '../lib/audio';
+import { unifiedPlaybackCoordinator, type MediaPlaybackState } from '../lib/mediaController';
 import { usePrefersReducedMotion } from '../lib/motion';
 import { zopaBus } from '../lib/zopaBus';
 import { resolveExamTierBadge, sanitizeExamText } from './ReadingWritingRoom';
@@ -259,6 +260,7 @@ export const ListeningRoom: React.FC<ListeningRoomProps> = ({ exam, onExit, onSu
   const [playsMap, setPlaysMap] = useState<Record<string, number>>({});
   const [strictPlayedOnce, setStrictPlayedOnce] = useState(false);
   const [playbackRate, setPlaybackRate] = useState<number>(1.0);
+  const [mediaState, setMediaState] = useState<MediaPlaybackState>('IDLE');
   const [isPlaying, setIsPlaying] = useState(false);
   const [narrationSource, setNarrationSource] = useState<'audio' | 'tts' | 'speech_synthesis'>('audio');
   const [meterTick, setMeterTick] = useState(0);
@@ -304,12 +306,14 @@ export const ListeningRoom: React.FC<ListeningRoomProps> = ({ exam, onExit, onSu
   const isPracticeToeic = isToeic && isPracticeMode;
   const playingFlagRef = useRef(false);
   const audioElRef = useRef<HTMLAudioElement | null>(null);
+  const loadedRecKeyRef = useRef<string | null>(null);
+  const audioCleanupRef = useRef<(() => void) | null>(null);
   const speechTimerRef = useRef<number | null>(null);
   const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
   const clearSpeechFallback = useCallback(() => {
     if (speechTimerRef.current !== null) {
-      window.clearInterval(speechTimerRef.current);
+      window.clearTimeout(speechTimerRef.current);
       speechTimerRef.current = null;
     }
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
@@ -320,6 +324,34 @@ export const ListeningRoom: React.FC<ListeningRoomProps> = ({ exam, onExit, onSu
       }
     }
   }, []);
+
+  const detachAudioListeners = useCallback(() => {
+    if (audioCleanupRef.current) {
+      audioCleanupRef.current();
+      audioCleanupRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    const unregCoord = unifiedPlaybackCoordinator.register('listening-room', () => {
+      const el = audioElRef.current;
+      if (el && !el.paused) {
+        try {
+          el.pause();
+        } catch {
+          // ignore
+        }
+      }
+      clearSpeechFallback();
+      playingFlagRef.current = false;
+      setIsPlaying(false);
+      setMediaState('PAUSED');
+    });
+    return () => {
+      unregCoord();
+      detachAudioListeners();
+    };
+  }, [clearSpeechFallback, detachAudioListeners]);
 
   useEffect(() => {
     if (!isPlaying || reducedMotion) return;
@@ -366,10 +398,12 @@ export const ListeningRoom: React.FC<ListeningRoomProps> = ({ exam, onExit, onSu
     }, 1000);
     return () => {
       window.clearInterval(timer);
+      detachAudioListeners();
+      loadedRecKeyRef.current = null;
       clearSpeechFallback();
       zopaAudio.stopAll();
     };
-  }, [exam.id, clearSpeechFallback]);
+  }, [exam.id, clearSpeechFallback, detachAudioListeners]);
 
   // Group parts for Cambridge / Aptis
   const partTabs = useMemo<Array<string | number>>(() => {
@@ -397,6 +431,66 @@ export const ListeningRoom: React.FC<ListeningRoomProps> = ({ exam, onExit, onSu
 
   const currentRec = recordings[activeRecIdx] || null;
 
+  const bindAudioElementLifecycle = useCallback(
+    (el: HTMLAudioElement | null, recKey: string) => {
+      detachAudioListeners();
+      audioElRef.current = el;
+      loadedRecKeyRef.current = el ? recKey : null;
+      if (!el) return;
+      const onPlaying = () => {
+        playingFlagRef.current = true;
+        setIsPlaying(true);
+        setMediaState('PLAYING');
+      };
+      const onPause = () => {
+        playingFlagRef.current = false;
+        setIsPlaying(false);
+        setMediaState(el.ended ? 'ENDED' : 'PAUSED');
+      };
+      const onWaiting = () => setMediaState('BUFFERING');
+      const onSeeking = () => setMediaState('SEEKING');
+      const onSeeked = () => {
+        setAudioProgress({
+          cur: Number(el.currentTime || 0),
+          dur: Number.isFinite(el.duration) ? el.duration : 0,
+        });
+        setMediaState(el.paused ? 'PAUSED' : 'PLAYING');
+      };
+      const onTimeUpdate = () => {
+        setAudioProgress({
+          cur: Number(el.currentTime || 0),
+          dur: Number.isFinite(el.duration) ? el.duration : 0,
+        });
+      };
+      const onRateChange = () => {
+        if (Number.isFinite(el.playbackRate) && el.playbackRate > 0) {
+          setPlaybackRate(el.playbackRate);
+        }
+      };
+      const onError = () => setMediaState('ERROR');
+
+      el.addEventListener('playing', onPlaying);
+      el.addEventListener('pause', onPause);
+      el.addEventListener('waiting', onWaiting);
+      el.addEventListener('seeking', onSeeking);
+      el.addEventListener('seeked', onSeeked);
+      el.addEventListener('timeupdate', onTimeUpdate);
+      el.addEventListener('ratechange', onRateChange);
+      el.addEventListener('error', onError);
+      audioCleanupRef.current = () => {
+        el.removeEventListener('playing', onPlaying);
+        el.removeEventListener('pause', onPause);
+        el.removeEventListener('waiting', onWaiting);
+        el.removeEventListener('seeking', onSeeking);
+        el.removeEventListener('seeked', onSeeked);
+        el.removeEventListener('timeupdate', onTimeUpdate);
+        el.removeEventListener('ratechange', onRateChange);
+        el.removeEventListener('error', onError);
+      };
+    },
+    [detachAudioListeners]
+  );
+
   const playRecordingAt = async (idx: number, chainNext = false) => {
     if (!recordings.length) {
       setAudioError('Bài thi này chưa có tệp âm thanh hoặc kịch bản hội thoại.');
@@ -416,8 +510,10 @@ export const ListeningRoom: React.FC<ListeningRoomProps> = ({ exam, onExit, onSu
       return;
     }
 
+    unifiedPlaybackCoordinator.acquire('listening-room');
     setActiveRecIdx(targetIdx);
     setAudioError(null);
+    setMediaState('LOADING');
     setIsPlaying(true);
     playingFlagRef.current = true;
 
@@ -425,6 +521,7 @@ export const ListeningRoom: React.FC<ListeningRoomProps> = ({ exam, onExit, onSu
 
     const handleEnded = () => {
       clearSpeechFallback();
+      loadedRecKeyRef.current = null;
       if (!playingFlagRef.current) return;
       if (chainNext && targetIdx < recordings.length - 1) {
         void playRecordingAt(targetIdx + 1, true);
@@ -434,13 +531,16 @@ export const ListeningRoom: React.FC<ListeningRoomProps> = ({ exam, onExit, onSu
         }
         playingFlagRef.current = false;
         setIsPlaying(false);
+        setMediaState('ENDED');
       }
     };
 
     const handleErr = (msg: string) => {
       clearSpeechFallback();
+      loadedRecKeyRef.current = null;
       playingFlagRef.current = false;
       setIsPlaying(false);
+      setMediaState('ERROR');
       setAudioError(msg || 'Không thể phát tệp audio từ máy chủ.');
     };
 
@@ -449,48 +549,31 @@ export const ListeningRoom: React.FC<ListeningRoomProps> = ({ exam, onExit, onSu
       if (!cleanNarration) return false;
       clearSpeechFallback();
       zopaAudio.stopAll();
-
-      // Gentle WebAudio section cue chime (if AudioContext available)
-      try {
-        const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-        if (Ctx) {
-          const ctx = new Ctx();
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = 'sine';
-          osc.frequency.value = 587.33;
-          gain.gain.setValueAtTime(0.03, ctx.currentTime);
-          gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.14);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start();
-          osc.stop(ctx.currentTime + 0.15);
-          window.setTimeout(() => void ctx.close().catch(() => {}), 220);
-        }
-      } catch {
-        // ignore WebAudio cue errors
-      }
+      loadedRecKeyRef.current = null;
 
       const rate = isStrictMode ? 1.0 : playbackRate;
       const wordCount = Math.max(4, cleanNarration.split(/\s+/).length);
       const estDuration = Math.max(3, Math.round(wordCount / (2.35 * rate)));
       setNarrationSource('speech_synthesis');
       setAudioProgress({ cur: 0, dur: estDuration });
-
-      const startedAt = Date.now();
-      speechTimerRef.current = window.setInterval(() => {
-        if (!playingFlagRef.current) return;
-        const elapsed = (Date.now() - startedAt) / 1000;
-        setAudioProgress({ cur: Math.min(estDuration, elapsed), dur: estDuration });
-      }, 250);
+      setMediaState('PLAYING');
 
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         try {
           const utt = new SpeechSynthesisUtterance(cleanNarration.slice(0, 1400));
           utt.lang = isToeic ? 'en-US' : 'en-GB';
           utt.rate = rate;
+          utt.onboundary = (ev) => {
+            if (playingFlagRef.current && cleanNarration.length > 0) {
+              const frac = Math.min(1, Math.max(0, (ev.charIndex || 0) / cleanNarration.length));
+              setAudioProgress({ cur: Number((frac * estDuration).toFixed(1)), dur: estDuration });
+            }
+          };
           utt.onend = () => {
-            if (playingFlagRef.current) handleEnded();
+            if (playingFlagRef.current) {
+              setAudioProgress({ cur: estDuration, dur: estDuration });
+              handleEnded();
+            }
           };
           utt.onerror = () => {
             if (playingFlagRef.current) handleEnded();
@@ -498,11 +581,11 @@ export const ListeningRoom: React.FC<ListeningRoomProps> = ({ exam, onExit, onSu
           window.speechSynthesis.speak(utt);
           return true;
         } catch {
-          // fall through to timed WebAudio narration indicator
+          // fall through to timed playback completion guard
         }
       }
 
-      window.setTimeout(() => {
+      speechTimerRef.current = window.setTimeout(() => {
         if (playingFlagRef.current) handleEnded();
       }, estDuration * 1000);
       return true;
@@ -533,14 +616,14 @@ export const ListeningRoom: React.FC<ListeningRoomProps> = ({ exam, onExit, onSu
                 }
               )
               .then((fallbackEl) => {
-                audioElRef.current = fallbackEl;
+                bindAudioElementLifecycle(fallbackEl, recKey);
               });
           } else {
             handleErr(msg);
           }
         },
       });
-      audioElRef.current = el;
+      bindAudioElementLifecycle(el, recKey);
     } else if (rec.text && rec.text.trim()) {
       setNarrationSource('tts');
       const deltaPct = Math.round((effRate - 1.0) * 100);
@@ -554,21 +637,52 @@ export const ListeningRoom: React.FC<ListeningRoomProps> = ({ exam, onExit, onSu
           if (!playSpeechSynthesisFallback(rec.text || '')) handleErr(msg);
         },
       });
-      audioElRef.current = el;
+      bindAudioElementLifecycle(el, recKey);
     } else {
       handleErr('Audio không khả dụng cho đoạn này.');
     }
   };
 
   const handleTogglePlay = () => {
+    const rec = recordings[activeRecIdx];
+    const recKey = String(rec?.id || activeRecIdx);
+    const el = audioElRef.current;
+
     if (isPlaying) {
       playingFlagRef.current = false;
       setIsPlaying(false);
+      setMediaState('PAUSED');
+      if (el && loadedRecKeyRef.current === recKey) {
+        try {
+          el.pause();
+          return;
+        } catch {
+          // fallback below
+        }
+      }
       clearSpeechFallback();
       zopaAudio.stopAll();
-    } else {
-      void playRecordingAt(activeRecIdx, isToeic || (!isAptis && recordings.length > 1));
+      return;
     }
+
+    // Genuine Resume when the active HTMLMediaElement was paused mid-track (preserves currentTime!)
+    if (el && loadedRecKeyRef.current === recKey && !el.ended && el.src) {
+      unifiedPlaybackCoordinator.acquire('listening-room');
+      el.playbackRate = isStrictMode ? 1.0 : playbackRate;
+      void el
+        .play()
+        .then(() => {
+          playingFlagRef.current = true;
+          setIsPlaying(true);
+          setMediaState('PLAYING');
+        })
+        .catch(() => {
+          void playRecordingAt(activeRecIdx, isToeic || (!isAptis && recordings.length > 1));
+        });
+      return;
+    }
+
+    void playRecordingAt(activeRecIdx, isToeic || (!isAptis && recordings.length > 1));
   };
 
   const handleRestartSection = () => {
@@ -580,12 +694,17 @@ export const ListeningRoom: React.FC<ListeningRoomProps> = ({ exam, onExit, onSu
       return;
     }
     const el = audioElRef.current;
-    if (isPlaying && el && Number.isFinite(el.duration)) {
+    if (el && loadedRecKeyRef.current === recKey && Number.isFinite(el.duration) && el.src) {
       el.currentTime = 0;
       setAudioProgress((prev) => ({ ...prev, cur: 0 }));
+      void el.play().catch(() => {});
+      playingFlagRef.current = true;
+      setIsPlaying(true);
+      setMediaState('PLAYING');
       return;
     }
     playingFlagRef.current = false;
+    loadedRecKeyRef.current = null;
     clearSpeechFallback();
     zopaAudio.stopAll();
     setAudioProgress((prev) => ({ ...prev, cur: 0 }));
@@ -1131,12 +1250,13 @@ export const ListeningRoom: React.FC<ListeningRoomProps> = ({ exam, onExit, onSu
                 <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
                   {sanitizeExamText(currentRec?.speaker || 'Giọng đọc phòng thi')} ·{' '}
                   {narrationSource === 'speech_synthesis'
-                    ? 'WebAudio / SpeechSynthesis'
+                    ? 'Giọng đọc dự phòng trình duyệt (TTS)'
                     : narrationSource === 'tts'
                       ? 'TTS Narration'
                       : currentRec?.url
                         ? 'Audio Phòng Thi'
                         : 'Narration Fallback'}
+                  {mediaState === 'PAUSED' ? ' · Tạm dừng' : mediaState === 'BUFFERING' ? ' · Đang đệm' : ''}
                 </p>
               </div>
               <span

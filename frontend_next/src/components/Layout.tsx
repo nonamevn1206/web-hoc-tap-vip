@@ -1703,7 +1703,7 @@ export const Layout: React.FC<LayoutProps> = ({
           <div className="flex min-w-0 flex-1 flex-col">
             {/* Compact Non-Duplicated Top Bar (Zero duplicate sidebar links) */}
             {!strictExam && (
-              <header className="sticky top-0 z-40 px-2 pt-2.5 sm:px-5 lg:px-6">
+              <header className="sticky top-0 z-40 px-2 pt-[max(0.625rem,env(safe-area-inset-top))] sm:px-5 lg:px-6">
                 <div className="mx-auto max-w-[1440px]">
                   <div className="aurora-glass-pill flex min-h-[56px] items-center justify-between gap-1 px-2 py-1 sm:gap-2 sm:px-3.5">
                     {/* Left: Sidebar/Drawer Toggle + Contextual Back & Breadcrumb */}
@@ -1839,8 +1839,8 @@ export const Layout: React.FC<LayoutProps> = ({
                         </span>
                       </button>
 
-                      {/* Interactive Notifications Popover */}
-                      <div ref={notifDropdownRef} className="relative">
+                      {/* Interactive Notifications Popover (shown >= sm; mobile uses drawer) */}
+                      <div ref={notifDropdownRef} className="relative hidden sm:block">
                         <button
                           type="button"
                           onClick={() => {
@@ -1944,24 +1944,24 @@ export const Layout: React.FC<LayoutProps> = ({
                         <Activity className="h-3.5 w-3.5 text-indigo-500 dark:text-indigo-400" />
                       </button>
 
-                      {/* Accent Switcher */}
+                      {/* Accent Switcher (>= sm; mobile uses drawer/settings) */}
                       <button
                         type="button"
                         onClick={onToggleAccent}
                         title="Đổi giọng phát âm ưu tiên (UK / US)"
                         aria-label={`Giọng phát âm ${accent}`}
-                        className={`inline-flex h-11 min-w-[44px] items-center justify-center gap-1 rounded-full border border-[var(--line)] bg-[var(--surface)] px-2 sm:px-2.5 lg:h-8 lg:min-w-0 font-mono text-xs font-bold text-[var(--ink)] transition-colors hover:border-[var(--blue)] zopa-btn-press ${FOCUS_RING}`}
+                        className={`hidden sm:inline-flex h-11 min-w-[44px] items-center justify-center gap-1 rounded-full border border-[var(--line)] bg-[var(--surface)] px-2 sm:px-2.5 lg:h-8 lg:min-w-0 font-mono text-xs font-bold text-[var(--ink)] transition-colors hover:border-[var(--blue)] zopa-btn-press ${FOCUS_RING}`}
                       >
                         <Volume2 className="hidden h-3.5 w-3.5 text-[var(--blue)] sm:inline" />
                         <span>{accent}</span>
                       </button>
 
-                      {/* Theme Toggle */}
+                      {/* Theme Toggle (>= sm; mobile uses drawer/settings) */}
                       <button
                         type="button"
                         onClick={onToggleTheme}
                         title={theme === 'dark' ? 'Chuyển giao diện Sáng' : 'Chuyển giao diện Tối'}
-                        className={`inline-flex h-11 w-11 items-center justify-center rounded-full border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] transition-colors hover:border-[var(--blue)] dark:text-amber-300 lg:h-8 lg:w-8 zopa-btn-press ${FOCUS_RING}`}
+                        className={`hidden sm:inline-flex h-11 w-11 items-center justify-center rounded-full border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] transition-colors hover:border-[var(--blue)] dark:text-amber-300 lg:h-8 lg:w-8 zopa-btn-press ${FOCUS_RING}`}
                         aria-label="Đổi giao diện Sáng / Tối"
                       >
                         {theme === 'dark' ? (
@@ -2241,11 +2241,15 @@ export const Layout: React.FC<LayoutProps> = ({
             </button>
           )}
 
-          {/* Mobile Bottom Busuu Navigation Bar (<1024px, >=44px touch targets) */}
+          {/* Mobile Bottom Liquid Glass Navigation Bar (<1024px, >=44px touch targets) */}
           {!strictExam && (
             <nav
               aria-label="Thanh điều hướng nhanh di động"
-              className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--line)] bg-[var(--surface)] px-2 pb-[env(safe-area-inset-bottom,6px)] pt-1 shadow-md lg:hidden"
+              className={`fixed inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-40 rounded-3xl border px-2 py-1 shadow-xl lg:hidden ${
+                effectiveReducedTransparency
+                  ? 'border-[var(--line)] bg-[var(--surface)]'
+                  : 'border-white/40 bg-white/80 backdrop-blur-xl dark:border-white/10 dark:bg-slate-900/80'
+              }`}
             >
               <div className="mx-auto flex max-w-lg items-center justify-around gap-1">
                 {(() => {
@@ -2365,6 +2369,26 @@ export const Layout: React.FC<LayoutProps> = ({
                         <X className="h-5 w-5" />
                       </button>
                     </div>
+                  </div>
+
+                  {/* Quick Mobile Settings Strip (moved out of top bar to stop header truncation) */}
+                  <div className="mb-3 flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={onToggleAccent}
+                      className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white/90 px-3 py-1.5 text-xs font-bold text-[#202C49] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 ${FOCUS_RING}`}
+                    >
+                      <Volume2 className="h-3.5 w-3.5 text-[var(--blue)]" />
+                      <span>Giọng: {accent}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onToggleTheme}
+                      className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white/90 px-3 py-1.5 text-xs font-bold text-[#202C49] dark:border-slate-700 dark:bg-slate-800 dark:text-amber-300 ${FOCUS_RING}`}
+                    >
+                      {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+                      <span>{theme === 'dark' ? 'Nền tối' : 'Nền sáng'}</span>
+                    </button>
                   </div>
 
                   {/* Age Profile Switcher inside Mobile Sheet */}

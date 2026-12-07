@@ -1,0 +1,66 @@
+{
+  "schema": "zopalish-mascot-gate-m0-m3-v24.9",
+  "OWNER_ACCEPTED": 0,
+  "policy": "Production Zopa Room defaults to approved official 2D Zopa avatar (/assets/brand/zopa-official-avatar.png). Legacy Dolphin.glb permanently deleted (404 live). 3D candidates remain in Staging preview until owner explicitly approves one.",
+  "production_default": {
+    "mode": "approved_2d_official_avatar",
+    "asset_path": "/assets/brand/zopa-official-avatar.png",
+    "legacy_dolphin_removed": true,
+    "legacy_dolphin_live_status": 404
+  },
+  "candidates": [
+    {
+      "id": "robot_expressive_cc0",
+      "name": "Robot Expressive (Staging Candidate 1)",
+      "author": "Tomas Laulhe (three.js examples)",
+      "license": "CC0 1.0 Universal",
+      "source_url": "https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/RobotExpressive/RobotExpressive.glb",
+      "local_path": "/assets/mascot/RobotExpressive.glb",
+      "bytes": 463988,
+      "sha256": "047f5e5fb3bb6d378bd1df16ca6137f2a596c99b3a1b5690b4020c05aaf6f319",
+      "rigged_clips": ["Idle", "Wave", "Dance", "Jump", "Walking", "Running", "Yes", "No", "ThumbsUp"],
+      "rubric_self_score_100": 86,
+      "breakdown": {
+        "chibi_silhouette_30": 24,
+        "face_expression_25": 21,
+        "material_color_15": 13,
+        "motion_rig_15": 14,
+        "mobile_perf_10": 9,
+        "license_provenance_5": 5
+      },
+      "staging_evidence_drive_id": "1jv5se7uL7flf2QWi189I9701j1RuSJC2",
+      "status": "STAGING_PENDING_OWNER_APPROVAL"
+    },
+    {
+      "id": "low_poly_fox_cc0",
+      "name": "Animated Fox (Staging Candidate 2)",
+      "author": "KhronosGroup glTF-Sample-Assets (pixelmannen)",
+      "license": "CC0 1.0 Universal",
+      "source_url": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Fox/glTF-Binary/Fox.glb",
+      "local_path": "/assets/mascot/Fox.glb",
+      "bytes": 162852,
+      "sha256": "d97044e701822bac5a62696459b27d7b375aada5de8574ed4362edbba94771f7",
+      "rigged_clips": ["Survey", "Walk", "Run"],
+      "rubric_self_score_100": 80,
+      "breakdown": {
+        "chibi_silhouette_30": 23,
+        "face_expression_25": 18,
+        "material_color_15": 13,
+        "motion_rig_15": 12,
+        "mobile_perf_10": 9,
+        "license_provenance_5": 5
+      },
+      "staging_evidence_drive_id": "1RQVLtYpIX_6xWyZg5JkouNFGGChVlhGh",
+      "status": "STAGING_PENDING_OWNER_APPROVAL"
+    },
+    {
+      "id": "quaternius_cute_monsters_candidate",
+      "name": "Quaternius Cute Monsters / Animated Robot Pack (External Candidate)",
+      "author": "Quaternius",
+      "license": "CC0 1.0 Public Domain",
+      "source_url": "https://quaternius.com/packs/cutemonsters.html",
+      "local_path": null,
+      "status": "CANDIDATE_LINK_ONLY_NOT_IMPORTED"
+    }
+  ]
+}

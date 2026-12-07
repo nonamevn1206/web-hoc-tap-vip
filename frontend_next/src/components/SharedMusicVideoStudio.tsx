@@ -40,11 +40,17 @@ import {
 import { ZOPA_MOTION_TOKENS, usePrefersReducedMotion } from '../lib/motion';
 import {
   computeTelemetryStats,
+  computeTranscriptCoverageRatio,
   createSeekGuardState,
   findActiveLyricIndex,
+  findActiveWordIndex,
   publishMediaTelemetry,
   resolveClockWithSeekHold,
+  resolveMediaSyncBadge,
+  toLegacyPlaybackState,
+  unifiedPlaybackCoordinator,
   validateAbRange,
+  type MediaPlaybackState,
   type MediaTimingStatus,
   type SeekTelemetryEntry,
 } from '../lib/mediaController';
@@ -158,6 +164,7 @@ declare global {
           events?: {
             onReady?: () => void;
             onStateChange?: (ev: { data: number }) => void;
+            onPlaybackRateChange?: (ev: { data: number }) => void;
             onError?: (ev: { data: number }) => void;
           };
         }
@@ -346,7 +353,10 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
 
   const [currentTimeMs, setCurrentTimeMs] = useState(0);
   const [durationMs, setDurationMs] = useState(240_000);
+  const [mediaState, setMediaState] = useState<MediaPlaybackState>('IDLE');
   const [isPlaying, setIsPlaying] = useState(false);
+  const [loopSentence, setLoopSentence] = useState(false);
+  const [loopLineIdx, setLoopLineIdx] = useState<number | null>(null);
   const [playbackRate, setPlaybackRate] = useState(1.0);
   const [volume, setVolume] = useState(0.85);
   const [abRepeatA, setAbRepeatA] = useState<number | null>(null);
@@ -406,6 +416,17 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
   const immersiveActiveLyricRef = useRef<HTMLButtonElement | null>(null);
   const neuralLineRef = useRef<{ idx: number; baseMs: number }>({ idx: -1, baseMs: 0 });
   const [isBuffering, setIsBuffering] = useState(false);
+  const melodySongRef = useRef(melodySong);
+  melodySongRef.current = melodySong;
+  const playbackRateRef = useRef(playbackRate);
+  playbackRateRef.current = playbackRate;
+  const volumeRef = useRef(volume);
+  volumeRef.current = volume;
+  const loopSentenceRef = useRef(loopSentence);
+  loopSentenceRef.current = loopSentence;
+  const loopLineIdxRef = useRef<number | null>(loopLineIdx);
+  loopLineIdxRef.current = loopLineIdx;
+  const lastReportedMsRef = useRef(-1);
 
   const showToast = useCallback(
     (msg: string) => {
@@ -473,10 +494,13 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
       }
     }
     setIsPlaying(false);
+    setMediaState(resetPosition ? 'IDLE' : 'PAUSED');
+    unifiedPlaybackCoordinator.release(stopperId);
     if (resetPosition) {
+      lastReportedMsRef.current = 0;
       setCurrentTimeMs(0);
     }
-  }, []);
+  }, [stopperId]);
 
   const teardownPlayers = useCallback(() => {
     stopAllAudioAndTimers(true);
@@ -519,12 +543,17 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
     setRedoStack([]);
   }, []);
 
+  const showToastRef = useRef(showToast);
+  showToastRef.current = showToast;
+
   // Reset per-track exercises when activeTrack changes
-  const activeTrackKey = activeTrack ? `${activeTrack.id}:${activeTrack.slug}` : '';
+  const activeTrackKey = activeTrack ? `${activeTrack.id}:${activeTrack.slug}:${activeTrack.youtube_id || ''}` : '';
   useEffect(() => {
     if (!activeTrack) return;
     setAbRepeatA(null);
     setAbRepeatB(null);
+    setLoopSentence(false);
+    setLoopLineIdx(null);
     setGapInputs({});
     setGapChecked(false);
     setLiveOffsetDeltaMs(0);
@@ -535,6 +564,9 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
     setDictDiff(null);
     setShadowSpoken({});
     setDurationMs((activeTrack.duration_sec || 180) * 1000);
+    lastReportedMsRef.current = 0;
+    setCurrentTimeMs(0);
+    setMediaState('IDLE');
     seekGuardRef.current = createSeekGuardState();
     seekHistoryRef.current = [];
     setIsBuffering(false);
@@ -605,9 +637,9 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
     });
   }, [applySnapshot, currentSnapshot]);
 
-  // Register immediate stopper with global zopaAudio engine
+  // Register immediate stopper with global zopaAudio & UnifiedPlaybackCoordinator
   useEffect(() => {
-    const unreg = zopaAudio.registerExternalStopper(stopperId, () => {
+    const yieldPlayback = () => {
       if (internalAudioGuardRef.current) return;
       autoStopTargetMsRef.current = null;
       if (vinylAudioRef.current) {
@@ -619,17 +651,21 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
       }
       if (ytPlayerRef.current) {
         try {
-          ytPlayerRef.current.stopVideo?.();
           ytPlayerRef.current.pauseVideo?.();
         } catch {
           // ignore
         }
       }
+      melodyPlayer.pause();
       setIsPlaying(false);
+      setMediaState((prev) => (prev === 'PLAYING' || prev === 'BUFFERING' ? 'PAUSED' : prev));
       zopaBus.setAudioPlaying(false);
-    });
+    };
+    const unregCoord = unifiedPlaybackCoordinator.register(stopperId, yieldPlayback);
+    const unreg = zopaAudio.registerExternalStopper(stopperId, yieldPlayback);
     return () => {
       unreg();
+      unregCoord();
       zopaBus.setAudioPlaying(false);
       teardownPlayers();
     };
@@ -641,7 +677,19 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
       ? melodyState.status === 'playing' && melodyState.songSlug === melodySong?.slug
       : isPlaying;
 
+  const resolvedPlaybackState: MediaPlaybackState =
+    playerMode === 'webaudio'
+      ? melodyState.status === 'playing' && melodyState.songSlug === melodySong?.slug
+        ? 'PLAYING'
+        : melodyState.status === 'paused' && melodyState.songSlug === melodySong?.slug
+          ? 'PAUSED'
+          : 'READY'
+      : mediaState;
+
   useEffect(() => {
+    if (effectivePlaying) {
+      unifiedPlaybackCoordinator.acquire(stopperId);
+    }
     zopaBus.setAudioPlaying(effectivePlaying);
     if (effectivePlaying && activeTrack && listenNotifiedKeyRef.current !== activeTrackKey) {
       listenNotifiedKeyRef.current = activeTrackKey;
@@ -651,7 +699,7 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
         meta: { track_id: activeTrack.id, title: activeTrack.title },
       }).catch(() => {});
     }
-  }, [effectivePlaying, activeTrack, activeTrackKey]);
+  }, [effectivePlaying, activeTrack, activeTrackKey, stopperId]);
 
   // Escape closes fullscreen immersive lyrics stage cleanly
   useEffect(() => {
@@ -665,10 +713,18 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
     return () => window.removeEventListener('keydown', onKey);
   }, [immersiveOpen]);
 
-  // Mount YouTube or Vinyl player when track or playerMode changes
+  // Mount YouTube or Vinyl player ONLY when track identity or playerMode changes (never on parent re-renders)
+  const activeYoutubeId = activeTrack?.youtube_id || '';
+  const activeLocalAudioUrl = activeTrack?.local_audio_url || '';
+  const activeTrackTitle = activeTrack?.title || '';
+  const activeTrackArtist = activeTrack?.artist || '';
+  const isYtBlockedForTrack = Boolean(activeYoutubeId && ytBlockedIds[activeYoutubeId]);
+  const activeTrackRef = useRef(activeTrack);
+  activeTrackRef.current = activeTrack;
+
   useEffect(() => {
-    if (!activeTrack) return;
-    const ytId = activeTrack.youtube_id;
+    if (!activeTrackKey) return;
+    const ytId = activeYoutubeId;
     let cancelled = false;
     const myGen = ++playbackGenRef.current;
 
@@ -691,11 +747,14 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
       ytPlayerRef.current = null;
     }
     setIsPlaying(false);
+    setIsBuffering(false);
+    setMediaState('LOADING');
+    lastReportedMsRef.current = 0;
     setCurrentTimeMs(0);
 
     const setupVinyl = async () => {
-      const localUrl = String(activeTrack.local_audio_url || '').trim();
-      const q = `yt_id=${encodeURIComponent(ytId)}&title=${encodeURIComponent(activeTrack.title)}&artist=${encodeURIComponent(activeTrack.artist)}`;
+      const localUrl = String(activeLocalAudioUrl || '').trim();
+      const q = `yt_id=${encodeURIComponent(ytId)}&title=${encodeURIComponent(activeTrackTitle)}&artist=${encodeURIComponent(activeTrackArtist)}`;
       let art = ytId ? `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg` : '/assets/brand/zopa-official-avatar.png';
       let hasAudio = Boolean(localUrl);
       if (!hasAudio) {
@@ -712,25 +771,28 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
       setArtworkUrl(art);
 
       if (!hasAudio) {
-        setPlayerMode(melodySong ? 'webaudio' : 'neural');
+        setMediaState('READY');
+        setPlayerMode(melodySongRef.current ? 'webaudio' : 'neural');
         return;
       }
 
       const audio = new Audio(localUrl || `/api/music/audio-stream?${q}`);
       audio.preload = 'metadata';
-      audio.playbackRate = playbackRate;
-      audio.volume = volume;
+      audio.playbackRate = playbackRateRef.current;
+      audio.volume = volumeRef.current;
       audio.onplay = () => {
         if (myGen === playbackGenRef.current) {
           seekGuardRef.current.isBuffering = false;
           setIsBuffering(false);
           setIsPlaying(true);
+          setMediaState('PLAYING');
         }
       };
       audio.onwaiting = () => {
         if (myGen === playbackGenRef.current) {
           seekGuardRef.current.isBuffering = true;
           setIsBuffering(true);
+          setMediaState('BUFFERING');
         }
       };
       audio.onplaying = () => {
@@ -738,6 +800,7 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
           seekGuardRef.current.isBuffering = false;
           setIsBuffering(false);
           setIsPlaying(true);
+          setMediaState('PLAYING');
         }
       };
       audio.onpause = () => {
@@ -745,23 +808,43 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
           seekGuardRef.current.isBuffering = false;
           setIsBuffering(false);
           setIsPlaying(false);
+          setMediaState('PAUSED');
         }
       };
       audio.onseeking = () => {
         if (myGen === playbackGenRef.current) {
           seekGuardRef.current.isBuffering = true;
+          seekGuardRef.current.isSeeking = true;
           setIsBuffering(true);
+          setMediaState('SEEKING');
         }
       };
       audio.onseeked = () => {
         if (myGen === playbackGenRef.current) {
           seekGuardRef.current.isBuffering = false;
+          seekGuardRef.current.isSeeking = false;
           seekGuardRef.current.pendingSeekTargetMs = null;
           const settledMs = Math.round((audio.currentTime || 0) * 1000);
           seekGuardRef.current.lastStableTimeMs = settledMs;
           seekGuardRef.current.lastRawMs = settledMs;
+          lastReportedMsRef.current = settledMs;
           setIsBuffering(false);
           setCurrentTimeMs(settledMs);
+          setMediaState(audio.paused ? 'PAUSED' : 'PLAYING');
+        }
+      };
+      audio.onratechange = () => {
+        if (myGen === playbackGenRef.current && Number.isFinite(audio.playbackRate)) {
+          setPlaybackRate(audio.playbackRate);
+        }
+      };
+      audio.ontimeupdate = () => {
+        if (myGen === playbackGenRef.current && seekGuardRef.current.pendingSeekTargetMs === null) {
+          const ms = Math.round((audio.currentTime || 0) * 1000);
+          if (Math.abs(ms - lastReportedMsRef.current) >= 25) {
+            lastReportedMsRef.current = ms;
+            setCurrentTimeMs(ms);
+          }
         }
       };
       audio.onended = () => {
@@ -769,19 +852,24 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
           seekGuardRef.current.isBuffering = false;
           setIsBuffering(false);
           setIsPlaying(false);
+          setMediaState('ENDED');
           if (Number.isFinite(audio.duration) && audio.duration > 0) {
-            setCurrentTimeMs(Math.round(audio.duration * 1000));
+            const endMs = Math.round(audio.duration * 1000);
+            lastReportedMsRef.current = endMs;
+            setCurrentTimeMs(endMs);
           }
         }
       };
       audio.onloadedmetadata = () => {
         if (myGen === playbackGenRef.current && Number.isFinite(audio.duration) && audio.duration > 0) {
           setDurationMs(Math.round(audio.duration * 1000));
+          setMediaState('READY');
         }
       };
       audio.onerror = () => {
         if (!cancelled && myGen === playbackGenRef.current) {
-          showToast('Luồng Đĩa Than không khả dụng — chuyển sang Đọc mẫu Neural.');
+          setMediaState('ERROR');
+          showToastRef.current('Luồng âm thanh cục bộ không khả dụng — chuyển sang Đọc mẫu Neural.');
           setPlayerMode('neural');
         }
       };
@@ -790,8 +878,9 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
 
     const setupYoutube = () => {
       setArtworkUrl(ytId ? `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg` : '');
-      if (!ytId || ytBlockedIds[ytId]) {
-        if (melodySong) setPlayerMode('webaudio');
+      if (!ytId || isYtBlockedForTrack) {
+        setMediaState('READY');
+        if (melodySongRef.current) setPlayerMode('webaudio');
         else if (allowVinylMode) setPlayerMode('vinyl');
         else setPlayerMode('neural');
         return;
@@ -801,27 +890,36 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
         ytSlotRef.current.innerHTML = '';
         const div = document.createElement('div');
         ytSlotRef.current.appendChild(div);
+        const safeOrigin = typeof window !== 'undefined' ? window.location.origin : '';
         ytPlayerRef.current = new window.YT.Player(div, {
           videoId: ytId,
-          host: 'https://www.youtube-nocookie.com',
+          host: 'https://www.youtube.com',
           width: '100%',
           height: '100%',
-          playerVars: { rel: 0, modestbranding: 1, playsinline: 1, enablejsapi: 1 },
+          playerVars: {
+            rel: 0,
+            modestbranding: 1,
+            playsinline: 1,
+            enablejsapi: 1,
+            ...(safeOrigin ? { origin: safeOrigin } : {}),
+          },
           events: {
             onReady: () => {
+              if (cancelled || myGen !== playbackGenRef.current) return;
               try {
-                ytPlayerRef.current?.setPlaybackRate?.(playbackRate);
-                ytPlayerRef.current?.setVolume?.(Math.round(volume * 100));
+                ytPlayerRef.current?.setPlaybackRate?.(playbackRateRef.current);
+                ytPlayerRef.current?.setVolume?.(Math.round(volumeRef.current * 100));
                 const ytDur = ytPlayerRef.current?.getDuration?.();
                 if (typeof ytDur === 'number' && Number.isFinite(ytDur) && ytDur > 0) {
                   setDurationMs(Math.round(ytDur * 1000));
                 }
+                setMediaState('READY');
               } catch {
                 // ignore
               }
             },
             onStateChange: (ev) => {
-              if (myGen !== playbackGenRef.current) return;
+              if (cancelled || myGen !== playbackGenRef.current) return;
               const st = Number(ev.data);
               if (st === 1) {
                 seekGuardRef.current.isBuffering = false;
@@ -831,30 +929,61 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
                   setDurationMs(Math.round(ytDur * 1000));
                 }
                 setIsPlaying(true);
+                setMediaState('PLAYING');
               } else if (st === 3) {
-                // BUFFERING hold: keep lyric clock stable until playback resumes
                 seekGuardRef.current.isBuffering = true;
                 setIsBuffering(true);
+                setMediaState('BUFFERING');
+              } else if (st === 2) {
+                seekGuardRef.current.isBuffering = false;
+                setIsBuffering(false);
+                setIsPlaying(false);
+                setMediaState('PAUSED');
+                try {
+                  const rawPausedMs = Math.round((ytPlayerRef.current?.getCurrentTime?.() || 0) * 1000);
+                  seekGuardRef.current.lastRawMs = rawPausedMs;
+                  seekGuardRef.current.lastStableTimeMs = rawPausedMs;
+                  lastReportedMsRef.current = rawPausedMs;
+                  setCurrentTimeMs(rawPausedMs);
+                } catch {
+                  // ignore
+                }
+              } else if (st === 0) {
+                seekGuardRef.current.isBuffering = false;
+                setIsBuffering(false);
+                setIsPlaying(false);
+                setMediaState('ENDED');
               } else {
                 seekGuardRef.current.isBuffering = false;
                 setIsBuffering(false);
                 setIsPlaying(false);
+                setMediaState('READY');
+              }
+            },
+            onPlaybackRateChange: (ev) => {
+              if (cancelled || myGen !== playbackGenRef.current) return;
+              const nextRate = Number(ev.data);
+              if (Number.isFinite(nextRate) && nextRate > 0) {
+                setPlaybackRate(nextRate);
               }
             },
             onError: (ev) => {
-              if (myGen !== playbackGenRef.current) return;
+              if (cancelled || myGen !== playbackGenRef.current) return;
               const code = Number(ev.data);
-              if ([2, 5, 100, 101, 150].includes(code)) {
+              setMediaState('ERROR');
+              if ([100, 101, 150].includes(code)) {
                 setYtBlockedIds((prev) => ({ ...prev, [ytId]: true }));
-                if (melodySong) {
-                  showToast('Video YouTube bị chặn nhúng — chuyển sang Nhạc đệm WebAudio.');
+                if (melodySongRef.current) {
+                  showToastRef.current('Video YouTube không cho phép nhúng (mã ' + code + ') — giữ chế độ Nhạc đệm WebAudio.');
                   setPlayerMode('webaudio');
                 } else if (allowVinylMode) {
-                  showToast('Video YouTube bị chặn nhúng bản quyền — chuyển sang Đĩa Than!');
+                  showToastRef.current('Video YouTube không cho phép nhúng (mã ' + code + ') — chuyển sang Đĩa Than.');
                   setPlayerMode('vinyl');
                 } else {
                   setPlayerMode('neural');
                 }
+              } else {
+                showToastRef.current(`Trình phát YouTube báo lỗi mã ${code} — thử phát lại hoặc chọn nguồn khác.`);
               }
             },
           },
@@ -881,13 +1010,14 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
     if (playerMode === 'youtube') setupYoutube();
     else if (playerMode === 'vinyl' && allowVinylMode) void setupVinyl();
     else {
+      setMediaState('READY');
       setArtworkUrl(ytId ? `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg` : '');
     }
 
     return () => {
       cancelled = true;
     };
-  }, [activeTrack, playerMode, ytBlockedIds, allowVinylMode, melodySong, showToast]);
+  }, [activeTrackKey, activeYoutubeId, activeLocalAudioUrl, activeTrackTitle, activeTrackArtist, playerMode, isYtBlockedForTrack, allowVinylMode]);
 
   // Apply playbackRate & volume
   useEffect(() => {
@@ -927,34 +1057,82 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
     return resolveClockWithSeekHold(seekGuardRef.current, rawMs, playerMode, effectivePlaying, playbackRate);
   }, [playerMode, melodySong, effectivePlaying, playbackRate]);
 
+  const webaudioLyrics: LyricLine[] = useMemo(() => {
+    if (!melodySong?.lyrics_timed?.length) return [];
+    const beatDurSec = 60 / (melodySong.bpm || 108);
+    return melodySong.lyrics_timed.map((ln) => {
+      const startMs = Math.max(0, Math.round(Number(ln.startBeat || 0) * beatDurSec * 1000));
+      const endMs = Math.max(startMs + 400, Math.round(Number(ln.endBeat || 0) * beatDurSec * 1000));
+      return {
+        start_ms: startMs,
+        end_ms: endMs,
+        start: Number((startMs / 1000).toFixed(3)),
+        end: Number((endMs / 1000).toFixed(3)),
+        en: String(ln.text || ''),
+        vi: String(ln.vi || ''),
+      };
+    });
+  }, [melodySong]);
+
   const effectiveTimingStatus: MediaTimingStatus = useMemo(() => {
-    if (!activeTrack) return 'UNTIMED';
-    if (activeTrack.timing_status) return activeTrack.timing_status;
+    if (playerMode === 'webaudio' && webaudioLyrics.length > 0) return 'VERIFIED_SYNCED';
+    if (!activeTrack) return 'MISSING_TRANSCRIPT';
     const rev = activeTrack.review_state || '';
-    const durMs = Math.max(1000, (activeTrack.duration_sec || 0) * 1000);
+    if (rev === 'wrong_recording_mismatch') return 'WRONG_RECORDING';
     const lines = activeTrack.lyrics || [];
-    if (!lines.length) return 'UNTIMED';
-    const lastMs = lines.reduce((acc, l) => Math.max(acc, l.end_ms || 0), 0);
-    const cov = durMs > 0 ? lastMs / durMs : 0;
-    if ((rev === 'verified_reference' || rev === 'verified_pd_original' || rev === 'user_calibrated') && lines.length >= 8 && cov >= 0.75) {
+    if (!lines.length) return 'MISSING_TRANSCRIPT';
+    if (activeTrack.timing_status) return activeTrack.timing_status;
+    const durMs = Math.max(1000, (activeTrack.duration_sec || 0) * 1000);
+    const cov = computeTranscriptCoverageRatio(lines, durMs, activeTrack.coverage_ratio);
+    if (
+      (rev === 'verified_reference' || rev === 'verified_pd_original' || rev === 'user_calibrated' || rev === 'verified_youtube_captions') &&
+      lines.length >= 4 &&
+      cov >= 0.45
+    ) {
       return 'VERIFIED_SYNCED';
     }
     return 'PARTIAL';
-  }, [activeTrack]);
+  }, [activeTrack, playerMode, webaudioLyrics.length]);
 
   const effectiveOffsetMs =
     modeTab === 'calibrate'
       ? auditionMode === 'baseline' && savedBaseline
         ? savedBaseline.offsetMs
         : draftOffsetMs
-      : (activeTrack?.global_offset_ms || 0) + liveOffsetDeltaMs;
+      : playerMode === 'webaudio'
+        ? 0
+        : (activeTrack?.global_offset_ms || 0) + liveOffsetDeltaMs;
 
   const activeLines =
     modeTab === 'calibrate'
       ? auditionMode === 'baseline' && savedBaseline
         ? savedBaseline.lines
         : draftLines
-      : activeTrack?.lyrics || [];
+      : playerMode === 'webaudio' && webaudioLyrics.length > 0
+        ? webaudioLyrics
+        : activeTrack?.lyrics || [];
+
+  const computedCoverageRatio = useMemo(
+    () => computeTranscriptCoverageRatio(activeLines, durationMs, activeTrack?.coverage_ratio),
+    [activeLines, durationMs, activeTrack?.coverage_ratio]
+  );
+
+  const syncBadge = useMemo(
+    () =>
+      resolveMediaSyncBadge({
+        lineCount: activeLines.length,
+        timingStatus: effectiveTimingStatus,
+        reviewState: activeTrack?.review_state,
+        playbackState: resolvedPlaybackState,
+        coverageRatio: computedCoverageRatio,
+      }),
+    [activeLines.length, effectiveTimingStatus, activeTrack?.review_state, resolvedPlaybackState, computedCoverageRatio]
+  );
+
+  const isLearningDataReady =
+    activeLines.length > 0 &&
+    effectiveTimingStatus !== 'WRONG_RECORDING' &&
+    effectiveTimingStatus !== 'MISSING_TRANSCRIPT';
 
   const seekMediaMs = useCallback(
     (targetMs: number, autoPlay = true, autoStopEndMs: number | null = null) => {
@@ -1038,16 +1216,86 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
     [activeLines, activeTrack, draftOffsetMs, durationMs, effectiveOffsetMs, melodySong, modeTab, playbackRate, playerMode, readMediaTimeMs]
   );
 
-  // requestAnimationFrame loop bound strictly to real media clock
+  const activeLinesRef = useRef(activeLines);
+  activeLinesRef.current = activeLines;
+  const effectiveOffsetMsRef = useRef(effectiveOffsetMs);
+  effectiveOffsetMsRef.current = effectiveOffsetMs;
+  const seekMediaMsRef = useRef(seekMediaMs);
+  seekMediaMsRef.current = seekMediaMs;
+  const readMediaTimeMsRef = useRef(readMediaTimeMs);
+  readMediaTimeMsRef.current = readMediaTimeMs;
+  const abRepeatARef = useRef(abRepeatA);
+  abRepeatARef.current = abRepeatA;
+  const abRepeatBRef = useRef(abRepeatB);
+  abRepeatBRef.current = abRepeatB;
+  const effectivePlayingRef = useRef(effectivePlaying);
+  effectivePlayingRef.current = effectivePlaying;
+
+  // Lightweight state check when YouTube is mounted & paused/ready so direct clicks inside iframe start playback tracking immediately
   useEffect(() => {
-    if (!activeTrack) return;
+    if (!activeTrackKey || playerMode !== 'youtube') return;
+    const poll = window.setInterval(() => {
+      const yt = ytPlayerRef.current;
+      if (!yt?.getPlayerState) return;
+      try {
+        const st = Number(yt.getPlayerState());
+        if (st === 1 && !effectivePlayingRef.current) {
+          seekGuardRef.current.isBuffering = false;
+          setIsBuffering(false);
+          setIsPlaying(true);
+          setMediaState('PLAYING');
+        } else if (st === 2 && effectivePlayingRef.current) {
+          seekGuardRef.current.isBuffering = false;
+          setIsBuffering(false);
+          setIsPlaying(false);
+          setMediaState('PAUSED');
+        } else if (st === 1 && yt.getCurrentTime) {
+          const ms = Math.round((yt.getCurrentTime() || 0) * 1000);
+          if (Math.abs(ms - lastReportedMsRef.current) >= 40) {
+            lastReportedMsRef.current = ms;
+            setCurrentTimeMs(ms);
+          }
+        }
+      } catch {
+        // ignore
+      }
+    }, 250);
+    return () => window.clearInterval(poll);
+  }, [activeTrackKey, playerMode]);
+
+  // requestAnimationFrame loop runs ONLY while actively playing, buffering, or settling a seek
+  useEffect(() => {
+    if (!activeTrackKey) return;
+    if (!effectivePlaying && !isBuffering && seekGuardRef.current.pendingSeekTargetMs === null) {
+      return;
+    }
 
     const tick = () => {
-      const nowMs = readMediaTimeMs();
-      setCurrentTimeMs(nowMs);
+      const nowMs = readMediaTimeMsRef.current();
+      if (Math.abs(nowMs - lastReportedMsRef.current) >= 25 || seekGuardRef.current.pendingSeekTargetMs !== null) {
+        lastReportedMsRef.current = nowMs;
+        setCurrentTimeMs(nowMs);
+      }
 
       const wallNow = Date.now();
-      if (autoStopTargetMsRef.current !== null && effectivePlaying) {
+      if (effectivePlayingRef.current && playerMode === 'youtube' && ytPlayerRef.current?.getPlayerState) {
+        try {
+          const ytState = Number(ytPlayerRef.current.getPlayerState());
+          if (ytState === 2) {
+            setIsPlaying(false);
+            setMediaState('PAUSED');
+            return;
+          } else if (ytState === 0) {
+            setIsPlaying(false);
+            setMediaState('ENDED');
+            return;
+          }
+        } catch {
+          // ignore
+        }
+      }
+
+      if (autoStopTargetMsRef.current !== null && effectivePlayingRef.current) {
         if (nowMs >= autoStopTargetMsRef.current) {
           autoStopTargetMsRef.current = null;
           if (playerMode === 'vinyl' && vinylAudioRef.current) {
@@ -1062,11 +1310,24 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
             melodyPlayer.pause();
           }
           setIsPlaying(false);
+          setMediaState('PAUSED');
         }
-      } else if (validateAbRange(abRepeatA, abRepeatB) && abRepeatA !== null && abRepeatB !== null && effectivePlaying) {
-        if ((nowMs >= abRepeatB || nowMs < abRepeatA - 400) && wallNow - lastAbSeekRef.current > 450) {
+      } else if (loopSentenceRef.current && effectivePlayingRef.current) {
+        const lines = activeLinesRef.current;
+        const off = effectiveOffsetMsRef.current;
+        const targetIdx =
+          loopLineIdxRef.current !== null && lines[loopLineIdxRef.current]
+            ? loopLineIdxRef.current
+            : findActiveLyricIndex(lines, nowMs, off, 'PLAYING');
+        const loopLn = targetIdx >= 0 ? lines[targetIdx] : null;
+        if (loopLn && (nowMs >= loopLn.end_ms + off || nowMs < loopLn.start_ms + off - 350) && wallNow - lastAbSeekRef.current > 450) {
           lastAbSeekRef.current = wallNow;
-          seekMediaMs(abRepeatA, true, null);
+          seekMediaMsRef.current(Math.max(0, loopLn.start_ms + off), true, null);
+        }
+      } else if (validateAbRange(abRepeatARef.current, abRepeatBRef.current) && abRepeatARef.current !== null && abRepeatBRef.current !== null && effectivePlayingRef.current) {
+        if ((nowMs >= abRepeatBRef.current || nowMs < abRepeatARef.current - 400) && wallNow - lastAbSeekRef.current > 450) {
+          lastAbSeekRef.current = wallNow;
+          seekMediaMsRef.current(abRepeatARef.current, true, null);
         }
       }
 
@@ -1080,37 +1341,45 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
         rafIdRef.current = null;
       }
     };
-  }, [activeTrack, abRepeatA, abRepeatB, effectivePlaying, playerMode, readMediaTimeMs, seekMediaMs]);
+  }, [activeTrackKey, effectivePlaying, isBuffering, playerMode]);
 
-  const rawMatchedLineIdx = useMemo(
-    () => findActiveLyricIndex(activeLines, currentTimeMs, effectiveOffsetMs),
-    [activeLines, currentTimeMs, effectiveOffsetMs]
+  const activeLineIdx = useMemo(
+    () => findActiveLyricIndex(activeLines, currentTimeMs, effectiveOffsetMs, resolvedPlaybackState),
+    [activeLines, currentTimeMs, effectiveOffsetMs, resolvedPlaybackState]
   );
 
-  // P0 Hotfix: Enable full real-time Karaoke highlight & controls for ALL tracks (PARTIAL and VERIFIED)
-  const activeLineIdx = rawMatchedLineIdx;
+  const activeWordIdx = useMemo(() => {
+    if (activeLineIdx < 0 || !activeLines[activeLineIdx]) return -1;
+    const ln = activeLines[activeLineIdx];
+    return findActiveWordIndex(ln.words_ms, currentTimeMs, effectiveOffsetMs, Boolean(ln.has_word_timing));
+  }, [activeLineIdx, activeLines, currentTimeMs, effectiveOffsetMs]);
 
   // Publish live telemetry & programmatic actions for QA benchmarking
   useEffect(() => {
     if (!activeTrack) return;
     const stats = computeTelemetryStats(seekHistoryRef.current);
+    const activeLn = activeLineIdx >= 0 ? activeLines[activeLineIdx] : null;
     const snap = {
       trackId: activeTrack.id,
+      mediaId: activeTrack.id,
       trackSlug: activeTrack.slug,
+      videoId: activeTrack.youtube_id || '',
+      recordingVersion: activeTrack.recording_identity?.edition || '',
       adapter: playerMode,
       timingStatus: effectiveTimingStatus,
-      coverageRatio: activeTrack.coverage_ratio ?? (activeLines.length ? 1 : 0),
-      playbackState: isBuffering
-        ? ('buffering' as const)
-        : effectivePlaying
-          ? ('playing' as const)
-          : currentTimeMs > 0
-            ? ('paused' as const)
-            : ('idle' as const),
+      syncBadgeState: syncBadge.state,
+      coverageRatio: computedCoverageRatio,
+      playbackState: toLegacyPlaybackState(resolvedPlaybackState),
+      stateMachine: resolvedPlaybackState,
+      playbackRate,
       currentTimeMs,
       durationMs,
       effectiveOffsetMs,
       activeLineIdx,
+      activeSentenceIndex: activeLineIdx,
+      activeWordIndex: activeWordIdx,
+      sentenceStartMs: activeLn ? activeLn.start_ms : null,
+      sentenceEndMs: activeLn ? activeLn.end_ms : null,
       lineCount: activeLines.length,
       seekSeq: seekGuardRef.current.seekSeq,
       seekHistory: seekHistoryRef.current,
@@ -1168,17 +1437,18 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
     }
   };
 
-  const handleLineClick = (ln: LyricLine) => {
+  const handleLineClick = (ln: LyricLine, idx?: number) => {
     const startTarget = Math.max(0, ln.start_ms + effectiveOffsetMs - (practiceAutoStop ? prerollMs : 0));
     const endTarget = practiceAutoStop ? ln.end_ms + effectiveOffsetMs + postrollMs : null;
-    seekMediaMs(startTarget, effectiveTimingStatus === 'VERIFIED_SYNCED' || practiceAutoStop || true, endTarget);
+    if (typeof idx === 'number') setLoopLineIdx(idx);
+    seekMediaMs(startTarget, true, endTarget);
   };
 
   const handleStepLine = (delta: number) => {
     if (!activeLines.length) return;
-    const base = activeLineIdx >= 0 ? activeLineIdx : 0;
+    const base = activeLineIdx >= 0 ? activeLineIdx : delta > 0 ? -1 : 0;
     const targetIdx = Math.max(0, Math.min(activeLines.length - 1, base + delta));
-    handleLineClick(activeLines[targetIdx]);
+    handleLineClick(activeLines[targetIdx], targetIdx);
   };
 
   const handleAuditionLine = (ln: LyricLine, offsetOverrideMs: number, autoStop: boolean) => {
@@ -1409,14 +1679,23 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
 
   const statusBanner = useMemo(() => {
     if (!activeLines.length) {
-      return { en: '♪ Chưa có lời bài hát', vi: '' };
+      return { en: '♪ Chưa có lời thoại đồng bộ cho bản thu này', vi: 'Bạn vẫn có thể xem/nghe media bình thường.' };
+    }
+    if (effectiveTimingStatus === 'WRONG_RECORDING') {
+      return {
+        en: '⚠ Cảnh báo lệch bản thu',
+        vi: 'Lời hiện tại không khớp với video/audio đang mở — chế độ luyện tập đã tạm khóa để tránh học sai.',
+      };
     }
     const effMs = currentTimeMs - effectiveOffsetMs;
     const firstStart = activeLines[0].start_ms;
-    if (effMs < firstStart && firstStart >= 3500) {
+    if (effMs < firstStart && (firstStart >= 1500 || resolvedPlaybackState === 'IDLE' || resolvedPlaybackState === 'READY')) {
       const remainSec = Math.max(1, Math.ceil((firstStart - effMs) / 1000));
       return {
-        en: `♪ Intro / Mở đầu · Vào lời sau ${remainSec}s`,
+        en:
+          resolvedPlaybackState === 'IDLE' || resolvedPlaybackState === 'READY'
+            ? `♪ Sẵn sàng · Câu 1 bắt đầu tại ${formatMsShort(firstStart + effectiveOffsetMs)}`
+            : `♪ Nhạc dạo / Intro · Vào lời sau ${remainSec}s`,
         vi: `Câu 1 (${formatMsShort(firstStart + effectiveOffsetMs)}): “${activeLines[0].en}”`,
       };
     }
@@ -1427,14 +1706,14 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
         const remainSec = Math.max(1, Math.ceil((realGap.end_ms - effMs) / 1000));
         const nextLn = activeLines.find((ln) => ln.start_ms >= effMs);
         return {
-          en: `♪ Nhạc đệm thực tế · Tiếp tục sau ${remainSec}s`,
+          en: `♪ Nhạc dạo / Nghỉ giữa đoạn · Tiếp tục sau ${remainSec}s`,
           vi: nextLn ? `Tiếp theo (${formatMsShort(nextLn.start_ms + effectiveOffsetMs)}): “${nextLn.en}”` : '',
         };
       }
       return null;
     }
     return null;
-  }, [activeLineIdx, activeLines, activeTrack?.instrumental_gaps, currentTimeMs, effectiveOffsetMs]);
+  }, [activeLineIdx, activeLines, activeTrack?.instrumental_gaps, currentTimeMs, effectiveOffsetMs, effectiveTimingStatus, resolvedPlaybackState]);
 
   if (!activeTrack) {
     return (
@@ -1481,7 +1760,6 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
             : dist === 1
               ? 'opacity-90 hover:opacity-100 hover:bg-white/10'
               : 'opacity-75 hover:opacity-100 hover:bg-white/10';
-        const effMs = currentTimeMs - effectiveOffsetMs;
         const hasWords = Boolean(ln.has_word_timing && ln.words_ms && ln.words_ms.length > 0);
         const transitionClass = reducedMotion ? '' : 'transition-all duration-300 ease-out';
 
@@ -1490,7 +1768,7 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
             key={idx}
             ref={isAct ? (isFullscreen ? immersiveActiveLyricRef : activeLyricRef) : null}
             type="button"
-            onClick={() => handleLineClick(ln)}
+            onClick={() => handleLineClick(ln, idx)}
             className={`group block w-full text-left focus-visible:outline-2 focus-visible:outline-white/80 rounded-2xl px-3 py-2 ${transitionClass} ${focusClass}`}
           >
             <div className="flex items-start justify-between gap-4">
@@ -1508,7 +1786,7 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
                 >
                   {hasWords && ln.words_ms
                     ? ln.words_ms.map((w, wi) => {
-                        const wordActive = isAct && effMs >= w.start_ms && effMs <= w.end_ms;
+                        const wordActive = isAct && wi === activeWordIdx;
                         return (
                           <span
                             key={wi}
@@ -1552,6 +1830,7 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
                 <span
                   onClick={(e) => {
                     e.stopPropagation();
+                    setLoopLineIdx(idx);
                     seekMediaMs(
                       Math.max(0, ln.start_ms + effectiveOffsetMs - (practiceAutoStop ? prerollMs : 0)),
                       true,
@@ -1772,23 +2051,17 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
           <div className="space-y-3.5 lg:col-span-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span
-                data-sync-badge={effectiveTimingStatus}
+                data-sync-badge={syncBadge.state}
                 className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold backdrop-blur-md ${
-                  effectiveTimingStatus === 'VERIFIED_SYNCED'
+                  syncBadge.state === 'SYNCED_LIVE' || syncBadge.state === 'PAUSED_SYNCED'
                     ? 'border-emerald-400/40 bg-emerald-400/20 text-emerald-100'
-                    : effectiveTimingStatus === 'PARTIAL'
+                    : syncBadge.state === 'PARTIAL_LIVE' || syncBadge.state === 'CONNECTING'
                       ? 'border-amber-400/40 bg-amber-400/20 text-amber-100'
                       : 'border-rose-400/40 bg-rose-400/20 text-rose-100'
                 }`}
-                title={`timing_status: ${effectiveTimingStatus} · timing_source: ${activeTrack.timing_source} · review_state: ${activeTrack.review_state}`}
+                title={`state: ${resolvedPlaybackState} · timing_status: ${effectiveTimingStatus} · timing_source: ${activeTrack.timing_source} · review_state: ${activeTrack.review_state}`}
               >
-                <span>
-                  {effectiveTimingStatus === 'VERIFIED_SYNCED'
-                    ? '✓ Đồng bộ chuẩn'
-                    : effectiveTimingStatus === 'PARTIAL'
-                      ? `◎ Đồng bộ (${Math.round((activeTrack.coverage_ratio ?? 0) * 100)}%)`
-                      : '○ Chưa gắn mốc'}
-                </span>
+                <span>{syncBadge.label}</span>
               </span>
 
               <div className="flex items-center gap-1.5">
@@ -2027,6 +2300,29 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
                   />
                   <span>Auto-Stop câu</span>
                 </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLoopSentence((prev) => {
+                      const next = !prev;
+                      if (next && activeLineIdx >= 0) {
+                        setLoopLineIdx(activeLineIdx);
+                      } else if (!next) {
+                        setLoopLineIdx(null);
+                      }
+                      return next;
+                    });
+                  }}
+                  className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${
+                    loopSentence
+                      ? 'border-amber-300 bg-amber-400 text-slate-950'
+                      : 'border-white/20 bg-white/10 text-white hover:bg-white/20'
+                  }`}
+                  title="Lặp lại đúng câu đang chọn"
+                >
+                  <Repeat className="h-3 w-3" />
+                  <span>{loopSentence ? 'Đang lặp câu' : 'Lặp câu'}</span>
+                </button>
                 {(onPrevTrack || onNextTrack || onToggleShuffle || onToggleRepeatMode) && (
                   <div className="flex items-center gap-1">
                     {onPrevTrack && (
@@ -2128,7 +2424,18 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
                 </button>
               )}
 
-              {modeTab === 'gapfill' && (
+              {modeTab === 'gapfill' && !isLearningDataReady && (
+              <div className="rounded-2xl border border-amber-300/40 bg-amber-500/15 p-5 text-sm text-amber-100">
+                <p className="font-bold">Chế độ Điền từ tạm tắt cho bản ghi này</p>
+                <p className="mt-1 text-xs text-white/80">
+                  {effectiveTimingStatus === 'WRONG_RECORDING'
+                    ? 'Lời hiện tại không khớp với bản ghi video/audio. Hệ thống từ chối tạo bài tập từ dữ liệu sai bản thu.'
+                    : 'Chưa có phụ đề/lời hát chuẩn cho video này. Bạn vẫn có thể xem video hoặc dùng tab Hiệu chỉnh để gắn phụ đề hợp lệ.'}
+                </p>
+              </div>
+            )}
+
+            {modeTab === 'gapfill' && isLearningDataReady && (
                 <button
                   type="button"
                   onClick={() => setGapChecked(true)}
@@ -2182,7 +2489,18 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
               </div>
             )}
 
-            {modeTab === 'gapfill' && (
+            {modeTab === 'gapfill' && !isLearningDataReady && (
+              <div className="rounded-2xl border border-amber-300/40 bg-amber-500/15 p-5 text-sm text-amber-100">
+                <p className="font-bold">Chế độ Điền từ tạm tắt cho bản ghi này</p>
+                <p className="mt-1 text-xs text-white/80">
+                  {effectiveTimingStatus === 'WRONG_RECORDING'
+                    ? 'Lời hiện tại không khớp với bản ghi video/audio. Hệ thống từ chối tạo bài tập từ dữ liệu sai bản thu.'
+                    : 'Chưa có phụ đề/lời hát chuẩn cho video này. Bạn vẫn có thể xem video hoặc dùng tab Hiệu chỉnh để gắn phụ đề hợp lệ.'}
+                </p>
+              </div>
+            )}
+
+            {modeTab === 'gapfill' && isLearningDataReady && (
               <div className="zopa-scrollbar max-h-[560px] space-y-2.5 overflow-y-auto pr-1">
                 {activeLines.map((ln, idx) => {
                   const target = extractGapWord(ln);
@@ -2245,8 +2563,12 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
 
             {modeTab === 'dictation' && (
               <div className="space-y-3 rounded-2xl border border-white/15 bg-white/95 p-4 text-slate-900 dark:bg-slate-900/95 dark:text-white">
-                {activeLines.length === 0 ? (
-                  <p className="py-8 text-center text-xs text-slate-500">Chưa có lời bài hát để chép chính tả.</p>
+                {!isLearningDataReady ? (
+                  <p className="py-8 text-center text-xs text-slate-500">
+                    {effectiveTimingStatus === 'WRONG_RECORDING'
+                      ? 'Bản ghi hiện tại đang lệch transcript — chế độ Chép chính tả đã khóa để tránh nghe sai lời.'
+                      : 'Chưa có lời thoại chuẩn gắn mốc để mở bài Chép chính tả.'}
+                  </p>
                 ) : (
                   (() => {
                     const safeIdx = Math.min(dictLineIdx, activeLines.length - 1);

@@ -801,39 +801,39 @@ export const HomePage: React.FC<HomePageProps> = ({
       {(authState === 'SIGNED_OUT' || authState === 'GUEST') && (
         <div
           data-testid="home-auth-banner"
-          className="liquid-glass-card flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5"
+          className="liquid-glass-card flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5 sm:px-5 sm:py-3"
         >
-          <div className="flex items-center gap-2.5 text-xs sm:text-sm">
-            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-500/15 text-indigo-600 dark:text-sky-300">
-              <UserCheck className="h-4 w-4" />
+          <div className="flex min-w-0 items-center gap-2 text-xs sm:text-sm">
+            <span className="inline-flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-full bg-indigo-500/15 text-indigo-600 dark:text-sky-300">
+              <UserCheck className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             </span>
             {authState === 'SIGNED_OUT' ? (
-              <div>
-                <p className="font-extrabold text-[#1A2642] dark:text-white">
-                  Chào mừng đến Zopalish — Bạn chưa đăng nhập
+              <div className="min-w-0">
+                <p className="truncate font-extrabold text-[#1A2642] dark:text-white">
+                  Chào mừng đến Zopalish · Chưa đăng nhập
                 </p>
-                <p className="text-[11px] text-[#505F7D] dark:text-slate-300">
+                <p className="hidden text-[11px] text-[#505F7D] sm:block dark:text-slate-300">
                   Đăng nhập để đồng bộ lộ trình, SRS và ghi chú cá nhân, hoặc trải nghiệm thử ngay không cần tài khoản.
                 </p>
               </div>
             ) : (
-              <div>
-                <p className="font-extrabold text-amber-800 dark:text-amber-200">
+              <div className="min-w-0">
+                <p className="truncate font-extrabold text-amber-800 dark:text-amber-200">
                   Khách — Chưa đăng nhập
                 </p>
-                <p className="text-[11px] text-[#505F7D] dark:text-slate-300">
+                <p className="hidden text-[11px] text-[#505F7D] sm:block dark:text-slate-300">
                   Tiến độ học thử đang lưu tạm trên trình duyệt này. Đăng nhập hoặc tạo tài khoản để đồng bộ lâu dài.
                 </p>
               </div>
             )}
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             {onOpenAuth && (
               <>
                 <button
                   type="button"
                   onClick={() => onOpenAuth('login')}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#1761e6] px-4 py-2 text-xs font-bold text-white shadow-sm hover:brightness-110"
+                  className="inline-flex min-h-[38px] sm:min-h-[44px] items-center gap-1.5 rounded-xl bg-[#1761e6] px-3 py-1.5 sm:px-4 sm:py-2 text-xs font-bold text-white shadow-sm hover:brightness-110"
                 >
                   <LogIn className="h-3.5 w-3.5" />
                   <span>Đăng nhập</span>
@@ -841,7 +841,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenAuth('register')}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3.5 py-2 text-xs font-bold text-[var(--ink)] hover:border-[var(--blue)]"
+                  className="hidden sm:inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3.5 py-2 text-xs font-bold text-[var(--ink)] hover:border-[var(--blue)]"
                 >
                   <UserPlus className="h-3.5 w-3.5 text-[var(--blue)]" />
                   <span>Đăng ký</span>
@@ -852,10 +852,10 @@ export const HomePage: React.FC<HomePageProps> = ({
               <button
                 type="button"
                 onClick={onEnterGuest}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#d5e3fc] bg-[#edf4ff] px-3.5 py-2 text-xs font-bold text-[#1761e6] hover:bg-blue-100 dark:border-[#30425d] dark:bg-[#203a61] dark:text-[#e7efff]"
+                className="inline-flex min-h-[38px] sm:min-h-[44px] items-center gap-1.5 rounded-xl border border-[#d5e3fc] bg-[#edf4ff] px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs font-bold text-[#1761e6] hover:bg-blue-100 dark:border-[#30425d] dark:bg-[#203a61] dark:text-[#e7efff]"
               >
                 <Sparkles className="h-3.5 w-3.5" />
-                <span>Học thử không cần tài khoản</span>
+                <span>Học thử</span>
               </button>
             )}
           </div>
