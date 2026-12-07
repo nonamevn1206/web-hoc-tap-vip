@@ -65,21 +65,21 @@
         {
           "id": "hellshard",
           "commit": "3385d9c84c13d977c6b842c57d917939cd1e1677",
-          "sha256": "d19ee2068dbf31a7aee37a71872e4355101a904954f77a7eecf37a2272a7a7e4"
+          "sha256": "8c8ac2fef5047c8d74377a1ae7b0f40b24613ce4ca5c94dda6ab26df92aeb555"
         },
         {
           "id": "infernal_ascent",
           "commit": "c64ee3c6247eafd9f0efa09403b111a6925232c7",
-          "sha256": "623a475b06d8bae61b06ec79ee4b0ef1072547b2293d9eac27633e740730246e"
+          "sha256": "0aa22dbd18d01c7af2021de87e9bfe61e8201a86b14cae080679577aa002aa47"
         },
         {
           "id": "embervale",
           "commit": "4f6f53f4f847118ba58e478e5edb0ba930d048ec",
-          "sha256": "28f04617fd2f5b98500da2fdce85a6e9efb7ac01e18219b4cb4da4d48c0fdb62"
+          "sha256": "546956166a0c4c1a0218de80b4fc4e1a5317b1e60b4dac7ecaf7930c79e762b9"
         }
       ],
       "evidence_path": "docs/v24_reports/NEW_GAME_MANIFEST.json",
-      "sha256": "ccec99c2720bc41e30862b7074d2205e0595ac0b0d1155be580694a4b70ca8eb"
+      "sha256": "e586bb57b93e2f98c581d1fc77a1c52c4548c4498540b2bfcd2d1eb60f379cd4"
     },
     "G4_G6_REAL_GAMEPLAY_CHROME": {
       "status": "PASS",

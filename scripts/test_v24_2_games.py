@@ -41,7 +41,7 @@ def main() -> int:
         idx = games_dir / g["slug"] / "index.html"
         cov = games_dir / g["slug"] / "cover.png"
         assert idx.is_file() and cov.is_file(), f"Missing files for {g['slug']}"
-        assert hashlib.sha256(idx.read_bytes()).hexdigest() == g["index_sha256"]
+        assert hashlib.sha256(idx.read_bytes().replace(b"\r\n", b"\n")).hexdigest() == g["index_sha256"]
 
     # 3. Verify API retired 410 & new catalog 200
     with TestClient(app) as client:

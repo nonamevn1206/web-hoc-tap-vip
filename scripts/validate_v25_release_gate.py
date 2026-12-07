@@ -74,11 +74,9 @@ def validate_gate(root: Path, reports_dir: Path, public_games: Path, dist_games:
         cov = public_games / g["slug"] / "cover.png"
         if not idx.is_file() or not cov.is_file():
             raise AssertionError(f"FAIL: Missing game build files for {g['slug']}")
-        idx_bytes = idx.read_bytes()
-        raw_sha = hashlib.sha256(idx_bytes).hexdigest()
-        lf_sha = hashlib.sha256(idx_bytes.replace(b"\r\n", b"\n")).hexdigest()
-        if g.get("index_sha256") not in (raw_sha, lf_sha):
-            raise AssertionError(f"FAIL: SHA-256 mismatch for {idx}")
+        lf_sha = hashlib.sha256(idx.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+        if lf_sha != g.get("index_sha256"):
+            raise AssertionError(f"FAIL: SHA-256 mismatch for {idx}: {lf_sha} != {g.get('index_sha256')}")
 
     # 4. Real Gameplay Acceptance check (zero forged/empty play)
     game_acc = loaded["GAME_ACCEPTANCE.json"]

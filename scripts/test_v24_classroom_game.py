@@ -61,7 +61,7 @@ def test_pixel_assets_and_manifest() -> dict[str, int]:
     for g in games:
         idx = games_dir / g["slug"] / "index.html"
         assert idx.is_file(), f"Missing index.html for {g['slug']}"
-        assert hashlib.sha256(idx.read_bytes()).hexdigest() == g["index_sha256"]
+        assert hashlib.sha256(idx.read_bytes().replace(b"\r\n", b"\n")).hexdigest() == g["index_sha256"]
 
     for ui_name in ("SmartClassroomPage.tsx", "GameWorldPage.tsx"):
         txt = (PROJECT_ROOT / "frontend_next" / "src" / "pages" / ui_name).read_text(encoding="utf-8")
