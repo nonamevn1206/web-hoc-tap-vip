@@ -199,6 +199,13 @@ jobs:
           curl -fsS http://127.0.0.1:8080/health
           curl -fsS -o /dev/null http://127.0.0.1:8080/assets/brand/zopa-official-avatar.png
           curl -fsS -o /dev/null http://127.0.0.1:8080/assets/pixel_games/ASSET_LICENSE_MANIFEST.json
+          curl -fsS http://127.0.0.1:8080/api/zopaspeech/audit | grep -q "total"
+          curl -fsS http://127.0.0.1:8080/api/v24/gamehub/catalog | grep -q "neverwell_moor"
+          curl -fsS -o /dev/null http://127.0.0.1:8080/games/neverwell-moor/index.html
+          curl -fsS -o /dev/null http://127.0.0.1:8080/games/gothicvania-cemetery/index.html
+          STATUS_CRAWL=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8080/api/v24/admin/zopacrawl/status)
+          echo "zopacrawl_unauth_status=$STATUS_CRAWL"
+          test "$STATUS_CRAWL" = "401"
 
   android-build-check:
     name: Android Wrapper Debug Build & Endpoint Check

@@ -18,6 +18,8 @@ COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY backend/ ./backend/
+COPY ZopaCrawl/ ./ZopaCrawl/
+COPY ZopaSpeech/ ./ZopaSpeech/
 COPY docs/ ./docs/
 COPY web_portal/ ./web_portal/
 COPY frontend_next/dist/ ./frontend_next/dist/
