@@ -821,11 +821,12 @@ export const ZopaCompanion: React.FC = () => {
     [pos, activeWidgetW, activeWidgetH, viewport]
   );
 
-  // Strict Exam Mode OR hidden OR inside Companion Room -> completely hidden!
+  // Strict Exam Mode, mobile viewports (<1024px so overlay never covers lessons/nav), hidden, or inside Companion Room -> hidden!
   if (
     busSnap.strictExam ||
     !busSnap.settings.visible ||
-    busSnap.moduleContext === 'companion'
+    busSnap.moduleContext === 'companion' ||
+    viewport.width < 1024
   ) {
     return null;
   }

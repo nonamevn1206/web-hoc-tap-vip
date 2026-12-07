@@ -1,0 +1,115 @@
+{
+  "schema": "zopalish-media-coverage-audit-v24.9.1",
+  "generated_at_utc": "2026-12-07T04:30:44.543155+00:00",
+  "priority_recovery_batch": {
+    "recovered": 0,
+    "unavailable": 0,
+    "skipped_checkpoint": 0,
+    "mode": "audit_only_after_yt_ip_throttle"
+  },
+  "overall_total": 3607,
+  "overall_status_counts": {
+    "VERIFIED_SYNCED": 533,
+    "REAL_TRANSCRIPT_UNALIGNED": 83,
+    "PARTIAL_TRANSCRIPT": 9,
+    "MISSING_TRANSCRIPT": 2916,
+    "WRONG_RECORDING": 2,
+    "INVALID_TIMESTAMP": 0,
+    "BROKEN_MEDIA": 0,
+    "RIGHTS_BLOCKED": 0,
+    "RESOURCE_BLOCKED": 0,
+    "QUARANTINED": 64
+  },
+  "collections": {
+    "videos": {
+      "total": 2950,
+      "statuses": {
+        "VERIFIED_SYNCED": 42,
+        "REAL_TRANSCRIPT_UNALIGNED": 0,
+        "PARTIAL_TRANSCRIPT": 0,
+        "MISSING_TRANSCRIPT": 2908,
+        "WRONG_RECORDING": 0,
+        "INVALID_TIMESTAMP": 0,
+        "BROKEN_MEDIA": 0,
+        "RIGHTS_BLOCKED": 0,
+        "RESOURCE_BLOCKED": 0,
+        "QUARANTINED": 0
+      }
+    },
+    "music_tracks": {
+      "total": 90,
+      "statuses": {
+        "VERIFIED_SYNCED": 81,
+        "REAL_TRANSCRIPT_UNALIGNED": 0,
+        "PARTIAL_TRANSCRIPT": 9,
+        "MISSING_TRANSCRIPT": 0,
+        "WRONG_RECORDING": 0,
+        "INVALID_TIMESTAMP": 0,
+        "BROKEN_MEDIA": 0,
+        "RIGHTS_BLOCKED": 0,
+        "RESOURCE_BLOCKED": 0,
+        "QUARANTINED": 0
+      }
+    },
+    "podcasts": {
+      "total": 83,
+      "statuses": {
+        "VERIFIED_SYNCED": 0,
+        "REAL_TRANSCRIPT_UNALIGNED": 83,
+        "PARTIAL_TRANSCRIPT": 0,
+        "MISSING_TRANSCRIPT": 0,
+        "WRONG_RECORDING": 0,
+        "INVALID_TIMESTAMP": 0,
+        "BROKEN_MEDIA": 0,
+        "RIGHTS_BLOCKED": 0,
+        "RESOURCE_BLOCKED": 0,
+        "QUARANTINED": 0
+      }
+    },
+    "media_reels": {
+      "total": 36,
+      "statuses": {
+        "VERIFIED_SYNCED": 36,
+        "REAL_TRANSCRIPT_UNALIGNED": 0,
+        "PARTIAL_TRANSCRIPT": 0,
+        "MISSING_TRANSCRIPT": 0,
+        "WRONG_RECORDING": 0,
+        "INVALID_TIMESTAMP": 0,
+        "BROKEN_MEDIA": 0,
+        "RIGHTS_BLOCKED": 0,
+        "RESOURCE_BLOCKED": 0,
+        "QUARANTINED": 0
+      }
+    },
+    "preschool_catalog": {
+      "total": 156,
+      "statuses": {
+        "VERIFIED_SYNCED": 146,
+        "REAL_TRANSCRIPT_UNALIGNED": 0,
+        "PARTIAL_TRANSCRIPT": 0,
+        "MISSING_TRANSCRIPT": 8,
+        "WRONG_RECORDING": 2,
+        "INVALID_TIMESTAMP": 0,
+        "BROKEN_MEDIA": 0,
+        "RIGHTS_BLOCKED": 0,
+        "RESOURCE_BLOCKED": 0,
+        "QUARANTINED": 0
+      }
+    },
+    "listening_exams": {
+      "total": 292,
+      "statuses": {
+        "VERIFIED_SYNCED": 228,
+        "REAL_TRANSCRIPT_UNALIGNED": 0,
+        "PARTIAL_TRANSCRIPT": 0,
+        "MISSING_TRANSCRIPT": 0,
+        "WRONG_RECORDING": 0,
+        "INVALID_TIMESTAMP": 0,
+        "BROKEN_MEDIA": 0,
+        "RIGHTS_BLOCKED": 0,
+        "RESOURCE_BLOCKED": 0,
+        "QUARANTINED": 64
+      }
+    }
+  }
+}

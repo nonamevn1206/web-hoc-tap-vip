@@ -117,8 +117,8 @@ except ImportError:
     except ImportError:
         _zopagamehub_routes = None
 
-ZOPALISH_BUILD_ID = os.environ.get("ZOPALISH_BUILD_ID", "ZOPALISH-V24.6-20261207-unified")
-ZOPALISH_RELEASE_TAG = os.environ.get("ZOPALISH_RELEASE_TAG", "ZOPALISH-V24.6-20261207")
+ZOPALISH_BUILD_ID = os.environ.get("ZOPALISH_BUILD_ID", "ZOPALISH-V24.9.1-20261207-media-lock")
+ZOPALISH_RELEASE_TAG = os.environ.get("ZOPALISH_RELEASE_TAG", "ZOPALISH-V24.9.1-20261207")
 BUILD_ID = ZOPALISH_BUILD_ID
 CEFR_LEVELS = ("PRE-A1", "A1", "A2", "B1", "B2", "C1", "C2")
 MONETIZATION_ENABLED = os.environ.get("MONETIZATION_ENABLED", "false").lower() == "true"
@@ -882,11 +882,31 @@ def _public_base_url(request: Request) -> str:
     return str(request.base_url).rstrip("/")
 
 
-async def _get_oauth_config() -> dict[str, str]:
+_GOOGLE_CLIENT_ID_RE = re.compile(r"^\d{6,20}-[a-zA-Z0-9_-]{10,64}\.apps\.googleusercontent\.com$")
+
+
+def _is_valid_google_client_id(cid: str) -> bool:
+    return bool(_GOOGLE_CLIENT_ID_RE.fullmatch((cid or "").strip()))
+
+
+def _mask_google_client_id(cid: str) -> str:
+    clean = (cid or "").strip()
+    if len(clean) <= 16:
+        return "***" if clean else ""
+    return f"{clean[:8]}...{clean[-26:]}"
+
+
+async def _get_oauth_config() -> dict[str, Any]:
     saved = await cloud_db.get_system_setting("oauth_config", {}) or {}
+    cid = (os.environ.get("GOOGLE_CLIENT_ID", "").strip() or str(saved.get("google_client_id") or "").strip())
+    csec = (os.environ.get("GOOGLE_CLIENT_SECRET", "").strip() or str(saved.get("google_client_secret") or "").strip())
+    cid_valid = _is_valid_google_client_id(cid)
     return {
-        "google_client_id": (os.environ.get("GOOGLE_CLIENT_ID", "").strip() or str(saved.get("google_client_id") or "").strip()),
-        "google_client_secret": (os.environ.get("GOOGLE_CLIENT_SECRET", "").strip() or str(saved.get("google_client_secret") or "").strip()),
+        "google_client_id": cid if cid_valid else "",
+        "google_client_id_raw": cid,
+        "google_client_id_valid": cid_valid,
+        "google_client_secret": csec,
+        "google_oauth_enabled": bool(cid_valid and csec),
         "facebook_app_id": (os.environ.get("FACEBOOK_APP_ID", "").strip() or str(saved.get("facebook_app_id") or "").strip()),
         "facebook_app_secret": (os.environ.get("FACEBOOK_APP_SECRET", "").strip() or str(saved.get("facebook_app_secret") or "").strip()),
     }
@@ -2085,11 +2105,36 @@ async def auth_migrate_guest_progress(request: Request, response: Response) -> d
     }
 
 
+@app.get("/api/auth/oauth/health")
+async def auth_oauth_health(request: Request) -> dict[str, Any]:
+    oauth_cfg = await _get_oauth_config()
+    base = _public_base_url(request)
+    raw_cid = str(oauth_cfg.get("google_client_id_raw") or "")
+    cid_valid = bool(oauth_cfg.get("google_client_id_valid"))
+    sec_set = bool(oauth_cfg.get("google_client_secret"))
+    err = None
+    if not raw_cid or not sec_set:
+        err = "missing_google_oauth_credentials"
+    elif not cid_valid:
+        err = "invalid_google_client_id_format"
+    return {
+        "ok": True,
+        "google_configured": bool(raw_cid and sec_set),
+        "google_client_id_valid": cid_valid,
+        "google_client_id_masked": _mask_google_client_id(raw_cid),
+        "google_oauth_enabled": bool(oauth_cfg.get("google_oauth_enabled")),
+        "callback_url": f"{base}/api/auth/google/callback",
+        "error": err,
+    }
+
+
 @app.get("/api/auth/google/start")
 async def auth_google_start(request: Request) -> RedirectResponse:
     oauth_cfg = await _get_oauth_config()
-    cid = oauth_cfg["google_client_id"]
-    csec = oauth_cfg["google_client_secret"]
+    if not oauth_cfg.get("google_client_id_valid"):
+        return RedirectResponse("/?oauth_error=google_client_misconfigured", status_code=302)
+    cid = str(oauth_cfg["google_client_id"])
+    csec = str(oauth_cfg["google_client_secret"])
     if not cid or not csec:
         return RedirectResponse("/?oauth_error=google_not_configured", status_code=302)
     base = _public_base_url(request)
@@ -2330,7 +2375,7 @@ async def auth_reset_password(payload: ResetPasswordPayload) -> dict[str, Any]:
 @app.get("/api/auth/me")
 async def auth_me(request: Request) -> dict[str, Any]:
     oauth_cfg = await _get_oauth_config()
-    google_enabled = bool(oauth_cfg["google_client_id"] and oauth_cfg["google_client_secret"])
+    google_enabled = bool(oauth_cfg.get("google_oauth_enabled"))
     is_auth = bool(getattr(getattr(request, "state", None), "is_authenticated", False))
     is_signed_out = bool(getattr(getattr(request, "state", None), "is_signed_out", False))
     token_invalid = bool(getattr(getattr(request, "state", None), "token_invalid", False))
@@ -2402,7 +2447,8 @@ async def get_public_commercial_config(request: Request) -> dict[str, Any]:
     if not MONETIZATION_ENABLED:
         return {"monetization_enabled": False, "plans": [], "qr_configured": False,
                 "google_client_id": oauth_cfg["google_client_id"],
-                "google_oauth_enabled": bool(oauth_cfg["google_client_id"] and oauth_cfg["google_client_secret"]),
+                "google_client_id_valid": bool(oauth_cfg.get("google_client_id_valid")),
+                "google_oauth_enabled": bool(oauth_cfg.get("google_oauth_enabled")),
                 "facebook_oauth_enabled": bool(oauth_cfg["facebook_app_id"] and oauth_cfg["facebook_app_secret"]),
                 "google_callback_url": f"{base}/api/auth/google/callback",
                 "facebook_callback_url": f"{base}/api/auth/facebook/callback"}
@@ -2413,7 +2459,8 @@ async def get_public_commercial_config(request: Request) -> dict[str, Any]:
     promax_price = int(pricing.get("promax_price_vnd") or 199000)
     return {
         "google_client_id": oauth_cfg["google_client_id"],
-        "google_oauth_enabled": bool(oauth_cfg["google_client_id"] and oauth_cfg["google_client_secret"]),
+        "google_client_id_valid": bool(oauth_cfg.get("google_client_id_valid")),
+        "google_oauth_enabled": bool(oauth_cfg.get("google_oauth_enabled")),
         "facebook_oauth_enabled": bool(oauth_cfg["facebook_app_id"] and oauth_cfg["facebook_app_secret"]),
         "google_callback_url": f"{base}/api/auth/google/callback",
         "facebook_callback_url": f"{base}/api/auth/facebook/callback",
@@ -2683,7 +2730,13 @@ async def admin_save_oauth_config(payload: AdminOAuthPayload, request: Request) 
     await require_admin(request)
     saved = await cloud_db.get_system_setting("oauth_config", {}) or {}
     if payload.google_client_id is not None:
-        saved["google_client_id"] = payload.google_client_id.strip()
+        clean_cid = payload.google_client_id.strip()
+        if clean_cid and not _is_valid_google_client_id(clean_cid):
+            raise HTTPException(
+                status_code=400,
+                detail="Google Client ID không hợp lệ (phải có dạng <digits>-<hash>.apps.googleusercontent.com).",
+            )
+        saved["google_client_id"] = clean_cid
     if payload.google_client_secret is not None and payload.google_client_secret.strip():
         saved["google_client_secret"] = payload.google_client_secret.strip()
     if payload.facebook_app_id is not None:
@@ -2691,7 +2744,7 @@ async def admin_save_oauth_config(payload: AdminOAuthPayload, request: Request) 
     if payload.facebook_app_secret is not None and payload.facebook_app_secret.strip():
         saved["facebook_app_secret"] = payload.facebook_app_secret.strip()
     await cloud_db.set_system_setting("oauth_config", saved)
-    return {"ok": True, "google_oauth_enabled": bool(saved.get("google_client_id") and saved.get("google_client_secret")), "facebook_oauth_enabled": bool(saved.get("facebook_app_id") and saved.get("facebook_app_secret"))}
+    return {"ok": True, "google_oauth_enabled": bool(_is_valid_google_client_id(str(saved.get("google_client_id") or "")) and saved.get("google_client_secret")), "facebook_oauth_enabled": bool(saved.get("facebook_app_id") and saved.get("facebook_app_secret"))}
 
 
 @app.post("/api/admin/users/{user_id}/plan")

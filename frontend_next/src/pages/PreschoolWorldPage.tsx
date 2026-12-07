@@ -28,8 +28,11 @@ import { useLearnerPreferences } from '../components/Layout';
 import { RealMediaExplorer } from '../components/RealMediaExplorer';
 import {
   SharedMusicVideoStudio,
+  type InstrumentalGap,
+  type LyricLine,
   type MusicTrackDetail,
 } from '../components/SharedMusicVideoStudio';
+import type { MediaTimingStatus } from '../lib/mediaController';
 import { apiGet } from '../lib/api';
 import { zopaAudio } from '../lib/audio';
 import {
@@ -173,6 +176,14 @@ interface PreschoolSongItem extends MelodySong {
   vocal_title?: string;
   vocal_theme?: string;
   sync_status?: string;
+  lyrics_youtube?: LyricLine[];
+  instrumental_gaps?: InstrumentalGap[];
+  youtube_duration_sec?: number;
+  timing_status?: MediaTimingStatus;
+  review_state?: string;
+  timing_source?: string;
+  recording_version?: string;
+  coverage_ratio?: number;
 }
 
 interface VideoScene {
@@ -661,9 +672,12 @@ function preschoolSongToTrackDetail(song: PreschoolSongItem): MusicTrackDetail {
   const bpm = Number(song.bpm) > 0 ? Number(song.bpm) : 108;
   const beatDurSec = 60 / bpm;
   const totalBeats = Number(song.total_beats) || 32;
-  const durationSec = Math.max(20, Math.round(totalBeats * beatDurSec));
+  const hasYoutube = Boolean(String(song.vocal_youtube_id || '').trim());
+  const durationSec = hasYoutube && Number(song.youtube_duration_sec) > 0
+    ? Math.round(Number(song.youtube_duration_sec))
+    : Math.max(20, Math.round(totalBeats * beatDurSec));
 
-  const defaultLyrics = (song.lyrics_timed || []).map((ln) => {
+  const webaudioLyrics: LyricLine[] = (song.lyrics_timed || []).map((ln) => {
     const startMs = Math.max(0, Math.round(Number(ln.startBeat || 0) * beatDurSec * 1000));
     const endMs = Math.max(startMs + 400, Math.round(Number(ln.endBeat || 0) * beatDurSec * 1000));
     return {
@@ -676,36 +690,53 @@ function preschoolSongToTrackDetail(song: PreschoolSongItem): MusicTrackDetail {
     };
   });
 
+  // Never mix WebAudio Brother John beat-grid lines into YouTube vocal video recordings!
+  const defaultLyrics: LyricLine[] = hasYoutube
+    ? Array.isArray(song.lyrics_youtube)
+      ? song.lyrics_youtube
+      : []
+    : webaudioLyrics;
+
   let savedOffset = 0;
   let savedReviewState =
-    song.sync_status === 'manual_calibrated' ? 'user_calibrated' : 'auto_normalized_needs_review';
+    song.review_state ||
+    (hasYoutube
+      ? defaultLyrics.length > 0
+        ? 'verified_youtube_captions'
+        : 'missing_youtube_captions'
+      : 'verified_pd_original');
   let savedTimingSource =
-    song.sync_status === 'manual_calibrated' ? 'manual_calibrated' : 'auto_beat_grid';
+    song.timing_source ||
+    (hasYoutube
+      ? 'youtube_captions'
+      : 'beat_grid_webaudio_v16');
   let savedLyrics: MusicTrackDetail['lyrics'] = defaultLyrics;
 
-  try {
-    const raw = localStorage.getItem(`zopa_song_calib_${song.slug}`);
-    if (raw) {
-      const parsed = JSON.parse(raw) as {
-        global_offset_ms?: number;
-        review_state?: string;
-        timing_source?: string;
-        lyrics?: MusicTrackDetail['lyrics'];
-      };
-      if (typeof parsed.global_offset_ms === 'number') savedOffset = parsed.global_offset_ms;
-      if (parsed.review_state) savedReviewState = parsed.review_state;
-      if (parsed.timing_source) savedTimingSource = parsed.timing_source;
-      if (Array.isArray(parsed.lyrics) && parsed.lyrics.length > 0) savedLyrics = parsed.lyrics;
+  if (!hasYoutube) {
+    try {
+      const raw = localStorage.getItem(`zopa_song_calib_${song.slug}`);
+      if (raw) {
+        const parsed = JSON.parse(raw) as {
+          global_offset_ms?: number;
+          review_state?: string;
+          timing_source?: string;
+          lyrics?: MusicTrackDetail['lyrics'];
+        };
+        if (typeof parsed.global_offset_ms === 'number') savedOffset = parsed.global_offset_ms;
+        if (parsed.review_state) savedReviewState = parsed.review_state;
+        if (parsed.timing_source) savedTimingSource = parsed.timing_source;
+        if (Array.isArray(parsed.lyrics) && parsed.lyrics.length > 0) savedLyrics = parsed.lyrics;
+      }
+    } catch {
+      // ignore storage errors
     }
-  } catch {
-    // ignore storage errors
   }
 
   return {
     id: -Math.abs(song.slug.split('').reduce((acc, ch) => acc * 31 + ch.charCodeAt(0), 7) || 1),
     slug: song.slug,
     title: song.title_en,
-    artist: song.vocal_channel || (song.vocal_youtube_id ? 'Kids Vocal Video' : 'WebAudio Instrumental'),
+    artist: song.vocal_channel || (hasYoutube ? 'Kids Vocal Video' : 'WebAudio Instrumental'),
     genre: song.category || 'Kids Song',
     cefr: 'Pre-A1',
     youtube_id: String(song.vocal_youtube_id || '').trim(),
@@ -714,13 +745,15 @@ function preschoolSongToTrackDetail(song: PreschoolSongItem): MusicTrackDetail {
     global_offset_ms: savedOffset,
     timing_source: savedTimingSource,
     review_state: savedReviewState,
+    timing_status: song.timing_status || (savedLyrics.length > 0 ? 'VERIFIED_SYNCED' : 'MISSING_TRANSCRIPT'),
+    coverage_ratio: typeof song.coverage_ratio === 'number' ? song.coverage_ratio : savedLyrics.length > 0 ? 1 : 0,
     recording_identity: {
-      provider: song.vocal_youtube_id ? 'youtube' : 'webaudio',
+      provider: hasYoutube ? 'youtube' : 'webaudio',
       provider_id: song.vocal_youtube_id || song.slug,
       duration_sec: durationSec,
-      edition: song.vocal_youtube_id ? 'kids_vocal_video' : 'webaudio_accompaniment',
+      edition: song.recording_version || (hasYoutube ? 'kids_vocal_video' : 'webaudio_accompaniment'),
     },
-    instrumental_gaps: [],
+    instrumental_gaps: Array.isArray(song.instrumental_gaps) ? song.instrumental_gaps : [],
   };
 }
 

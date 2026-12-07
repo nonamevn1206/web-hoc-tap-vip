@@ -23,15 +23,57 @@ _STOPWORDS = _COMMON_A1 | {
 
 def classify_media_kind(title: str = "", channel: str = "", tags: str = "", segments: list[dict[str, Any]] | None = None) -> str:
     blob = f"{title} {channel} {tags}".lower()
+    if any(k in blob for k in ("kids song", "nursery rhyme", "super simple songs", "cocomelon", "lullaby", "preschool song")):
+        return "kids_song"
+    if any(k in blob for k in ("lyrics", "official video", "mv", "music", "song", "acoustic", "vevo", "baby bear")):
+        return "song"
     if any(k in blob for k in ("cartoon", "kids", "nursery", "preschool", "alphabet", "phonics", "peppa", "coco")):
         return "cartoon"
-    if any(k in blob for k in ("lyrics", "official video", "mv", "music", "song", "acoustic", "vevo")):
-        return "song"
     if any(k in blob for k in ("podcast", "episode", "ep.", "interview", "show")):
         return "podcast"
     if any(k in blob for k in ("lecture", "ted", "course", "seminar", "keynote", "university", "ielts")):
         return "lecture"
     return "conversation"
+
+
+_SOUND_CUE_RE = re.compile(
+    r"^\s*[\(\[]\s*(?:music|chimes|applause|laughter|gentle music|cheerful music|playful music|"
+    r"upbeat music|soft music|instrumental|intro|outro|singing|bells|sound effects?|audio)[^)\]]*[\)\]]\s*$",
+    re.I,
+)
+
+
+def split_sung_and_instrumental_cues(
+    raw_segments: list[dict[str, Any]],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Separate non-sung musical markers ((chimes), (gentle music), [Music]) from real spoken/sung cues."""
+    spoken_or_sung: list[dict[str, Any]] = []
+    gaps: list[dict[str, Any]] = []
+    for seg in raw_segments:
+        raw_txt = str(seg.get("text") or "").strip()
+        if not raw_txt:
+            continue
+        if _SOUND_CUE_RE.match(raw_txt):
+            st = max(0.0, float(seg.get("start_sec") if seg.get("start_sec") is not None else seg.get("start") or 0.0))
+            dur = max(0.4, float(seg.get("duration_sec") if seg.get("duration_sec") is not None else seg.get("duration") or 1.5))
+            gaps.append({
+                "start_ms": int(round(st * 1000)),
+                "end_ms": int(round((st + dur) * 1000)),
+                "duration_ms": int(round(dur * 1000)),
+                "kind": raw_txt.strip("()[] ").lower(),
+            })
+            continue
+        spoken_or_sung.append(seg)
+
+    # Merge contiguous instrumental gaps so pause banners show real uninterrupted breaks
+    merged_gaps: list[dict[str, Any]] = []
+    for g in sorted(gaps, key=lambda x: x["start_ms"]):
+        if merged_gaps and g["start_ms"] <= merged_gaps[-1]["end_ms"] + 600:
+            merged_gaps[-1]["end_ms"] = max(merged_gaps[-1]["end_ms"], g["end_ms"])
+            merged_gaps[-1]["duration_ms"] = merged_gaps[-1]["end_ms"] - merged_gaps[-1]["start_ms"]
+        else:
+            merged_gaps.append(dict(g))
+    return spoken_or_sung, merged_gaps
 
 
 def estimate_text_cefr(text: str) -> str:
@@ -55,14 +97,44 @@ def segment_by_meaning_and_pause(
     *,
     pause_threshold_sec: float = 0.85,
     max_words: int = 20,
+    media_kind: str = "conversation",
 ) -> list[dict[str, Any]]:
     """
     Re-group fragmented ASR/caption cues along sentence boundaries and audible pauses,
-    without splitting clauses mid-word or inventing fake timestamps.
+    without merging sung lyric lines (♪ ... ♪) or inventing fake timestamps.
     """
     timed = [s for s in raw_segments if s.get("start_sec") is not None and str(s.get("text") or "").strip()]
     if not timed:
         return list(raw_segments)
+
+    music_cue_count = sum(1 for s in timed if "♪" in str(s.get("text") or "") or "♫" in str(s.get("text") or ""))
+    is_song_cues = media_kind in ("song", "kids_song", "nursery_rhyme") or (music_cue_count >= max(2, len(timed) // 3))
+    if is_song_cues:
+        song_out: list[dict[str, Any]] = []
+        for s in timed:
+            txt = re.sub(r"[♪♫]+", "", str(s.get("text") or "")).strip()
+            txt = re.sub(r"\s+", " ", txt).strip()
+            if not txt or _SOUND_CUE_RE.match(txt):
+                continue
+            st = max(0.0, float(s.get("start_sec") or 0.0))
+            dur = max(0.4, float(s.get("duration_sec") or 2.0))
+            en = round(st + dur, 3)
+            item: dict[str, Any] = {
+                "idx": len(song_out),
+                "start": round(st, 3),
+                "start_sec": round(st, 3),
+                "duration": round(dur, 3),
+                "duration_sec": round(dur, 3),
+                "end_sec": en,
+                "start_ms": int(round(st * 1000)),
+                "end_ms": int(round(en * 1000)),
+                "text": txt,
+                "cefr": estimate_text_cefr(txt),
+            }
+            if s.get("words"):
+                item["words"] = list(s["words"])
+            song_out.append(item)
+        return song_out
 
     merged: list[dict[str, Any]] = []
     cur_start = float(timed[0]["start_sec"])

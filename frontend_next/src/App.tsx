@@ -255,14 +255,27 @@ export const App: React.FC = () => {
       });
   }, []);
 
+  const [oauthNotice, setOauthNotice] = useState<string | null>(null);
+
   useEffect(() => {
     if (typeof window !== 'undefined') {
       try {
         const searchParams = new URLSearchParams(window.location.search || '');
         const oauthToken = searchParams.get('oauth_token');
+        const oauthErr = searchParams.get('oauth_error');
         if (oauthToken) {
           setAuthSession(oauthToken, undefined, true);
           searchParams.delete('oauth_token');
+          const qs = searchParams.toString();
+          const cleanUrl = window.location.pathname + (qs ? `?${qs}` : '') + (window.location.hash || '');
+          window.history.replaceState({}, '', cleanUrl);
+        } else if (oauthErr) {
+          setOauthNotice(
+            oauthErr === 'google_client_misconfigured' || oauthErr === 'google_not_configured'
+              ? 'Đăng nhập Google đang tạm bảo trì cấu hình Client ID trên máy chủ. Bạn có thể đăng nhập bằng Email/Mật khẩu hoặc chế độ Học thử.'
+              : `Đăng nhập Google không thành công (${oauthErr}). Vui lòng dùng tài khoản Zopalish hoặc Học thử.`
+          );
+          searchParams.delete('oauth_error');
           const qs = searchParams.toString();
           const cleanUrl = window.location.pathname + (qs ? `?${qs}` : '') + (window.location.hash || '');
           window.history.replaceState({}, '', cleanUrl);
@@ -604,6 +617,21 @@ export const App: React.FC = () => {
         onLogout={handleLogout}
         onEnterGuest={handleEnterGuest}
       >
+        {oauthNotice && (
+          <div
+            role="status"
+            className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-3 text-xs font-semibold text-amber-900 shadow-sm dark:border-amber-700/60 dark:bg-amber-950/70 dark:text-amber-100"
+          >
+            <span>{oauthNotice}</span>
+            <button
+              type="button"
+              onClick={() => setOauthNotice(null)}
+              className="rounded-lg border border-amber-300 px-2.5 py-1 text-[11px] font-bold hover:bg-amber-100 dark:border-amber-700 dark:hover:bg-amber-900/50"
+            >
+              Đóng
+            </button>
+          </div>
+        )}
         {guestMigrationPrompt && authState !== 'SIGNED_OUT' && authState !== 'GUEST' && (
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-200 bg-indigo-50/90 px-4 py-3 text-xs shadow-sm backdrop-blur-md dark:border-indigo-700/60 dark:bg-indigo-950/70">
             <div className="flex items-center gap-2 font-semibold text-indigo-900 dark:text-indigo-100">

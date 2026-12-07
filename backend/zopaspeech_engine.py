@@ -242,7 +242,13 @@ async def score_pronunciation(payload: ZopaSpeechPronunciationPayload) -> dict[s
 async def audit_media_catalog() -> dict[str, Any]:
     """Summarize truthful vs quarantined/missing transcripts across local curriculum & omni DBs."""
     omni_db = PROJECT_ROOT / "data" / "omni_english.db"
-    summary: dict[str, Any] = {"ok": True, "videos_total": 0, "videos_with_real_transcript": 0, "placeholder_detected": 0}
+    summary: dict[str, Any] = {
+        "ok": True,
+        "videos_total": 0,
+        "videos_with_real_transcript": 0,
+        "placeholder_detected": 0,
+        "coverage_statuses": {},
+    }
     if omni_db.is_file():
         with closing(sqlite3.connect(f"file:{omni_db.resolve().as_posix()}?mode=ro", uri=True, timeout=10.0)) as conn:
             conn.row_factory = sqlite3.Row
@@ -258,4 +264,14 @@ async def audit_media_catalog() -> dict[str, Any]:
                     real_ok += 1
             summary["videos_with_real_transcript"] = real_ok
             summary["placeholder_detected"] = bad
+
+    audit_path = PROJECT_ROOT / "docs" / "v24_reports" / "MEDIA_COVERAGE_AUDIT.json"
+    if audit_path.is_file():
+        try:
+            audit_data = json.loads(audit_path.read_text(encoding="utf-8"))
+            summary["coverage_statuses"] = audit_data.get("overall_status_counts") or {}
+            summary["by_collection"] = audit_data.get("collections") or {}
+            summary["audit_generated_at"] = audit_data.get("generated_at_utc") or ""
+        except Exception:
+            pass
     return summary
