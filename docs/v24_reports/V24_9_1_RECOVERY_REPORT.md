@@ -91,3 +91,24 @@ Verified via `E:\OmniEnglish_AI\.venv\Scripts\python.exe scripts/qa_v24_9_real_p
 - **Android Physical Device (`NOT_TESTED`):** `MainActivity.kt` insets + `CustomTabsIntent` deep-link fixes compile under GitHub Actions `android-build-check`; physical Android emulator/hardware runtime verification is `NOT_TESTED` locally (`ANDROID_HOME` unset).
 - **2,908 Video Transcripts (`MISSING_TRANSCRIPT`):** Left accurately marked instead of synthesized due to YouTube `IpBlocked` throttling.
 - **Mascot 3D (`OWNER_ACCEPTED=0`):** Remains behind staging toggle pending owner review of `MASCOT_SHORTLIST_V24_9.json`.
+
+---
+
+## 6. Verified Commits, CI Runs & Live Production Checks (`https://zopalish.id.vn/`)
+
+- **Git Commits:**
+  - `release/soft-aurora-zopa`: `de8ce64f487fefe581c9ef2a8ee0797700644948`
+  - `main` (`--no-ff` merge): `eaa4461b66b2d1b1bdba00c7b8e1d95de9ea7766`
+- **GitHub Actions Runs:**
+  - `47750996599` (`release/soft-aurora-zopa @ de8ce64`): all jobs `completed successfully`
+  - `47751020332` (`main @ eaa4461`): all jobs `completed successfully`
+  - `47751412240` (`Post-Deploy Guard & Safe Rollback @ eaa4461`): `completed successfully`
+- **Live Render Production Verification (`https://zopalish.id.vn/`):**
+  - `GET /health` -> `200 OK` (`version: "17.0.0-master"`, `build_id: "ZOPALISH-V24.9.1-20261207-media-lock"`, `release_tag: "ZOPALISH-V24.9.1-20261207"`, `cloud_backend: "turso"`)
+  - `GET /api/auth/oauth/health` -> `200 OK` (`google_configured: true`, `google_client_id_valid: false`, `google_oauth_enabled: false`, `error: "invalid_google_client_id_format"`)
+  - `GET /api/zopaspeech/audit` -> `200 OK` (`videos_total: 2950`, `videos_with_real_transcript: 42`, `placeholder_detected: 0`, `coverage_statuses.VERIFIED_SYNCED: 533`, `MISSING_TRANSCRIPT: 2916`, `QUARANTINED: 64`)
+  - `GET /assets/zopa/glb/Dolphin.glb` -> `404`
+  - Live Chrome CDP on `https://zopalish.id.vn/`:
+    - `/#preschool` -> `Are You Sleeping, Baby Bear?` (`chxQb4YRC2U`): `badge: "✓ Đồng bộ chuẩn (54%)"`, `lineCount: 14`, `hasBabyBear: true`, `hasBrotherJohn: false`, `idleIdx: -1`, `playing_17s: {ms: 16614, idx: 1, state: "PLAYING"}`
+    - `/#companion`: `has2dStage: true`, `hasCanvas3d: false`
+    - `/#home` (`390x844`): `title: "Trang chủ & Tổng quan"`, `overflowPx: 0`, `zopaOverlay: false`
