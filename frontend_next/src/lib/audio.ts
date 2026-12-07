@@ -1,3 +1,5 @@
+import { zopaAudioViseme } from './zopaAudioViseme';
+
 export type AudioChannel = 'primary' | 'ambient' | 'companion';
 
 export type MediaKind =
@@ -404,6 +406,7 @@ class ZopaAudioEngine {
 
   public stopAll(): void {
     this.stopPrimary();
+    zopaAudioViseme.stop();
   }
 
   public stopAllOnRouteChange(): void {
@@ -447,6 +450,7 @@ class ZopaAudioEngine {
     if (!this.primaryAudio) return;
     try {
       this.primaryAudio.pause();
+      zopaAudioViseme.stop();
     } catch {
       // Ignore pause errors
     }
@@ -539,6 +543,7 @@ class ZopaAudioEngine {
     audio.src = cleanUrl;
 
     this.primaryAudio = audio;
+    zopaAudioViseme.attachAudioElement(audio);
     this.emit({
       playing: false,
       loading: true,

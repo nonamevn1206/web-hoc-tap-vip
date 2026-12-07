@@ -1,0 +1,20 @@
+{
+  "schema": "zopalish-v25.6-mascot-acceptance",
+  "owner_accepted": 0,
+  "official_character": "Zopa Chibi Dolphin (Concept-Locked)",
+  "random_monster_glbs_deleted": 4,
+  "deleted_files": [
+    "ZopaAquaChibi.gltf",
+    "ZopaBubbleFish.gltf",
+    "ZopaChibiCat.gltf",
+    "ZopaChibiDragon.gltf",
+    "Atlas_Monsters.png",
+    "zopa_3d_*.png"
+  ],
+  "states_implemented": 40,
+  "categories": ["IDLE (1-7)", "EMOTIONS (8-18)", "LEARNING (19-31)", "REWARDS (32-37)", "INTERACTION (38-40)"],
+  "events_mapped": 15,
+  "interactive_3d_zones": 5,
+  "audio_viseme_driver": "WebAudio AnalyserNode + MediaElement currentTime cadence",
+  "blender_rigged_mesh_3d": "BLOCKED (Blender CLI not installed on host; official concept-locked Pixar-3D multi-pose + articulated eye-tracking/blink/viseme/squash-stretch + Three.js 5-zone Pet Room active)"
+}

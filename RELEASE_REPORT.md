@@ -1,3 +1,26 @@
+# ZOPALISH V25.5 & V25.6 — EXAM AUDIO RECOVERY, ZOPA LIVING 3D MASCOT & 8 STANDOUT OSS GAMES (`17.0.0-master`)
+
+- **Release Tag:** `ZOPALISH-V25.6-20261207` (`build_id: "ZOPALISH-V25.6-20261207-audio-zopa3d-games"`)
+- **OWNER_ACCEPTED:** `0` | **ANDROID_PHYSICAL_DEVICE:** `NOT_TESTED` | **G08_15MIN_REAL_ANDROID:** `BLOCKED` | **BLENDER_CUSTOM_GLB_MESH:** `BLOCKED` | **OAUTH_E08:** `BLOCKED`
+- **OTA Sync Compatibility:** `bundle_seq: 250600`, `min_native_version_code: 5` (`sw.js`: `zopalish-root-v25-6`, automatic sync to Android `v2.4.0` `versionCode = 6` via `ZopaUpdateManager.kt`)
+- **Primary Evidence & Reports:** `EXAM_AUDIO_INTEGRITY_REPORT.json`, `docs/v24_reports/MASCOT_V25_6_ACCEPTANCE.json`, `docs/v24_reports/NEW_GAME_MANIFEST.json`, `docs/v24_reports/GAME_LICENSE_MANIFEST.json`, `docs/v24_reports/GAME_CONTROL_MATRIX.json`
+
+## V25.5 + V25.6 Verified Summary
+
+- **V25.5 Complete Exam Audio Recovery (`backend/exam_audio_engine.py`, `backend/server.py`, `placement_4skill.py`, `placement_adaptive.py`, `exam_publishing_gate.py`, `ListeningRoom.tsx`, `SpeakingRoom.tsx`):**
+  - Removed the `560`-char truncation (`max_chunks=2`, `chunk_limit=280`) and single-speaker monotone in `get_exam_listening_audio`; built multi-speaker neural synthesis (`parse_dialogue_turns`, UK/US/AU voices, clean ID3v2-stripped MP3 concatenation), HTTP `206` Partial Content / `Accept-Ranges: bytes` / `ETag` streaming (`serve_audio_with_range`), `GET /api/exams/speaking-audio/{exam_id}`, and `GET /api/placement/listening-audio`.
+  - Enforced permanent pre-publish verification in `exam_publishing_gate.py` (`media_integrity` -> `validate_exam_audio_integrity`).
+  - Audited `1,378` exam sets (`530` verified published, `213` audio-requiring, `49` repaired in pass 1, `0` remaining errors, `848` quarantined); `scripts/test_v25_5_exam_audio.py` (`V25_5_EXAM_AUDIO_GATE PASSED`) and Chrome CDP (`duration: 8.112s`, `readyState: 4`, HTTP `206` verified across Listening, Speaking, and Placement).
+- **V25.6 Zopa Living Mascot & Monster Purge (`ZopaAnimationController.ts`, `zopaAudioViseme.ts`, `zopaPersonality.ts`, `ZopaLivingCharacter.tsx`, `ZopaMascot3D.tsx`, `ZopaCompanion.tsx`, `ZopaRoomPage.tsx`):**
+  - Purged all Quaternius monster GLTFs (`ZopaAquaChibi.gltf`, `ZopaBubbleFish.gltf`, `ZopaChibiCat.gltf`, `ZopaChibiDragon.gltf`, `Atlas_Monsters.png`) and old sprites (`/assets/mascot/ZopaAquaChibi.gltf` -> HTTP `404`).
+  - Built 9 concept-locked transparent `512x512` PNG expressions + turnarounds (`frontend_next/public/assets/zopa/v25_6/zopa_*.png`), 40-state `ZopaAnimationController`, WebAudio amplitude/currentTime viseme lip-sync (`zopaAudioViseme`), 5-zone Three.js 3D Pet Room (`ZopaMascot3D.tsx`) keeping companion props strictly behind Zopa, and strict exam silence (`ListeningRoom`, `SpeakingRoom`, `ReadingWritingRoom`, `GamePlayerHost`).
+  - **Limitation:** Blender CLI is not installed on host (`BLENDER_CUSTOM_GLB_MESH: BLOCKED`), so `ZopaMascot3D` renders the concept-locked Pixar-3D sprite plane + Three.js 5-zone environment rather than a custom-rigged Blender `.glb` mesh.
+- **8 Standout Open-Source Game Replacements (`NEW_GAME_MANIFEST.json`, `zopaGameInput.ts`, `zopagamehub_routes.py`, `GameWorldPage.tsx`):**
+  - Retired the 8 weaker V25.3 games (`canvas-td`, `out-run-racer`, `black-hole-square`, `neon-noodle-stall`, `farm-simulator`, `stolen-sword`, `last-spartan`, `finger-dancer`) and replaced them with 8 Chrome-CDP verified permissive OSS games (`hexgl` MIT 16.8 MB, `server_survival` MIT 13.6 MB, `astray` Unlicense 2.2 MB, `tower_bloxx` MIT 2.5 MB, `radius_raid` MIT 0.26 MB, `chess_ai` Apache-2.0 0.35 MB, `puzzle_2048` MIT 0.62 MB, `clumsy_bird` MIT 3.8 MB) alongside kept `hellshard`, `infernal_ascent`, `embervale`, `rapscallion` (`12/12` distinct genres, `0` console/HTTP 404 errors, `ZopaQuestModal` & `GamePlayerHost` verified, `initial_js_gzip_bytes = 156,026 B <= 256,000 B`).
+  - V25.4 mobile `393x851` check passed on `#roadmap`, `#games`, `#exams` (`overflow: 0`, `svg-convex-sdf: true`, `centerDelta: 0`, `mainBlur: 0`).
+
+---
+
 # ZOPALISH V25.4 & V25.3 — LIQUID GLASS EXACT VISUAL FIX, MOBILE LAYOUT & 12-GAME REAL EXPANSION (`17.0.0-master`)
 
 - **Release Tag:** `ZOPALISH-V25.4-20261207` (`build_id: "ZOPALISH-V25.4-20261207-games12-liquid-mobile"`)

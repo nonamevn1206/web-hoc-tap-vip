@@ -941,16 +941,15 @@ def evaluate_exam_gate(
         struct_err or struct_warn or "Structure & task counts valid",
     ))
 
-    # Gate 5: Complete media integrity
+    # Gate 5: Complete media & audio integrity (V25.5 Permanent Validator)
     media_err = ""
-    is_listening_exam = ("listen" in sk or "mix" in sk or "listening" in str(content.get("renderer") or "").lower())
-    if is_listening_exam:
-        has_tr = bool(content.get("transcript") or content.get("audio_script") or content.get("segments") or content.get("recordings"))
-        has_aud = bool(fp["audio_urls"])
-        if not has_aud and not has_tr:
-            media_err = "Listening exam missing both audio URL and transcript/recordings"
-        elif not has_tr:
-            media_err = "Listening exam missing transcript/recordings metadata"
+    try:
+        from backend import exam_audio_engine as _eae
+    except ImportError:
+        import exam_audio_engine as _eae  # type: ignore
+    audio_audit = _eae.validate_exam_audio_integrity({"skill": sk, "content": content, "questions": qj})
+    if audio_audit.get("needs_audio") and not audio_audit.get("ok"):
+        media_err = "; ".join(audio_audit.get("reasons") or ["Exam audio integrity validation failed"])
     if not media_err and et == "TOEIC":
         p1_imgs: list[str] = []
         for qi, q in enumerate(qj):

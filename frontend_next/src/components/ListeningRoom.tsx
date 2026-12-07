@@ -431,6 +431,21 @@ export const ListeningRoom: React.FC<ListeningRoomProps> = ({ exam, onExit, onSu
   }, [partTabs, activePartFilter]);
 
   const currentRec = recordings[activeRecIdx] || null;
+  const preloadedUrlsRef = useRef<Set<string>>(new Set());
+
+  // V25.5 Selective Preload: warm ONLY the next track (Range 0..65535) so part switches have zero gap without bloating RAM
+  useEffect(() => {
+    const nextRec = recordings[activeRecIdx + 1];
+    const nextUrl = String(nextRec?.url || '').trim();
+    if (!nextUrl || preloadedUrlsRef.current.has(nextUrl)) return;
+    preloadedUrlsRef.current.add(nextUrl);
+    const ctrl = new AbortController();
+    void fetch(nextUrl, {
+      headers: { Range: 'bytes=0-65535' },
+      signal: ctrl.signal,
+    }).catch(() => {});
+    return () => ctrl.abort();
+  }, [activeRecIdx, recordings]);
 
   const bindAudioElementLifecycle = useCallback(
     (el: HTMLAudioElement | null, recKey: string) => {
@@ -512,6 +527,10 @@ export const ListeningRoom: React.FC<ListeningRoomProps> = ({ exam, onExit, onSu
     }
 
     unifiedPlaybackCoordinator.acquire('listening-room');
+    zopaAudio.stopAll();
+    if (!isStrictMode) {
+      zopaBus.emitEvent('exam_listening_start', { examId: exam.id, part: targetIdx + 1 });
+    }
     setActiveRecIdx(targetIdx);
     setAudioError(null);
     setMediaState('LOADING');
@@ -744,7 +763,7 @@ export const ListeningRoom: React.FC<ListeningRoomProps> = ({ exam, onExit, onSu
     const matchIdx = recordings.findIndex(
       (r) => String(r.task) === String(partVal) || String(r.part) === String(partVal)
     );
-    if (matchIdx >= 0) {
+    if (matchIdx >= 0 && matchIdx !== activeRecIdx) {
       setActiveRecIdx(matchIdx);
     }
     const firstQ = questions.findIndex((q) => String(q.task ?? q.part) === String(partVal));

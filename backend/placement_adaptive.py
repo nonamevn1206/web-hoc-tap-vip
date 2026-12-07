@@ -905,6 +905,7 @@ def _to_public_question(q: dict[str, Any], index_1based: int, total: int) -> dic
     if q.get("script"):
         pub["script"] = q["script"]
         pub["accent"] = q.get("accent", "US")
+        pub["audio_url"] = f"/api/placement/listening-audio?item_id={q['id']}"
     return pub
 
 

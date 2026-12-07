@@ -38,7 +38,12 @@ export type ZopaAccessoryId =
   | 'scholar_ribbon'
   | 'star_wand';
 
-export type ZopaRoomThemeId = 'aurora_lagoon' | 'coral_library' | 'starlight_cove';
+export type ZopaRoomThemeId =
+  | 'aurora_lagoon'
+  | 'study_room'
+  | 'coral_library'
+  | 'play_reef'
+  | 'starlight_cove';
 
 export type ZopaIntensity = 'gentle' | 'normal' | 'playful' | 'standard' | 'lively';
 

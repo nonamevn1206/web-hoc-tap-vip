@@ -1,6 +1,6 @@
 {
-  "schema": "zopalish-v25.3-license-manifest",
-  "generated_at_utc": "2026-12-07T07:56:52.989945+00:00",
+  "schema": "zopalish-v25.6-license-manifest",
+  "generated_at_utc": "2026-12-07T09:37:29.026736+00:00",
   "games": [
     {
       "id": "hellshard",
@@ -33,66 +33,6 @@
       "size_bytes": 185390
     },
     {
-      "id": "stolen_sword",
-      "genre": "Platformer",
-      "upstream_url": "https://github.com/jakesgordon/javascript-tower-platformer",
-      "commit_sha": "d242450d05af9e43c5901f8797935228d5f8ee6b",
-      "author": "Jake Gordon",
-      "license": "MIT",
-      "redistribution_allowed": true,
-      "size_bytes": 442886
-    },
-    {
-      "id": "canvas_td",
-      "genre": "Tower Defense",
-      "upstream_url": "https://github.com/tddyco/canvas-td",
-      "commit_sha": "3309b741e7bf86cacb7fd3c1938ac20442c3bbbc",
-      "author": "tddyco",
-      "license": "MIT",
-      "redistribution_allowed": true,
-      "size_bytes": 106193
-    },
-    {
-      "id": "out_run_racer",
-      "genre": "Racing",
-      "upstream_url": "https://github.com/jakesgordon/javascript-racer",
-      "commit_sha": "3e8a060b5900755db27f899612a74a77427c853e",
-      "author": "Jake Gordon",
-      "license": "MIT",
-      "redistribution_allowed": true,
-      "size_bytes": 8981547
-    },
-    {
-      "id": "black_hole_square",
-      "genre": "Puzzle & Hidden Objects",
-      "upstream_url": "https://github.com/js13kGames/forgotten-island",
-      "commit_sha": "6caba60b1728308d7e9a34a3b394c6a8cb981e52",
-      "author": "Quinten",
-      "license": "MIT",
-      "redistribution_allowed": true,
-      "size_bytes": 274385
-    },
-    {
-      "id": "last_spartan",
-      "genre": "Survival & Crafting",
-      "upstream_url": "https://github.com/ferronsays/js13k-TheLastSpartan",
-      "commit_sha": "2fd8dc38a6c0869e895b995b4090d5a9d117fbfe",
-      "author": "ferronsays",
-      "license": "MIT",
-      "redistribution_allowed": true,
-      "size_bytes": 197184
-    },
-    {
-      "id": "farm_simulator",
-      "genre": "Farming Simulator",
-      "upstream_url": "https://github.com/devhitp/FarmSimulator",
-      "commit_sha": "29ec1c256c3eabc4d6f1bb5b145bee00f5faba69",
-      "author": "devhitp",
-      "license": "MIT",
-      "redistribution_allowed": true,
-      "size_bytes": 224273
-    },
-    {
       "id": "rapscallion",
       "genre": "Card Battle",
       "upstream_url": "https://github.com/ilhamnurdin99/dungeon-cards",
@@ -103,24 +43,84 @@
       "size_bytes": 322980
     },
     {
-      "id": "neon_noodle_stall",
-      "genre": "Cooking Simulator",
-      "upstream_url": "https://github.com/sayjinblackbelt/nexus-sushi-bar",
-      "commit_sha": "9501d6a8d2ac1052f58b61bb75ea058cd7c2efa4",
-      "author": "sayjinblackbelt",
+      "id": "hexgl",
+      "genre": "3D Sci-Fi Racing",
+      "upstream_url": "https://github.com/BKcore/HexGL",
+      "commit_sha": "6addc95a2fce3bf05f4d751823cc054c61a16d68",
+      "author": "Thibaut Despoulain (BKcore)",
       "license": "MIT",
       "redistribution_allowed": true,
-      "size_bytes": 389597
+      "size_bytes": 17623384
     },
     {
-      "id": "finger_dancer",
-      "genre": "Rhythm & Music",
-      "upstream_url": "https://github.com/faithleysath/FingerDancer",
-      "commit_sha": "86f1c32aa083345700e20279c40291c2123f1724",
-      "author": "faithleysath",
+      "id": "server_survival",
+      "genre": "3D Cloud Defense",
+      "upstream_url": "https://github.com/pshenok/server-survival",
+      "commit_sha": "b248804ec9169e99c5b50c2ae5cda52ef20b6666",
+      "author": "pshenok & Contributors",
       "license": "MIT",
       "redistribution_allowed": true,
-      "size_bytes": 1822165
+      "size_bytes": 14232830
+    },
+    {
+      "id": "astray",
+      "genre": "3D Marble Maze",
+      "upstream_url": "https://github.com/wwwtyro/Astray",
+      "commit_sha": "d3c4f61f2cbbe35752fbfa205f85a41d7f9fe0f0",
+      "author": "Rye Terrell (wwwtyro)",
+      "license": "Unlicense (Public Domain CC0-equivalent)",
+      "redistribution_allowed": true,
+      "size_bytes": 2329653
+    },
+    {
+      "id": "tower_bloxx",
+      "genre": "City Tower Arcade",
+      "upstream_url": "https://github.com/iamkun/tower_game",
+      "commit_sha": "c6fa84afe179b661fa71cf7cc8788d0c47ca2875",
+      "author": "iamkun & Contributors",
+      "license": "MIT",
+      "redistribution_allowed": true,
+      "size_bytes": 2633020
+    },
+    {
+      "id": "radius_raid",
+      "genre": "Neon Space Shooter",
+      "upstream_url": "https://github.com/jackrugile/radius-raid-js13k",
+      "commit_sha": "361ab5166570cfc8a29a4fc15c9afba566117b66",
+      "author": "Jack Rugile",
+      "license": "MIT",
+      "redistribution_allowed": true,
+      "size_bytes": 269220
+    },
+    {
+      "id": "chess_ai",
+      "genre": "Board Strategy",
+      "upstream_url": "https://github.com/lhartikk/simple-chess-ai",
+      "commit_sha": "665606d574ba83a7f958121bd7c58903f162f902",
+      "author": "Lauri Hartikka",
+      "license": "Apache-2.0",
+      "redistribution_allowed": true,
+      "size_bytes": 362604
+    },
+    {
+      "id": "puzzle_2048",
+      "genre": "Tile Strategy",
+      "upstream_url": "https://github.com/gabrielecirulli/2048",
+      "commit_sha": "478b6ec346e3787f589e4af751378d06ded4cbbc",
+      "author": "Gabriele Cirulli",
+      "license": "MIT",
+      "redistribution_allowed": true,
+      "size_bytes": 647485
+    },
+    {
+      "id": "clumsy_bird",
+      "genre": "Endless Flyer",
+      "upstream_url": "https://github.com/ellisonleao/clumsy-bird",
+      "commit_sha": "fae3d487d5102af29fb3f78431cbd45e9b83aed3",
+      "author": "Ellison Leão",
+      "license": "MIT",
+      "redistribution_allowed": true,
+      "size_bytes": 4003786
     }
   ]
 }
