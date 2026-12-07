@@ -136,6 +136,8 @@ class ZopaAudioEngine {
   private listeners = new Set<AudioListener>();
   private externalStoppers = new Map<string, () => void>();
   private activeTimers = new Set<number>();
+  private trackedObjectUrls = new Set<string>();
+  private trackedAudioNodes = new Set<AudioNode>();
   private routeListenerAttached = false;
 
   private state: AudioPlaybackState = {
@@ -174,6 +176,10 @@ class ZopaAudioEngine {
     this.routeListenerAttached = true;
     window.addEventListener('hashchange', () => {
       this.stopAllOnRouteChange();
+    });
+    window.addEventListener('pagehide', () => {
+      this.stopAllOnRouteChange();
+      this.disposeAudioContext();
     });
   }
 
@@ -230,6 +236,7 @@ class ZopaAudioEngine {
   private teardownElement(el: HTMLAudioElement | null): void {
     if (!el) return;
     try {
+      const prevSrc = el.getAttribute('src') || el.src || '';
       el.pause();
       el.onplaying = null;
       el.onpause = null;
@@ -241,9 +248,58 @@ class ZopaAudioEngine {
       el.onerror = null;
       el.removeAttribute('src');
       el.load();
+      if (prevSrc.startsWith('blob:') && this.trackedObjectUrls.has(prevSrc) && prevSrc !== this.lastPrimaryUrl) {
+        this.revokeObjectUrl(prevSrc);
+      }
     } catch {
       // Ignore audio element teardown errors
     }
+  }
+
+  public registerObjectUrl(blob: Blob): string {
+    if (typeof URL === 'undefined') return '';
+    const url = URL.createObjectURL(blob);
+    this.trackedObjectUrls.add(url);
+    return url;
+  }
+
+  public revokeObjectUrl(url: string): void {
+    if (!url || !url.startsWith('blob:') || typeof URL === 'undefined') return;
+    try {
+      URL.revokeObjectURL(url);
+    } catch {
+      // ignore revoke errors
+    }
+    this.trackedObjectUrls.delete(url);
+  }
+
+  public revokeAllObjectUrls(): void {
+    Array.from(this.trackedObjectUrls).forEach((u) => this.revokeObjectUrl(u));
+    this.trackedObjectUrls.clear();
+  }
+
+  public registerAudioNode(node: AudioNode): AudioNode {
+    this.trackedAudioNodes.add(node);
+    return node;
+  }
+
+  public cleanupAudioNodes(): void {
+    this.trackedAudioNodes.forEach((node) => {
+      try {
+        node.disconnect();
+      } catch {
+        // ignore disconnect errors
+      }
+    });
+    this.trackedAudioNodes.clear();
+  }
+
+  public disposeAudioContext(): void {
+    this.cleanupAudioNodes();
+    if (sharedGestureAudioCtx && sharedGestureAudioCtx.state !== 'closed') {
+      void sharedGestureAudioCtx.close().catch(() => {});
+    }
+    sharedGestureAudioCtx = null;
   }
 
   public registerTimer(timerId: number): number {
@@ -354,6 +410,8 @@ class ZopaAudioEngine {
     this.stopPrimary();
     this.stopAmbient();
     this.stopCompanion();
+    this.cleanupAudioNodes();
+    this.revokeAllObjectUrls();
   }
 
   public setVolume(volume: number): void {

@@ -11,6 +11,7 @@ export function getSessionEpoch(): number {
 
 export function bumpSessionEpoch(): number {
   sessionEpoch += 1;
+  getResponseCache.clear();
   return sessionEpoch;
 }
 
@@ -96,12 +97,84 @@ async function parseErrorMessage(res: Response): Promise<string> {
 export interface ApiRequestOptions {
   signal?: AbortSignal;
   dedupe?: boolean;
+  /** Short-lived GET cache TTL in ms (0 disables cache). */
+  ttlMs?: number;
 }
 
-const inflightGets = new Map<string, Promise<unknown>>();
+interface CachedGetEntry {
+  expiresAt: number;
+  value: unknown;
+}
 
-export function createAbortController(): AbortController {
-  return new AbortController();
+const DEFAULT_GET_CACHE_TTL_MS = 4000;
+const MAX_GET_CACHE_ENTRIES = 100;
+const NO_AUTO_CACHE_RE = /\/(jobs|attempts|health|auth)\b/i;
+
+const inflightGets = new Map<string, Promise<unknown>>();
+const getResponseCache = new Map<string, CachedGetEntry>();
+const routeAbortControllers = new Set<AbortController>();
+let routeCancellationListenerAttached = false;
+
+function ensureRouteCancellationListener(): void {
+  if (routeCancellationListenerAttached || typeof window === 'undefined') return;
+  routeCancellationListenerAttached = true;
+  window.addEventListener('hashchange', () => {
+    abortAllRouteRequests();
+  });
+}
+
+export function abortAllRouteRequests(): void {
+  routeAbortControllers.forEach((ctrl) => {
+    try {
+      if (!ctrl.signal.aborted) {
+        ctrl.abort(new DOMException('Route changed', 'AbortError'));
+      }
+    } catch {
+      // ignore abort error
+    }
+  });
+  routeAbortControllers.clear();
+}
+
+export function createAbortController(cancelOnRouteChange = true): AbortController {
+  const ctrl = new AbortController();
+  if (cancelOnRouteChange) {
+    ensureRouteCancellationListener();
+    routeAbortControllers.add(ctrl);
+    ctrl.signal.addEventListener(
+      'abort',
+      () => {
+        routeAbortControllers.delete(ctrl);
+      },
+      { once: true }
+    );
+  }
+  return ctrl;
+}
+
+export function invalidateApiCache(pathPrefix?: string): void {
+  if (!pathPrefix) {
+    getResponseCache.clear();
+    return;
+  }
+  for (const key of getResponseCache.keys()) {
+    const colonIdx = key.indexOf(':');
+    const cachedPath = colonIdx >= 0 ? key.slice(colonIdx + 1) : key;
+    if (cachedPath.startsWith(pathPrefix)) {
+      getResponseCache.delete(key);
+    }
+  }
+}
+
+function writeGetCache(key: string, value: unknown, ttlMs: number): void {
+  if (ttlMs <= 0) return;
+  if (getResponseCache.size >= MAX_GET_CACHE_ENTRIES) {
+    const oldestKey = getResponseCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      getResponseCache.delete(oldestKey);
+    }
+  }
+  getResponseCache.set(key, { expiresAt: Date.now() + ttlMs, value });
 }
 
 function raceWithSignal<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
@@ -200,33 +273,67 @@ async function request<T>(
 }
 
 export function apiGet<T>(path: string, opts?: ApiRequestOptions): Promise<T> {
+  if (opts?.signal?.aborted) {
+    return Promise.reject(new DOMException('Aborted', 'AbortError'));
+  }
+
+  const key = `${sessionEpoch}:${path}`;
+  const effectiveTtl =
+    typeof opts?.ttlMs === 'number'
+      ? Math.max(0, opts.ttlMs)
+      : NO_AUTO_CACHE_RE.test(path)
+        ? 0
+        : DEFAULT_GET_CACHE_TTL_MS;
+
+  if (effectiveTtl > 0) {
+    const cached = getResponseCache.get(key);
+    if (cached && cached.expiresAt > Date.now()) {
+      return Promise.resolve(cached.value as T);
+    }
+    if (cached) {
+      getResponseCache.delete(key);
+    }
+  }
+
   const shouldDedupe = opts?.dedupe !== false;
   if (!shouldDedupe) {
-    return request<T>('GET', path, undefined, opts);
+    return request<T>('GET', path, undefined, opts).then((val) => {
+      writeGetCache(key, val, effectiveTtl);
+      return val;
+    });
   }
-  const key = `${sessionEpoch}:${path}`;
+
   const existing = inflightGets.get(key) as Promise<T> | undefined;
   if (existing) {
     return raceWithSignal(existing, opts?.signal);
   }
+
   // Do not attach caller's personal AbortSignal to the shared fetch so one unmount won't cancel another caller's GET.
-  const sharedPromise = request<T>('GET', path, undefined, { dedupe: false }).finally(() => {
-    if (inflightGets.get(key) === sharedPromise) {
-      inflightGets.delete(key);
-    }
-  });
+  const sharedPromise = request<T>('GET', path, undefined, { dedupe: false })
+    .then((val) => {
+      writeGetCache(key, val, effectiveTtl);
+      return val;
+    })
+    .finally(() => {
+      if (inflightGets.get(key) === sharedPromise) {
+        inflightGets.delete(key);
+      }
+    });
   inflightGets.set(key, sharedPromise);
   return raceWithSignal(sharedPromise, opts?.signal);
 }
 
 export function apiPost<T>(path: string, body?: unknown, opts?: ApiRequestOptions): Promise<T> {
+  invalidateApiCache();
   return request<T>('POST', path, body ?? {}, opts);
 }
 
 export function apiPut<T>(path: string, body?: unknown, opts?: ApiRequestOptions): Promise<T> {
+  invalidateApiCache();
   return request<T>('PUT', path, body ?? {}, opts);
 }
 
 export function apiDelete<T>(path: string, opts?: ApiRequestOptions): Promise<T> {
+  invalidateApiCache();
   return request<T>('DELETE', path, undefined, opts);
 }

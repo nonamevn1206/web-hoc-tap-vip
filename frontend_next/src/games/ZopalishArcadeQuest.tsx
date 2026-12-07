@@ -15,10 +15,10 @@ import {
   Volume2,
   Zap,
 } from 'lucide-react';
-import { ZopaDolphinRig, type ZopaRigExpression } from '../components/ZopaDolphinRig';
 import { apiGet, apiPost, apiPut } from '../lib/api';
 import { zopaAudio } from '../lib/audio';
-import { zopaBus } from '../lib/zopaBus';
+import { zopaBus, type ZopaExpressionState } from '../lib/zopaBus';
+const ZopaMascot3D = React.lazy(() => import('../components/ZopaMascot3D'));
 import type { PreferredAccent } from '../types';
 import { playGameSfx } from './WordOdysseyCanvas';
 import './zopalishArcade.css';
@@ -165,7 +165,7 @@ export const ZopalishArcadeQuest: React.FC<ArcadeQuestProps> = ({
     tone: 'info',
     text: 'Chọn thẻ hoặc đáp án đúng để nhận XP, Sao và Đá quý!',
   });
-  const [zopaMood, setZopaMood] = useState<ZopaRigExpression>('curious');
+  const [zopaMood, setZopaMood] = useState<ZopaExpressionState>('curious');
   const [wallet, setWallet] = useState<WalletState>({ stars: 0, gems: 0, shields: 1, rounds_won: 0 });
   const [rewardBanner, setRewardBanner] = useState<{
     xpEarned: number;
@@ -1103,13 +1103,24 @@ export const ZopalishArcadeQuest: React.FC<ArcadeQuestProps> = ({
 
         {/* Right Side Companion Character & Trophy Card */}
         <aside className="lg:col-span-3 space-y-3 rounded-3xl border border-white/15 bg-white/5 p-4 text-center backdrop-blur-md">
-          <div className="mx-auto flex h-28 w-28 items-center justify-center rounded-full bg-gradient-to-br from-cyan-400/25 via-indigo-500/25 to-violet-500/25 ring-1 ring-white/25">
-            <ZopaDolphinRig
-              size={108}
-              expression={zopaMood}
-              accessory="aurora_scarf"
-              reducedMotion={reducedMotion}
-            />
+          <div className="mx-auto flex h-28 w-28 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-cyan-400/25 via-indigo-500/25 to-violet-500/25 ring-1 ring-white/25">
+            <React.Suspense
+              fallback={
+                <img
+                  src="/assets/brand/zopa-official-avatar.png"
+                  alt="Zopa đồng hành Arcade"
+                  className="h-20 w-20 object-contain"
+                />
+              }
+            >
+              <ZopaMascot3D
+                modelId="robot"
+                expression={zopaMood}
+                compact
+                reducedMotion={reducedMotion}
+                className="h-full w-full"
+              />
+            </React.Suspense>
           </div>
           <div>
             <p className="text-xs font-extrabold text-white">Zopa đồng hành Arcade</p>

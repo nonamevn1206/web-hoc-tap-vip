@@ -224,15 +224,33 @@ export const SmartClassroomPage: React.FC<{ user?: UserProfile | null }> = ({ us
   const [assignDueAt, setAssignDueAt] = useState('');
   const [assignMaxPoints, setAssignMaxPoints] = useState('10');
 
-  // Documents & Exam Generator
+  // Documents & Exam Generator (64MB Streaming Chunked Upload & Range Selector)
   const [docFile, setDocFile] = useState<File | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [uploadJob, setUploadJob] = useState<{
+    job_id: string;
+    stage: string;
+    status: string;
+    bytes_received: number;
+    total_bytes: number;
+    speed_mbps: number;
+    processed_pages: number;
+    total_pages: number;
+    cache_hit?: boolean;
+    error_message?: string;
+    chapters?: Array<{ chapter_title: string; page_start: number; page_end: number }>;
+  } | null>(null);
+  const uploadAbortRef = useRef<AbortController | null>(null);
+  const [pageStart, setPageStart] = useState<string>('');
+  const [pageEnd, setPageEnd] = useState<string>('');
+  const [chapterTitle, setChapterTitle] = useState<string>('');
   const [docPreview, setDocPreview] = useState<{
     filename: string;
     extracted_text: string;
     page_count: number;
     chunks: Array<{ chunk_idx: number; page: number; text: string }>;
+    chapters?: Array<{ chapter_title: string; page_start: number; page_end: number }>;
   } | null>(null);
   const [examTitle, setExamTitle] = useState('Đề kiểm tra nguồn tài liệu lớp');
   const [nlPrompt, setNlPrompt] = useState(
@@ -405,47 +423,217 @@ export const SmartClassroomPage: React.FC<{ user?: UserProfile | null }> = ({ us
     }
   };
 
-  const uploadSingleDocument = async (file: File) => {
-    if (!selectedId) return;
-    setUploadProgress(20);
-    const fd = new FormData();
-    fd.append('file', file);
+  const CHUNK_SIZE_BYTES = 2 * 1024 * 1024;
+  const MAX_CLASSROOM_UPLOAD_BYTES = 64 * 1024 * 1024;
+
+  const pollClassroomJobUntilDone = async (classroomId: number, jobId: string, totalBytes: number) => {
+    for (let attempt = 0; attempt < 240; attempt += 1) {
+      if (uploadAbortRef.current?.signal.aborted) {
+        return null;
+      }
+      const res = await apiGet<{
+        job: {
+          job_id: string;
+          stage: string;
+          status: string;
+          progress_pct: number;
+          bytes_received: number;
+          total_bytes: number;
+          processed_pages: number;
+          total_pages: number;
+          cache_hit?: boolean;
+          error_message?: string;
+          document_id?: number;
+          chapters?: Array<{ chapter_title: string; page_start: number; page_end: number }>;
+        };
+      }>(`/api/v17/classrooms/${classroomId}/documents/jobs/${encodeURIComponent(jobId)}`);
+      const j = res.job;
+      setUploadProgress(Math.max(40, Math.round(j.progress_pct || 45)));
+      setUploadJob((prev) => ({
+        job_id: j.job_id,
+        stage: j.stage,
+        status: j.status,
+        bytes_received: j.bytes_received || totalBytes,
+        total_bytes: j.total_bytes || totalBytes,
+        speed_mbps: prev?.speed_mbps || 0,
+        processed_pages: j.processed_pages || 0,
+        total_pages: j.total_pages || 0,
+        cache_hit: Boolean(j.cache_hit),
+        error_message: j.error_message || '',
+        chapters: j.chapters || [],
+      }));
+      if (j.status === 'completed') {
+        return j;
+      }
+      if (j.status === 'failed' || j.status === 'cancelled') {
+        throw new Error(j.error_message || (j.status === 'cancelled' ? 'Tác vụ đã bị huỷ.' : 'Xử lý tài liệu thất bại.'));
+      }
+      await new Promise((r) => window.setTimeout(r, 250));
+    }
+    throw new Error('Quá thời gian xử lý tài liệu.');
+  };
+
+  const uploadSingleDocument = async (file: File, resumeJob?: { job_id: string; receivedChunks?: number[] }) => {
+    if (!selectedId) return null;
+    if (file.size > MAX_CLASSROOM_UPLOAD_BYTES) {
+      throw new Error('Tệp vượt quá giới hạn tối đa 64 MB.');
+    }
+    const ctrl = new AbortController();
+    uploadAbortRef.current = ctrl;
     const headers = new Headers();
     const token = getAuthToken();
     if (token) headers.set('Authorization', `Bearer ${token}`);
-    setUploadProgress(55);
-    const up = await fetch(`/api/v17/classrooms/${selectedId}/documents`, {
-      method: 'POST',
-      credentials: 'include',
-      headers,
-      body: fd,
+
+    let jobId = resumeJob?.job_id || '';
+    let doneChunks = new Set<number>(resumeJob?.receivedChunks || []);
+    if (!jobId) {
+      const initRes = await apiPost<{
+        job: { job_id: string; stage: string; status: string; total_bytes: number; received_chunks: number[] };
+      }>(`/api/v17/classrooms/${selectedId}/documents/upload/init`, {
+        filename: file.name,
+        total_bytes: file.size,
+        mime_type: file.type || '',
+        chunk_size: CHUNK_SIZE_BYTES,
+        page_start: pageStart ? Number(pageStart) : undefined,
+        page_end: pageEnd ? Number(pageEnd) : undefined,
+        chapter_title: chapterTitle.trim() || undefined,
+      });
+      jobId = initRes.job.job_id;
+      doneChunks = new Set(initRes.job.received_chunks || []);
+    }
+
+    const totalChunks = Math.max(1, Math.ceil(file.size / CHUNK_SIZE_BYTES));
+    const startedAt = performance.now();
+    let sessionSentBytes = 0;
+
+    setUploadProgress(0);
+    setUploadJob({
+      job_id: jobId,
+      stage: 'UPLOAD',
+      status: 'uploading',
+      bytes_received: 0,
+      total_bytes: file.size,
+      speed_mbps: 0,
+      processed_pages: 0,
+      total_pages: 0,
     });
-    setUploadProgress(90);
-    if (!up.ok) {
-      let detailMsg = `Lỗi tải tệp (${up.status})`;
+
+    for (let idx = 0; idx < totalChunks; idx += 1) {
+      if (ctrl.signal.aborted) {
+        return null;
+      }
+      if (doneChunks.has(idx)) continue;
+      const start = idx * CHUNK_SIZE_BYTES;
+      const end = Math.min(file.size, start + CHUNK_SIZE_BYTES);
+      const sliceBlob = file.slice(start, end);
+      let putRes: Response;
       try {
-        const j = await up.json();
-        if (j?.detail) detailMsg = String(j.detail);
+        putRes = await fetch(
+          `/api/v17/classrooms/${selectedId}/documents/upload/${encodeURIComponent(jobId)}/chunk?chunk_index=${idx}&offset=${start}`,
+          {
+            method: 'PUT',
+            credentials: 'include',
+            headers,
+            body: sliceBlob,
+            signal: ctrl.signal,
+          }
+        );
+      } catch (err) {
+        if (ctrl.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
+          return null;
+        }
+        throw err;
+      }
+      if (!putRes.ok) {
+        let msg = `Lỗi tải chunk #${idx + 1} (${putRes.status})`;
+        try {
+          const j = await putRes.json();
+          if (j?.detail) msg = String(j.detail);
+        } catch {
+          // ignore
+        }
+        throw new Error(msg);
+      }
+      const chunkData = (await putRes.json()) as { job: { bytes_received: number } };
+      sessionSentBytes += end - start;
+      const elapsedSec = Math.max(0.05, (performance.now() - startedAt) / 1000);
+      const speedMBps = sessionSentBytes / (1024 * 1024) / elapsedSec;
+      const bytesNow = chunkData.job?.bytes_received ?? end;
+      const uploadPct = Math.round((bytesNow / Math.max(1, file.size)) * 40);
+      setUploadProgress(uploadPct);
+      setUploadJob((prev) =>
+        prev
+          ? {
+              ...prev,
+              stage: 'UPLOAD',
+              status: 'uploading',
+              bytes_received: bytesNow,
+              speed_mbps: speedMBps,
+            }
+          : prev
+      );
+    }
+
+    await apiPost(`/api/v17/classrooms/${selectedId}/documents/upload/${encodeURIComponent(jobId)}/complete`, {});
+    const finishedJob = await pollClassroomJobUntilDone(selectedId, jobId, file.size);
+    if (!finishedJob) {
+      return null;
+    }
+    setUploadProgress(100);
+    setDocFile(null);
+    await loadDetail(selectedId);
+    showToast(
+      `Đã tải "${file.name}" (${finishedJob.total_pages || 1} trang${finishedJob.cache_hit ? ' · Cache SHA-256' : ''}).`
+    );
+    window.setTimeout(() => setUploadProgress(null), 1000);
+    return finishedJob;
+  };
+
+  const handleCancelUploadJob = async () => {
+    uploadAbortRef.current?.abort();
+    if (selectedId && uploadJob?.job_id) {
+      try {
+        await apiPost(`/api/v17/classrooms/${selectedId}/documents/jobs/${encodeURIComponent(uploadJob.job_id)}/cancel`, {});
       } catch {
         // ignore
       }
-      setUploadProgress(null);
-      throw new Error(detailMsg);
+      setUploadJob((prev) => (prev ? { ...prev, stage: 'CANCELLED', status: 'cancelled', error_message: '' } : null));
     }
-    const res = await up.json();
-    setUploadProgress(100);
-    window.setTimeout(() => setUploadProgress(null), 800);
-    setDocFile(null);
-    await loadDetail(selectedId);
-    showToast(`Đã tải "${file.name}" (${res.chunk_count || 0} đoạn chỉ mục).`);
+    setUploadProgress(null);
+    showToast('Đã huỷ tải lên — có thể bấm Thử lại / Tiếp tục.');
+  };
+
+  const handleRetryUploadJob = async () => {
+    if (!selectedId || !uploadJob?.job_id) return;
+    try {
+      const retryRes = await apiPost<{
+        job: { job_id: string; status: string; stage: string; received_chunks: number[]; total_bytes: number };
+      }>(`/api/v17/classrooms/${selectedId}/documents/jobs/${encodeURIComponent(uploadJob.job_id)}/retry`, {});
+      if (retryRes.job.status === 'uploading' && docFile) {
+        await uploadSingleDocument(docFile, {
+          job_id: retryRes.job.job_id,
+          receivedChunks: retryRes.job.received_chunks,
+        });
+      } else {
+        await pollClassroomJobUntilDone(selectedId, retryRes.job.job_id, retryRes.job.total_bytes || 1);
+        await loadDetail(selectedId);
+      }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Không thể thử lại tác vụ.');
+    }
   };
 
   const handleUploadDocAndGenerate = async () => {
     if (!selectedId) return;
     setBusyGen(true);
     try {
+      let activeJobId = uploadJob?.job_id;
       if (docFile) {
-        await uploadSingleDocument(docFile);
+        const doneJob = await uploadSingleDocument(docFile);
+        if (!doneJob) {
+          return;
+        }
+        if (doneJob.job_id) activeJobId = doneJob.job_id;
       }
       const res = await apiPost<{
         questions: Array<Record<string, any>>;
@@ -459,6 +647,10 @@ export const SmartClassroomPage: React.FC<{ user?: UserProfile | null }> = ({ us
         title: examTitle.trim() || 'Đề kiểm tra Lớp học thông minh',
         prompt: nlPrompt.trim(),
         publish_answers: publishAnswersOnCreate,
+        page_start: pageStart ? Number(pageStart) : undefined,
+        page_end: pageEnd ? Number(pageEnd) : undefined,
+        chapter_title: chapterTitle.trim() || undefined,
+        job_id: activeJobId || undefined,
       });
       setGenQuestions(res.questions || []);
       setGenMeta({
@@ -484,12 +676,14 @@ export const SmartClassroomPage: React.FC<{ user?: UserProfile | null }> = ({ us
       const res = await apiGet<{
         document: { filename: string; extracted_text: string; page_count: number };
         chunks: Array<{ chunk_idx: number; page: number; text: string }>;
+        chapters?: Array<{ chapter_title: string; page_start: number; page_end: number }>;
       }>(`/api/v17/classrooms/${selectedId}/documents/${docId}`);
       setDocPreview({
         filename: res.document.filename,
         extracted_text: res.document.extracted_text,
         page_count: res.document.page_count,
         chunks: res.chunks || [],
+        chapters: res.chapters || [],
       });
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Không thể xem trước tài liệu.');
@@ -1079,8 +1273,8 @@ export const SmartClassroomPage: React.FC<{ user?: UserProfile | null }> = ({ us
                       </div>
                       <div className="mt-0.5 text-[11px] text-[var(--glass-text-secondary)]">
                         {docFile
-                          ? `${(docFile.size / 1024).toFixed(1)} KB · Sẵn sàng tải lên`
-                          : 'PDF, DOCX, PPTX, TXT, PNG/JPG (tối đa 8 MB)'}
+                          ? `${(docFile.size / (1024 * 1024)).toFixed(2)} MB · Tải phân mảnh 2 MB`
+                          : 'PDF, DOCX, PPTX, TXT, PNG/JPG (tối đa 64 MB · hỗ trợ PDF 36MB+)'}
                       </div>
                       <input
                         ref={fileInputRef}
@@ -1091,18 +1285,74 @@ export const SmartClassroomPage: React.FC<{ user?: UserProfile | null }> = ({ us
                       />
                     </div>
 
-                    {uploadProgress !== null && (
-                      <div className="space-y-1">
-                        <div className="flex justify-between text-[10px] font-bold">
-                          <span>Đang xử lý &amp; lập chỉ mục tài liệu...</span>
-                          <span>{uploadProgress}%</span>
+                    {(uploadProgress !== null || uploadJob) && (
+                      <div className="space-y-1.5 rounded-xl border border-indigo-200/70 bg-indigo-50/40 p-2.5 text-[11px] dark:border-indigo-800/60 dark:bg-indigo-950/30">
+                        <div className="flex flex-wrap items-center justify-between gap-2 font-bold">
+                          <span>
+                            Giai đoạn: <span className="text-indigo-600 dark:text-indigo-300">{uploadJob?.stage || 'UPLOAD'}</span>
+                            {uploadJob?.cache_hit && ' · Khớp cache SHA-256'}
+                          </span>
+                          <span className="font-mono">
+                            {uploadProgress ?? (uploadJob?.status === 'completed' ? 100 : 0)}%
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-[var(--glass-text-secondary)] font-mono">
+                          <span>
+                            {((uploadJob?.bytes_received || 0) / (1024 * 1024)).toFixed(2)} /{' '}
+                            {((uploadJob?.total_bytes || 0) / (1024 * 1024)).toFixed(2)} MB
+                            {(uploadJob?.speed_mbps || 0) > 0 ? ` · ${uploadJob!.speed_mbps.toFixed(2)} MB/s` : ''}
+                          </span>
+                          {(uploadJob?.total_pages || 0) > 0 && (
+                            <span>
+                              Trang: {uploadJob?.processed_pages || 0}/{uploadJob?.total_pages || 0}
+                            </span>
+                          )}
                         </div>
                         <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-500/20">
                           <div
-                            className="h-full bg-indigo-600 transition-all duration-300"
-                            style={{ width: `${uploadProgress}%` }}
+                            className="h-full bg-indigo-600 transition-all duration-200"
+                            style={{ width: `${uploadProgress ?? (uploadJob?.status === 'completed' ? 100 : 0)}%` }}
                           />
                         </div>
+                        <div className="flex flex-wrap gap-1 pt-0.5">
+                          {(['UPLOAD', 'VALIDATE', 'EXTRACT', 'OCR', 'INDEX', 'COMPLETE'] as const).map((st) => (
+                            <span
+                              key={st}
+                              className={`rounded px-1.5 py-0.5 font-mono text-[9px] font-bold ${
+                                uploadJob?.stage === st
+                                  ? 'bg-indigo-600 text-white'
+                                  : 'bg-white/70 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
+                              }`}
+                            >
+                              {st}
+                            </span>
+                          ))}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 pt-1">
+                          {(uploadJob?.status === 'uploading' || uploadJob?.status === 'processing') && (
+                            <button
+                              type="button"
+                              onClick={() => void handleCancelUploadJob()}
+                              className="rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-1 text-[10px] font-bold text-rose-700 hover:bg-rose-100 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200"
+                            >
+                              Huỷ tải lên
+                            </button>
+                          )}
+                          {(uploadJob?.status === 'cancelled' || uploadJob?.status === 'failed') && (
+                            <button
+                              type="button"
+                              onClick={() => void handleRetryUploadJob()}
+                              className="rounded-lg border border-indigo-300 bg-indigo-50 px-2.5 py-1 text-[10px] font-bold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-200"
+                            >
+                              Thử lại / Tiếp tục
+                            </button>
+                          )}
+                        </div>
+                        {uploadJob?.error_message && (
+                          <div className="text-[10px] font-semibold text-rose-600 dark:text-rose-400">
+                            {uploadJob.error_message}
+                          </div>
+                        )}
                       </div>
                     )}
 
@@ -1138,6 +1388,50 @@ export const SmartClassroomPage: React.FC<{ user?: UserProfile | null }> = ({ us
                       className="w-full rounded-xl border border-slate-200 bg-white p-3 text-xs dark:border-slate-700 dark:bg-slate-900"
                       placeholder="Ví dụ: Tạo 10 câu Unit 1-2, 30% nhận biết, 40% thông hiểu, 30% vận dụng, 30 phút..."
                     />
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                      <input
+                        type="number"
+                        min={1}
+                        value={pageStart}
+                        onChange={(e) => setPageStart(e.target.value)}
+                        placeholder="Từ trang (vd: 1)"
+                        className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+                      />
+                      <input
+                        type="number"
+                        min={1}
+                        value={pageEnd}
+                        onChange={(e) => setPageEnd(e.target.value)}
+                        placeholder="Đến trang (vd: 10)"
+                        className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+                      />
+                      <input
+                        type="text"
+                        value={chapterTitle}
+                        onChange={(e) => setChapterTitle(e.target.value)}
+                        placeholder="Tên chương / Unit (tùy chọn)"
+                        className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+                      />
+                    </div>
+                    {(uploadJob?.chapters?.length || docPreview?.chapters?.length) ? (
+                      <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                        <span className="font-bold text-[var(--glass-text-secondary)]">Chọn nhanh chương:</span>
+                        {(uploadJob?.chapters?.length ? uploadJob.chapters : docPreview?.chapters || []).map((ch, idx) => (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => {
+                              setChapterTitle(ch.chapter_title);
+                              setPageStart(String(ch.page_start));
+                              setPageEnd(String(ch.page_end));
+                            }}
+                            className="rounded-full border border-indigo-300 bg-indigo-50 px-2.5 py-0.5 font-semibold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-200"
+                          >
+                            {ch.chapter_title} (tr.{ch.page_start}–{ch.page_end})
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold">
                         <input

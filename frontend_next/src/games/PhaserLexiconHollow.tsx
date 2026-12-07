@@ -293,6 +293,10 @@ export const PhaserLexiconHollow: React.FC<PhaserLexiconHollowProps> = ({
 
         private bgLayers: Array<{ img: Phaser.GameObjects.TileSprite; factor: number }> = [];
         private torchGroup: Phaser.GameObjects.Sprite[] = [];
+        private jumpsLeft = 2;
+        private coyoteUntil = 0;
+        private hitstopActive = false;
+        private bossSummoned = false;
 
         constructor() {
           super({ key: 'HollowScene' });
@@ -367,29 +371,52 @@ export const PhaserLexiconHollow: React.FC<PhaserLexiconHollowProps> = ({
         }
 
         create() {
-          // Crop crisp platform & ground sub-textures from verified tilesets
-          this.textures.get('cem_tileset').add('cem_ground', 0, 64, 54, 64, 42);
-          this.textures.get('cem_tileset').add('cem_plat', 0, 16, 64, 32, 32);
-          this.textures.get('woods_tileset').add('woods_ground', 0, 0, 0, 128, 34);
-          this.textures.get('corr_tileset').add('corr_ground', 0, 0, 10, 48, 32);
+          // Crop crisp bordered platform & ground sub-textures from verified CC0 tilesets
+          this.textures.get('cem_tileset').add('cem_ground', 0, 64, 48, 64, 48);
+          this.textures.get('cem_tileset').add('cem_plat_l', 0, 304, 32, 16, 32);
+          this.textures.get('cem_tileset').add('cem_plat_m', 0, 320, 32, 64, 32);
+          this.textures.get('cem_tileset').add('cem_plat_r', 0, 384, 32, 16, 32);
+          this.textures.get('cem_tileset').add('cem_pillar', 0, 224, 48, 32, 64);
+
+          this.textures.get('woods_tileset').add('woods_ground', 0, 0, 0, 128, 32);
+          this.textures.get('woods_tileset').add('woods_plat_l', 0, 0, 64, 32, 32);
+          this.textures.get('woods_tileset').add('woods_plat_m', 0, 48, 64, 16, 32);
+          this.textures.get('woods_tileset').add('woods_plat_r', 0, 80, 64, 32, 32);
+
+          this.textures.get('corr_tileset').add('corr_ground', 0, 0, 0, 48, 42);
+          this.textures.get('corr_tileset').add('corr_plat', 0, 0, 0, 48, 28);
           this.textures.get('corr_torch').add('spark_px', 0, 14, 14, 4, 4);
+
+          if (!this.textures.exists('hollow_glow')) {
+            const gTex = this.textures.createCanvas('hollow_glow', 64, 64);
+            if (gTex) {
+              const ctx = gTex.getContext();
+              const grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 32);
+              grad.addColorStop(0, 'rgba(255, 195, 100, 0.8)');
+              grad.addColorStop(0.5, 'rgba(255, 130, 50, 0.25)');
+              grad.addColorStop(1, 'rgba(255, 90, 20, 0)');
+              ctx.fillStyle = grad;
+              ctx.fillRect(0, 0, 64, 64);
+              gTex.refresh();
+            }
+          }
 
           this.createAnimations();
 
           this.cursors = this.input.keyboard!.createCursorKeys();
           this.keys = {
-            a: this.input.keyboard!.addKey('A'),
-            d: this.input.keyboard!.addKey('D'),
-            w: this.input.keyboard!.addKey('W'),
-            s: this.input.keyboard!.addKey('S'),
-            j: this.input.keyboard!.addKey('J'),
-            z: this.input.keyboard!.addKey('Z'),
-            k: this.input.keyboard!.addKey('K'),
-            x: this.input.keyboard!.addKey('X'),
-            l: this.input.keyboard!.addKey('L'),
-            e: this.input.keyboard!.addKey('E'),
-            space: this.input.keyboard!.addKey('SPACE'),
-            shift: this.input.keyboard!.addKey('SHIFT'),
+            a: this.input.keyboard!.addKey('A', false),
+            d: this.input.keyboard!.addKey('D', false),
+            w: this.input.keyboard!.addKey('W', false),
+            s: this.input.keyboard!.addKey('S', false),
+            j: this.input.keyboard!.addKey('J', false),
+            z: this.input.keyboard!.addKey('Z', false),
+            k: this.input.keyboard!.addKey('K', false),
+            x: this.input.keyboard!.addKey('X', false),
+            l: this.input.keyboard!.addKey('L', false),
+            e: this.input.keyboard!.addKey('E', false),
+            space: this.input.keyboard!.addKey('SPACE', false),
+            shift: this.input.keyboard!.addKey('SHIFT', false),
           };
 
           this.buildBiome(0, seedStr);
@@ -398,6 +425,9 @@ export const PhaserLexiconHollow: React.FC<PhaserLexiconHollowProps> = ({
             setPaused: (p: boolean) => {
               this.state.paused = p;
               this.physics.world.isPaused = p;
+              if (this.input.keyboard) {
+                this.input.keyboard.enabled = !p;
+              }
               this.syncHud();
             },
             setTouchInput: (k, down) => {
@@ -406,6 +436,7 @@ export const PhaserLexiconHollow: React.FC<PhaserLexiconHollowProps> = ({
             resolvePuzzle: (shrineId, correct, rewardWeapon, rewardRelic) => {
               this.state.paused = false;
               this.physics.world.isPaused = false;
+              if (this.input.keyboard) this.input.keyboard.enabled = true;
               const item = this.interactables.find((it) => it.id === shrineId);
               if (!item) return;
               if (correct) {
@@ -537,6 +568,8 @@ export const PhaserLexiconHollow: React.FC<PhaserLexiconHollowProps> = ({
           this.clearLevel();
           this.state.biomeIndex = biomeIndex;
           this.state.hasKey = biomeIndex === 3; // Boss room unlocks upon defeating Vampire Boss
+          this.bossSummoned = false;
+          this.jumpsLeft = 2;
           const isBossRoom = biomeIndex === 3;
           const roomWidth = isBossRoom ? 980 : WORLD_W;
 
@@ -545,21 +578,21 @@ export const PhaserLexiconHollow: React.FC<PhaserLexiconHollowProps> = ({
 
           const rng = mulberry32(hashSeed(`${seedString}:biome_${biomeIndex}`));
 
-          // Parallax backgrounds per biome
+          // Seamless 2x integer-scaled Parallax backgrounds per biome (224px -> 448px)
           if (biomeIndex === 0) {
-            this.addParallax('cem_bg', 0, 0, W, H, 0.05);
-            this.addParallax('cem_mnt', 0, H - 220, W, 220, 0.18);
-            this.addParallax('cem_grave', 0, H - 165, W, 130, 0.36);
+            this.addParallax('cem_bg', 0, 0, W, H, 0.05, 2.02);
+            this.addParallax('cem_mnt', 0, H - 300, W, 300, 0.18, 1.7);
+            this.addParallax('cem_grave', 0, H - 220, W, 200, 0.36, 1.65);
           } else if (biomeIndex === 1) {
-            this.addParallax('woods_back', 0, 0, W, H, 0.06);
-            this.addParallax('woods_far', 0, 0, W, H, 0.16);
-            this.addParallax('woods_mid', 0, 0, W, H, 0.32);
-            this.addParallax('woods_near', 0, 0, W, H, 0.48);
+            this.addParallax('woods_back', 0, 0, W, H, 0.06, 2.02);
+            this.addParallax('woods_far', 0, 0, W, H, 0.16, 2.02);
+            this.addParallax('woods_mid', 0, 0, W, H, 0.32, 2.02);
+            this.addParallax('woods_near', 0, 0, W, H, 0.48, 2.02);
           } else {
-            this.addParallax('corr_back', 0, 0, W, H, 0.08);
-            this.addParallax('corr_far', 0, 0, W, H, 0.18);
-            this.addParallax('corr_mid', 0, 0, W, H, 0.32);
-            this.addParallax('corr_near', 0, 0, W, H, 0.45);
+            this.addParallax('corr_back', 0, 0, W, H, 0.08, 2.02);
+            this.addParallax('corr_far', 0, 0, W, H, 0.18, 2.02);
+            this.addParallax('corr_mid', 0, 0, W, H, 0.32, 2.02);
+            this.addParallax('corr_near', 0, 0, W, H, 0.45, 2.02);
           }
 
           // Ground floor using real pixel-art tileset TileSprite + StaticBody collider
@@ -579,40 +612,73 @@ export const PhaserLexiconHollow: React.FC<PhaserLexiconHollowProps> = ({
           this.physics.add.existing(groundCollider, true);
           this.platforms.add(groundCollider);
 
-          // Decorative pixel-art props
-          for (let px = 140; px < roomWidth - 180; px += 230 + Math.floor(rng() * 90)) {
+          // Decorative pixel-art props & Warm Torch / Firefly Atmosphere
+          for (let px = 140; px < roomWidth - 160; px += 220 + Math.floor(rng() * 80)) {
             if (biomeIndex === 0) {
-              const propKey = rng() > 0.5 ? 'cem_tree' : rng() > 0.35 ? 'cem_statue' : 'cem_stone';
+              const propKey = rng() > 0.55 ? 'cem_tree' : rng() > 0.3 ? 'cem_statue' : 'cem_stone';
               this.add.image(px, groundY, propKey).setOrigin(0.5, 1).setScale(1.35).setDepth(1).setAlpha(0.92);
+              const ff = this.add.circle(px, groundY - 60 - rng() * 90, 2.5, 0x93c5fd, 0.75).setDepth(3);
+              this.tweens.add({ targets: ff, y: ff.y - 22, alpha: 0.15, duration: 1500, yoyo: true, repeat: -1 });
             } else if (biomeIndex === 1) {
               const propKey = rng() > 0.45 ? 'woods_tree' : 'woods_tomb';
               this.add.image(px, groundY, propKey).setOrigin(0.5, 1).setScale(1.15).setDepth(1).setAlpha(0.92);
+              const ff = this.add.circle(px, groundY - 50 - rng() * 110, 2.5, 0xfde047, 0.8).setDepth(3);
+              this.tweens.add({ targets: ff, x: ff.x + 18, alpha: 0.2, duration: 1300, yoyo: true, repeat: -1 });
             } else {
-              const t = this.add.sprite(px, groundY - 46, 'corr_torch').setScale(1.5).setDepth(1);
+              if (rng() > 0.45) {
+                this.add.image(px - 32, groundY, 'cem_tileset', 'cem_pillar').setOrigin(0.5, 1).setScale(1.5).setDepth(1).setAlpha(0.75);
+              }
+              const t = this.add.sprite(px, groundY - 54, 'corr_torch').setScale(1.6).setDepth(1);
               t.play('torch_burn');
               this.torchGroup.push(t);
+              const glow = this.add
+                .image(px, groundY - 58, 'hollow_glow')
+                .setScale(2.4)
+                .setBlendMode(Phaser.BlendModes.ADD)
+                .setAlpha(0.58)
+                .setDepth(2);
+              this.tweens.add({
+                targets: glow,
+                scale: 2.05,
+                alpha: 0.35,
+                duration: 420 + Math.floor(rng() * 260),
+                yoyo: true,
+                repeat: -1,
+              });
             }
           }
 
-          // Seeded elevated pixel platforms
+          // Seeded elevated bordered pixel platforms
           const platConfigs = isBossRoom
             ? [
-                { x: 210, y: 295, w: 140 },
-                { x: 760, y: 295, w: 140 },
+                { x: 210, y: 295, w: 144 },
+                { x: 760, y: 295, w: 144 },
               ]
             : [
-                { x: 340, y: 315, w: 140 },
-                { x: 640, y: 245 + Math.floor(rng() * 35), w: 150 },
+                { x: 340, y: 315, w: 144 },
+                { x: 640, y: 245 + Math.floor(rng() * 35), w: 160 },
                 { x: 960, y: 300 - Math.floor(rng() * 30), w: 160 },
-                { x: 1290, y: 235 + Math.floor(rng() * 35), w: 150 },
-                { x: 1580, y: 310, w: 130 },
+                { x: 1290, y: 235 + Math.floor(rng() * 35), w: 160 },
+                { x: 1580, y: 310, w: 144 },
               ];
 
           for (const pc of platConfigs) {
-            this.add
-              .tileSprite(pc.x, pc.y, pc.w, 28, groundTex.key, groundTex.frame)
-              .setDepth(2);
-            const pZone = this.add.zone(pc.x, pc.y, pc.w, 24);
+            if (biomeIndex === 0) {
+              const capW = 16;
+              const midW = Math.max(32, pc.w - capW * 2);
+              this.add.image(pc.x - midW / 2 - capW / 2, pc.y, 'cem_tileset', 'cem_plat_l').setDepth(2);
+              this.add.tileSprite(pc.x, pc.y, midW, 32, 'cem_tileset', 'cem_plat_m').setDepth(2);
+              this.add.image(pc.x + midW / 2 + capW / 2, pc.y, 'cem_tileset', 'cem_plat_r').setDepth(2);
+            } else if (biomeIndex === 1) {
+              const capW = 32;
+              const midW = Math.max(16, pc.w - capW * 2);
+              this.add.image(pc.x - midW / 2 - capW / 2, pc.y, 'woods_tileset', 'woods_plat_l').setDepth(2);
+              this.add.tileSprite(pc.x, pc.y, midW, 32, 'woods_tileset', 'woods_plat_m').setDepth(2);
+              this.add.image(pc.x + midW / 2 + capW / 2, pc.y, 'woods_tileset', 'woods_plat_r').setDepth(2);
+            } else {
+              this.add.tileSprite(pc.x, pc.y, pc.w, 28, 'corr_tileset', 'corr_plat').setDepth(2);
+            }
+            const pZone = this.add.zone(pc.x, pc.y - 2, pc.w, 22);
             this.physics.add.existing(pZone, true);
             this.platforms.add(pZone);
           }
@@ -748,9 +814,27 @@ export const PhaserLexiconHollow: React.FC<PhaserLexiconHollowProps> = ({
           this.syncHud();
         }
 
-        private addParallax(key: string, x: number, y: number, w: number, h: number, factor: number) {
-          const ts = this.add.tileSprite(x + w / 2, y + h / 2, w, h, key).setScrollFactor(0).setDepth(0);
+        private addParallax(key: string, x: number, y: number, w: number, h: number, factor: number, scale = 1) {
+          const ts = this.add
+            .tileSprite(x + w / 2, y + h / 2, w, h, key)
+            .setTileScale(scale, scale)
+            .setScrollFactor(0)
+            .setDepth(0);
           this.bgLayers.push({ img: ts, factor });
+        }
+
+        private triggerHitstop(ms = 48) {
+          if (this.hitstopActive || this.state.paused) return;
+          this.hitstopActive = true;
+          this.physics.world.pause();
+          this.anims.pauseAll();
+          window.setTimeout(() => {
+            this.hitstopActive = false;
+            if (!this.state.paused && this.scene.isActive()) {
+              this.physics.world.resume();
+              this.anims.resumeAll();
+            }
+          }, ms);
         }
 
         private spawnEnemy(kind: 'skel' | 'ghost' | 'gato', x: number, y: number) {
@@ -864,7 +948,7 @@ export const PhaserLexiconHollow: React.FC<PhaserLexiconHollowProps> = ({
           });
         }
 
-        private hitEnemy(enemy: Phaser.Physics.Arcade.Sprite, dmg: number, fromX: number) {
+        private hitEnemy(enemy: Phaser.Physics.Arcade.Sprite, dmg: number, fromX: number, heavy = false) {
           if (!enemy.active) return;
           const hp = Number(enemy.getData('hp') || 0) - dmg;
           enemy.setData('hp', hp);
@@ -873,10 +957,11 @@ export const PhaserLexiconHollow: React.FC<PhaserLexiconHollowProps> = ({
             if (enemy.active) enemy.clearTint();
           });
           const body = enemy.body as Phaser.Physics.Arcade.Body;
-          body.setVelocityX(enemy.x >= fromX ? 130 : -130);
-          this.emitHitSparks(enemy.x, enemy.y - 24, 0xfacc15);
-          this.floatDamage(enemy.x, enemy.y, dmg);
-          this.cameras.main.shake(70, 0.004);
+          body.setVelocityX(enemy.x >= fromX ? (heavy ? 210 : 135) : (heavy ? -210 : -135));
+          this.emitHitSparks(enemy.x, enemy.y - 24, heavy ? 0xfb7185 : 0xfacc15);
+          this.floatDamage(enemy.x, enemy.y, dmg, heavy ? '#fb7185' : '#fde047');
+          this.cameras.main.shake(heavy ? 110 : 70, heavy ? 0.007 : 0.004);
+          if (heavy || hp <= 0) this.triggerHitstop(heavy ? 52 : 38);
           playSfxRef.current('hit');
 
           this.state.combo += 1;
@@ -906,7 +991,8 @@ export const PhaserLexiconHollow: React.FC<PhaserLexiconHollowProps> = ({
           });
           this.emitHitSparks(this.boss.x, this.boss.y - 45, 0xf43f5e);
           this.floatDamage(this.boss.x, this.boss.y - 25, dmg, '#fb7185');
-          this.cameras.main.shake(90, 0.006);
+          this.cameras.main.shake(95, 0.0065);
+          this.triggerHitstop(42);
           playSfxRef.current('hit');
 
           this.state.combo += 1;
@@ -918,6 +1004,10 @@ export const PhaserLexiconHollow: React.FC<PhaserLexiconHollowProps> = ({
             this.cameras.main.shake(260, 0.012);
             this.showBanner('Phase 2: Lord Malakor Enrages!');
             playSfxRef.current('boss');
+            if (!this.bossSummoned && this.enemies.countActive(true) === 0) {
+              this.bossSummoned = true;
+              this.spawnEnemy('ghost', this.boss.x > 490 ? 220 : 760, 210);
+            }
           }
 
           if (this.bossState.hp <= 0) {
@@ -968,26 +1058,30 @@ export const PhaserLexiconHollow: React.FC<PhaserLexiconHollowProps> = ({
           this.state.nextAttackAt = this.time.now + wDef.attackCooldownMs;
           this.state.attackUntil = this.time.now + 240;
           this.state.comboStep = (this.state.comboStep + 1) % 3;
+          const isFinisher = this.state.comboStep === 2;
 
           const body = this.hero.body as Phaser.Physics.Arcade.Body;
           if (!body.blocked.down) {
             this.hero.play('h_air_attack', true);
           } else {
-            this.hero.play('h_attack', true);
+            this.hero.play(isFinisher ? 'h_special' : 'h_attack', true);
           }
           playSfxRef.current('slash');
 
-          const hitX = this.hero.x + this.state.facing * (wDef.rangePx * 0.65);
+          const reach = wDef.rangePx + (isFinisher ? 20 : 0);
+          const hitX = this.hero.x + this.state.facing * (reach * 0.65);
           const hitY = this.hero.y - 30;
-          const dmg = Math.round((wDef.meleeDamage + this.state.comboStep * 4) * this.getDmgMult());
+          const dmg = Math.round(
+            (wDef.meleeDamage + this.state.comboStep * 6) * (isFinisher ? 1.35 : 1.0) * this.getDmgMult()
+          );
 
           this.enemies.getChildren().forEach((obj) => {
             const e = obj as Phaser.Physics.Arcade.Sprite;
-            if (e.active && Phaser.Math.Distance.Between(hitX, hitY, e.x, e.y - 24) <= wDef.rangePx) {
-              this.hitEnemy(e, dmg, this.hero.x);
+            if (e.active && Phaser.Math.Distance.Between(hitX, hitY, e.x, e.y - 24) <= reach) {
+              this.hitEnemy(e, dmg, this.hero.x, isFinisher);
             }
           });
-          if (this.boss && this.boss.active && Phaser.Math.Distance.Between(hitX, hitY, this.boss.x, this.boss.y - 45) <= wDef.rangePx + 22) {
+          if (this.boss && this.boss.active && Phaser.Math.Distance.Between(hitX, hitY, this.boss.x, this.boss.y - 45) <= reach + 24) {
             this.hitBoss(dmg);
           }
         }
@@ -1018,13 +1112,27 @@ export const PhaserLexiconHollow: React.FC<PhaserLexiconHollowProps> = ({
           if (this.time.now < this.state.nextDashAt) return;
           const cd = this.state.relics.includes('swift_boots') ? 550 : 800;
           this.state.nextDashAt = this.time.now + cd;
-          this.state.dashUntil = this.time.now + 180;
-          this.state.invulnUntil = Math.max(this.state.invulnUntil, this.time.now + 210);
+          this.state.dashUntil = this.time.now + 190;
+          this.state.invulnUntil = Math.max(this.state.invulnUntil, this.time.now + 230);
           playSfxRef.current('dash');
           this.hero.play('h_crouch', true);
           const body = this.hero.body as Phaser.Physics.Arcade.Body;
-          body.setVelocityX(this.state.facing * 440);
+          body.setVelocityX(this.state.facing * 450);
           this.emitHitSparks(this.hero.x, this.hero.y - 16, 0x38bdf8);
+          for (const delay of [0, 55, 110]) {
+            this.time.delayedCall(delay, () => {
+              if (!this.hero.active) return;
+              const ghost = this.add
+                .sprite(this.hero.x, this.hero.y, 'hero_crouch', 0)
+                .setOrigin(0.5, 1)
+                .setScale(1.35)
+                .setFlipX(this.state.facing < 0)
+                .setTint(0x38bdf8)
+                .setAlpha(0.45)
+                .setDepth(5);
+              this.tweens.add({ targets: ghost, alpha: 0, duration: 180, onComplete: () => ghost.destroy() });
+            });
+          }
         }
 
         private tryInteract() {
@@ -1072,6 +1180,7 @@ export const PhaserLexiconHollow: React.FC<PhaserLexiconHollowProps> = ({
           if (near.kind === 'shrine') {
             this.state.paused = true;
             this.physics.world.isPaused = true;
+            if (this.input.keyboard) this.input.keyboard.enabled = false;
             const bank = cluesRef.current;
             const puz = bank[(this.state.biomeIndex * 2 + (near.grantsKey ? 1 : 0)) % bank.length];
             setPuzzleFeedback(null);
@@ -1088,6 +1197,7 @@ export const PhaserLexiconHollow: React.FC<PhaserLexiconHollowProps> = ({
 
         update(time: number) {
           if (this.state.paused || this.state.dead || this.state.victory) return;
+          if (document.activeElement?.tagName === 'INPUT') return;
 
           // Scroll parallax
           const camX = this.cameras.main.scrollX;
@@ -1103,8 +1213,12 @@ export const PhaserLexiconHollow: React.FC<PhaserLexiconHollowProps> = ({
           }
 
           const body = this.hero.body as Phaser.Physics.Arcade.Body;
+          if (body.blocked.down) {
+            this.jumpsLeft = 2;
+            this.coyoteUntil = time + 110;
+          }
           const speedMult = this.state.relics.includes('swift_boots') ? 1.18 : 1.0;
-          const moveSpeed = 205 * speedMult;
+          const moveSpeed = 210 * speedMult;
 
           if (time >= this.state.dashUntil) {
             const left = this.cursors.left.isDown || this.keys.a.isDown || this.touch.left;
@@ -1126,9 +1240,18 @@ export const PhaserLexiconHollow: React.FC<PhaserLexiconHollowProps> = ({
               Phaser.Input.Keyboard.JustDown(this.keys.w) ||
               Phaser.Input.Keyboard.JustDown(this.keys.space) ||
               this.touch.jump;
-            if (jumpPressed && body.blocked.down) {
-              body.setVelocityY(-435);
+            if (jumpPressed) {
               this.touch.jump = false;
+              if (body.blocked.down || time <= this.coyoteUntil) {
+                body.setVelocityY(-435);
+                this.jumpsLeft = 1;
+                this.coyoteUntil = 0;
+              } else if (this.jumpsLeft > 0) {
+                body.setVelocityY(-395);
+                this.jumpsLeft -= 1;
+                this.emitHitSparks(this.hero.x, this.hero.y - 6, 0xbae6fd);
+                playSfxRef.current('dash');
+              }
             }
           }
 
@@ -1349,6 +1472,8 @@ export const PhaserLexiconHollow: React.FC<PhaserLexiconHollowProps> = ({
         gameInstance.destroy(true);
       }
       phaserGameRef.current = null;
+      audioCtxRef.current?.close().catch(() => {});
+      audioCtxRef.current = null;
     };
   }, []);
 

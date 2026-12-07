@@ -23,8 +23,13 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import Response
+
+try:
+    from backend import ocr_vocab_analyzer as _ocr_mod
+except ImportError:  # pragma: no cover
+    import ocr_vocab_analyzer as _ocr_mod  # type: ignore
 
 router = APIRouter(prefix="/api/v17", tags=["smart-classroom-v17"])
 
@@ -148,7 +153,8 @@ async def _require_teacher(classroom_id: int, uid: str) -> str:
     return role
 
 
-MAX_UPLOAD_BYTES = 8 * 1024 * 1024
+MAX_UPLOAD_BYTES = 64 * 1024 * 1024
+MAX_DIRECT_UPLOAD_BYTES = 8 * 1024 * 1024
 MAX_ZIP_UNCOMPRESSED_BYTES = 32 * 1024 * 1024
 MAX_ZIP_ENTRY_BYTES = 16 * 1024 * 1024
 MAX_ZIP_ENTRIES = 500
@@ -160,8 +166,8 @@ def _validate_upload_bytes(raw_bytes: bytes, filename: str, declared_content_typ
     """Strict size, extension, magic-byte MIME, and zip-bomb verification for uploaded classroom files."""
     if not raw_bytes:
         raise HTTPException(status_code=400, detail="Tệp tải lên rỗng.")
-    if len(raw_bytes) > MAX_UPLOAD_BYTES:
-        raise HTTPException(status_code=413, detail="Tệp vượt quá giới hạn tối đa 8 MB.")
+    if len(raw_bytes) > MAX_DIRECT_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="Tải trực tiếp tối đa 8 MB; tệp lớn tới 64 MB vui lòng dùng tải phân mảnh.")
 
     safe_name = Path(filename or "document.txt").name
     ext = Path(safe_name).suffix.lower()
@@ -347,13 +353,19 @@ async def extract_document_chunks(raw_bytes: bytes, filename: str, declared_cont
     if not text:
         raise HTTPException(status_code=400, detail="Không thể trích xuất nội dung văn bản từ tệp tải lên.")
 
-    # Split cleanly into grounded page-labeled chunks
+    # Split cleanly into grounded page-labeled chunks across the whole document
     sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+|\n+", text) if len(s.strip()) >= 12]
     if not sentences:
         sentences = [text]
+    max_chunks = 800
+    if len(sentences) > max_chunks:
+        step = len(sentences) / float(max_chunks)
+        sampled_sentences = [sentences[min(len(sentences) - 1, int(i * step))] for i in range(max_chunks)]
+    else:
+        sampled_sentences = sentences
     chunks: list[dict[str, Any]] = []
-    per_page = max(1, (len(sentences) + page_count - 1) // page_count)
-    for idx, sent in enumerate(sentences[:120]):
+    per_page = max(1, (len(sampled_sentences) + page_count - 1) // page_count)
+    for idx, sent in enumerate(sampled_sentences):
         pg = min(page_count, (idx // per_page) + 1)
         chunks.append(
             {
@@ -368,7 +380,7 @@ async def extract_document_chunks(raw_bytes: bytes, filename: str, declared_cont
         "filename": filename,
         "mime_type": mime,
         "content_hash": hashlib.sha256(raw_bytes).hexdigest(),
-        "extracted_text": text[:24000],
+        "extracted_text": text[:120000],
         "page_count": page_count,
         "chunks": chunks,
     }
@@ -1067,6 +1079,188 @@ async def v17_create_assignment(classroom_id: int, payload: dict[str, Any], requ
 # ---------------------------------------------------------------------------
 # Document Pipeline & Real AI Exam Generator + Multi-Variant + Export
 # ---------------------------------------------------------------------------
+async def _classroom_ocr_fallback(img_bytes: bytes, filename: str) -> str:
+    ai_mod = _CTX.get("ai")
+    if ai_mod is not None and hasattr(ai_mod, "ocr_extract_bytes"):
+        res = await ai_mod.ocr_extract_bytes(img_bytes, filename)
+        return str(res.get("extracted_text") or "").strip()
+    return ""
+
+
+async def _insert_classroom_document_record(doc_data: dict[str, Any]) -> int:
+    db = _db()
+    res = await db.execute(
+        """
+        INSERT INTO classroom_documents(
+            classroom_id, filename, mime_type, content_hash, extracted_text, page_count, chunks_json, uploaded_by
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            int(doc_data["classroom_id"]),
+            doc_data["filename"],
+            doc_data["mime_type"],
+            doc_data["content_hash"],
+            doc_data["extracted_text"],
+            int(doc_data["page_count"] or 1),
+            doc_data["chunks_json"],
+            doc_data["user_id"],
+        ),
+    )
+    return int(res.get("last_insert_rowid") or 0)
+
+
+async def _require_classroom_job(classroom_id: int, job_id: str) -> dict[str, Any]:
+    db = _db()
+    job = await _ocr_mod.get_streaming_job(db, job_id, include_text=True)
+    if not job or job.get("scope") != "classroom" or int(job.get("classroom_id") or 0) != int(classroom_id):
+        raise HTTPException(status_code=404, detail="Không tìm thấy tác vụ tải tài liệu của lớp học này.")
+    return job
+
+
+@router.post("/classrooms/{classroom_id}/documents/upload/init")
+async def v17_upload_document_init(classroom_id: int, payload: dict[str, Any], request: Request) -> dict[str, Any]:
+    uid = _uid_or_401(request)
+    await _require_teacher(classroom_id, uid)
+    db = _db()
+    try:
+        job = await _ocr_mod.init_streaming_job(
+            db,
+            scope="classroom",
+            classroom_id=classroom_id,
+            user_id=uid,
+            filename=str(payload.get("filename") or "document.pdf"),
+            total_bytes=int(payload.get("total_bytes") or 0),
+            mime_type=str(payload.get("mime_type") or ""),
+            chunk_size=int(payload.get("chunk_size") or _ocr_mod.DEFAULT_UPLOAD_CHUNK_BYTES),
+            sha256=str(payload.get("sha256") or ""),
+            page_start=int(payload["page_start"]) if payload.get("page_start") is not None else None,
+            page_end=int(payload["page_end"]) if payload.get("page_end") is not None else None,
+            chapter_title=str(payload.get("chapter_title") or ""),
+        )
+    except OverflowError as exc:
+        raise HTTPException(status_code=413, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"ok": True, "job": job, "max_upload_bytes": MAX_UPLOAD_BYTES}
+
+
+@router.put("/classrooms/{classroom_id}/documents/upload/{job_id}/chunk")
+async def v17_upload_document_chunk(
+    classroom_id: int,
+    job_id: str,
+    request: Request,
+    chunk_index: int = Query(0, ge=0),
+    offset: int | None = Query(None, ge=0),
+) -> dict[str, Any]:
+    uid = _uid_or_401(request)
+    await _require_teacher(classroom_id, uid)
+    await _require_classroom_job(classroom_id, job_id)
+    db = _db()
+    try:
+        job = await _ocr_mod.stream_chunk_to_job(
+            db,
+            job_id=job_id,
+            chunk_index=chunk_index,
+            offset=offset,
+            byte_iter=_ocr_mod.iter_request_chunk_bytes(request),
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except PermissionError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except OverflowError as exc:
+        raise HTTPException(status_code=413, detail=str(exc)) from exc
+    return {"ok": True, "job": job}
+
+
+@router.post("/classrooms/{classroom_id}/documents/upload/{job_id}/complete")
+async def v17_upload_document_complete(
+    classroom_id: int,
+    job_id: str,
+    request: Request,
+    payload: dict[str, Any] | None = None,
+    wait: bool = Query(False),
+) -> dict[str, Any]:
+    uid = _uid_or_401(request)
+    await _require_teacher(classroom_id, uid)
+    await _require_classroom_job(classroom_id, job_id)
+    db = _db()
+    do_wait = bool(wait or (payload or {}).get("wait"))
+    try:
+        job = await _ocr_mod.complete_streaming_job(
+            db,
+            job_id=job_id,
+            wait=do_wait,
+            ocr_callback=_classroom_ocr_fallback,
+            classroom_insert_fn=_insert_classroom_document_record,
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except PermissionError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    doc_row = None
+    if job.get("document_id"):
+        doc_row = await db.query_one(
+            "SELECT id, classroom_id, filename, mime_type, content_hash, page_count, uploaded_by, created_at FROM classroom_documents WHERE id = ?",
+            (int(job["document_id"]),),
+        )
+    return {"ok": True, "job": job, "document": doc_row}
+
+
+@router.get("/classrooms/{classroom_id}/documents/jobs/{job_id}")
+async def v17_get_document_job(classroom_id: int, job_id: str, request: Request) -> dict[str, Any]:
+    uid = _uid_or_401(request)
+    await _require_member(classroom_id, uid)
+    job = await _require_classroom_job(classroom_id, job_id)
+    doc_row = None
+    if job.get("document_id"):
+        doc_row = await _db().query_one(
+            "SELECT id, classroom_id, filename, mime_type, content_hash, page_count, uploaded_by, created_at FROM classroom_documents WHERE id = ?",
+            (int(job["document_id"]),),
+        )
+    return {"ok": True, "job": job, "document": doc_row}
+
+
+@router.post("/classrooms/{classroom_id}/documents/jobs/{job_id}/cancel")
+async def v17_cancel_document_job(classroom_id: int, job_id: str, request: Request) -> dict[str, Any]:
+    uid = _uid_or_401(request)
+    await _require_teacher(classroom_id, uid)
+    await _require_classroom_job(classroom_id, job_id)
+    job = await _ocr_mod.cancel_streaming_job(_db(), job_id=job_id)
+    return {"ok": True, "job": job}
+
+
+@router.post("/classrooms/{classroom_id}/documents/jobs/{job_id}/retry")
+async def v17_retry_document_job(
+    classroom_id: int,
+    job_id: str,
+    request: Request,
+    payload: dict[str, Any] | None = None,
+    wait: bool = Query(False),
+) -> dict[str, Any]:
+    uid = _uid_or_401(request)
+    await _require_teacher(classroom_id, uid)
+    await _require_classroom_job(classroom_id, job_id)
+    do_wait = bool(wait or (payload or {}).get("wait"))
+    job = await _ocr_mod.retry_streaming_job(
+        _db(),
+        job_id=job_id,
+        wait=do_wait,
+        ocr_callback=_classroom_ocr_fallback,
+        classroom_insert_fn=_insert_classroom_document_record,
+    )
+    doc_row = None
+    if job.get("document_id"):
+        doc_row = await _db().query_one(
+            "SELECT id, classroom_id, filename, mime_type, content_hash, page_count, uploaded_by, created_at FROM classroom_documents WHERE id = ?",
+            (int(job["document_id"]),),
+        )
+    return {"ok": True, "job": job, "document": doc_row}
+
+
 @router.post("/classrooms/{classroom_id}/documents")
 async def v17_upload_document(
     classroom_id: int,
@@ -1075,7 +1269,15 @@ async def v17_upload_document(
 ) -> dict[str, Any]:
     uid = _uid_or_401(request)
     await _require_teacher(classroom_id, uid)
-    raw = await file.read()
+    buf = bytearray()
+    while True:
+        piece = await file.read(262144)
+        if not piece:
+            break
+        if len(buf) + len(piece) > MAX_DIRECT_UPLOAD_BYTES:
+            raise HTTPException(status_code=413, detail="Tải trực tiếp tối đa 8 MB; tệp lớn tới 64 MB vui lòng dùng tải phân mảnh.")
+        buf.extend(piece)
+    raw = bytes(buf)
     parsed = await extract_document_chunks(raw, file.filename or "document.txt", getattr(file, "content_type", None))
     db = _db()
     res = await db.execute(
@@ -1126,7 +1328,42 @@ async def v17_generate_exam_from_documents(classroom_id: int, payload: dict[str,
     if payload.get("duration_mins"):
         blueprint["duration_mins"] = max(5, min(180, int(payload["duration_mins"])))
 
-    gen = await generate_grounded_exam_questions_ai(docs=docs, blueprint=blueprint, prompt_text=prompt_text)
+    page_start = int(payload["page_start"]) if payload.get("page_start") is not None else None
+    page_end = int(payload["page_end"]) if payload.get("page_end") is not None else None
+    chapter_title = str(payload.get("chapter_title") or "").strip()
+    if chapter_title:
+        blueprint["scope"] = chapter_title[:60]
+    elif page_start is not None or page_end is not None:
+        blueprint["scope"] = f"Trang {page_start or 1}–{page_end or page_start or 1}"
+
+    filtered_docs: list[dict[str, Any]] = []
+    for d in docs:
+        d_copy = dict(d)
+        try:
+            raw_chunks = json.loads(d_copy.get("chunks_json") or "[]")
+        except Exception:
+            raw_chunks = []
+        ranged_chunks = _ocr_mod.filter_chunks_by_range(
+            raw_chunks,
+            page_start=page_start,
+            page_end=page_end,
+            chapter_title=chapter_title,
+        )
+        d_copy["chunks_json"] = json.dumps(ranged_chunks, ensure_ascii=False)
+        filtered_docs.append(d_copy)
+
+    job_id = str(payload.get("job_id") or "").strip()
+    if job_id:
+        job_row = await _ocr_mod.get_streaming_job(db, job_id, include_text=False)
+        if job_row and job_row.get("scope") == "classroom" and int(job_row.get("classroom_id") or 0) == int(classroom_id):
+            await _ocr_mod.record_job_ai_stages(db, job_id, ("AI_GENERATE",))
+
+    gen = await generate_grounded_exam_questions_ai(docs=filtered_docs, blueprint=blueprint, prompt_text=prompt_text)
+
+    if job_id:
+        job_row = await _ocr_mod.get_streaming_job(db, job_id, include_text=False)
+        if job_row and job_row.get("scope") == "classroom" and int(job_row.get("classroom_id") or 0) == int(classroom_id):
+            await _ocr_mod.record_job_ai_stages(db, job_id, ("VERIFY", "COMPLETE"))
     title = str(payload.get("title") or f"Đề kiểm tra {blueprint['scope']}").strip()[:140]
     if payload.get("publish", True):
         res = await db.execute(
@@ -1274,10 +1511,21 @@ async def v17_get_document_detail(classroom_id: int, doc_id: int, request: Reque
         chunks = json.loads(row.get("chunks_json") or "[]")
     except Exception:
         chunks = []
+    chapters_map: dict[str, dict[str, Any]] = {}
+    for ch in chunks:
+        ct = str(ch.get("chapter") or "").strip()
+        pg = int(ch.get("page") or 1)
+        if ct:
+            if ct not in chapters_map:
+                chapters_map[ct] = {"chapter_title": ct, "page_start": pg, "page_end": pg}
+            else:
+                chapters_map[ct]["page_start"] = min(chapters_map[ct]["page_start"], pg)
+                chapters_map[ct]["page_end"] = max(chapters_map[ct]["page_end"], pg)
     return {
         "ok": True,
         "document": {k: v for k, v in dict(row).items() if k != "chunks_json"},
-        "chunks": chunks[:40],
+        "chunks": chunks[:60],
+        "chapters": list(chapters_map.values()),
     }
 
 

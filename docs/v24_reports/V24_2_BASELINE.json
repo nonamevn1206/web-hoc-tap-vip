@@ -1,0 +1,417 @@
+{
+  "schema_version": "v24.2-baseline-1.0",
+  "captured_at_utc": "2026-12-06T16:40:26.754730+00:00",
+  "target_url": "https://zopalish.id.vn/",
+  "home_performance": {
+    "desktop_1440x900_cold": {
+      "viewport": "1440x900",
+      "fcp_ms": 1968,
+      "lcp_ms": 1968,
+      "inp_ms": 48,
+      "click_raf_latency_ms": 27.8,
+      "clicked_element": "Học tập",
+      "dcl_ms": 1787.7,
+      "load_ms": 1788.1,
+      "ttfb_ms": 1469.6,
+      "cls": 0.0092,
+      "js_transfer_bytes": 158460,
+      "js_transfer_bytes_perf": 158404,
+      "js_encoded_bytes_perf": 156904,
+      "js_decoded_bytes_perf": 534419,
+      "js_resource_count": 5,
+      "cdp_js_request_count": 6,
+      "heavy_chunks_loaded": [],
+      "overflow_px": -15,
+      "console_errors": [],
+      "page_errors": []
+    },
+    "desktop_1440x900_warm": {
+      "viewport": "1440x900",
+      "fcp_ms": 484,
+      "lcp_ms": 484,
+      "inp_ms": 32,
+      "click_raf_latency_ms": 31.9,
+      "clicked_element": "Học tập",
+      "dcl_ms": 242.1,
+      "load_ms": 246.6,
+      "ttfb_ms": 197,
+      "cls": 0.0091,
+      "js_transfer_bytes": 0,
+      "js_transfer_bytes_perf": 0,
+      "js_encoded_bytes_perf": 534419,
+      "js_decoded_bytes_perf": 534419,
+      "js_resource_count": 5,
+      "cdp_js_request_count": 6,
+      "heavy_chunks_loaded": [],
+      "overflow_px": -15,
+      "console_errors": [],
+      "page_errors": []
+    },
+    "mobile_390x844_cold": {
+      "viewport": "390x844",
+      "fcp_ms": 1196,
+      "lcp_ms": 1196,
+      "inp_ms": 56,
+      "click_raf_latency_ms": 31.2,
+      "clicked_element": "Mở danh mục học tập",
+      "dcl_ms": 1056.7,
+      "load_ms": 1057,
+      "ttfb_ms": 372.5,
+      "cls": 0.2772,
+      "js_transfer_bytes": 158517,
+      "js_transfer_bytes_perf": 158404,
+      "js_encoded_bytes_perf": 156904,
+      "js_decoded_bytes_perf": 534419,
+      "js_resource_count": 5,
+      "cdp_js_request_count": 6,
+      "heavy_chunks_loaded": [],
+      "overflow_px": 0,
+      "console_errors": [],
+      "page_errors": []
+    },
+    "mobile_390x844_warm": {
+      "viewport": "390x844",
+      "fcp_ms": 576,
+      "lcp_ms": 576,
+      "inp_ms": 72,
+      "click_raf_latency_ms": 30.8,
+      "clicked_element": "Mở danh mục học tập",
+      "dcl_ms": 456.8,
+      "load_ms": 457.2,
+      "ttfb_ms": 428.4,
+      "cls": 0,
+      "js_transfer_bytes": 0,
+      "js_transfer_bytes_perf": 0,
+      "js_encoded_bytes_perf": 534419,
+      "js_decoded_bytes_perf": 534419,
+      "js_resource_count": 5,
+      "cdp_js_request_count": 6,
+      "heavy_chunks_loaded": [],
+      "overflow_px": 0,
+      "console_errors": [],
+      "page_errors": []
+    }
+  },
+  "live_api_benchmarks_15_reqs": {
+    "exams_ielts": {
+      "url": "https://zopalish.id.vn/api/exams?exam_type=IELTS",
+      "status": 200,
+      "requests": 15,
+      "raw_payload_bytes": 135974,
+      "wire_transfer_bytes": 8845,
+      "content_length_header": null,
+      "content_encoding": "gzip",
+      "item_count": 161,
+      "p50_ms": 2201.25,
+      "p95_ms": 2691.44,
+      "min_ms": 2006.67,
+      "max_ms": 2901.47,
+      "mean_ms": 2300.21,
+      "all_ms": [
+        2241.12,
+        2391.66,
+        2198.3,
+        2595.4,
+        2601.43,
+        2214.46,
+        2189.84,
+        2201.25,
+        2006.67,
+        2191.04,
+        2200.21,
+        2105.66,
+        2093.35,
+        2901.47,
+        2371.23
+      ]
+    },
+    "cefr_matrix": {
+      "url": "https://zopalish.id.vn/api/v17/cefr/matrix",
+      "status": 200,
+      "requests": 15,
+      "raw_payload_bytes": 2869,
+      "wire_transfer_bytes": 904,
+      "content_length_header": null,
+      "content_encoding": "gzip",
+      "item_count": 5,
+      "p50_ms": 564.03,
+      "p95_ms": 922.27,
+      "min_ms": 546.79,
+      "max_ms": 1129.86,
+      "mean_ms": 652.86,
+      "all_ms": [
+        822.58,
+        829.52,
+        546.79,
+        562.9,
+        1129.86,
+        561.38,
+        570.79,
+        547.1,
+        609.64,
+        565.42,
+        550.45,
+        546.98,
+        552.11,
+        833.3,
+        564.03
+      ]
+    },
+    "music_tracks": {
+      "url": "https://zopalish.id.vn/api/music/tracks",
+      "status": 200,
+      "requests": 15,
+      "raw_payload_bytes": 40568,
+      "wire_transfer_bytes": 7791,
+      "content_length_header": null,
+      "content_encoding": "gzip",
+      "item_count": 90,
+      "p50_ms": 211.99,
+      "p95_ms": 509.34,
+      "min_ms": 204.21,
+      "max_ms": 600.43,
+      "mean_ms": 263.51,
+      "all_ms": [
+        207.84,
+        206.06,
+        214.56,
+        211.99,
+        211.38,
+        204.21,
+        208.01,
+        283.16,
+        212.18,
+        285.49,
+        470.3,
+        211.92,
+        214.44,
+        210.68,
+        600.43
+      ]
+    }
+  },
+  "ielts_writing_live_dom": {
+    "exam_5": {
+      "row_info": {
+        "found": true,
+        "row": "IELTS Writing Task 1: Line Graph (Energy Transition) Writing Task 1 Academic Writing Luyện theo phần Luyện theo phần 0 câu 20p C1 Vào làm bài"
+      },
+      "dom": {
+        "textarea_count": 0,
+        "textareas": [],
+        "counter_matches": [
+          "0/0"
+        ],
+        "word_count_matches": [],
+        "large_chart_svgs": [
+          {
+            "w": 576,
+            "h": 187
+          },
+          {
+            "w": 636,
+            "h": 278
+          }
+        ],
+        "img_count": 0,
+        "canvas_count": 0,
+        "buttons": [
+          "Thoát",
+          "Thi thật (Strict)",
+          "Luyện tập (Practice)",
+          "Nộp bài"
+        ],
+        "text_sample": "Thoát\nIELTS\nAcademic\nIDP Split-Pane·20:00 remaining\nLuyện theo phần\n0 câu xác thực\nThi thật (Strict)\nLuyện tập (Practice)\n20:00\nPart 1\n·\n\nĐọc kỹ yêu cầu đề bài bên trái và soạn bài viết hoàn chỉnh ở khung bên phải.\n\nIELTS · ĐỀ BÀI WRITING\nWestfield Library Floorplan Transformation (2015 vs Now)\nTown Library Layout Upgrade\nBEFORE (2015)\nMagazine Rack\nDVD Desks\nSingle Reception Desk\nPRESENT DAY\nPodcast Pods\nSelf-Checkout\nCommunity Café Lounge\nElectricity Generation Share in Germany (2000–2024, %)\n51\n46\n44\n35\n22\n2\n6\n11\n21\n31\n0\n1\n5\n8\n15\n10\n12\n13\n14\n16\n2000\n2006\n2012\n2018\n2024\nCoal\nWind\nSolar\nNatural Gas\n0/0\nNộp bài"
+      },
+      "screenshot": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\5bb9a3d2-9c29-4a2e-b823-1fda8a526d5d\\screenshots\\ielts_writing_5_prod.png",
+      "diagnosis": "Missing essay textarea (0 textareas), 0/0 counter, 0 cau xac thuc, blank right pane, and TWO mismatched charts/diagrams rendered (Westfield Library Floorplan Transformation + Electricity Generation Share in Germany)."
+    },
+    "exam_100001": {
+      "row_info": {
+        "found": true,
+        "row": "IELTS Academic · Writing Writing · Tasks 1–2 Academic Writing Bài thi kỹ năng Bài thi kỹ năng chuẩn 2 câu 60p Vào làm bài"
+      },
+      "dom": {
+        "textarea_count": 2,
+        "textareas": [
+          {
+            "placeholder": "Nhập bài viết tiếng Anh tại đây...",
+            "valLen": 0
+          },
+          {
+            "placeholder": "Nhập bài viết tiếng Anh tại đây...",
+            "valLen": 0
+          }
+        ],
+        "counter_matches": [
+          "0/2"
+        ],
+        "word_count_matches": [
+          "Words: 0 (min 150)",
+          "Words: 0 (min 250)"
+        ],
+        "large_chart_svgs": [],
+        "img_count": 0,
+        "canvas_count": 0,
+        "buttons": [
+          "Thoát",
+          "Thi thật (Strict)",
+          "Luyện tập (Practice)",
+          "Review",
+          "Review",
+          "1",
+          "2",
+          "Nộp bài"
+        ],
+        "text_sample": "Thoát\nIELTS\nAcademic\nIDP Split-Pane·60:00 remaining\nBài thi kỹ năng chuẩn\n2 câu xác thực\nThi thật (Strict)\nLuyện tập (Practice)\n60:00\nPart 1\n·\n\nĐọc kỹ yêu cầu đề bài bên trái và soạn bài viết hoàn chỉnh ở khung bên phải.\n\nIELTS · ĐỀ BÀI WRITING\nThe diagram shows how a community repair centre handles a donated appliance. Summarise the process, describing the main stages and the decisions that affect what happens next.\n1\nReview\nBài viết của bạn\nWords: 0 (min 150)\n2\nReview\nBài viết của bạn\nWords: 0 (min 250)\nPart 1\n1\n2\n0/2\nNộp bài"
+      },
+      "screenshot": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\5bb9a3d2-9c29-4a2e-b823-1fda8a526d5d\\screenshots\\ielts_writing_100001_prod.png",
+      "diagnosis": "Renders 2 textareas and 0/2 counter, but Task 1 diagram/chart is completely missing (0 large SVGs, 0 images, 0 canvases) despite prompt asking to summarise the process diagram."
+    }
+  },
+  "zopa_live_check": {
+    "url": "https://zopalish.id.vn/#zopa",
+    "dolphin_glb_requested": false,
+    "procedural_dolphin_chunks_loaded": [
+      "ZopaRoomPage-DiXA-Yef.js",
+      "pixarDolphinBuilder-FivwHf9R.js",
+      "DolphinMascot-CzhkwSdR.js",
+      "dolphin-sounds"
+    ],
+    "dolphin_sounds_api_called": true,
+    "old_ocean_and_dolphin_buttons_mounted": [
+      "Aurora Lagoon",
+      "Coral Library",
+      "Starlight Cove",
+      "Ốc Ngọc Trai 3D",
+      "Giá Sách San Hô 3D",
+      "Góc Đèn Sao 3D",
+      "Tiếng cá heo thật",
+      "Phụ kiện 3D",
+      "Xem thử 3D (WebGL)",
+      "🐬 Nhào lộn",
+      "🏐 Tâng bóng",
+      "✨ Bơi thư giãn"
+    ],
+    "ocean_or_dolphin_text_matches": [
+      "Aurora Lagoon",
+      "Coral Library",
+      "Starlight Cove",
+      "San Hô",
+      "cá heo",
+      "đại dương",
+      "Dolphin"
+    ],
+    "canvas_mounted": true,
+    "canvases": [
+      {
+        "w": 644,
+        "h": 460
+      },
+      {
+        "w": 42,
+        "h": 42
+      },
+      {
+        "w": 42,
+        "h": 42
+      },
+      {
+        "w": 42,
+        "h": 42
+      },
+      {
+        "w": 42,
+        "h": 42
+      },
+      {
+        "w": 42,
+        "h": 42
+      },
+      {
+        "w": 42,
+        "h": 42
+      },
+      {
+        "w": 42,
+        "h": 42
+      },
+      {
+        "w": 42,
+        "h": 42
+      },
+      {
+        "w": 42,
+        "h": 42
+      },
+      {
+        "w": 42,
+        "h": 42
+      }
+    ],
+    "screenshot": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\5bb9a3d2-9c29-4a2e-b823-1fda8a526d5d\\screenshots\\zopa_prod_baseline.png"
+  },
+  "games_aether_village_live_check": {
+    "dom": {
+      "canvas_mounted": true,
+      "canvas_rect": {
+        "w": 847,
+        "h": 476
+      },
+      "text_sample": "Thư viện\nAether Village Chronicles · Aether Village Square\nTúi đồ (1)\nLưu\nTạm dừng\n6/6\n· 30 Gold\n· 0 pts\nNhiệm vụ: 0/3 hoàn thành\n[E] Talk to Elder Aldric\nNhật ký Nhiệm vụ (0/3)\n1. The Lost Chronicle\n\nNói chuyện với Elder Aldric ở Quảng trường.\n\n2. Baker Clara’s Recipe\n\nGặp Baker Clara gần tiệm bánh.\n\n3. East Crossing Guard\n\nGặp Captain Thorne ở Cổng Đông.\n\nĐiều khiển: WASD / Phím mũi tên di chuyển · E Nói chuyện / Nhặt đồ · Space / J Đánh quái.\nNói / Mở (E)\nĐánh (J)"
+    },
+    "pixel_games_request_count": 34,
+    "pixel_games_non_200": [],
+    "sample_pixel_urls": [
+      "hollow/biomes/cemetery/graveyard.png",
+      "village/props/house-a.png",
+      "village/tiny_town/tile_0000.png",
+      "village/tiny_town/tile_0001.png",
+      "village/tiny_town/tile_0002.png",
+      "village/tiny_town/tile_0004.png",
+      "village/tiny_town/tile_0005.png",
+      "village/tiny_town/tile_0013.png",
+      "village/tiny_town/tile_0025.png",
+      "village/tiny_town/tile_0043.png",
+      "village/tiny_town/tile_0044.png",
+      "village/tiny_town/tile_0045.png",
+      "village/tiny_dungeon/tile_0048.png",
+      "village/tiny_dungeon/tile_0049.png",
+      "village/tiny_dungeon/tile_0089.png",
+      "village/tiny_dungeon/tile_0090.png",
+      "village/tiny_dungeon/tile_0108.png",
+      "village/tiny_dungeon/tile_0115.png",
+      "village/tiny_dungeon/tile_0117.png",
+      "village/tiny_dungeon/tile_0122.png",
+      "village/props/house-a.png",
+      "village/props/house-b.png",
+      "village/props/house-c.png",
+      "village/props/church.png",
+      "village/props/well.png",
+      "village/props/sign.png",
+      "village/props/street-lamp.png",
+      "village/props/barrel.png",
+      "village/props/crate.png",
+      "village/npcs/hat-man-idle.png"
+    ],
+    "console_errors": [],
+    "page_errors": [],
+    "screenshot": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\5bb9a3d2-9c29-4a2e-b823-1fda8a526d5d\\screenshots\\aether_village_prod_baseline.png",
+    "visual_confirmation": "Confirmed crude flat green & tan-cross checkerboard-like tile layout with dark GothicVania houses/church style mismatch and floating edge tiles."
+  },
+  "smart_classroom_upload_baseline": {
+    "frontend_file": "E:/Zopalish_ULTRA/frontend_next/src/pages/SmartClassroomPage.tsx",
+    "frontend_hardcoded_steps": [
+      20,
+      55,
+      90,
+      100
+    ],
+    "frontend_single_post_endpoint": "/api/v17/classrooms/{selectedId}/documents",
+    "frontend_ui_limit_label": "PDF, DOCX, PPTX, TXT, PNG/JPG (tối đa 8 MB)",
+    "frontend_chunking_supported": false,
+    "backend_file": "E:/Zopalish_ULTRA/backend/smart_classroom_v17.py",
+    "backend_max_upload_bytes": 8388608,
+    "backend_413_detail": "Tệp vượt quá giới hạn tối đa 8 MB."
+  }
+}

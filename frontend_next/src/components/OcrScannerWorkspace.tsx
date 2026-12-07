@@ -28,7 +28,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { apiPost } from '../lib/api';
+import { apiGet, apiPost, getAuthToken } from '../lib/api';
 import { zopaAudio } from '../lib/audio';
 import type { PreferredAccent } from '../types';
 
@@ -197,6 +197,31 @@ export const OcrScannerWorkspace: React.FC<OcrScannerWorkspaceProps> = ({
   const [docLoading, setDocLoading] = useState<boolean>(false);
   const [copyToast, setCopyToast] = useState<string | null>(null);
 
+  // 64MB Streaming Document Upload & Job State
+  const [selectedDocFile, setSelectedDocFile] = useState<File | null>(null);
+  const [docJob, setDocJob] = useState<{
+    job_id: string;
+    stage: string;
+    status: string;
+    progress_pct: number;
+    bytes_received: number;
+    total_bytes: number;
+    speed_mbps: number;
+    processed_pages: number;
+    total_pages: number;
+    ocr_pages: number;
+    native_pages: number;
+    cache_hit?: boolean;
+    received_chunks?: number[];
+    chapters?: Array<{ chapter_title: string; page_start: number; page_end: number }>;
+    error_message?: string;
+  } | null>(null);
+  const [docUploadBusy, setDocUploadBusy] = useState<boolean>(false);
+  const [pageStart, setPageStart] = useState<string>('');
+  const [pageEnd, setPageEnd] = useState<string>('');
+  const [chapterTitle, setChapterTitle] = useState<string>('');
+  const docAbortRef = useRef<AbortController | null>(null);
+
   const activeItem = useMemo(
     () => queue.find((it) => it.id === activeImageId) || queue[0] || null,
     [queue, activeImageId]
@@ -330,7 +355,20 @@ export const OcrScannerWorkspace: React.FC<OcrScannerWorkspaceProps> = ({
   const handleFilesSelected = useCallback(
     async (files: FileList | File[]) => {
       const accepted: QueuedImageItem[] = [];
+      let pickedDoc: File | null = null;
       for (const file of Array.from(files)) {
+        const lowName = (file.name || '').toLowerCase();
+        if (
+          lowName.endsWith('.pdf') ||
+          lowName.endsWith('.docx') ||
+          lowName.endsWith('.pptx') ||
+          lowName.endsWith('.txt') ||
+          lowName.endsWith('.md') ||
+          file.type === 'application/pdf'
+        ) {
+          pickedDoc = file;
+          continue;
+        }
         if (!file.type.startsWith('image/')) continue;
         const url = URL.createObjectURL(file);
         try {
@@ -352,15 +390,25 @@ export const OcrScannerWorkspace: React.FC<OcrScannerWorkspaceProps> = ({
           URL.revokeObjectURL(url);
         }
       }
-      if (accepted.length === 0) {
-        setOcrError('Vui lòng chọn tệp ảnh hợp lệ (PNG, JPG, JPEG hoặc WebP).');
+      if (pickedDoc) {
+        if (pickedDoc.size > 64 * 1024 * 1024) {
+          setOcrError('Tài liệu vượt quá giới hạn tối đa 64 MB.');
+        } else {
+          setOcrError(null);
+          setSelectedDocFile(pickedDoc);
+        }
+      }
+      if (accepted.length === 0 && !pickedDoc) {
+        setOcrError('Vui lòng chọn ảnh (PNG/JPG/WebP) hoặc tài liệu PDF/DOCX/PPTX/TXT (tối đa 64 MB).');
         return;
       }
-      setOcrError(null);
-      setQueue((prev) => [...prev, ...accepted]);
-      setActiveImageId(accepted[0].id);
-      setRotationDeg(0);
-      setZoomScale(1);
+      if (accepted.length > 0) {
+        setOcrError(null);
+        setQueue((prev) => [...prev, ...accepted]);
+        setActiveImageId(accepted[0].id);
+        setRotationDeg(0);
+        setZoomScale(1);
+      }
     },
     []
   );
@@ -607,14 +655,244 @@ export const OcrScannerWorkspace: React.FC<OcrScannerWorkspaceProps> = ({
     }
   };
 
+  const OCR_CHUNK_SIZE = 2 * 1024 * 1024;
+
+  const pollScannerJobUntilDone = async (jobId: string, totalBytes: number) => {
+    for (let i = 0; i < 240; i += 1) {
+      if (docAbortRef.current?.signal.aborted) {
+        throw new Error('Đã huỷ tác vụ quét tài liệu.');
+      }
+      const res = await apiGet<{
+        job: {
+          job_id: string;
+          stage: string;
+          status: string;
+          progress_pct: number;
+          bytes_received: number;
+          total_bytes: number;
+          processed_pages: number;
+          total_pages: number;
+          ocr_pages: number;
+          native_pages: number;
+          cache_hit?: boolean;
+          extracted_text?: string;
+          chapters?: Array<{ chapter_title: string; page_start: number; page_end: number }>;
+          error_message?: string;
+        };
+        matched_vocab?: OcrMatchedVocab[];
+      }>(`/api/ocr/jobs/${encodeURIComponent(jobId)}`);
+      const j = res.job;
+      setProgressPct(Math.max(40, Math.round(j.progress_pct || 45)));
+      setStatusDetail(`Giai đoạn ${j.stage} · Trang ${j.processed_pages || 0}/${j.total_pages || 0}`);
+      setDocJob((prev) => ({
+        job_id: j.job_id,
+        stage: j.stage,
+        status: j.status,
+        progress_pct: j.progress_pct || 45,
+        bytes_received: j.bytes_received || totalBytes,
+        total_bytes: j.total_bytes || totalBytes,
+        speed_mbps: prev?.speed_mbps || 0,
+        processed_pages: j.processed_pages || 0,
+        total_pages: j.total_pages || 0,
+        ocr_pages: j.ocr_pages || 0,
+        native_pages: j.native_pages || 0,
+        cache_hit: Boolean(j.cache_hit),
+        chapters: j.chapters || [],
+        error_message: j.error_message || '',
+      }));
+      if (j.status === 'completed') {
+        if (j.extracted_text) setRecognizedText(j.extracted_text);
+        if (Array.isArray(res.matched_vocab)) setMatchedVocab(res.matched_vocab);
+        setStage('done');
+        setProgressPct(100);
+        setStatusDetail(
+          `Hoàn tất ${j.total_pages || 1} trang (native: ${j.native_pages || 0}, OCR: ${j.ocr_pages || 0}${
+            j.cache_hit ? ' · Cache SHA-256' : ''
+          }).`
+        );
+        return j;
+      }
+      if (j.status === 'failed' || j.status === 'cancelled') {
+        throw new Error(j.error_message || 'Tác vụ OCR tài liệu đã dừng.');
+      }
+      await new Promise((r) => window.setTimeout(r, 250));
+    }
+    throw new Error('Quá thời gian xử lý tài liệu.');
+  };
+
+  const runChunkedDocumentOcr = async (fileOverride?: File, resumeJob?: { job_id: string; received_chunks?: number[] }) => {
+    const file = fileOverride || selectedDocFile;
+    if (!file) return;
+    if (file.size > 64 * 1024 * 1024) {
+      setOcrError('Tài liệu vượt quá giới hạn tối đa 64 MB.');
+      return;
+    }
+    const ctrl = new AbortController();
+    docAbortRef.current = ctrl;
+    setDocUploadBusy(true);
+    setOcrError(null);
+    setStage('loading_image');
+    setProgressPct(0);
+
+    try {
+      const headers = new Headers();
+      const token = getAuthToken();
+      if (token) headers.set('Authorization', `Bearer ${token}`);
+
+      let jobId = resumeJob?.job_id || '';
+      let doneChunks = new Set<number>(resumeJob?.received_chunks || []);
+      if (!jobId) {
+        const initRes = await apiPost<{
+          job: { job_id: string; received_chunks: number[]; total_bytes: number };
+        }>('/api/ocr/jobs/init', {
+          filename: file.name,
+          total_bytes: file.size,
+          mime_type: file.type || '',
+          chunk_size: OCR_CHUNK_SIZE,
+          page_start: pageStart ? Number(pageStart) : undefined,
+          page_end: pageEnd ? Number(pageEnd) : undefined,
+          chapter_title: chapterTitle.trim() || undefined,
+        });
+        jobId = initRes.job.job_id;
+        doneChunks = new Set(initRes.job.received_chunks || []);
+      }
+
+      const totalChunks = Math.max(1, Math.ceil(file.size / OCR_CHUNK_SIZE));
+      const startedAt = performance.now();
+      let sentNow = 0;
+
+      setDocJob({
+        job_id: jobId,
+        stage: 'UPLOAD',
+        status: 'uploading',
+        progress_pct: 0,
+        bytes_received: 0,
+        total_bytes: file.size,
+        speed_mbps: 0,
+        processed_pages: 0,
+        total_pages: 0,
+        ocr_pages: 0,
+        native_pages: 0,
+      });
+
+      for (let idx = 0; idx < totalChunks; idx += 1) {
+        if (ctrl.signal.aborted) return;
+        if (doneChunks.has(idx)) continue;
+        const start = idx * OCR_CHUNK_SIZE;
+        const end = Math.min(file.size, start + OCR_CHUNK_SIZE);
+        let putRes: Response;
+        try {
+          putRes = await fetch(
+            `/api/ocr/jobs/${encodeURIComponent(jobId)}/chunk?chunk_index=${idx}&offset=${start}`,
+            {
+              method: 'PUT',
+              credentials: 'include',
+              headers,
+              body: file.slice(start, end),
+              signal: ctrl.signal,
+            }
+          );
+        } catch (err) {
+          if (ctrl.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
+            return;
+          }
+          throw err;
+        }
+        if (!putRes.ok) {
+          throw new Error(`Lỗi tải phân mảnh #${idx + 1} (${putRes.status})`);
+        }
+        const chunkPayload = (await putRes.json()) as { job: { bytes_received: number } };
+        sentNow += end - start;
+        const elapsed = Math.max(0.05, (performance.now() - startedAt) / 1000);
+        const speedMBps = sentNow / (1024 * 1024) / elapsed;
+        const recv = chunkPayload.job?.bytes_received ?? end;
+        const pct = Math.round((recv / Math.max(1, file.size)) * 40);
+        setProgressPct(pct);
+        setStatusDetail(
+          `Đang tải ${(recv / (1024 * 1024)).toFixed(2)} / ${(file.size / (1024 * 1024)).toFixed(2)} MB (${speedMBps.toFixed(2)} MB/s)`
+        );
+        setDocJob((prev) =>
+          prev
+            ? {
+                ...prev,
+                stage: 'UPLOAD',
+                status: 'uploading',
+                progress_pct: pct,
+                bytes_received: recv,
+                speed_mbps: speedMBps,
+              }
+            : prev
+        );
+      }
+
+      await apiPost(`/api/ocr/jobs/${encodeURIComponent(jobId)}/complete`, {});
+      await pollScannerJobUntilDone(jobId, file.size);
+    } catch (err) {
+      if (!ctrl.signal.aborted) {
+        setStage('error');
+        setOcrError(err instanceof Error ? err.message : 'Lỗi tải lên hoặc OCR tài liệu.');
+      }
+    } finally {
+      setDocUploadBusy(false);
+    }
+  };
+
+  const cancelDocumentJob = async () => {
+    docAbortRef.current?.abort();
+    if (docJob?.job_id) {
+      try {
+        await apiPost(`/api/ocr/jobs/${encodeURIComponent(docJob.job_id)}/cancel`, {});
+      } catch {
+        // ignore
+      }
+      setDocJob((prev) => (prev ? { ...prev, stage: 'CANCELLED', status: 'cancelled' } : null));
+    }
+    setDocUploadBusy(false);
+    setStage('cancelled');
+    setStatusDetail('Đã huỷ tải lên & xử lý tài liệu.');
+  };
+
+  const retryDocumentJob = async () => {
+    if (!docJob?.job_id) return;
+    setDocUploadBusy(true);
+    setOcrError(null);
+    try {
+      const res = await apiPost<{
+        job: { job_id: string; status: string; received_chunks: number[]; total_bytes: number };
+      }>(`/api/ocr/jobs/${encodeURIComponent(docJob.job_id)}/retry`, {});
+      if (res.job.status === 'uploading' && selectedDocFile) {
+        await runChunkedDocumentOcr(selectedDocFile, {
+          job_id: res.job.job_id,
+          received_chunks: res.job.received_chunks,
+        });
+      } else {
+        await pollScannerJobUntilDone(res.job.job_id, res.job.total_bytes || 1);
+      }
+    } catch (err) {
+      setOcrError(err instanceof Error ? err.message : 'Không thể tiếp tục tác vụ.');
+    } finally {
+      setDocUploadBusy(false);
+    }
+  };
+
   const runDocumentStructureAnalysis = async () => {
-    if (!recognizedText.trim() || docLoading) return;
+    if ((!recognizedText.trim() && !docJob?.job_id) || docLoading) return;
     setDocLoading(true);
     try {
-      const res = await apiPost<DocumentAnalysisResult>('/api/ocr/analyze-document', {
-        text: recognizedText.trim(),
-      });
+      const res = await apiPost<DocumentAnalysisResult & { matched_vocab?: OcrMatchedVocab[] }>(
+        '/api/ocr/analyze-document',
+        {
+          text: recognizedText.trim(),
+          job_id: docJob?.job_id || undefined,
+          page_start: pageStart ? Number(pageStart) : undefined,
+          page_end: pageEnd ? Number(pageEnd) : undefined,
+          chapter_title: chapterTitle.trim() || undefined,
+        }
+      );
       setDocAnalysis(res);
+      if (Array.isArray(res.matched_vocab) && res.matched_vocab.length > 0) {
+        setMatchedVocab(res.matched_vocab);
+      }
     } catch (err) {
       setOcrError(err instanceof Error ? err.message : 'Không thể phân tích cấu trúc tài liệu.');
     } finally {
@@ -742,7 +1020,7 @@ export const OcrScannerWorkspace: React.FC<OcrScannerWorkspaceProps> = ({
                 Quét tài liệu & Hình ảnh thông minh
               </h2>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Hỗ trợ PNG, JPG, JPEG, WebP · Kéo thả · Dán Ctrl+V · Camera trực tiếp
+                Hỗ trợ PNG/JPG/WebP &amp; PDF/DOCX/PPTX lên tới 64 MB (tải phân mảnh 2 MB) · Dán Ctrl+V · Camera
               </p>
             </div>
 
@@ -767,14 +1045,14 @@ export const OcrScannerWorkspace: React.FC<OcrScannerWorkspaceProps> = ({
               className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-700"
             >
               <Upload className="h-3.5 w-3.5" />
-              <span>Tải ảnh lên</span>
+              <span>Tải ảnh / PDF (64 MB)</span>
             </button>
             <input
               ref={fileInputRef}
               data-testid="ocr-file-input"
               type="file"
               multiple
-              accept="image/png,image/jpeg,image/jpg,image/webp"
+              accept="image/png,image/jpeg,image/jpg,image/webp,.pdf,.docx,.pptx,.txt,.md"
               onChange={(e) => {
                 if (e.target.files && e.target.files.length > 0) {
                   void handleFilesSelected(e.target.files);
@@ -1022,6 +1300,133 @@ export const OcrScannerWorkspace: React.FC<OcrScannerWorkspaceProps> = ({
                     className="flex-1 accent-indigo-600"
                   />
                 </label>
+              )}
+            </div>
+          )}
+
+          {/* 64MB Streaming Document Card (when PDF/DOCX/PPTX selected) */}
+          {selectedDocFile && (
+            <div className="space-y-2.5 rounded-2xl border border-indigo-200/80 bg-indigo-50/50 p-3 text-xs dark:border-indigo-800/60 dark:bg-indigo-950/30">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="truncate font-extrabold text-slate-900 dark:text-white">
+                    {selectedDocFile.name}
+                  </div>
+                  <div className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
+                    {(selectedDocFile.size / (1024 * 1024)).toFixed(2)} MB · Streaming chunk 2 MB
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedDocFile(null);
+                    setDocJob(null);
+                  }}
+                  className="rounded p-1 text-slate-500 hover:bg-black/10"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              <div className="grid grid-cols-3 gap-1.5">
+                <input
+                  type="number"
+                  min={1}
+                  value={pageStart}
+                  onChange={(e) => setPageStart(e.target.value)}
+                  placeholder="Từ trang"
+                  className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] dark:border-slate-700 dark:bg-slate-800"
+                />
+                <input
+                  type="number"
+                  min={1}
+                  value={pageEnd}
+                  onChange={(e) => setPageEnd(e.target.value)}
+                  placeholder="Đến trang"
+                  className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] dark:border-slate-700 dark:bg-slate-800"
+                />
+                <input
+                  type="text"
+                  value={chapterTitle}
+                  onChange={(e) => setChapterTitle(e.target.value)}
+                  placeholder="Chương / Unit"
+                  className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] dark:border-slate-700 dark:bg-slate-800"
+                />
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={docUploadBusy}
+                  onClick={() => void runChunkedDocumentOcr()}
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-extrabold text-white hover:bg-indigo-700 disabled:opacity-50"
+                >
+                  {docUploadBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
+                  <span>Tải &amp; OCR Tài liệu (Streaming)</span>
+                </button>
+                {docUploadBusy && (
+                  <button
+                    type="button"
+                    onClick={() => void cancelDocumentJob()}
+                    className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200"
+                  >
+                    Huỷ
+                  </button>
+                )}
+                {(docJob?.status === 'cancelled' || docJob?.status === 'failed') && !docUploadBusy && (
+                  <button
+                    type="button"
+                    onClick={() => void retryDocumentJob()}
+                    className="rounded-xl border border-indigo-300 bg-white px-3 py-2 text-xs font-bold text-indigo-700 dark:border-indigo-700 dark:bg-slate-800 dark:text-indigo-200"
+                  >
+                    Thử lại / Tiếp tục
+                  </button>
+                )}
+              </div>
+              {docJob && (
+                <div className="space-y-1 text-[10px]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 font-mono">
+                    <span>
+                      {(docJob.bytes_received / (1024 * 1024)).toFixed(2)} / {(docJob.total_bytes / (1024 * 1024)).toFixed(2)} MB
+                      {docJob.speed_mbps > 0 ? ` · ${docJob.speed_mbps.toFixed(2)} MB/s` : ''}
+                    </span>
+                    <span>
+                      {docJob.stage}
+                      {docJob.total_pages > 0 ? ` · Trang ${docJob.processed_pages}/${docJob.total_pages}` : ''}
+                      {docJob.cache_hit ? ' · Cache SHA-256' : ''}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {(['UPLOAD', 'VALIDATE', 'EXTRACT', 'OCR', 'INDEX', 'COMPLETE'] as const).map((st) => (
+                      <span
+                        key={st}
+                        className={`rounded px-1.5 py-0.5 font-mono text-[9px] font-bold ${
+                          docJob.stage === st
+                            ? 'bg-indigo-600 text-white'
+                            : 'bg-white/80 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
+                        }`}
+                      >
+                        {st}
+                      </span>
+                    ))}
+                  </div>
+                  {docJob.chapters && docJob.chapters.length > 0 && (
+                    <div className="flex flex-wrap gap-1 pt-1">
+                      {docJob.chapters.map((ch, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => {
+                            setChapterTitle(ch.chapter_title);
+                            setPageStart(String(ch.page_start));
+                            setPageEnd(String(ch.page_end));
+                          }}
+                          className="rounded-full border border-indigo-300 bg-white px-2 py-0.5 font-semibold text-indigo-700 dark:border-indigo-700 dark:bg-slate-800 dark:text-indigo-200"
+                        >
+                          {ch.chapter_title} ({ch.page_start}–{ch.page_end})
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
               )}
             </div>
           )}

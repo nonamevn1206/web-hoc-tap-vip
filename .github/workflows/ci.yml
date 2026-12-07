@@ -73,6 +73,8 @@ jobs:
           python scripts/test_v17_smart_classroom.py
           python scripts/test_v24_ai_storage.py
           python scripts/test_v24_classroom_game.py
+          python scripts/test_v24_2_ocr_exams_perf.py
+          python scripts/test_v24_2_games.py
           python scripts/test_storage_care_preservation.py
           python scripts/test_unified_master_e2e.py
 
