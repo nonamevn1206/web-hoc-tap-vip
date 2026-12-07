@@ -117,8 +117,8 @@ except ImportError:
     except ImportError:
         _zopagamehub_routes = None
 
-ZOPALISH_BUILD_ID = os.environ.get("ZOPALISH_BUILD_ID", "ZOPALISH-V25.2-20261207-liquid-ota-mobile")
-ZOPALISH_RELEASE_TAG = os.environ.get("ZOPALISH_RELEASE_TAG", "ZOPALISH-V25.2-20261207")
+ZOPALISH_BUILD_ID = os.environ.get("ZOPALISH_BUILD_ID", "ZOPALISH-V25.4-20261207-games12-liquid-mobile")
+ZOPALISH_RELEASE_TAG = os.environ.get("ZOPALISH_RELEASE_TAG", "ZOPALISH-V25.4-20261207")
 BUILD_ID = ZOPALISH_BUILD_ID
 CEFR_LEVELS = ("PRE-A1", "A1", "A2", "B1", "B2", "C1", "C2")
 MONETIZATION_ENABLED = os.environ.get("MONETIZATION_ENABLED", "false").lower() == "true"

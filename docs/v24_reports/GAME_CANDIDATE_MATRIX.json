@@ -1,0 +1,189 @@
+{
+  "schema": "zopalish-v25.3-candidate-matrix",
+  "generated_at_utc": "2026-12-07T07:56:52.989357+00:00",
+  "total_evaluated": 10,
+  "selected_new": 9,
+  "total_catalog": 12,
+  "candidates": [
+    {
+      "id": "stolen_sword",
+      "genre": "Platformer",
+      "repo": "jakesgordon/javascript-tower-platformer",
+      "commit": "d242450d05af9e43c5901f8797935228d5f8ee6b",
+      "license": "MIT",
+      "status": "VERIFIED_SELECTED",
+      "cdp": {
+        "ok": true,
+        "dom": {
+          "canvases": 1,
+          "activeCanvases": 1,
+          "bodyLen": 41,
+          "rootChildren": 6
+        },
+        "errs": [],
+        "net_404": []
+      }
+    },
+    {
+      "id": "canvas_td",
+      "genre": "Tower Defense",
+      "repo": "tddyco/canvas-td",
+      "commit": "3309b741e7bf86cacb7fd3c1938ac20442c3bbbc",
+      "license": "MIT",
+      "status": "VERIFIED_SELECTED",
+      "cdp": {
+        "ok": true,
+        "dom": {
+          "canvases": 1,
+          "activeCanvases": 0,
+          "bodyLen": 558,
+          "rootChildren": 7
+        },
+        "errs": [],
+        "net_404": []
+      }
+    },
+    {
+      "id": "out_run_racer",
+      "genre": "Racing",
+      "repo": "jakesgordon/javascript-racer",
+      "commit": "3e8a060b5900755db27f899612a74a77427c853e",
+      "license": "MIT",
+      "status": "VERIFIED_SELECTED",
+      "cdp": {
+        "ok": true,
+        "dom": {
+          "canvases": 1,
+          "activeCanvases": 1,
+          "bodyLen": 343,
+          "rootChildren": 9
+        },
+        "errs": [],
+        "net_404": []
+      }
+    },
+    {
+      "id": "black_hole_square",
+      "genre": "Puzzle & Hidden Objects",
+      "repo": "Quinten/black-hole-square",
+      "commit": "4a760a0f3d182c833e345937a0fe4b7704afd737",
+      "license": "MIT",
+      "status": "NO_STATIC_BUILD",
+      "reason": "Missing index.html"
+    },
+    {
+      "id": "black_hole_square",
+      "genre": "Puzzle & Hidden Objects",
+      "repo": "js13kGames/forgotten-island",
+      "commit": "6caba60b1728308d7e9a34a3b394c6a8cb981e52",
+      "license": "MIT",
+      "status": "VERIFIED_SELECTED",
+      "cdp": {
+        "ok": true,
+        "dom": {
+          "canvases": 1,
+          "activeCanvases": 1,
+          "bodyLen": 29,
+          "rootChildren": 4
+        },
+        "errs": [],
+        "net_404": []
+      }
+    },
+    {
+      "id": "last_spartan",
+      "genre": "Survival & Crafting",
+      "repo": "ferronsays/js13k-TheLastSpartan",
+      "commit": "2fd8dc38a6c0869e895b995b4090d5a9d117fbfe",
+      "license": "MIT",
+      "status": "VERIFIED_SELECTED",
+      "cdp": {
+        "ok": true,
+        "dom": {
+          "canvases": 1,
+          "activeCanvases": 1,
+          "bodyLen": 103,
+          "rootChildren": 3
+        },
+        "errs": [],
+        "net_404": []
+      }
+    },
+    {
+      "id": "farm_simulator",
+      "genre": "Farming Simulator",
+      "repo": "devhitp/FarmSimulator",
+      "commit": "29ec1c256c3eabc4d6f1bb5b145bee00f5faba69",
+      "license": "MIT",
+      "status": "VERIFIED_SELECTED",
+      "cdp": {
+        "ok": true,
+        "dom": {
+          "canvases": 1,
+          "activeCanvases": 1,
+          "bodyLen": 0,
+          "rootChildren": 50
+        },
+        "errs": [],
+        "net_404": []
+      }
+    },
+    {
+      "id": "rapscallion",
+      "genre": "Card Battle",
+      "repo": "ilhamnurdin99/dungeon-cards",
+      "commit": "cb8d7c71867abd35c5f47381d7cea5539309b408",
+      "license": "MIT",
+      "status": "VERIFIED_SELECTED",
+      "cdp": {
+        "ok": true,
+        "dom": {
+          "canvases": 10,
+          "activeCanvases": 2,
+          "bodyLen": 490,
+          "rootChildren": 10
+        },
+        "errs": [],
+        "net_404": []
+      }
+    },
+    {
+      "id": "neon_noodle_stall",
+      "genre": "Cooking Simulator",
+      "repo": "sayjinblackbelt/nexus-sushi-bar",
+      "commit": "9501d6a8d2ac1052f58b61bb75ea058cd7c2efa4",
+      "license": "MIT",
+      "status": "VERIFIED_SELECTED",
+      "cdp": {
+        "ok": true,
+        "dom": {
+          "canvases": 2,
+          "activeCanvases": 1,
+          "bodyLen": 1100,
+          "rootChildren": 4
+        },
+        "errs": [],
+        "net_404": []
+      }
+    },
+    {
+      "id": "finger_dancer",
+      "genre": "Rhythm & Music",
+      "repo": "faithleysath/FingerDancer",
+      "commit": "86f1c32aa083345700e20279c40291c2123f1724",
+      "license": "MIT",
+      "status": "VERIFIED_SELECTED",
+      "cdp": {
+        "ok": true,
+        "dom": {
+          "canvases": 0,
+          "activeCanvases": 0,
+          "bodyLen": 448,
+          "rootChildren": 2
+        },
+        "errs": [],
+        "net_404": []
+      }
+    }
+  ]
+}

@@ -93,11 +93,12 @@ def main() -> int:
                 r = client.get(route)
                 assert r.status_code == 410, f"Expected 410 Gone for {route}, got {r.status_code}"
 
-            # 2. Catalog serves ONLY new V25 games
+            # 2. Catalog serves ONLY verified V25+ games (3 V25.0 + 9 V25.3 = 12)
             rc = client.get("/api/v25/gamehub/catalog")
             assert rc.status_code == 200
             ids = [g["id"] for g in rc.json()["games"]]
-            assert ids == ["hellshard", "infernal_ascent", "embervale"], ids
+            assert {"hellshard", "infernal_ascent", "embervale"}.issubset(set(ids)), ids
+            assert len(ids) >= 12 and len(set(ids)) == len(ids), ids
 
             # 3. Missing/forged session token rejected (403)
             r_nosess = client.post(

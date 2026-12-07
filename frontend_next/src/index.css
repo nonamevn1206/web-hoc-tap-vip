@@ -9,7 +9,7 @@
     --surface: #ffffff;
     --ink: #12233f;
     --muted: #64748b;
-    --line: #e1e7ef;
+    --line: rgba(15, 23, 42, 0.08);
     --blue: #1761e6;
     --navy: #152e58;
     --soft: #edf4ff;
@@ -58,10 +58,10 @@
     --glass-text-primary: var(--ink);
     --glass-text-secondary: var(--muted);
 
-    --shadow-card: 0 1px 2px rgba(18, 35, 63, 0.04), 0 4px 12px rgba(18, 35, 63, 0.04);
-    --shadow-card-hover: 0 2px 6px rgba(18, 35, 63, 0.06), 0 10px 24px -6px rgba(23, 97, 230, 0.12);
-    --shadow-elevated: 0 4px 14px rgba(18, 35, 63, 0.07);
-    --shadow-floating: 0 12px 28px -4px rgba(18, 35, 63, 0.14);
+    --shadow-card: 0 1px 2px rgba(18, 35, 63, 0.03), 0 2px 8px rgba(18, 35, 63, 0.03);
+    --shadow-card-hover: 0 2px 6px rgba(18, 35, 63, 0.05), 0 8px 20px -6px rgba(23, 97, 230, 0.1);
+    --shadow-elevated: 0 3px 10px rgba(18, 35, 63, 0.05);
+    --shadow-floating: 0 10px 24px -6px rgba(18, 35, 63, 0.12);
 
     /* Motion tokens (120-250ms crisp transitions) */
     --ease-out-quart: cubic-bezier(0.22, 1, 0.36, 1);
@@ -70,15 +70,15 @@
     --dur-nav: 200ms;
     --dur-reveal: 240ms;
 
-    /* Mobile-First Android Design Tokens & Real Liquid Glass Optics */
+    /* Mobile-First Android Design Tokens & High-Fidelity Liquid Glass Optics */
     --touch-min: 48px;
-    --zopa-tint-light: rgba(247, 250, 255, 0.56);
-    --zopa-tint-strong: rgba(255, 255, 255, 0.72);
-    --zopa-lens-fill: linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(232, 241, 255, 0.52) 100%);
-    --zopa-rim-top: rgba(255, 255, 255, 0.88);
-    --zopa-rim-bottom: rgba(15, 23, 42, 0.12);
-    --zopa-inner-specular: inset 0 1px 0 rgba(255, 255, 255, 0.85), inset 0 -1px 0 rgba(15, 23, 42, 0.08), inset 1px 0 0 rgba(255, 255, 255, 0.52);
-    --zopa-glass-shadow: 0 8px 28px -6px rgba(15, 23, 42, 0.16), 0 2px 8px rgba(15, 23, 42, 0.06);
+    --zopa-tint-light: rgba(255, 255, 255, 0.56);
+    --zopa-tint-strong: rgba(255, 255, 255, 0.76);
+    --zopa-lens-fill: linear-gradient(180deg, rgba(255, 255, 255, 0.38) 0%, rgba(255, 255, 255, 0.14) 100%);
+    --zopa-rim-top: rgba(255, 255, 255, 0.72);
+    --zopa-rim-bottom: rgba(15, 23, 42, 0.08);
+    --zopa-inner-specular: inset 0 1px 0 rgba(255, 255, 255, 0.8), inset 0 -1px 0 rgba(15, 23, 42, 0.05);
+    --zopa-glass-shadow: 0 6px 22px -6px rgba(15, 23, 42, 0.14), 0 1px 4px rgba(15, 23, 42, 0.05);
   }
 
   .dark {
@@ -87,7 +87,7 @@
     --surface: #17263b;
     --ink: #e7efff;
     --muted: #a6b7cf;
-    --line: #30425d;
+    --line: rgba(148, 163, 184, 0.18);
     --blue: #477ef2;
     --navy: #101b2d;
     --soft: #203a61;
@@ -141,13 +141,13 @@
     --shadow-elevated: 0 6px 20px rgba(4, 10, 22, 0.42);
     --shadow-floating: 0 14px 32px -4px rgba(4, 10, 22, 0.56);
 
-    --zopa-tint-light: rgba(16, 28, 48, 0.58);
+    --zopa-tint-light: rgba(18, 28, 46, 0.54);
     --zopa-tint-strong: rgba(20, 34, 58, 0.72);
-    --zopa-lens-fill: linear-gradient(180deg, rgba(148, 184, 255, 0.28) 0%, rgba(30, 52, 86, 0.42) 100%);
-    --zopa-rim-top: rgba(255, 255, 255, 0.34);
-    --zopa-rim-bottom: rgba(0, 0, 0, 0.42);
-    --zopa-inner-specular: inset 0 1px 0 rgba(255, 255, 255, 0.3), inset 0 -1px 0 rgba(0, 0, 0, 0.35), inset 1px 0 0 rgba(255, 255, 255, 0.16);
-    --zopa-glass-shadow: 0 12px 32px -6px rgba(2, 6, 20, 0.62), 0 2px 10px rgba(2, 6, 20, 0.38);
+    --zopa-lens-fill: linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(120, 180, 255, 0.06) 100%);
+    --zopa-rim-top: rgba(255, 255, 255, 0.24);
+    --zopa-rim-bottom: rgba(0, 0, 0, 0.34);
+    --zopa-inner-specular: inset 0 1px 0 rgba(255, 255, 255, 0.24), inset 0 -1px 0 rgba(0, 0, 0, 0.25);
+    --zopa-glass-shadow: 0 10px 26px -6px rgba(2, 6, 20, 0.52), 0 2px 6px rgba(2, 6, 20, 0.28);
   }
 
   html {
@@ -242,7 +242,7 @@
 }
 
 .zopa-card {
-  border-radius: 0.875rem;
+  border-radius: 1rem;
   transition:
     background-color var(--dur-nav) var(--ease-out-quart),
     border-color var(--dur-micro) var(--ease-out-quart),
@@ -470,18 +470,26 @@ html.zopa-reduced-motion *::after {
 .zopa-liquid-lens {
   position: relative;
   background: var(--zopa-lens-fill);
-  border: 1px solid var(--zopa-rim-top);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  border-bottom-color: rgba(148, 163, 184, 0.24);
   box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.72),
-    inset 0 -1px 2px rgba(23, 97, 230, 0.14),
-    0 4px 16px rgba(15, 23, 42, 0.14);
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.95),
+    inset 0 -1.5px 2px rgba(234, 179, 8, 0.14),
+    inset 1.5px 0 3px rgba(56, 189, 248, 0.16),
+    inset -1.5px 0 3px rgba(244, 114, 182, 0.14),
+    0 2px 8px rgba(15, 23, 42, 0.05);
+  overflow: hidden;
 }
 
 .dark .zopa-liquid-lens {
+  border-color: rgba(255, 255, 255, 0.36);
+  border-bottom-color: rgba(255, 255, 255, 0.18);
   box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.35),
-    inset 0 -1px 2px rgba(56, 189, 248, 0.22),
-    0 6px 20px rgba(0, 0, 0, 0.48);
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.45),
+    inset 0 -1.5px 3px rgba(250, 204, 21, 0.24),
+    inset 2px 0 4px rgba(56, 189, 248, 0.22),
+    inset -2px 0 4px rgba(245, 158, 11, 0.2),
+    0 4px 16px rgba(0, 0, 0, 0.42);
 }
 
 .zopa-scroll-edge-top {

@@ -57,9 +57,6 @@ import type { AuthModalMode } from './AuthModal';
 import {
   GlassBottomSheet,
   GlassCommandPalette,
-  GlassNavigation,
-  GlassScrollEdge,
-  GlassSearch,
   GlassTabBar,
 } from './glass';
 import { NowPlayingBar } from './NowPlayingBar';
@@ -1727,16 +1724,15 @@ export const Layout: React.FC<LayoutProps> = ({
           <div className="flex min-w-0 flex-1 flex-col">
             {/* Compact Non-Duplicated Floating Liquid Glass Top Bar */}
             {!strictExam && (
-              <>
-                <GlassScrollEdge edge="top" className="lg:left-[var(--sidebar-w,0px)]" />
-                <header className="sticky top-0 z-40 px-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-5 lg:px-6">
-                  <div className="mx-auto max-w-[1440px]">
-                    <GlassNavigation
-                      compact={scrollCompact}
-                      className="flex min-h-[52px] items-center justify-between gap-1 px-2 sm:gap-2 sm:px-3.5"
-                    >
-                    {/* Left: Sidebar/Drawer Toggle + Contextual Back & Breadcrumb */}
-                    <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-2 overflow-hidden">
+              <header
+                className={`sticky top-0 z-40 border-b border-[var(--line)] bg-[var(--bg)]/90 backdrop-blur-md pt-[env(safe-area-inset-top)] transition-shadow duration-200 ${
+                  scrollCompact ? 'shadow-sm' : ''
+                }`}
+              >
+                <div className="mx-auto max-w-[1440px] px-2.5 sm:px-5 lg:px-6">
+                  <div className="flex min-h-[50px] items-center justify-between gap-2 lg:min-h-[54px]">
+                    {/* Left: Sidebar/Drawer Toggle + Contextual Back & Clean Direct Title */}
+                    <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2 overflow-hidden">
                       {/* Desktop Sidebar Collapse / Restore Toggle */}
                       <button
                         type="button"
@@ -1755,7 +1751,7 @@ export const Layout: React.FC<LayoutProps> = ({
                               : 'Thu gọn thanh điều hướng'
                         }
                         aria-label="Chuyển đổi thanh điều hướng bên trái"
-                        className={`hidden h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-200/80 bg-white/75 text-[#202C49] transition-colors hover:border-indigo-300 hover:bg-white lg:inline-flex dark:border-slate-700/70 dark:bg-slate-800/75 dark:text-slate-200 zopa-btn-press ${FOCUS_RING}`}
+                        className={`hidden h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#202C49] transition-colors hover:bg-slate-200/60 lg:inline-flex dark:text-slate-200 dark:hover:bg-slate-800/70 zopa-btn-press ${FOCUS_RING}`}
                       >
                         {distractionFree || sidebarCollapsed ? (
                           <PanelLeftOpen className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
@@ -1764,14 +1760,14 @@ export const Layout: React.FC<LayoutProps> = ({
                         )}
                       </button>
 
-                      {/* Mobile Drawer Button (< lg) */}
+                      {/* Mobile Drawer Button (< lg) — borderless >=44x44 touch target */}
                       <button
                         type="button"
                         onClick={() => setMobileSheetOpen(true)}
                         aria-label="Mở danh mục học tập"
-                        className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] transition-colors hover:border-[var(--blue)] lg:hidden zopa-btn-press ${FOCUS_RING}`}
+                        className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--ink)] transition-colors hover:bg-[var(--soft)] lg:hidden zopa-btn-press ${FOCUS_RING}`}
                       >
-                        <Menu className="h-4 w-4 text-[var(--blue)]" />
+                        <Menu className="h-5 w-5 text-[var(--blue)]" />
                       </button>
 
                       {/* Contextual Back Button */}
@@ -1780,45 +1776,36 @@ export const Layout: React.FC<LayoutProps> = ({
                           type="button"
                           onClick={handleBack}
                           aria-label="Quay lại"
-                          className={`hidden sm:inline-flex h-11 min-w-[44px] shrink-0 items-center justify-center gap-1 rounded-full border border-[var(--line)] bg-[var(--surface)] px-2 sm:px-2.5 lg:h-8 lg:min-w-0 text-xs font-bold text-[var(--ink)] transition-colors hover:border-[var(--blue)] zopa-btn-press ${FOCUS_RING}`}
+                          className={`hidden sm:inline-flex h-11 min-w-[44px] shrink-0 items-center justify-center gap-1 rounded-full px-2 sm:px-2.5 lg:h-8 lg:min-w-0 text-xs font-bold text-[var(--ink)] transition-colors hover:bg-[var(--soft)] zopa-btn-press ${FOCUS_RING}`}
                         >
                           <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
                           <span className="hidden xl:inline">Quay lại</span>
                         </button>
                       )}
 
-                      {/* Contextual Breadcrumb: Group › Current Page */}
+                      {/* Direct Single-Row Header Title (zero nested pill container) */}
                       <nav
                         aria-label="Đường dẫn trang hiện tại"
-                        className="flex min-w-0 max-w-full items-center gap-1 overflow-hidden text-xs"
+                        className="flex min-w-0 max-w-full items-center gap-1.5 overflow-hidden text-sm"
                       >
                         {activeRoute === 'admin' ? (
-                          <span className="max-w-full truncate rounded-full bg-rose-500/12 px-2.5 py-1 font-extrabold text-rose-700 dark:bg-rose-500/20 dark:text-rose-200">
+                          <span className="max-w-full truncate font-extrabold text-rose-700 dark:text-rose-200">
                             Quản trị hệ thống
                           </span>
                         ) : (
                           <>
-                            <span className="hidden truncate font-semibold text-[#52607D] xl:inline dark:text-slate-400">
+                            <span className="hidden truncate text-xs font-semibold text-[#52607D] xl:inline dark:text-slate-400">
                               {activeGroup.title}
                             </span>
                             {activeGroup.id !== 'home' && (
                               <ChevronRight className="hidden h-3.5 w-3.5 shrink-0 text-slate-400 xl:inline" />
                             )}
-                            {activeGroup.id !== 'home' ? (
-                              <span
-                                aria-current="page"
-                                className="max-w-full truncate rounded-full bg-white/85 px-2.5 py-1 font-extrabold text-[#202C49] shadow-sm ring-1 ring-slate-200/70 dark:bg-slate-800/85 dark:text-white dark:ring-slate-700"
-                              >
-                                {activeItem.label}
-                              </span>
-                            ) : (
-                              <span
-                                aria-current="page"
-                                className="max-w-full truncate rounded-full bg-white/85 px-2.5 py-1 font-extrabold text-[#202C49] shadow-sm ring-1 ring-slate-200/70 lg:hidden dark:bg-slate-800/85 dark:text-white dark:ring-slate-700"
-                              >
-                                {activeItem.label}
-                              </span>
-                            )}
+                            <span
+                              aria-current="page"
+                              className="max-w-full truncate text-[15px] font-bold tracking-tight text-[var(--ink)] lg:text-xs lg:font-extrabold"
+                            >
+                              {activeItem.label}
+                            </span>
                           </>
                         )}
                       </nav>
@@ -1826,17 +1813,17 @@ export const Layout: React.FC<LayoutProps> = ({
 
                     {/* Right: Search, Distraction-Free, Notifications, Motion, Accent, Theme, Age Profile, User */}
                     <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
-                      {/* Global Search Trigger (Ctrl+K / Cmd+K) */}
+                      {/* Global Search Trigger (Ctrl+K / Cmd+K) — clean borderless on mobile */}
                       <button
                         type="button"
                         onClick={onOpenSearch}
-                        className={`inline-flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] px-2 sm:px-2.5 lg:h-8 lg:min-w-0 text-xs font-medium text-[var(--muted)] transition-colors hover:border-[var(--blue)] hover:text-[var(--ink)] zopa-btn-press ${FOCUS_RING}`}
+                        className={`inline-flex h-11 w-11 items-center justify-center gap-1.5 rounded-full text-xs font-medium text-[var(--muted)] transition-colors hover:bg-[var(--soft)] hover:text-[var(--ink)] lg:h-8 lg:w-auto lg:border lg:border-[var(--line)] lg:bg-[var(--surface)] lg:px-2.5 zopa-btn-press ${FOCUS_RING}`}
                         aria-label="Mở bảng lệnh & tìm kiếm nhanh"
                         title="Tìm kiếm & lệnh nhanh (Ctrl+K)"
                       >
-                        <Search className="h-4 w-4 shrink-0 text-[var(--blue)] lg:h-3.5 lg:w-3.5" />
+                        <Search className="h-[18px] w-[18px] shrink-0 text-[var(--ink)] lg:h-3.5 lg:w-3.5 lg:text-[var(--blue)]" />
                         <span className="hidden xl:inline">Tìm nhanh</span>
-                        <kbd className="hidden rounded-md border border-[var(--line)] bg-[var(--bg)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--muted)] md:inline">
+                        <kbd className="hidden rounded-md border border-[var(--line)] bg-[var(--bg)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--muted)] lg:inline">
                           ⌘K
                         </kbd>
                       </button>
@@ -2237,18 +2224,14 @@ export const Layout: React.FC<LayoutProps> = ({
                         )}
                       </div>
                     </div>
-                    </GlassNavigation>
-
-                    <div className="mt-1 overflow-hidden rounded-full px-3">
-                      <ReadingScrollBar />
-                    </div>
                   </div>
-                </header>
-              </>
+                </div>
+                <ReadingScrollBar />
+              </header>
             )}
 
             {/* Main Viewport */}
-            <main className="mx-auto w-full max-w-[1440px] min-w-0 flex-1 px-3 pb-28 pt-4 sm:px-5 lg:px-6 lg:pb-20 lg:pt-5">
+            <main className="mx-auto w-full max-w-[1440px] min-w-0 flex-1 px-3.5 pb-24 pt-4 sm:px-5 lg:px-6 lg:pb-20 lg:pt-5">
               <RouteTransitionWrapper routeKey={activeRoute}>{children}</RouteTransitionWrapper>
             </main>
           </div>
@@ -2271,71 +2254,67 @@ export const Layout: React.FC<LayoutProps> = ({
             </button>
           )}
 
-          {/* Mobile Floating Liquid Glass Tab Bar (<1024px, real draggable GlassLens + >=48px targets) */}
+          {/* Mobile Floating Liquid Glass Tab Bar (<1024px, sleek centered pill, zero conflicting FAB) */}
           {!strictExam && (
-            <>
-              <GlassScrollEdge edge="bottom" className="lg:hidden" />
-              <nav
-                aria-label="Thanh điều hướng nhanh di động"
-                className={`pointer-events-none fixed inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-40 transition-transform duration-200 lg:hidden ${
-                  scrollCompact && activeRoute === 'stories' ? 'translate-y-1 opacity-95' : 'translate-y-0 opacity-100'
-                }`}
-              >
-                {(() => {
-                  const mobileActiveId = mobileSheetOpen
-                    ? 'mob-more'
-                    : isOnHome
-                      ? 'mob-home'
-                      : activeGroup.id === 'learning'
-                        ? 'mob-learning'
-                        : activeGroup.id === 'library'
-                          ? 'mob-library'
-                          : activeGroup.id === 'exams'
-                            ? 'mob-exams'
-                            : 'mob-more';
-                  const mobileTabs = [
-                    {
-                      id: 'mob-home',
-                      label: 'Trang chủ',
-                      icon: Home,
-                      onSelect: () => handleSelectItem(NAV_GROUPS[0].items[0]),
-                    },
-                    {
-                      id: 'mob-learning',
-                      label: 'Học tập',
-                      icon: Compass,
-                      onSelect: () => handleSelectItem(NAV_GROUPS[1].items[0]),
-                    },
-                    {
-                      id: 'mob-library',
-                      label: 'Thư viện',
-                      icon: BookMarked,
-                      onSelect: () => handleSelectItem(NAV_GROUPS[2].items[0]),
-                    },
-                    {
-                      id: 'mob-exams',
-                      label: 'Luyện thi',
-                      icon: Award,
-                      onSelect: () => handleSelectItem(NAV_GROUPS[3].items[0]),
-                    },
-                    {
-                      id: 'mob-more',
-                      label: 'Danh mục',
-                      icon: LayoutGrid,
-                      onSelect: () => setMobileSheetOpen(true),
-                    },
-                  ];
-                  return (
-                    <GlassTabBar
-                      items={mobileTabs}
-                      activeId={mobileActiveId}
-                      compact={scrollCompact && activeRoute === 'stories'}
-                      rightSlot={<GlassSearch compactCircle onClick={onOpenSearch} />}
-                    />
-                  );
-                })()}
-              </nav>
-            </>
+            <nav
+              aria-label="Thanh điều hướng nhanh di động"
+              className={`pointer-events-none fixed inset-x-3 bottom-[max(0.6rem,env(safe-area-inset-bottom))] z-40 mx-auto max-w-[400px] transition-transform duration-200 lg:hidden ${
+                scrollCompact && activeRoute === 'stories' ? 'translate-y-1 opacity-95' : 'translate-y-0 opacity-100'
+              }`}
+            >
+              {(() => {
+                const mobileActiveId = mobileSheetOpen
+                  ? 'mob-more'
+                  : isOnHome
+                    ? 'mob-home'
+                    : activeGroup.id === 'learning'
+                      ? 'mob-learning'
+                      : activeGroup.id === 'library'
+                        ? 'mob-library'
+                        : activeGroup.id === 'exams'
+                          ? 'mob-exams'
+                          : 'mob-more';
+                const mobileTabs = [
+                  {
+                    id: 'mob-home',
+                    label: 'Trang chủ',
+                    icon: Home,
+                    onSelect: () => handleSelectItem(NAV_GROUPS[0].items[0]),
+                  },
+                  {
+                    id: 'mob-learning',
+                    label: 'Học tập',
+                    icon: Compass,
+                    onSelect: () => handleSelectItem(NAV_GROUPS[1].items[0]),
+                  },
+                  {
+                    id: 'mob-library',
+                    label: 'Thư viện',
+                    icon: BookMarked,
+                    onSelect: () => handleSelectItem(NAV_GROUPS[2].items[0]),
+                  },
+                  {
+                    id: 'mob-exams',
+                    label: 'Luyện thi',
+                    icon: Award,
+                    onSelect: () => handleSelectItem(NAV_GROUPS[3].items[0]),
+                  },
+                  {
+                    id: 'mob-more',
+                    label: 'Thêm',
+                    icon: LayoutGrid,
+                    onSelect: () => setMobileSheetOpen(true),
+                  },
+                ];
+                return (
+                  <GlassTabBar
+                    items={mobileTabs}
+                    activeId={mobileActiveId}
+                    compact={scrollCompact && activeRoute === 'stories'}
+                  />
+                );
+              })()}
+            </nav>
           )}
 
           {/* Mobile Full 7-Group Draggable Liquid Glass Sheet Drawer */}

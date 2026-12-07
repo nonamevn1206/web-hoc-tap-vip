@@ -84,6 +84,7 @@ jobs:
           python scripts/test_v24_9_media_and_oauth.py
           python scripts/test_v25_release_gate.py
           python scripts/test_v25_2_ota.py
+          python scripts/test_v25_3_games_and_quest.py
           python scripts/validate_v25_release_gate.py
           python scripts/test_storage_care_preservation.py
           python scripts/test_unified_master_e2e.py

@@ -1,0 +1,39 @@
+{
+  "schema": "zopalish-v25.3-execution-ledger",
+  "generated_at_utc": "2026-12-07T08:10:57.145745+00:00",
+  "owner_accepted": 0,
+  "verified_games_count": 12,
+  "requirements": [
+    {
+      "id": "P0_HELLSHARD_SCALE_AND_123",
+      "status": "PASS",
+      "evidence": "docs/v24_reports/GAME_FULLSCREEN_E2E.json"
+    },
+    {
+      "id": "P0_IMMERSIVE_FULLSCREEN_HOST",
+      "status": "PASS",
+      "evidence": "frontend_next/src/games/GamePlayerHost.tsx"
+    },
+    {
+      "id": "ZOPAGAMEINPUT_12_PROFILES",
+      "status": "PASS",
+      "evidence": "frontend_next/src/games/zopaGameInput.ts"
+    },
+    {
+      "id": "ZOPAQUEST_REAL_CHALLENGES",
+      "status": "PASS",
+      "evidence": "docs/v24_reports/GAME_LEARNING_INTEGRATION.json"
+    },
+    {
+      "id": "V25_3_GAME_EXPANSION_12",
+      "status": "PASS",
+      "count": 12,
+      "evidence": "frontend_next/public/games/NEW_GAME_MANIFEST.json"
+    },
+    {
+      "id": "G08_15MIN_REAL_ANDROID_DEVICE",
+      "status": "BLOCKED",
+      "reason": "ANDROID_PHYSICAL_DEVICE=NOT_TESTED (no physical USB Android / ADB in host environment; automated Chromium CDP + Gradle APK only)."
+    }
+  ]
+}

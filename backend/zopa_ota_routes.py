@@ -54,8 +54,8 @@ def _release_meta() -> tuple[str, str]:
         return str(ZOPALISH_RELEASE_TAG), str(ZOPALISH_BUILD_ID)
     except Exception:
         return (
-            os.environ.get("ZOPALISH_RELEASE_TAG", "ZOPALISH-V25.2-20261207"),
-            os.environ.get("ZOPALISH_BUILD_ID", "ZOPALISH-V25.2-20261207-liquid-ota-mobile"),
+            os.environ.get("ZOPALISH_RELEASE_TAG", "ZOPALISH-V25.4-20261207"),
+            os.environ.get("ZOPALISH_BUILD_ID", "ZOPALISH-V25.4-20261207-games12-liquid-mobile"),
         )
 
 
@@ -129,7 +129,7 @@ def build_ota_manifest(
                 "schema": "zopaupdate-manifest-v25.2",
                 "bundle_version": release_tag,
                 "build_id": build_id,
-                "bundle_seq": 250200,
+                "bundle_seq": 250400,
                 "channel": channel,
                 "published_at_utc": datetime.now(timezone.utc).isoformat(),
                 "trusted_origin": TRUSTED_ORIGIN,
