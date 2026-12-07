@@ -36,7 +36,9 @@ def main() -> int:
     assert manifest_path.is_file(), f"Missing {manifest_path}"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     games = manifest.get("games") or []
-    assert [g["id"] for g in games] == ["hellshard", "infernal_ascent", "embervale"], games
+    ids = [g["id"] for g in games]
+    assert {"hellshard", "infernal_ascent", "embervale"}.issubset(set(ids)), ids
+    assert len(ids) >= 12 and len(set(ids)) == len(ids), ids
     for g in games:
         idx = games_dir / g["slug"] / "index.html"
         cov = games_dir / g["slug"] / "cover.png"
