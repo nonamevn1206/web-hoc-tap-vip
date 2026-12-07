@@ -10,6 +10,7 @@ Features:
 """
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import os
 import re
@@ -19,6 +20,16 @@ from typing import Any
 from fastapi import Request, Response
 
 from . import audio_engine
+
+_INFLIGHT_EXAM_LOCK: asyncio.Lock | None = None
+_INFLIGHT_EXAM_TASKS: dict[str, asyncio.Task[tuple[bytes, str, dict[str, str]]]] = {}
+
+
+def _get_inflight_lock() -> asyncio.Lock:
+    global _INFLIGHT_EXAM_LOCK
+    if _INFLIGHT_EXAM_LOCK is None:
+        _INFLIGHT_EXAM_LOCK = asyncio.Lock()
+    return _INFLIGHT_EXAM_LOCK
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 EXAM_AUDIO_CACHE_DIR = Path(
@@ -198,7 +209,15 @@ def parse_dialogue_turns(transcript: str, exam_type: str = "", default_accent: s
     if not turns:
         for chunk in split_full_text_chunks(raw_text):
             turns.append((chunk, cast[0]))
-    return turns
+
+    # Coalesce adjacent chunks using the identical speaker voice (up to 620 chars) for faster TTS synthesis
+    merged: list[tuple[str, str]] = []
+    for txt, v in turns:
+        if merged and merged[-1][1] == v and len(merged[-1][0]) + 1 + len(txt) <= 620:
+            merged[-1] = (f"{merged[-1][0]} {txt}", v)
+        else:
+            merged.append((txt, v))
+    return merged
 
 
 def is_valid_audio_payload(data: bytes | None, min_bytes: int = 1024) -> bool:
@@ -260,76 +279,102 @@ async def synthesize_full_exam_audio(
             "X-Audio-Cache": "disk-hit",
         }
 
-    mp3_parts: list[bytes] = []
-    wav_first: bytes | None = None
-    last_err: Exception | None = None
+    async def _produce() -> tuple[bytes, str, dict[str, str]]:
+        sem = asyncio.Semaphore(6)
 
-    for idx, (chunk_text, voice_name) in enumerate(turns):
-        chunk_acc = "US" if voice_name.startswith("en-US") else ("AU" if voice_name.startswith("en-AU") else "UK")
-        meta_res = None
-        for attempt in range(2):
-            try:
-                use_voice = voice_name if attempt == 0 else ""
-                meta_res = await audio_engine.synthesize_tts_with_meta(
-                    text=chunk_text,
-                    accent=chunk_acc,
-                    voice=use_voice,
-                    rate=rate,
-                )
-                if meta_res and meta_res.get("bytes"):
-                    break
-            except Exception as exc:
+        async def _synth_turn(idx: int, chunk_text: str, voice_name: str) -> tuple[int, dict[str, Any] | None, Exception | None]:
+            chunk_acc = "US" if voice_name.startswith("en-US") else ("AU" if voice_name.startswith("en-AU") else "UK")
+            local_err: Exception | None = None
+            async with sem:
+                for attempt in range(2):
+                    try:
+                        use_voice = voice_name if attempt == 0 else ""
+                        res = await audio_engine.synthesize_tts_with_meta(
+                            text=chunk_text,
+                            accent=chunk_acc,
+                            voice=use_voice,
+                            rate=rate,
+                        )
+                        if res and res.get("bytes"):
+                            return idx, res, None
+                    except Exception as exc:
+                        local_err = exc
+                return idx, None, local_err
+
+        turn_results = await asyncio.gather(*[_synth_turn(i, txt, v) for i, (txt, v) in enumerate(turns)])
+        turn_results.sort(key=lambda item: item[0])
+
+        mp3_parts: list[bytes] = []
+        wav_first: bytes | None = None
+        last_err: Exception | None = None
+
+        for idx, meta_res, exc in turn_results:
+            if exc is not None:
                 last_err = exc
-                meta_res = None
-        if not meta_res or not meta_res.get("bytes"):
-            if idx == 0 and last_err:
-                raise RuntimeError(f"Unable to synthesize exam audio: {last_err}") from last_err
-            break
-        raw_b = bytes(meta_res["bytes"])
-        mime = str(meta_res.get("mime_type") or "audio/mpeg")
-        if mime == "audio/mpeg":
-            mp3_parts.append(raw_b if idx == 0 else _strip_id3v2_header(raw_b))
-        elif wav_first is None:
-            wav_first = raw_b
-            # Never raw-concatenate RIFF WAV headers; synthesize all turns combined into single clean WAV if fallback
-            if len(turns) > 1:
-                try:
-                    full_wav = await audio_engine.synthesize_tts_with_meta(
-                        text=" ".join(t for t, _ in turns[:10]),
-                        accent=resolved_acc,
-                        rate=rate,
-                    )
-                    if full_wav and full_wav.get("bytes"):
-                        wav_first = bytes(full_wav["bytes"])
-                except Exception:
-                    pass
-            break
+            if not meta_res or not meta_res.get("bytes"):
+                if idx == 0 and last_err:
+                    raise RuntimeError(f"Unable to synthesize exam audio: {last_err}") from last_err
+                continue
+            raw_b = bytes(meta_res["bytes"])
+            mime = str(meta_res.get("mime_type") or "audio/mpeg")
+            if mime == "audio/mpeg":
+                mp3_parts.append(raw_b if not mp3_parts else _strip_id3v2_header(raw_b))
+            elif wav_first is None:
+                wav_first = raw_b
+                if len(turns) > 1:
+                    try:
+                        full_wav = await audio_engine.synthesize_tts_with_meta(
+                            text=" ".join(t for t, _ in turns[:10]),
+                            accent=resolved_acc,
+                            rate=rate,
+                        )
+                        if full_wav and full_wav.get("bytes"):
+                            wav_first = bytes(full_wav["bytes"])
+                    except Exception:
+                        pass
+                break
 
-    if mp3_parts:
-        out_bytes = b"".join(mp3_parts)
-        out_mime = "audio/mpeg"
-        target_file = mp3_path
-    elif wav_first and is_valid_audio_payload(wav_first):
-        out_bytes = wav_first
-        out_mime = "audio/wav"
-        target_file = wav_path
-    else:
-        raise RuntimeError(f"No valid audio output produced: {last_err or 'empty'}")
+        if mp3_parts:
+            out_bytes = b"".join(mp3_parts)
+            out_mime = "audio/mpeg"
+            target_file = mp3_path
+        elif wav_first and is_valid_audio_payload(wav_first):
+            out_bytes = wav_first
+            out_mime = "audio/wav"
+            target_file = wav_path
+        else:
+            raise RuntimeError(f"No valid audio output produced: {last_err or 'empty'}")
 
+        try:
+            tmp = target_file.with_suffix(".tmp")
+            tmp.write_bytes(out_bytes)
+            tmp.replace(target_file)
+        except Exception:
+            pass
+
+        return out_bytes, out_mime, {
+            "X-Exam-Audio-Matched": "transcript",
+            "X-Exam-Audio-Full": "true",
+            "X-Speaker-Count": str(len(distinct_voices)),
+            "X-Accent-Resolved": resolved_acc,
+            "X-Chunk-Count": str(len(turns)),
+        }
+
+    # Deduplicate concurrent requests for the exact same exam part audio (e.g. overlapping browser Range seeks)
+    lock = _get_inflight_lock()
+    async with lock:
+        task = _INFLIGHT_EXAM_TASKS.get(sig)
+        is_owner = task is None or task.done()
+        if is_owner:
+            task = asyncio.create_task(_produce())
+            _INFLIGHT_EXAM_TASKS[sig] = task
     try:
-        tmp = target_file.with_suffix(".tmp")
-        tmp.write_bytes(out_bytes)
-        tmp.replace(target_file)
-    except Exception:
-        pass
-
-    return out_bytes, out_mime, {
-        "X-Exam-Audio-Matched": "transcript",
-        "X-Exam-Audio-Full": "true",
-        "X-Speaker-Count": str(len(distinct_voices)),
-        "X-Accent-Resolved": resolved_acc,
-        "X-Chunk-Count": str(len(turns)),
-    }
+        return await asyncio.shield(task)
+    finally:
+        if is_owner:
+            async with lock:
+                if _INFLIGHT_EXAM_TASKS.get(sig) is task:
+                    _INFLIGHT_EXAM_TASKS.pop(sig, None)
 
 
 def serve_audio_with_range(
