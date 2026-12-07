@@ -10,6 +10,7 @@ from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, Field
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+DIST_MANIFEST_PATH = PROJECT_ROOT / "frontend_next" / "dist" / "games" / "GAME_LICENSE_MANIFEST.json"
 MANIFEST_PATH = PROJECT_ROOT / "frontend_next" / "public" / "games" / "GAME_LICENSE_MANIFEST.json"
 
 router = APIRouter(prefix="/api/v24/gamehub", tags=["zopagamehub"])
@@ -128,8 +129,9 @@ def _uid(request: Request) -> str:
 @router.get("/catalog")
 async def gamehub_catalog() -> dict[str, Any]:
     data: dict[str, Any] = {"schema": "zopalish-gamehub-license-manifest-1.0", "games": []}
-    if MANIFEST_PATH.is_file():
-        data = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+    manifest_file = DIST_MANIFEST_PATH if DIST_MANIFEST_PATH.is_file() else MANIFEST_PATH
+    if manifest_file.is_file():
+        data = json.loads(manifest_file.read_text(encoding="utf-8"))
     for g in data.get("games") or []:
         gid = g.get("id", "")
         g["quests"] = _QUEST_BANK.get(gid, [])
