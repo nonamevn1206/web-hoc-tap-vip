@@ -1,0 +1,87 @@
+{
+  "schema": "zopaglass-renderer-benchmark-v25.1",
+  "generated_at_utc": "2026-12-07T06:52:00Z",
+  "selected_architecture": {
+    "optics_engine": "localized-svg-sdf-fdisplacement",
+    "shader_fallback": "tiered-refraction-plus-fresnel-rim",
+    "gesture_engine": "pointer-capture-spring-ema-velocity",
+    "ota_engine": "native-kotlin-zopaupdate-plus-sw-bundle"
+  },
+  "upstream_repositories_evaluated": [
+    {
+      "repo": "https://github.com/kucukkanat/liquid-glass",
+      "license": "MIT",
+      "language": "TypeScript",
+      "decision": "ADOPTED_MATH",
+      "notes": "Inigo Quilez sdRoundedBox SDF + Ken Perlin smootherstep inward bevel displacement PNG + 3-channel RGB feDisplacementMap chromatic dispersion via backdrop-filter: url(#id)."
+    },
+    {
+      "repo": "https://github.com/0xysh/liquid-glass",
+      "license": "MIT",
+      "language": "TypeScript/React",
+      "decision": "REFERENCE_ONLY",
+      "notes": "Evaluated React surface API patterns; avoided duplicating CSS-only glass wrappers."
+    },
+    {
+      "repo": "https://github.com/shayann07/liquidglass",
+      "license": "Apache-2.0",
+      "language": "Kotlin",
+      "decision": "REFERENCE_ONLY",
+      "notes": "Evaluated Android edge-highlight and Android 13+ RenderEffect patterns."
+    },
+    {
+      "repo": "https://github.com/Glass-HQ/liquid-glass",
+      "license": "MIT",
+      "language": "TypeScript (vgpu)",
+      "decision": "REJECTED_FOR_MOBILE_WEBVIEW",
+      "notes": "Full-screen vgpu/WebGPU overhead unsuitable for mid-range Android WebView and strict 256 KiB initial JS budget."
+    },
+    {
+      "repo": "https://github.com/StarKnightt/liquid-glass",
+      "license": "MIT",
+      "language": "TypeScript (WebGL2)",
+      "decision": "REJECTED_FOR_MOBILE_WEBVIEW",
+      "notes": "Per-element WebGL2 context loses contexts rapidly in mobile Chromium/WebView when stacked with Three.js/Phaser canvases."
+    },
+    {
+      "repo": "https://github.com/motiondivision/motion",
+      "license": "MIT",
+      "language": "TypeScript",
+      "decision": "ALREADY_INSTALLED",
+      "notes": "Already bundled via framer-motion@^11.15.0; reused ZOPA_MOTION_TOKENS spring configs without duplicate install."
+    },
+    {
+      "repo": "https://github.com/pmndrs/use-gesture",
+      "license": "MIT",
+      "language": "TypeScript",
+      "decision": "IMPLEMENTED_LIGHTWEIGHT_EQUIVALENT",
+      "notes": "Implemented native pointer-capture + EMA velocity tracking in zopaGestures.ts to stay strictly under 256 KiB gzipped initial JS."
+    },
+    {
+      "repo": "https://github.com/davidjerleke/embla-carousel",
+      "license": "MIT",
+      "language": "TypeScript",
+      "decision": "NATIVE_SCROLL_SNAP_PREFERRED",
+      "notes": "Used native hardware-accelerated overflow-x scroll + snap-type + inertial pointer support rather than blocking native scrolling."
+    },
+    {
+      "repo": "https://github.com/Cap-go/capacitor-updater",
+      "license": "MPL-2.0",
+      "language": "Java/TypeScript",
+      "decision": "ARCHITECTURAL_REFERENCE_NATIVE_KOTLIN",
+      "notes": "Zopalish Android uses a pure Kotlin WebView shell (com.omnienglish.app, non-Capacitor); implemented matching atomic staging, SHA-256 verification, and startup health rollback natively in ZopaUpdateManager.kt."
+    }
+  ],
+  "apple_references": [
+    "https://developer.apple.com/documentation/technologyoverviews/adopting-liquid-glass",
+    "https://developer.apple.com/design/human-interface-guidelines/scroll-views",
+    "https://developer.apple.com/videos/play/wwdc2025/356/"
+  ],
+  "adaptive_tiers": {
+    "ULTRA": "3-channel RGB feDisplacementMap chromatic dispersion + SVG SDF magnification + Fresnel rim + spring morphing lens",
+    "HIGH": "3-channel subtle chromatic dispersion + SVG SDF refraction + Fresnel specular highlight",
+    "BALANCED": "Single-pass feDisplacementMap + specular edge highlight + spring transitions",
+    "LOW": "Translucent glass + specular Fresnel border + full touch gestures preserved",
+    "REDUCED_MOTION": "System prefers-reduced-motion respected; instant snap transitions without continuous deformation"
+  }
+}

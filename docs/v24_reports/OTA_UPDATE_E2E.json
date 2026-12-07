@@ -1,0 +1,69 @@
+{
+  "schema": "zopalish-v25.2-ota-acceptance",
+  "generated_at_utc": "2026-12-07T07:17:27.334104+00:00",
+  "total_cases": 12,
+  "passed_cases": 12,
+  "failed_cases": 0,
+  "cases": [
+    {
+      "name": "01_signed_manifest_generation",
+      "passed": true,
+      "detail": "bundle_version=ZOPALISH-V25.2-20261207, files=34"
+    },
+    {
+      "name": "02_verify_authentic_manifest",
+      "passed": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "03_reject_tampered_manifest",
+      "passed": true,
+      "detail": "status=400"
+    },
+    {
+      "name": "04_reject_untrusted_origin",
+      "passed": true,
+      "detail": "status=403"
+    },
+    {
+      "name": "05_delta_reuses_unchanged_assets",
+      "passed": true,
+      "detail": "reused=1, delta=33/34"
+    },
+    {
+      "name": "06_resumable_sha256_atomic_stage",
+      "passed": true,
+      "detail": "sha256=cc0c9a1308be65b3..."
+    },
+    {
+      "name": "07_native_version_compatibility_gate",
+      "passed": true,
+      "detail": "v4->required, v5->recommended, v6->ok"
+    },
+    {
+      "name": "08_kotlin_anti_rollback_and_no_binary_ota",
+      "passed": true,
+      "detail": "anti-rollback seq, forbidden binary extensions & Range resume verified"
+    },
+    {
+      "name": "09_no_private_signing_key_in_client",
+      "passed": true,
+      "detail": "leak_hits=[]"
+    },
+    {
+      "name": "10_android_watchdog_bridge_and_version",
+      "passed": true,
+      "detail": "versionCode=6 / 2.4.0 + 10s rollback watchdog + shouldInterceptRequest wired"
+    },
+    {
+      "name": "11_sw_and_settings_ota_panel",
+      "passed": true,
+      "detail": "sw.js v25-2 cache + ProfileSettingsPage ZopaUpdate panel present"
+    },
+    {
+      "name": "12_ota_telemetry_endpoint",
+      "passed": true,
+      "detail": "status=200"
+    }
+  ]
+}

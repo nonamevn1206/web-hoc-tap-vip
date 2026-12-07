@@ -69,6 +69,14 @@ import {
   type StorageCareReport,
   type StorageCategoryId,
 } from '../lib/storageCare';
+import { GlassButton, GlassSwitch } from '../components/glass';
+import {
+  checkForOtaUpdate,
+  getOtaSnapshot,
+  subscribeOtaStatus,
+  updateOtaPreferences,
+  type ZopaUpdateStatusSnapshot,
+} from '../lib/zopaUpdate';
 import {
   downloadAndVerifyOfflinePack,
   fetchAvailableOfflinePacks,
@@ -200,6 +208,11 @@ export const ProfileSettingsPage: React.FC<ProfileSettingsPageProps> = ({
   const motionReduced = effectiveReducedMotion || prefersReducedMotion;
 
   const [tab, setTab] = useState<ProfileTab>(initialTab);
+  const [otaSnap, setOtaSnap] = useState<ZopaUpdateStatusSnapshot>(() => getOtaSnapshot());
+
+  useEffect(() => {
+    return subscribeOtaStatus((next) => setOtaSnap(next));
+  }, []);
 
   // Account panel toggles
   const [accountActionMode, setAccountActionMode] = useState<'none' | 'switch' | 'change_password'>('none');
@@ -2151,6 +2164,101 @@ export const ProfileSettingsPage: React.FC<ProfileSettingsPageProps> = ({
                     </div>
                   </div>
                 )}
+
+                {/* V25.2 ZopaUpdate Automatic Live OTA Section (Phiên bản ứng dụng) */}
+                <div
+                  data-testid="settings-ota-section"
+                  className="mt-4 space-y-3 rounded-2xl border border-indigo-200/80 bg-indigo-50/50 p-4 dark:border-indigo-800/60 dark:bg-indigo-950/35"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h4 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                        Phiên bản ứng dụng &amp; ZopaUpdate OTA
+                      </h4>
+                      <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                        Tự động tải giao diện Liquid Glass, bài học &amp; đề thi mới ở chế độ nền — không cần tải lại APK thủ công.
+                      </p>
+                    </div>
+                    <GlassButton
+                      variant="primary"
+                      size="sm"
+                      disabled={otaSnap.status === 'checking' || otaSnap.status === 'downloading'}
+                      onClick={() => void checkForOtaUpdate(true)}
+                      data-testid="ota-check-now-btn"
+                    >
+                      <RefreshCw className={`h-3.5 w-3.5 ${otaSnap.status === 'checking' ? 'animate-spin' : ''}`} />
+                      <span>Kiểm tra cập nhật</span>
+                    </GlassButton>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-3">
+                    <div className="rounded-xl bg-white/80 p-2.5 dark:bg-slate-900/75">
+                      <span className="block text-[10px] font-bold text-slate-500">Native app version</span>
+                      <span className="font-mono font-extrabold text-slate-900 dark:text-white">
+                        {otaSnap.nativeVersion} (#{otaSnap.nativeVersionCode})
+                      </span>
+                    </div>
+                    <div className="rounded-xl bg-white/80 p-2.5 dark:bg-slate-900/75">
+                      <span className="block text-[10px] font-bold text-slate-500">Web bundle version</span>
+                      <span className="block truncate font-mono font-extrabold text-indigo-700 dark:text-sky-300">
+                        {otaSnap.webBundleVersion}
+                      </span>
+                    </div>
+                    <div className="rounded-xl bg-white/80 p-2.5 dark:bg-slate-900/75">
+                      <span className="block text-[10px] font-bold text-slate-500">Production version</span>
+                      <span className="block truncate font-mono font-extrabold text-emerald-700 dark:text-emerald-300">
+                        {otaSnap.productionVersion}
+                      </span>
+                    </div>
+                    <div className="rounded-xl bg-white/80 p-2.5 dark:bg-slate-900/75">
+                      <span className="block text-[10px] font-bold text-slate-500">Last successful update</span>
+                      <span className="block truncate font-semibold text-slate-800 dark:text-slate-200">
+                        {otaSnap.lastSuccessfulUpdate}
+                      </span>
+                    </div>
+                    <div className="rounded-xl bg-white/80 p-2.5 dark:bg-slate-900/75">
+                      <span className="block text-[10px] font-bold text-slate-500">Update status</span>
+                      <span className="font-mono font-bold uppercase text-indigo-700 dark:text-sky-300">
+                        {otaSnap.status}
+                      </span>
+                    </div>
+                    <div className="rounded-xl bg-white/80 p-2.5 dark:bg-slate-900/75">
+                      <span className="block text-[10px] font-bold text-slate-500">Update channel</span>
+                      <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                        {otaSnap.channel}
+                      </span>
+                    </div>
+                  </div>
+
+                  <p className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                    {otaSnap.detailMessage}
+                  </p>
+
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <div className="flex items-center justify-between gap-2 rounded-xl bg-white/80 px-3 py-2 dark:bg-slate-900/75">
+                      <div>
+                        <span className="block text-xs font-bold text-slate-900 dark:text-white">Automatic update</span>
+                        <span className="text-[10px] text-slate-500">Tự động cập nhật khi có bản mới</span>
+                      </div>
+                      <GlassSwitch
+                        checked={otaSnap.autoUpdate}
+                        ariaLabel="Bật cập nhật tự động"
+                        onChange={(next) => updateOtaPreferences({ autoUpdate: next })}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between gap-2 rounded-xl bg-white/80 px-3 py-2 dark:bg-slate-900/75">
+                      <div>
+                        <span className="block text-xs font-bold text-slate-900 dark:text-white">Wi-Fi-only large updates</span>
+                        <span className="text-[10px] text-slate-500">Chỉ tải gói lớn (&gt;5MB) qua Wi-Fi</span>
+                      </div>
+                      <GlassSwitch
+                        checked={otaSnap.wifiOnlyLarge}
+                        ariaLabel="Chỉ tải gói lớn qua Wi-Fi"
+                        onChange={(next) => updateOtaPreferences({ wifiOnlyLarge: next })}
+                      />
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>

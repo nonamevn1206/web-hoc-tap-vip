@@ -6,6 +6,7 @@ import { apiGet, apiPost, clearAuthSession, setAuthSession, subscribeUnauthorize
 import { zopaAudio } from './lib/audio';
 import { RouteTransitionWrapper } from './lib/motion';
 import { zopaBus } from './lib/zopaBus';
+import { initZopaUpdate, subscribeOtaStatus } from './lib/zopaUpdate';
 import { HomePage } from './pages/HomePage';
 import type { AuthState, NavRouteId, PreferredAccent, ThemeMode, UserProfile } from './types';
 
@@ -256,6 +257,20 @@ export const App: React.FC = () => {
   }, []);
 
   const [oauthNotice, setOauthNotice] = useState<string | null>(null);
+  const [otaBanner, setOtaBanner] = useState<string | null>(null);
+
+  useEffect(() => {
+    const stopOta = initZopaUpdate();
+    const unsubOta = subscribeOtaStatus((snap) => {
+      if (snap.status === 'staged' || (snap.status === 'rollback' && snap.detailMessage)) {
+        setOtaBanner(snap.detailMessage);
+      }
+    });
+    return () => {
+      unsubOta();
+      stopOta();
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -617,6 +632,22 @@ export const App: React.FC = () => {
         onLogout={handleLogout}
         onEnterGuest={handleEnterGuest}
       >
+        {otaBanner && (
+          <div
+            role="status"
+            data-testid="zopa-ota-toast"
+            className="zopa-liquid-surface mb-3 flex items-center justify-between gap-2 rounded-2xl px-4 py-2.5 text-xs font-bold"
+          >
+            <span>{otaBanner}</span>
+            <button
+              type="button"
+              onClick={() => setOtaBanner(null)}
+              className="rounded-lg border border-slate-300/60 px-2.5 py-1 text-[11px] font-bold"
+            >
+              Đóng
+            </button>
+          </div>
+        )}
         {oauthNotice && (
           <div
             role="status"

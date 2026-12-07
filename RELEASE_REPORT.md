@@ -1,3 +1,17 @@
+# ZOPALISH V25.2 — LIQUID GLASS HIGH-FIDELITY, ANDROID MOBILE OVERHAUL & ZOPAUPDATE OTA (`17.0.0-master`)
+
+- **Release Tag:** `ZOPALISH-V25.2-20261207` (`build_id: "ZOPALISH-V25.2-20261207-liquid-ota-mobile"`)
+- **OWNER_ACCEPTED:** `0` | **ANDROID_PHYSICAL_DEVICE:** `NOT_TESTED` | **OAUTH_E08:** `BLOCKED`
+- **Detailed Overhaul Report:** `reports/android_ui_overhaul/OVERHAUL_REPORT.md`, `docs/v24_reports/OTA_UPDATE_E2E.json`, `docs/v24_reports/LIQUID_GLASS_MOTION_PARITY.json`, `docs/v24_reports/ANDROID_GESTURE_E2E.json`, `docs/v24_reports/MOBILE_LAYOUT_REGRESSION.json`
+
+## V25.1 / V25.2 Summary (Inheriting V25.0 Real Games, Mascot & Media Sync)
+
+- **Liquid Glass High-Fidelity Engine (`V25.1`):** Built 16-primitive `ZopaGlass` optics/gesture suite (`zopaGlassOptics.ts`, `zopaGestures.ts`, `ZopaGlassOpticsPrimitives.tsx`, `ZopaGlassInteractive.tsx`) using Inigo Quilez SDF + Ken Perlin smootherstep SVG `feDisplacementMap` RGB dispersion + pointer-capture draggable `GlassTabBar` lens + spring bottom sheets. Chrome CDP verified `3` active SVG displacement pipelines, `144.1 FPS` (`avg_frame_ms = 6.94`), and release navigation on pointer drag without second click.
+- **Android Mobile-First UI/UX Overhaul:** P0 fix for IELTS/TOEIC/Aptis/Cambridge Exam Player (`ExamQuestionNavigatorSheet`, mobile `Bài đọc | Câu hỏi` tabs preserving `scrollTop`, vertical `< md` cards on `ExamAcademyPage` with `0` `#exams <main>` blur), floating `GlassNavigation`/`GlassTabBar`/`GlassMiniPlayer`, single-row horizontally swipeable `StoryLibraryPage` + `GlassBottomSheet` filters, and compact above-the-fold `HomePage` CTA. `30/30` checks across `12` viewports (`320..1440px` + landscape `844x390`) & `100..200%` font scales passed with `<= 1px` overflow; `initial_js_gzip_bytes = 154,370 B <= 256,000 B`.
+- **ZopaUpdate Self-Hosted Automatic OTA (`V25.2`):** Implemented `/api/v25/ota/{manifest,bundle-info,verify-manifest,telemetry}` with server HMAC-SHA256 signing & delta SHA-256 inventory, `sw.js` (`zopalish-root-v25-2`), `zopaUpdate.ts` + Cài đặt panel, and native Android `ZopaUpdateManager.kt` (`v2.4.0`, `versionCode = 6`) with resumable download, origin lock, no executable binary OTA, `shouldInterceptRequest`, and 10s rollback watchdog (`test_v25_2_ota.py` `12/12 PASSED`).
+
+---
+
 # ZOPALISH V25.0 — REAL GAME EXECUTION LOCK & MASCOT POLISH (`17.0.0-master`)
 
 - **Release Tag:** `ZOPALISH-V25.0-20261207` (`build_id: "ZOPALISH-V25.0-20261207-real-game-lock"`)

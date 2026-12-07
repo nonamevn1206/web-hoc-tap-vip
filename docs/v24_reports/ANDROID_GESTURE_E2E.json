@@ -1,0 +1,44 @@
+{
+  "schema": "zopalish-v25.1-android-gesture-e2e",
+  "generated_at_utc": "2026-12-07T07:16:38.304711+00:00",
+  "gestures": {
+    "tab_bar_drag": {
+      "start_x": 60.8,
+      "end_x": 204.0,
+      "hash_after_release": "#ielts",
+      "navigated_without_second_click": true
+    }
+  },
+  "exam_mobile_overhaul": {
+    "passage_pane": {
+      "exists": true,
+      "height": 624,
+      "scrollTopSet": 180,
+      "scrollHeight": 3525
+    },
+    "restored_scroll_top": 180,
+    "scroll_preserved": true
+  },
+  "stories_mobile_overhaul": {
+    "shelf": {
+      "exists": true,
+      "buttonCount": 5,
+      "singleRow": true,
+      "scrollWidth": 625,
+      "clientWidth": 343
+    },
+    "categories": {
+      "exists": true,
+      "buttonCount": 22,
+      "singleRow": true,
+      "scrollWidth": 3008,
+      "clientWidth": 343
+    },
+    "overflow": 0
+  },
+  "ota_settings_ui": {
+    "visible": true,
+    "preview": "Phiên bản ứng dụng & ZopaUpdate OTA\n\nTự động tải giao diện Liquid Glass, bài học & đề thi mới ở chế độ nền — không cần tải lại APK thủ công.\n\nKiểm tra cập nhật\nNative app version\nWeb PWA (#6)\nWeb bundle version\nZOPALISH-V25.2-20261207\nProduction version\nZOPALI"
+  },
+  "passed": true
+}

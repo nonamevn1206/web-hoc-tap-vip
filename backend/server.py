@@ -117,8 +117,8 @@ except ImportError:
     except ImportError:
         _zopagamehub_routes = None
 
-ZOPALISH_BUILD_ID = os.environ.get("ZOPALISH_BUILD_ID", "ZOPALISH-V25.0-20261207-real-game-lock")
-ZOPALISH_RELEASE_TAG = os.environ.get("ZOPALISH_RELEASE_TAG", "ZOPALISH-V25.0-20261207")
+ZOPALISH_BUILD_ID = os.environ.get("ZOPALISH_BUILD_ID", "ZOPALISH-V25.2-20261207-liquid-ota-mobile")
+ZOPALISH_RELEASE_TAG = os.environ.get("ZOPALISH_RELEASE_TAG", "ZOPALISH-V25.2-20261207")
 BUILD_ID = ZOPALISH_BUILD_ID
 CEFR_LEVELS = ("PRE-A1", "A1", "A2", "B1", "B2", "C1", "C2")
 MONETIZATION_ENABLED = os.environ.get("MONETIZATION_ENABLED", "false").lower() == "true"
@@ -10928,6 +10928,17 @@ except ImportError:
 
 if _real_media_routes is not None and getattr(_real_media_routes, "router", None) is not None:
     app.include_router(_real_media_routes.router)
+
+try:
+    from backend import zopa_ota_routes as _zopa_ota_routes
+except ImportError:
+    try:
+        import zopa_ota_routes as _zopa_ota_routes  # type: ignore
+    except ImportError:
+        _zopa_ota_routes = None
+
+if _zopa_ota_routes is not None and getattr(_zopa_ota_routes, "router", None) is not None:
+    app.include_router(_zopa_ota_routes.router)
 
 for _opt_mod_name in (
     "knowledge_engine",

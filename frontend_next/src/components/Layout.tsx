@@ -54,7 +54,14 @@ import { ReadingScrollBar, RouteTransitionWrapper, ZOPA_MOTION_TOKENS } from '..
 import type { AuthState, DashboardData, NavRouteId, PreferredAccent, ThemeMode, UserProfile } from '../types';
 import { AuroraBackground } from './AuroraBackground';
 import type { AuthModalMode } from './AuthModal';
-import { GlassCommandPalette } from './glass';
+import {
+  GlassBottomSheet,
+  GlassCommandPalette,
+  GlassNavigation,
+  GlassScrollEdge,
+  GlassSearch,
+  GlassTabBar,
+} from './glass';
 import { NowPlayingBar } from './NowPlayingBar';
 import { ZopalishLogo } from './ZopalishLogo';
 
@@ -786,6 +793,7 @@ export const Layout: React.FC<LayoutProps> = ({
   const [notifSeen, setNotifSeen] = useState(false);
   const [dashSummary, setDashSummary] = useState<DashboardData | null>(null);
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
+  const [scrollCompact, setScrollCompact] = useState(false);
 
   const [ageProfile, setAgeProfileState] = useState<AgeProfile>(() => getStoredAgeProfile());
   const [reducedMotion, setReducedMotionState] = useState<boolean>(() => getStoredReducedMotion());
@@ -818,6 +826,22 @@ export const Layout: React.FC<LayoutProps> = ({
   const notifDropdownRef = useRef<HTMLDivElement | null>(null);
   const accountDropdownRef = useRef<HTMLDivElement | null>(null);
   const mobileCloseBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    let lastY = typeof window !== 'undefined' ? window.scrollY : 0;
+    const onScroll = () => {
+      const y = window.scrollY;
+      const dy = y - lastY;
+      if (y < 36 || dy < -8) {
+        setScrollCompact(false);
+      } else if (y > 96 && dy > 10) {
+        setScrollCompact(true);
+      }
+      lastY = y;
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -1701,11 +1725,16 @@ export const Layout: React.FC<LayoutProps> = ({
 
           {/* Main Content Shell */}
           <div className="flex min-w-0 flex-1 flex-col">
-            {/* Compact Non-Duplicated Top Bar (Zero duplicate sidebar links) */}
+            {/* Compact Non-Duplicated Floating Liquid Glass Top Bar */}
             {!strictExam && (
-              <header className="sticky top-0 z-40 px-2 pt-[max(0.625rem,env(safe-area-inset-top))] sm:px-5 lg:px-6">
-                <div className="mx-auto max-w-[1440px]">
-                  <div className="aurora-glass-pill flex min-h-[56px] items-center justify-between gap-1 px-2 py-1 sm:gap-2 sm:px-3.5">
+              <>
+                <GlassScrollEdge edge="top" className="lg:left-[var(--sidebar-w,0px)]" />
+                <header className="sticky top-0 z-40 px-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-5 lg:px-6">
+                  <div className="mx-auto max-w-[1440px]">
+                    <GlassNavigation
+                      compact={scrollCompact}
+                      className="flex min-h-[52px] items-center justify-between gap-1 px-2 sm:gap-2 sm:px-3.5"
+                    >
                     {/* Left: Sidebar/Drawer Toggle + Contextual Back & Breadcrumb */}
                     <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-2 overflow-hidden">
                       {/* Desktop Sidebar Collapse / Restore Toggle */}
@@ -1785,7 +1814,7 @@ export const Layout: React.FC<LayoutProps> = ({
                             ) : (
                               <span
                                 aria-current="page"
-                                className="max-w-full truncate rounded-full bg-white/85 px-2.5 py-1 font-extrabold text-[#202C49] shadow-sm ring-1 ring-slate-200/70 md:hidden dark:bg-slate-800/85 dark:text-white dark:ring-slate-700"
+                                className="max-w-full truncate rounded-full bg-white/85 px-2.5 py-1 font-extrabold text-[#202C49] shadow-sm ring-1 ring-slate-200/70 lg:hidden dark:bg-slate-800/85 dark:text-white dark:ring-slate-700"
                               >
                                 {activeItem.label}
                               </span>
@@ -2208,13 +2237,14 @@ export const Layout: React.FC<LayoutProps> = ({
                         )}
                       </div>
                     </div>
-                  </div>
+                    </GlassNavigation>
 
-                  <div className="mt-1 overflow-hidden rounded-full px-3">
-                    <ReadingScrollBar />
+                    <div className="mt-1 overflow-hidden rounded-full px-3">
+                      <ReadingScrollBar />
+                    </div>
                   </div>
-                </div>
-              </header>
+                </header>
+              </>
             )}
 
             {/* Main Viewport */}
@@ -2241,17 +2271,16 @@ export const Layout: React.FC<LayoutProps> = ({
             </button>
           )}
 
-          {/* Mobile Bottom Liquid Glass Navigation Bar (<1024px, >=44px touch targets) */}
+          {/* Mobile Floating Liquid Glass Tab Bar (<1024px, real draggable GlassLens + >=48px targets) */}
           {!strictExam && (
-            <nav
-              aria-label="Thanh điều hướng nhanh di động"
-              className={`fixed inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-40 rounded-3xl border px-2 py-1 shadow-xl lg:hidden ${
-                effectiveReducedTransparency
-                  ? 'border-[var(--line)] bg-[var(--surface)]'
-                  : 'border-white/40 bg-white/80 backdrop-blur-xl dark:border-white/10 dark:bg-slate-900/80'
-              }`}
-            >
-              <div className="mx-auto flex max-w-lg items-center justify-around gap-1">
+            <>
+              <GlassScrollEdge edge="bottom" className="lg:hidden" />
+              <nav
+                aria-label="Thanh điều hướng nhanh di động"
+                className={`pointer-events-none fixed inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-40 transition-transform duration-200 lg:hidden ${
+                  scrollCompact && activeRoute === 'stories' ? 'translate-y-1 opacity-95' : 'translate-y-0 opacity-100'
+                }`}
+              >
                 {(() => {
                   const mobileActiveId = mobileSheetOpen
                     ? 'mob-more'
@@ -2269,195 +2298,150 @@ export const Layout: React.FC<LayoutProps> = ({
                       id: 'mob-home',
                       label: 'Trang chủ',
                       icon: Home,
-                      action: () => handleSelectItem(NAV_GROUPS[0].items[0]),
+                      onSelect: () => handleSelectItem(NAV_GROUPS[0].items[0]),
                     },
                     {
                       id: 'mob-learning',
                       label: 'Học tập',
                       icon: Compass,
-                      action: () => handleSelectItem(NAV_GROUPS[1].items[0]),
+                      onSelect: () => handleSelectItem(NAV_GROUPS[1].items[0]),
                     },
                     {
                       id: 'mob-library',
                       label: 'Thư viện',
                       icon: BookMarked,
-                      action: () => handleSelectItem(NAV_GROUPS[2].items[0]),
+                      onSelect: () => handleSelectItem(NAV_GROUPS[2].items[0]),
                     },
                     {
                       id: 'mob-exams',
                       label: 'Luyện thi',
                       icon: Award,
-                      action: () => handleSelectItem(NAV_GROUPS[3].items[0]),
+                      onSelect: () => handleSelectItem(NAV_GROUPS[3].items[0]),
                     },
                     {
                       id: 'mob-more',
                       label: 'Danh mục',
                       icon: LayoutGrid,
-                      action: () => setMobileSheetOpen(true),
+                      onSelect: () => setMobileSheetOpen(true),
                     },
                   ];
-                  return mobileTabs.map((tab) => {
-                    const Icon = tab.icon;
-                    const active = tab.id === mobileActiveId;
-                    return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        onClick={tab.action}
-                        className={`relative flex min-h-[44px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] font-bold transition-colors zopa-btn-press ${FOCUS_RING} ${
-                          active
-                            ? 'bg-[var(--soft)] text-[var(--blue)]'
-                            : 'text-[var(--muted)] hover:text-[var(--ink)]'
-                        }`}
-                      >
-                        <Icon className="h-4 w-4" />
-                        <span className="truncate">{tab.label}</span>
-                      </button>
-                    );
-                  });
+                  return (
+                    <GlassTabBar
+                      items={mobileTabs}
+                      activeId={mobileActiveId}
+                      compact={scrollCompact && activeRoute === 'stories'}
+                      rightSlot={<GlassSearch compactCircle onClick={onOpenSearch} />}
+                    />
+                  );
                 })()}
-              </div>
-            </nav>
+              </nav>
+            </>
           )}
 
-          {/* Mobile Full 7-Group Sheet Drawer */}
-          <AnimatePresence>
-            {mobileSheetOpen && !strictExam && (
-              <div
-                className="fixed inset-0 z-50 flex items-end justify-center lg:hidden"
-                role="dialog"
-                aria-modal="true"
-                aria-label="Toàn bộ 7 nhóm học tập"
-              >
-                <div
-                  className="fixed inset-0 bg-slate-950/45 backdrop-blur-sm"
-                  onClick={() => setMobileSheetOpen(false)}
-                />
-                <motion.div
-                  initial={effectiveReducedMotion ? false : { y: 24, opacity: 0 }}
-                  animate={{ y: 0, opacity: 1 }}
-                  exit={effectiveReducedMotion ? { opacity: 0 } : { y: 20, opacity: 0 }}
-                  transition={{ duration: 0.18, ease: ZOPA_MOTION_TOKENS.ease.outQuart }}
-                  className="aurora-glass-popover relative z-10 flex max-h-[86vh] w-full flex-col rounded-t-3xl p-4"
-                >
-                  <div className="mb-3 flex items-center justify-between border-b border-slate-200/70 pb-3 dark:border-slate-700/70">
-                    <div className="flex items-center gap-2">
-                      <ZopalishLogo variant="icon" size={24} />
-                      <span className="text-sm font-extrabold text-[#202C49] dark:text-white">
-                        Danh mục học tập
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMobileSheetOpen(false);
-                          onOpenSearch();
-                        }}
-                        className={`inline-flex items-center gap-1 rounded-full border border-slate-200/80 bg-white/80 px-2.5 py-1 text-xs font-bold text-[#202C49] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 ${FOCUS_RING}`}
-                      >
-                        <Search className="h-3.5 w-3.5 text-indigo-500" />
-                        <span>Tìm nhanh</span>
-                      </button>
-                      <button
-                        ref={mobileCloseBtnRef}
-                        type="button"
-                        onClick={() => setMobileSheetOpen(false)}
-                        aria-label="Đóng danh mục"
-                        className={`rounded-full p-1.5 text-slate-500 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 ${FOCUS_RING}`}
-                      >
-                        <X className="h-5 w-5" />
-                      </button>
-                    </div>
-                  </div>
+          {/* Mobile Full 7-Group Draggable Liquid Glass Sheet Drawer */}
+          {!strictExam && (
+            <GlassBottomSheet
+              open={mobileSheetOpen}
+              title="Danh mục học tập"
+              onClose={() => setMobileSheetOpen(false)}
+              maxHeightClass="max-h-[86dvh]"
+            >
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileSheetOpen(false);
+                      onOpenSearch();
+                    }}
+                    className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white/85 px-3 py-1.5 text-xs font-bold text-[#202C49] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 ${FOCUS_RING}`}
+                  >
+                    <Search className="h-3.5 w-3.5 text-indigo-500" />
+                    <span>Tìm nhanh</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onToggleAccent}
+                    className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white/85 px-3 py-1.5 text-xs font-bold text-[#202C49] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 ${FOCUS_RING}`}
+                  >
+                    <Volume2 className="h-3.5 w-3.5 text-[var(--blue)]" />
+                    <span>Giọng: {accent}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onToggleTheme}
+                    className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white/85 px-3 py-1.5 text-xs font-bold text-[#202C49] dark:border-slate-700 dark:bg-slate-800 dark:text-amber-300 ${FOCUS_RING}`}
+                  >
+                    {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+                    <span>{theme === 'dark' ? 'Nền tối' : 'Nền sáng'}</span>
+                  </button>
+                </div>
 
-                  {/* Quick Mobile Settings Strip (moved out of top bar to stop header truncation) */}
-                  <div className="mb-3 flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={onToggleAccent}
-                      className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white/90 px-3 py-1.5 text-xs font-bold text-[#202C49] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 ${FOCUS_RING}`}
-                    >
-                      <Volume2 className="h-3.5 w-3.5 text-[var(--blue)]" />
-                      <span>Giọng: {accent}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={onToggleTheme}
-                      className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white/90 px-3 py-1.5 text-xs font-bold text-[#202C49] dark:border-slate-700 dark:bg-slate-800 dark:text-amber-300 ${FOCUS_RING}`}
-                    >
-                      {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-                      <span>{theme === 'dark' ? 'Nền tối' : 'Nền sáng'}</span>
-                    </button>
-                  </div>
-
-                  {/* Age Profile Switcher inside Mobile Sheet */}
-                  <div className="mb-3">
-                    <label
-                      htmlFor="zopa-mobile-age-select"
-                      className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[#52607D] dark:text-slate-400"
-                    >
-                      Hồ sơ độ tuổi
-                    </label>
-                    <select
-                      id="zopa-mobile-age-select"
-                      value={ageProfile}
-                      onChange={(e) => setAgeProfile(e.target.value as AgeProfile)}
-                      className={`w-full rounded-xl border border-slate-200/80 bg-white/90 px-3 py-2 text-xs font-bold text-[#202C49] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 ${FOCUS_RING}`}
-                    >
-                      {(Object.keys(AGE_PROFILE_META) as AgeProfile[]).map((k) => (
-                        <option key={k} value={k}>
-                          {AGE_PROFILE_META[k].label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="zopa-scrollbar flex-1 space-y-4 overflow-y-auto pr-1">
-                    {NAV_GROUPS.map((group) => (
-                      <div key={group.id} className="space-y-1.5">
-                        <p className="px-1 text-[11px] font-extrabold uppercase tracking-wider text-[#52607D] dark:text-slate-400">
-                          {group.title}
-                        </p>
-                        <div className="grid grid-cols-2 gap-1.5">
-                          {group.items.map((item) => {
-                            const Icon = item.icon;
-                            const isCurrent = activeItem.id === item.id;
-                            return (
-                              <button
-                                key={item.id}
-                                type="button"
-                                onClick={() => handleSelectItem(item)}
-                                className={`flex min-h-[44px] items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-bold transition-colors ${FOCUS_RING} ${
-                                  isCurrent
-                                    ? 'border-[#1761e6] bg-[var(--soft)] text-[var(--blue)]'
-                                    : 'border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--bg)]'
-                                }`}
-                              >
-                                <Icon className={`h-4 w-4 shrink-0 ${item.accentClass}`} />
-                                <span className="truncate">{item.shortLabel}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
+                <div>
+                  <label
+                    htmlFor="zopa-mobile-age-select"
+                    className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[#52607D] dark:text-slate-400"
+                  >
+                    Hồ sơ độ tuổi
+                  </label>
+                  <select
+                    id="zopa-mobile-age-select"
+                    value={ageProfile}
+                    onChange={(e) => setAgeProfile(e.target.value as AgeProfile)}
+                    className={`min-h-[44px] w-full rounded-xl border border-slate-200/80 bg-white/90 px-3 py-2 text-xs font-bold text-[#202C49] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 ${FOCUS_RING}`}
+                  >
+                    {(Object.keys(AGE_PROFILE_META) as AgeProfile[]).map((k) => (
+                      <option key={k} value={k}>
+                        {AGE_PROFILE_META[k].label}
+                      </option>
                     ))}
+                  </select>
+                </div>
 
-                    {isAdmin && (
-                      <button
-                        type="button"
-                        onClick={() => handleSelectItem(ADMIN_NAV_ITEM)}
-                        className={`flex w-full items-center justify-center gap-2 rounded-xl border border-rose-300 bg-rose-50 px-3 py-2.5 text-xs font-extrabold text-rose-700 dark:border-rose-500/40 dark:bg-rose-950/60 dark:text-rose-200 ${FOCUS_RING}`}
-                      >
-                        <ShieldCheck className="h-4 w-4" />
-                        <span>{ADMIN_NAV_ITEM.label}</span>
-                      </button>
-                    )}
-                  </div>
-                </motion.div>
+                <div className="space-y-4">
+                  {NAV_GROUPS.map((group) => (
+                    <div key={group.id} className="space-y-1.5">
+                      <p className="px-1 text-[11px] font-extrabold uppercase tracking-wider text-[#52607D] dark:text-slate-400">
+                        {group.title}
+                      </p>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {group.items.map((item) => {
+                          const Icon = item.icon;
+                          const isCurrent = activeItem.id === item.id;
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              onClick={() => handleSelectItem(item)}
+                              className={`flex min-h-[44px] items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-bold transition-colors ${FOCUS_RING} ${
+                                isCurrent
+                                  ? 'border-[#1761e6] bg-[var(--soft)] text-[var(--blue)]'
+                                  : 'border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--bg)]'
+                              }`}
+                            >
+                              <Icon className={`h-4 w-4 shrink-0 ${item.accentClass}`} />
+                              <span className="truncate">{item.shortLabel}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => handleSelectItem(ADMIN_NAV_ITEM)}
+                      className={`flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-rose-300 bg-rose-50 px-3 py-2.5 text-xs font-extrabold text-rose-700 dark:border-rose-500/40 dark:bg-rose-950/60 dark:text-rose-200 ${FOCUS_RING}`}
+                    >
+                      <ShieldCheck className="h-4 w-4" />
+                      <span>{ADMIN_NAV_ITEM.label}</span>
+                    </button>
+                  )}
+                </div>
               </div>
-            )}
-          </AnimatePresence>
+            </GlassBottomSheet>
+          )}
           <GlassCommandPalette
             open={cmdPaletteOpen}
             onClose={() => setCmdPaletteOpen(false)}
