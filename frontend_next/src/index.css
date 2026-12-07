@@ -70,15 +70,20 @@
     --dur-nav: 200ms;
     --dur-reveal: 240ms;
 
-    /* Mobile-First Android Design Tokens & High-Fidelity Liquid Glass Optics */
+    /* Mobile-First Android Design Tokens & High-Fidelity Crystal Liquid Glass Optics */
     --touch-min: 48px;
-    --zopa-tint-light: rgba(255, 255, 255, 0.58);
-    --zopa-tint-strong: rgba(255, 255, 255, 0.78);
-    --zopa-lens-fill: linear-gradient(180deg, rgba(255, 255, 255, 0.44) 0%, rgba(255, 255, 255, 0.16) 100%);
-    --zopa-rim-top: rgba(255, 255, 255, 0.78);
-    --zopa-rim-bottom: rgba(15, 23, 42, 0.10);
-    --zopa-inner-specular: inset 0 1px 0 rgba(255, 255, 255, 0.85), inset 0 -1px 0 rgba(15, 23, 42, 0.06);
-    --zopa-glass-shadow: 0 10px 28px -8px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(15, 23, 42, 0.06);
+    --zopa-tint-light: rgba(255, 255, 255, 0.72);
+    --zopa-tint-strong: rgba(255, 255, 255, 0.88);
+    --zopa-lens-fill: radial-gradient(
+      140% 110% at 50% 18%,
+      rgba(255, 255, 255, 0.14) 0%,
+      rgba(255, 255, 255, 0.02) 62%,
+      rgba(56, 189, 248, 0.09) 100%
+    );
+    --zopa-rim-top: rgba(255, 255, 255, 0.88);
+    --zopa-rim-bottom: rgba(15, 23, 42, 0.12);
+    --zopa-inner-specular: inset 0 1px 0 rgba(255, 255, 255, 0.92), inset 0 -1px 0 rgba(15, 23, 42, 0.07);
+    --zopa-glass-shadow: 0 12px 30px -8px rgba(15, 23, 42, 0.18), 0 2px 6px rgba(15, 23, 42, 0.06);
   }
 
   .dark {
@@ -141,13 +146,18 @@
     --shadow-elevated: 0 6px 20px rgba(4, 10, 22, 0.42);
     --shadow-floating: 0 14px 32px -4px rgba(4, 10, 22, 0.56);
 
-    --zopa-tint-light: rgba(18, 28, 46, 0.54);
-    --zopa-tint-strong: rgba(20, 34, 58, 0.72);
-    --zopa-lens-fill: linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(120, 180, 255, 0.06) 100%);
-    --zopa-rim-top: rgba(255, 255, 255, 0.24);
-    --zopa-rim-bottom: rgba(0, 0, 0, 0.34);
-    --zopa-inner-specular: inset 0 1px 0 rgba(255, 255, 255, 0.24), inset 0 -1px 0 rgba(0, 0, 0, 0.25);
-    --zopa-glass-shadow: 0 10px 26px -6px rgba(2, 6, 20, 0.52), 0 2px 6px rgba(2, 6, 20, 0.28);
+    --zopa-tint-light: rgba(16, 26, 44, 0.62);
+    --zopa-tint-strong: rgba(18, 30, 52, 0.78);
+    --zopa-lens-fill: radial-gradient(
+      140% 110% at 50% 18%,
+      rgba(255, 255, 255, 0.09) 0%,
+      rgba(255, 255, 255, 0.015) 64%,
+      rgba(56, 189, 248, 0.11) 100%
+    );
+    --zopa-rim-top: rgba(255, 255, 255, 0.34);
+    --zopa-rim-bottom: rgba(0, 0, 0, 0.38);
+    --zopa-inner-specular: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -1px 0 rgba(0, 0, 0, 0.32);
+    --zopa-glass-shadow: 0 12px 30px -6px rgba(2, 6, 20, 0.56), 0 2px 6px rgba(2, 6, 20, 0.28);
   }
 
   html {
@@ -470,26 +480,26 @@ html.zopa-reduced-motion *::after {
 .zopa-liquid-lens {
   position: relative;
   background: var(--zopa-lens-fill);
-  border: 1px solid rgba(255, 255, 255, 0.92);
-  border-bottom-color: rgba(148, 163, 184, 0.24);
+  border: 1.25px solid rgba(255, 255, 255, 0.88);
+  border-bottom-color: rgba(56, 189, 248, 0.42);
   box-shadow:
-    inset 0 1.5px 2px rgba(255, 255, 255, 0.95),
-    inset 0 -1.5px 2px rgba(234, 179, 8, 0.14),
-    inset 1.5px 0 3px rgba(56, 189, 248, 0.16),
-    inset -1.5px 0 3px rgba(244, 114, 182, 0.14),
-    0 2px 8px rgba(15, 23, 42, 0.05);
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.92),
+    inset 0 -1.5px 3px rgba(56, 189, 248, 0.28),
+    inset 1.5px 0 4px rgba(56, 189, 248, 0.34),
+    inset -1.5px 0 4px rgba(168, 85, 247, 0.24),
+    0 6px 18px rgba(15, 23, 42, 0.12);
   overflow: hidden;
 }
 
 .dark .zopa-liquid-lens {
-  border-color: rgba(255, 255, 255, 0.36);
-  border-bottom-color: rgba(255, 255, 255, 0.18);
+  border-color: rgba(147, 197, 253, 0.58);
+  border-bottom-color: rgba(56, 189, 248, 0.45);
   box-shadow:
-    inset 0 1.5px 2px rgba(255, 255, 255, 0.45),
-    inset 0 -1.5px 3px rgba(250, 204, 21, 0.24),
-    inset 2px 0 4px rgba(56, 189, 248, 0.22),
-    inset -2px 0 4px rgba(245, 158, 11, 0.2),
-    0 4px 16px rgba(0, 0, 0, 0.42);
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.55),
+    inset 0 -1.5px 3px rgba(56, 189, 248, 0.36),
+    inset 2px 0 5px rgba(56, 189, 248, 0.34),
+    inset -2px 0 5px rgba(167, 139, 250, 0.28),
+    0 8px 22px rgba(0, 0, 0, 0.48);
 }
 
 .zopa-scroll-edge-top {

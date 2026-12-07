@@ -2,7 +2,7 @@ import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { Loader2, Sparkles } from 'lucide-react';
 import type { AuthModalMode } from './components/AuthModal';
 import { Layout } from './components/Layout';
-import { apiGet, apiPost, clearAuthSession, getAuthToken, getCachedAuthUser, getRefreshToken, setAuthSession, subscribeUnauthorized, tryRefreshSession } from './lib/api';
+import { apiGet, apiPost, clearAuthSession, getAuthToken, getCachedAuthUser, getRefreshToken, setAuthSession, subscribeUnauthorized, touchSessionActivity, tryRefreshSession } from './lib/api';
 import { zopaAudio } from './lib/audio';
 import { RouteTransitionWrapper } from './lib/motion';
 import { zopaBus } from './lib/zopaBus';
@@ -270,6 +270,7 @@ export const App: React.FC = () => {
           clearAuthSession();
           return;
         }
+        touchSessionActivity();
         setUser({
           ...res.user,
           is_guest: resolvedState === 'GUEST',

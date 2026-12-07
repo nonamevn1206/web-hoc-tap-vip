@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "generated_at": "2026-12-06T15:07:52.682999+00:00",
+  "generated_at": "2026-12-07T13:33:53.297370+00:00",
   "default_unknown_disposition": "PRESERVE",
   "categories": [
     {
@@ -80,7 +80,9 @@
       "zopalish_tmp_",
       "omni_tmp_",
       "zopa_conv_",
-      "zopalish_conv_"
+      "zopalish_conv_",
+      "zopacrawl_tmp_",
+      "zopacrawl_dl_"
     ],
     "temp_ttl_hours": 24,
     "max_files_per_run": 500,

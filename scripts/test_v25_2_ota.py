@@ -108,10 +108,10 @@ def run_suite() -> dict:
             f"sha256={actual_sha[:16]}...",
         )
 
-    # 7. Native compatibility gate (min_native_version_code=5, recommended=7)
+    # 7. Native compatibility gate (min_native_version_code=5, recommended=8)
     r7a = client.get("/api/v25/ota/manifest?native_version_code=4").json()
-    r7b = client.get("/api/v25/ota/manifest?native_version_code=6").json()
-    r7c = client.get("/api/v25/ota/manifest?native_version_code=7").json()
+    r7b = client.get("/api/v25/ota/manifest?native_version_code=7").json()
+    r7c = client.get("/api/v25/ota/manifest?native_version_code=8").json()
     record(
         "07_native_version_compatibility_gate",
         r7a.get("native_update_required") is True
@@ -119,7 +119,7 @@ def run_suite() -> dict:
         and r7b.get("native_update_recommended") is True
         and r7c.get("native_update_required") is False
         and r7c.get("native_update_recommended") is False,
-        "v4->required, v6->recommended, v7->ok",
+        "v4->required, v7->recommended, v8->ok",
     )
 
     # 8. Kotlin ZopaUpdateManager anti-rollback & binary execution safety rules
@@ -152,6 +152,7 @@ def run_suite() -> dict:
 
     # 10. MainActivity native watchdog rollback & bridge wiring
     main_kt = (ROOT / "android_app" / "app" / "src" / "main" / "java" / "com" / "omnienglish" / "app" / "MainActivity.kt").read_text(encoding="utf-8")
+    upd_kt = (ROOT / "android_app" / "app" / "src" / "main" / "java" / "com" / "omnienglish" / "app" / "ZopaUpdateManager.kt").read_text(encoding="utf-8")
     gradle_kts = (ROOT / "android_app" / "app" / "build.gradle.kts").read_text(encoding="utf-8")
     record(
         "10_android_watchdog_bridge_and_version",
@@ -159,11 +160,13 @@ def run_suite() -> dict:
         and "health_watchdog_10s" in main_kt
         and "webview_render_process_gone" in main_kt
         and "interceptWebRequest" in main_kt
+        and "hasBundledLocalShell()" in main_kt
+        and "zopa_bundle" in upd_kt
         and "fun getOtaStatus()" in main_kt
         and "fun checkForOtaUpdate()" in main_kt
-        and "versionCode = 7" in gradle_kts
-        and 'versionName = "2.5.0"' in gradle_kts,
-        "versionCode=7 / 2.5.0 + 10s rollback watchdog + shouldInterceptRequest wired",
+        and "versionCode = 8" in gradle_kts
+        and 'versionName = "2.5.1"' in gradle_kts,
+        "versionCode=8 / 2.5.1 + local-first zopa_bundle + 10s rollback watchdog + shouldInterceptRequest wired",
     )
 
     # 11. Service Worker & Settings OTA control panel wiring
@@ -184,7 +187,7 @@ def run_suite() -> dict:
         json={
             "event": "ota_verified_test",
             "bundle_version": manifest["bundle_version"],
-            "native_version_code": 7,
+            "native_version_code": 8,
             "detail": "12-case acceptance suite",
         },
     )

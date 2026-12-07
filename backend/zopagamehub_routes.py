@@ -321,6 +321,132 @@ _DEFAULT_EXPANSION_QUESTS: dict[str, list[dict[str, Any]]] = {
             "reward_xp": 30,
         }
     ],
+    "zopa_wordle_quest": [
+        {
+            "id": "zwq_q1_deduce",
+            "cefr": "B1",
+            "title_en": "Decode a 5-Letter CEFR Word",
+            "objective_en": "Use the English clue and green/amber letter feedback to solve the 5-letter target word.",
+            "objective_vi": "Đọc gợi ý tiếng Anh và suy luận chữ cái để giải mã từ vựng 5 chữ cái.",
+            "clue_en": "Green tiles mark exact positions; amber tiles belong elsewhere in the word.",
+            "min_play_sec": 6,
+            "min_actions": 4,
+            "vocab": [
+                {"word": "lucid", "ipa": "/ˈluː.sɪd/", "vi": "rõ ràng, minh mẫn"},
+                {"word": "quest", "ipa": "/kwest/", "vi": "hành trình khám phá"},
+                {"word": "adapt", "ipa": "/əˈdæpt/", "vi": "thích nghi"},
+            ],
+            "reward_xp": 35,
+        }
+    ],
+    "zopa_match3_reef": [
+        {
+            "id": "zm3_q1_blast",
+            "cefr": "A2",
+            "title_en": "Charge Reef Blast via Vocab",
+            "objective_en": "Match 3+ ocean pearls and answer a vocabulary prompt above the board to trigger a Reef Blast.",
+            "objective_vi": "Ghép ngọc san hô và trả lời đúng từ vựng phía trên để kích hoạt Reef Blast.",
+            "clue_en": "Tap adjacent gems or drag cleanly, then pick the Vietnamese meaning of the target word.",
+            "min_play_sec": 6,
+            "min_actions": 3,
+            "vocab": [
+                {"word": "reef", "ipa": "/riːf/", "vi": "rạn san hô"},
+                {"word": "thrive", "ipa": "/θraɪv/", "vi": "phát triển mạnh"},
+                {"word": "harmony", "ipa": "/ˈhɑː.mə.ni/", "vi": "sự hài hòa"},
+            ],
+            "reward_xp": 30,
+        }
+    ],
+    "zopa_bubble_words": [
+        {
+            "id": "zbw_q1_synonym",
+            "cefr": "A2",
+            "title_en": "Pop Matching English Synonyms",
+            "objective_en": "Aim your bubble launcher cleanly to pop synonym clusters matching the top cue.",
+            "objective_vi": "Ngắm bắn cụm bóng chứa từ đồng nghĩa tiếng Anh khớp với gợi ý phía trên.",
+            "clue_en": "Check both the color and synonym word label (e.g. FAST -> QUICK).",
+            "min_play_sec": 6,
+            "min_actions": 3,
+            "vocab": [
+                {"word": "synonym", "ipa": "/ˈsɪn.ə.nɪm/", "vi": "từ đồng nghĩa"},
+                {"word": "swift", "ipa": "/swɪft/", "vi": "nhanh chóng"},
+                {"word": "bold", "ipa": "/bəʊld/", "vi": "táo bạo, dũng cảm"},
+            ],
+            "reward_xp": 30,
+        }
+    ],
+    "t_rex_runner": [
+        {
+            "id": "trex_q1_sprint",
+            "cefr": "A1",
+            "title_en": "Master the Desert Sprint",
+            "objective_en": "Jump cleanly over cacti and adapt as horizon speed rises.",
+            "objective_vi": "Nhảy vượt chướng ngại vật xương rồng và giữ nhịp phản xạ.",
+            "clue_en": "Tap slightly early as obstacles accelerate.",
+            "min_play_sec": 6,
+            "min_actions": 4,
+            "vocab": [
+                {"word": "sprint", "ipa": "/sprɪnt/", "vi": "chạy nước rút"},
+                {"word": "obstacle", "ipa": "/ˈɒb.stə.kəl/", "vi": "chướng ngại vật"},
+                {"word": "reflex", "ipa": "/ˈriː.fleks/", "vi": "phản xạ"},
+            ],
+            "reward_xp": 25,
+        }
+    ],
+    "javascript_tetris": [
+        {
+            "id": "tet_q1_lines",
+            "cefr": "A2",
+            "title_en": "Clear Complete Horizontal Rows",
+            "objective_en": "Rotate polyominoes cleanly and clear horizontal rows without gaps.",
+            "objective_vi": "Xoay khối gạch hợp lý và lấp đầy hàng ngang để ghi điểm.",
+            "clue_en": "Reserve one side lane for a 4-line vertical bar.",
+            "min_play_sec": 6,
+            "min_actions": 4,
+            "vocab": [
+                {"word": "rotate", "ipa": "/rəʊˈteɪt/", "vi": "xoay tròn"},
+                {"word": "align", "ipa": "/əˈlaɪn/", "vi": "căn thẳng hàng"},
+                {"word": "row", "ipa": "/rəʊ/", "vi": "hàng ngang"},
+            ],
+            "reward_xp": 30,
+        }
+    ],
+    "retro_highway": [
+        {
+            "id": "rh_q1_apex",
+            "cefr": "B1",
+            "title_en": "Overtake Highway Traffic",
+            "objective_en": "Steer smoothly through hills and sharp curves without colliding with traffic.",
+            "objective_vi": "Lái xe mượt qua khúc cua gắt và vượt các xe cùng chiều trên cao tốc.",
+            "clue_en": "Ease off gas briefly before tight blind curves.",
+            "min_play_sec": 6,
+            "min_actions": 4,
+            "vocab": [
+                {"word": "overtake", "ipa": "/ˌəʊ.vəˈteɪk/", "vi": "vượt xe"},
+                {"word": "accelerate", "ipa": "/əkˈsel.ə.reɪt/", "vi": "tăng tốc"},
+                {"word": "curve", "ipa": "/kɜːv/", "vi": "khúc cua"},
+            ],
+            "reward_xp": 30,
+        }
+    ],
+    "tower_platformer": [
+        {
+            "id": "tp_q1_climb",
+            "cefr": "A2",
+            "title_en": "Ascend the Rotating Tower",
+            "objective_en": "Collect golden coins and climb ladders up the rotating castle tower.",
+            "objective_vi": "Thu thập xu vàng và leo thang lên tầng cao của tòa tháp.",
+            "clue_en": "Watch monster patrol timing before stepping onto narrow ledges.",
+            "min_play_sec": 6,
+            "min_actions": 4,
+            "vocab": [
+                {"word": "ascend", "ipa": "/əˈsend/", "vi": "leo lên, tiến lên"},
+                {"word": "ladder", "ipa": "/ˈlæd.ər/", "vi": "cái thang"},
+                {"word": "ledge", "ipa": "/ledʒ/", "vi": "gờ tường / bục đứng"},
+            ],
+            "reward_xp": 30,
+        }
+    ],
 }
 
 _QUEST_BANK.update(_DEFAULT_EXPANSION_QUESTS)
@@ -384,11 +510,11 @@ _ZOPAQUEST_CHALLENGES: list[dict[str, Any]] = [
     },
     {
         "challenge_id": "zq_racing_sign",
-        "games": ["hexgl"],
+        "games": ["hexgl", "retro_highway", "t_rex_runner"],
         "cefr": "A2",
         "skill": "reading",
         "prompt_en": "Race Telemetry: 'Sharp hairpin curve ahead — ___ down slightly before entering turn three!'",
-        "context_vi": "Chỉ dẫn đường đua 3D tốc độ cao",
+        "context_vi": "Chỉ dẫn đường đua & phản xạ tốc độ cao",
         "options": ["slow", "slowing", "slowed", "to slow"],
         "correct_index": 0,
         "explanation_vi": "Câu mệnh lệnh chỉ dẫn trực tiếp bắt đầu bằng động từ nguyên mẫu: 'slow down'.",
@@ -398,7 +524,7 @@ _ZOPAQUEST_CHALLENGES: list[dict[str, Any]] = [
     },
     {
         "challenge_id": "zq_puzzle_logic",
-        "games": ["puzzle_2048", "tower_bloxx"],
+        "games": ["puzzle_2048", "tower_bloxx", "javascript_tetris", "zopa_match3_reef"],
         "cefr": "A1",
         "skill": "vocabulary",
         "prompt_en": "In physics and puzzle games, to ___ two matching blocks means joining them into a stronger single piece.",
@@ -412,14 +538,14 @@ _ZOPAQUEST_CHALLENGES: list[dict[str, Any]] = [
     },
     {
         "challenge_id": "zq_sky_adventure",
-        "games": ["zopa_sky_voyage"],
+        "games": ["zopa_sky_voyage", "zopa_wordle_quest", "zopa_bubble_words", "tower_platformer"],
         "cefr": "A1",
         "skill": "context_comprehension",
-        "prompt_en": "Flight Tip: 'Keep a steady ___ when flapping between tall green pillars.'",
-        "context_vi": "Từ vựng chuyển động & thiên nhiên",
+        "prompt_en": "Flight Tip: 'Keep a steady ___ when moving across obstacles and word gates.'",
+        "context_vi": "Từ vựng chuyển động & ngôn ngữ",
         "options": ["rhythm", "rusty hammer", "quietly sleep", "broken pencil"],
         "correct_index": 0,
-        "explanation_vi": "'Steady rhythm' nghĩa là nhịp độ ổn định — giúp giữ cao độ đều đặn.",
+        "explanation_vi": "'Steady rhythm' nghĩa là nhịp độ ổn định — giúp duy trì kiểm soát chính xác.",
         "tts_word": "altitude",
         "source_provenance": "ZopaQuest Daily Life Bank (CEFR A1)",
         "reward_xp": 15,

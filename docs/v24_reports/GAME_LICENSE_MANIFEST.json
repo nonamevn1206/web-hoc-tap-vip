@@ -1,6 +1,18 @@
 {
-  "schema": "zopalish-v25.6-license-manifest",
-  "generated_at_utc": "2026-12-07T09:37:29.026736+00:00",
+  "schema": "zopalish-v25.8-license-manifest",
+  "generated_at_utc": "2026-12-07T13:23:00.677309+00:00",
+  "rejected_gpl": [
+    {
+      "id": "hextris",
+      "license": "GPL-3.0",
+      "reason": "Incompatible copyleft license excluded"
+    },
+    {
+      "id": "clumsy_bird",
+      "license": "GPL-3.0",
+      "reason": "Incompatible copyleft license excluded"
+    }
+  ],
   "games": [
     {
       "id": "hellshard",
@@ -121,6 +133,76 @@
       "license": "MIT (Project-owned original source)",
       "redistribution_allowed": true,
       "size_bytes": 81392
+    },
+    {
+      "id": "zopa_wordle_quest",
+      "genre": "Word Puzzle",
+      "upstream_url": "https://github.com/nonamevn1206/web-hoc-tap-vip",
+      "commit_sha": "zopalish-v25-8-native",
+      "author": "Zopalish Studio (Original HTML5 Canvas Engine)",
+      "license": "MIT (Project-owned original source)",
+      "redistribution_allowed": true,
+      "size_bytes": 621011
+    },
+    {
+      "id": "zopa_match3_reef",
+      "genre": "Match-3 Puzzle",
+      "upstream_url": "https://github.com/nonamevn1206/web-hoc-tap-vip",
+      "commit_sha": "zopalish-v25-8-native",
+      "author": "Zopalish Studio (Original HTML5 Canvas Engine)",
+      "license": "MIT (Project-owned original source)",
+      "redistribution_allowed": true,
+      "size_bytes": 413520
+    },
+    {
+      "id": "zopa_bubble_words",
+      "genre": "Arcade Bubble",
+      "upstream_url": "https://github.com/nonamevn1206/web-hoc-tap-vip",
+      "commit_sha": "zopalish-v25-8-native",
+      "author": "Zopalish Studio (Original HTML5 Canvas Engine)",
+      "license": "MIT (Project-owned original source)",
+      "redistribution_allowed": true,
+      "size_bytes": 389667
+    },
+    {
+      "id": "t_rex_runner",
+      "genre": "Dino Runner",
+      "upstream_url": "https://github.com/wayou/t-rex-runner",
+      "commit_sha": "wayou-trex-bsd3",
+      "author": "Wayou & Chromium Authors",
+      "license": "BSD-3-Clause",
+      "redistribution_allowed": true,
+      "size_bytes": 158812
+    },
+    {
+      "id": "javascript_tetris",
+      "genre": "Classic Tetris",
+      "upstream_url": "https://github.com/jakesgordon/javascript-tetris",
+      "commit_sha": "jakesgordon-tetris-mit",
+      "author": "Jake Gordon",
+      "license": "MIT",
+      "redistribution_allowed": true,
+      "size_bytes": 455440
+    },
+    {
+      "id": "retro_highway",
+      "genre": "Retro Racing",
+      "upstream_url": "https://github.com/jakesgordon/javascript-racer",
+      "commit_sha": "jakesgordon-racer-mit",
+      "author": "Jake Gordon",
+      "license": "MIT",
+      "redistribution_allowed": true,
+      "size_bytes": 4652797
+    },
+    {
+      "id": "tower_platformer",
+      "genre": "Tower Platformer",
+      "upstream_url": "https://github.com/jakesgordon/javascript-tower-platformer",
+      "commit_sha": "jakesgordon-tower-mit",
+      "author": "Jake Gordon",
+      "license": "MIT",
+      "redistribution_allowed": true,
+      "size_bytes": 432594
     }
   ]
 }

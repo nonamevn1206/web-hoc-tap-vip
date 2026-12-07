@@ -2,6 +2,43 @@ const TOKEN_KEY = 'omni_jwt_token';
 const REFRESH_KEY = 'omni_refresh_token';
 const USER_KEY = 'omni_auth_user';
 const REMEMBER_KEY = 'omni_auth_remember';
+const LAST_ACTIVE_KEY = 'omni_last_active_at';
+export const INACTIVITY_LIMIT_MS = 15 * 24 * 60 * 60 * 1000;
+
+export type BackendConnectionStatus = 'online' | 'waking' | 'offline';
+const BACKEND_STATUS_EVENT = 'zopa:backend-status';
+let currentBackendStatus: BackendConnectionStatus = 'online';
+
+export function emitBackendStatus(next: BackendConnectionStatus): void {
+  if (currentBackendStatus === next || typeof window === 'undefined') return;
+  currentBackendStatus = next;
+  window.dispatchEvent(new CustomEvent(BACKEND_STATUS_EVENT, { detail: { status: next } }));
+}
+
+export function getBackendStatus(): BackendConnectionStatus {
+  return currentBackendStatus;
+}
+
+export function isSessionExpiredByInactivity(): boolean {
+  try {
+    if (typeof window === 'undefined') return false;
+    const raw = localStorage.getItem(LAST_ACTIVE_KEY);
+    if (!raw) return false;
+    const ts = Number(raw);
+    return Number.isFinite(ts) && ts > 0 && Date.now() - ts > INACTIVITY_LIMIT_MS;
+  } catch {
+    return false;
+  }
+}
+
+export function touchSessionActivity(): void {
+  try {
+    if (typeof window === 'undefined') return;
+    localStorage.setItem(LAST_ACTIVE_KEY, String(Date.now()));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 type AndroidAuthBridge = {
   saveAuthSession?: (json: string) => void;
@@ -16,14 +53,27 @@ function getAndroidBridge(): AndroidAuthBridge | null {
 
 function hydrateFromAndroidBridge(): void {
   try {
-    if (typeof window === 'undefined' || localStorage.getItem(TOKEN_KEY)) return;
+    if (typeof window === 'undefined') return;
+    if (isSessionExpiredByInactivity()) {
+      clearAuthSession();
+      return;
+    }
+    if (localStorage.getItem(TOKEN_KEY)) return;
     const raw = getAndroidBridge()?.loadAuthSession?.();
     if (!raw) return;
-    const parsed = JSON.parse(raw) as { token?: string; refreshToken?: string; user?: unknown };
+    const parsed = JSON.parse(raw) as { token?: string; refreshToken?: string; user?: unknown; lastActiveAt?: number };
+    if (parsed?.lastActiveAt && Date.now() - Number(parsed.lastActiveAt) > INACTIVITY_LIMIT_MS) {
+      getAndroidBridge()?.clearAuthSession?.();
+      localStorage.removeItem(LAST_ACTIVE_KEY);
+      return;
+    }
     if (parsed?.token) localStorage.setItem(TOKEN_KEY, parsed.token);
     if (parsed?.refreshToken) localStorage.setItem(REFRESH_KEY, parsed.refreshToken);
     if (parsed?.user) localStorage.setItem(USER_KEY, JSON.stringify(parsed.user));
-    if (parsed?.token || parsed?.refreshToken) localStorage.setItem(REMEMBER_KEY, '1');
+    if (parsed?.token || parsed?.refreshToken) {
+      localStorage.setItem(REMEMBER_KEY, '1');
+      touchSessionActivity();
+    }
   } catch {
     // ignore invalid native payload
   }
@@ -97,8 +147,14 @@ export function setAuthSession(token: string, user?: unknown, remember = true, r
       if (user) {
         store.setItem(USER_KEY, JSON.stringify(user));
       }
+      touchSessionActivity();
       getAndroidBridge()?.saveAuthSession?.(
-        JSON.stringify({ token, refreshToken: existingRefresh || '', user: user ?? getCachedAuthUser() })
+        JSON.stringify({
+          token,
+          refreshToken: existingRefresh || '',
+          user: user ?? getCachedAuthUser(),
+          lastActiveAt: Date.now(),
+        })
       );
     } else if (user) {
       sessionStorage.setItem(USER_KEY, JSON.stringify(user));
@@ -118,6 +174,7 @@ export function clearAuthSession(): void {
     localStorage.removeItem(USER_KEY);
     sessionStorage.removeItem(USER_KEY);
     localStorage.removeItem(REMEMBER_KEY);
+    localStorage.removeItem(LAST_ACTIVE_KEY);
     getAndroidBridge()?.clearAuthSession?.();
   } catch {
     // ignore
@@ -214,7 +271,62 @@ interface CachedGetEntry {
 
 const DEFAULT_GET_CACHE_TTL_MS = 4000;
 const MAX_GET_CACHE_ENTRIES = 100;
-const NO_AUTO_CACHE_RE = /\/(jobs|attempts|health|auth)\b/i;
+const NO_AUTO_CACHE_RE = /\/(jobs|attempts|health|auth|classroom|admin|progress|notifications)\b/i;
+const PERSISTENT_SWR_PREFIX = 'zopa_swr_v1:';
+const PERSISTENT_SWR_RE = /^\/api\/(exams|stories|v5\/preschool\/catalog|music\/tracks|v25\/gamehub\/catalog|v17\/cefr\/matrix|v24\/videos)(\?|$)/i;
+const PERSISTENT_SWR_MAX_BYTES = 1_200_000;
+const PERSISTENT_SWR_TTL_MS = 24 * 60 * 60 * 1000;
+
+function readPersistentSwr<T>(path: string): T | null {
+  try {
+    if (typeof window === 'undefined' || !PERSISTENT_SWR_RE.test(path)) return null;
+    const raw = localStorage.getItem(PERSISTENT_SWR_PREFIX + path);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { savedAt: number; data: T };
+    if (!parsed || Date.now() - Number(parsed.savedAt || 0) > PERSISTENT_SWR_TTL_MS) {
+      localStorage.removeItem(PERSISTENT_SWR_PREFIX + path);
+      return null;
+    }
+    return parsed.data;
+  } catch {
+    return null;
+  }
+}
+
+function writePersistentSwr(path: string, data: unknown): void {
+  try {
+    if (typeof window === 'undefined' || !PERSISTENT_SWR_RE.test(path)) return;
+    const encoded = JSON.stringify({ savedAt: Date.now(), data });
+    if (encoded.length > 350_000) return;
+    let totalBytes = encoded.length;
+    const entries: Array<{ k: string; savedAt: number; len: number }> = [];
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(PERSISTENT_SWR_PREFIX) && k !== PERSISTENT_SWR_PREFIX + path) {
+        const val = localStorage.getItem(k) || '';
+        totalBytes += val.length;
+        let savedAt = 0;
+        try {
+          savedAt = Number((JSON.parse(val) as { savedAt?: number }).savedAt || 0);
+        } catch {
+          savedAt = 0;
+        }
+        entries.push({ k, savedAt, len: val.length });
+      }
+    }
+    if (totalBytes > PERSISTENT_SWR_MAX_BYTES) {
+      entries.sort((a, b) => a.savedAt - b.savedAt);
+      for (const e of entries) {
+        localStorage.removeItem(e.k);
+        totalBytes -= e.len;
+        if (totalBytes <= PERSISTENT_SWR_MAX_BYTES) break;
+      }
+    }
+    localStorage.setItem(PERSISTENT_SWR_PREFIX + path, encoded);
+  } catch {
+    // ignore storage quota overflow
+  }
+}
 
 const inflightGets = new Map<string, Promise<unknown>>();
 const getResponseCache = new Map<string, CachedGetEntry>();
@@ -328,28 +440,39 @@ async function request<T>(
 
   let res: Response;
   const upperMethod = method.toUpperCase();
-  try {
-    res = await fetch(path, init);
-  } catch (err) {
-    if (err instanceof DOMException && err.name === 'AbortError') {
-      throw err;
-    }
-    if (upperMethod === 'GET' && !opts?.signal?.aborted) {
-      await new Promise((resolve) => setTimeout(resolve, 150));
-      try {
-        res = await fetch(path, init);
-      } catch (retryErr) {
-        if (retryErr instanceof DOMException && retryErr.name === 'AbortError') {
-          throw retryErr;
-        }
-        const msg = retryErr instanceof Error ? retryErr.message : 'Network request failed';
-        throw new Error(`Không thể kết nối máy chủ (${msg}).`);
+  const maxAttempts = upperMethod === 'GET' ? 3 : 1;
+  let lastErr: unknown = null;
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    try {
+      res = await fetch(path, init);
+      if (upperMethod === 'GET' && (res.status === 502 || res.status === 503 || res.status === 504) && attempt < maxAttempts - 1) {
+        emitBackendStatus('waking');
+        await new Promise((resolve) => setTimeout(resolve, 450 * (attempt + 1)));
+        continue;
       }
-    } else {
-      const msg = err instanceof Error ? err.message : 'Network request failed';
-      throw new Error(`Không thể kết nối máy chủ (${msg}).`);
+      if (res.ok) {
+        emitBackendStatus('online');
+      }
+      lastErr = null;
+      break;
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        throw err;
+      }
+      lastErr = err;
+      if (attempt < maxAttempts - 1 && !opts?.signal?.aborted) {
+        emitBackendStatus('waking');
+        await new Promise((resolve) => setTimeout(resolve, 450 * (attempt + 1)));
+        continue;
+      }
     }
   }
+  if (lastErr !== null) {
+    emitBackendStatus(typeof navigator !== 'undefined' && navigator.onLine === false ? 'offline' : 'waking');
+    const msg = lastErr instanceof Error ? lastErr.message : 'Network request failed';
+    throw new Error(`Không thể kết nối máy chủ (${msg}).`);
+  }
+  res = res!;
 
   if (
     res.status === 401 &&
@@ -408,12 +531,30 @@ export function apiGet<T>(path: string, opts?: ApiRequestOptions): Promise<T> {
     if (cached) {
       getResponseCache.delete(key);
     }
+    const swrHit = readPersistentSwr<T>(path);
+    if (swrHit !== null && !inflightGets.has(key)) {
+      // Serve cached curriculum/document catalog instantly & silently revalidate in background
+      const bgRefresh = request<T>('GET', path, undefined, { dedupe: false })
+        .then((fresh) => {
+          writeGetCache(key, fresh, effectiveTtl);
+          writePersistentSwr(path, fresh);
+          return fresh;
+        })
+        .catch(() => swrHit)
+        .finally(() => {
+          if (inflightGets.get(key) === bgRefresh) inflightGets.delete(key);
+        });
+      inflightGets.set(key, bgRefresh);
+      writeGetCache(key, swrHit, effectiveTtl);
+      return Promise.resolve(swrHit);
+    }
   }
 
   const shouldDedupe = opts?.dedupe !== false;
   if (!shouldDedupe) {
     return request<T>('GET', path, undefined, opts).then((val) => {
       writeGetCache(key, val, effectiveTtl);
+      writePersistentSwr(path, val);
       return val;
     });
   }
@@ -427,6 +568,7 @@ export function apiGet<T>(path: string, opts?: ApiRequestOptions): Promise<T> {
   const sharedPromise = request<T>('GET', path, undefined, { dedupe: false })
     .then((val) => {
       writeGetCache(key, val, effectiveTtl);
+      writePersistentSwr(path, val);
       return val;
     })
     .finally(() => {

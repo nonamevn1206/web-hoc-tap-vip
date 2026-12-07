@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Zopa Bubble Words — English Synonym Shooter</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100dvh; overflow: hidden;
+      background: radial-gradient(circle at 30% 15%, #164e63, #031527 72%);
+      color: #f0f9ff; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .wrap {
+      display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+      width: 100%; height: 100dvh; max-width: 560px; margin: 0 auto; padding: 8px 10px 10px; gap: 6px;
+    }
+    .hud {
+      width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: rgba(10, 32, 58, 0.78); border: 1px solid rgba(103, 232, 249, 0.28);
+      border-radius: 16px; padding: 7px 12px;
+    }
+    .brand { font-size: 14px; font-weight: 900; color: #67e8f9; }
+    .stats { font-size: 11px; color: #bae6fd; font-weight: 700; }
+    .target-banner {
+      width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(56, 189, 248, 0.38);
+      border-radius: 14px; padding: 6px 11px; font-size: 12px; font-weight: 800; color: #fde68a;
+    }
+    .btn {
+      border: 1px solid rgba(125, 211, 252, 0.36); background: rgba(2, 132, 199, 0.55);
+      color: #fff; border-radius: 999px; padding: 4px 10px; font-size: 11px; font-weight: 800; cursor: pointer;
+    }
+    .stage {
+      flex: 1 1 auto; width: 100%; display: flex; align-items: center; justify-content: center; min-height: 240px;
+    }
+    canvas {
+      max-width: 100%; max-height: 100%; border-radius: 18px;
+      border: 1.5px solid rgba(103, 232, 249, 0.35);
+      box-shadow: 0 20px 42px rgba(0, 0, 0, 0.5); touch-action: none; cursor: crosshair;
+    }
+    .tip { font-size: 11px; color: #a5f3fc; font-weight: 700; text-align: center; }
+  </style>
+</head>
+<body>
+  <main class="wrap" data-zopa-game-stage="bubble_words">
+    <header class="hud">
+      <div>
+        <div class="brand">Zopa Bubble Words</div>
+        <div class="stats">Điểm: <span id="scoreVal">0</span> • Chuỗi đúng: <span id="hitsVal">0</span></div>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <button type="button" class="btn" id="speakBtn">🔊 Nghe</button>
+        <button type="button" class="btn" id="resetBtn">↻ Làm mới</button>
+      </div>
+    </header>
+
+    <div class="target-banner">
+      <span id="promptText">Bắn bóng đồng nghĩa với "FAST" → QUICK</span>
+      <span style="font-size:10px;color:#38bdf8;" id="nextLabel">Tiếp: ...</span>
+    </div>
+
+    <div class="stage">
+      <canvas id="bubbleCanvas" width="380" height="480"></canvas>
+    </div>
+
+    <div class="tip" id="tipBar">Chạm/Kéo để ngắm hoặc dùng phím Trái/Phải + Space để bắn bóng!</div>
+  </main>
+
+  <script src="/games/zopa-v25-bridge.js" data-game-id="zopa_bubble_words"></script>
+  <script>
+    (function () {
+      'use strict';
+      var PAIRS = [
+        { cue: 'FAST', target: 'QUICK', color: '#38bdf8', colorName: 'Sky' },
+        { cue: 'HAPPY', target: 'GLAD', color: '#34d399', colorName: 'Emerald' },
+        { cue: 'SMART', target: 'CLEVER', color: '#a78bfa', colorName: 'Violet' },
+        { cue: 'BRAVE', target: 'BOLD', color: '#fb7185', colorName: 'Coral' },
+        { cue: 'HUGE', target: 'GIANT', color: '#fbbf24', colorName: 'Gold' }
+      ];
+
+      var canvas = document.getElementById('bubbleCanvas');
+      var ctx = canvas.getContext('2d');
+      var scoreEl = document.getElementById('scoreVal');
+      var hitsEl = document.getElementById('hitsVal');
+      var promptEl = document.getElementById('promptText');
+      var nextLabelEl = document.getElementById('nextLabel');
+      var tipEl = document.getElementById('tipBar');
+
+      var score = 0;
+      var hits = 0;
+      var bubbles = [];
+      var particles = [];
+      var aimAngle = -Math.PI / 2;
+      var shot = null;
+      var shooterPair = PAIRS[0];
+      var nextPair = PAIRS[1];
+      var targetPromptPair = PAIRS[0];
+
+      function speak(w) {
+        try {
+          if (window.speechSynthesis && typeof SpeechSynthesisUtterance !== 'undefined') {
+            window.speechSynthesis.cancel();
+            var u = new SpeechSynthesisUtterance(w.toLowerCase());
+            u.lang = 'en-US'; u.rate = 0.94;
+            window.speechSynthesis.speak(u);
+          }
+        } catch (_) {}
+      }
+
+      function pickPair() {
+        return PAIRS[Math.floor(Math.random() * PAIRS.length)];
+      }
+
+      function populateBoard() {
+        bubbles = [];
+        var R = 24, cols = 7, rows = 4;
+        for (var r = 0; r < rows; r++) {
+          for (var c = 0; c < cols; c++) {
+            var offset = (r % 2) * (R * 0.9);
+            var x = 36 + c * (R * 2.02) + offset;
+            if (x > canvas.width - 28) continue;
+            var y = 38 + r * (R * 1.9);
+            var pr = PAIRS[(r * 3 + c) % PAIRS.length];
+            bubbles.push({ x: x, y: y, r: R, pair: pr });
+          }
+        }
+        refreshPrompts();
+      }
+
+      function refreshPrompts() {
+        if (bubbles.length === 0) populateBoard();
+        var alive = bubbles[Math.floor(Math.random() * bubbles.length)];
+        targetPromptPair = alive.pair;
+        shooterPair = alive.pair;
+        nextPair = pickPair();
+        promptEl.textContent = 'Đồng nghĩa "' + targetPromptPair.cue + '" → bắn bóng ' + targetPromptPair.target;
+        nextLabelEl.textContent = 'Kế tiếp: ' + nextPair.target;
+      }
+
+      function spawnParticles(x, y, col) {
+        for (var i = 0; i < 10; i++) {
+          var a = (Math.PI * 2 * i) / 10;
+          particles.push({ x: x, y: y, vx: Math.cos(a) * 2.8, vy: Math.sin(a) * 2.8, life: 22, color: col });
+        }
+      }
+
+      function fireShot() {
+        if (shot) return;
+        var sx = canvas.width / 2, sy = canvas.height - 34;
+        var speed = 9.5;
+        shot = {
+          x: sx, y: sy, r: 22,
+          vx: Math.cos(aimAngle) * speed,
+          vy: Math.sin(aimAngle) * speed,
+          pair: shooterPair
+        };
+        speak(shooterPair.target);
+      }
+
+      function updateAim(clientX, clientY) {
+        var rect = canvas.getBoundingClientRect();
+        var x = (clientX - rect.left) * (canvas.width / rect.width);
+        var y = (clientY - rect.top) * (canvas.height / rect.height);
+        var sx = canvas.width / 2, sy = canvas.height - 34;
+        var ang = Math.atan2(y - sy, x - sx);
+        if (ang > -0.25) ang = -0.25;
+        if (ang < -Math.PI + 0.25) ang = -Math.PI + 0.25;
+        aimAngle = ang;
+      }
+
+      canvas.addEventListener('pointermove', function (e) { updateAim(e.clientX, e.clientY); });
+      canvas.addEventListener('pointerdown', function (e) { updateAim(e.clientX, e.clientY); fireShot(); });
+      window.addEventListener('keydown', function (e) {
+        if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+          aimAngle = Math.max(-Math.PI + 0.25, aimAngle - 0.12);
+        } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+          aimAngle = Math.min(-0.25, aimAngle + 0.12);
+        } else if (e.key === ' ' || e.key === 'Enter') {
+          fireShot();
+        }
+      });
+
+      document.getElementById('speakBtn').addEventListener('click', function () {
+        speak(targetPromptPair.cue + ', ' + targetPromptPair.target);
+      });
+      document.getElementById('resetBtn').addEventListener('click', function () {
+        shot = null; populateBoard();
+      });
+
+      function popCluster(hitIdx) {
+        var hit = bubbles[hitIdx];
+        var sameType = hit.pair.target === shot.pair.target;
+        var queue = [hitIdx];
+        var toRemove = {};
+        if (sameType) {
+          toRemove[hitIdx] = true;
+          while (queue.length > 0) {
+            var cur = queue.shift();
+            var b = bubbles[cur];
+            for (var i = 0; i < bubbles.length; i++) {
+              if (!toRemove[i] && bubbles[i].pair.target === hit.pair.target) {
+                var dx = bubbles[i].x - b.x, dy = bubbles[i].y - b.y;
+                if (Math.hypot(dx, dy) < b.r * 2.45) {
+                  toRemove[i] = true;
+                  queue.push(i);
+                }
+              }
+            }
+          }
+          var keys = Object.keys(toRemove).map(Number).sort(function (a, b) { return b - a; });
+          keys.forEach(function (idx) {
+            spawnParticles(bubbles[idx].x, bubbles[idx].y, bubbles[idx].pair.color);
+            bubbles.splice(idx, 1);
+          });
+          hits += 1;
+          var pts = keys.length * 30;
+          score += pts;
+          scoreEl.textContent = String(score);
+          hitsEl.textContent = String(hits);
+          tipEl.textContent = 'Pop chuẩn "' + hit.pair.cue + ' = ' + hit.pair.target + '" (+' + pts + 'đ)!';
+          if (window.__zopaV25Bridge) {
+            window.__zopaV25Bridge.reportScore(score, 'bubble_synonym_pop', { word: hit.pair.target });
+            if (hits % 3 === 0) {
+              window.__zopaV25Bridge.triggerEnglishCheckpoint('bubble_hits_' + hits);
+            }
+          }
+        } else {
+          bubbles.push({ x: shot.x, y: shot.y, r: 24, pair: shot.pair });
+          tipEl.textContent = 'Trượt nhóm! Hãy nhắm bóng ' + shot.pair.target;
+        }
+        shot = null;
+        if (bubbles.length < 4) populateBoard();
+        else refreshPrompts();
+      }
+
+      function step() {
+        var w = canvas.width, h = canvas.height;
+        ctx.clearRect(0, 0, w, h);
+        ctx.fillStyle = 'rgba(4, 21, 39, 0.94)';
+        ctx.fillRect(0, 0, w, h);
+
+        // Draw target clusters
+        for (var i = 0; i < bubbles.length; i++) {
+          var b = bubbles[i];
+          var g = ctx.createRadialGradient(b.x - 7, b.y - 8, 2, b.x, b.y, b.r);
+          g.addColorStop(0, '#ffffff');
+          g.addColorStop(0.32, b.pair.color);
+          g.addColorStop(1, '#0f172a');
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, b.r - 1, 0, Math.PI * 2);
+          ctx.fillStyle = g;
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '800 9px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(b.pair.target, b.x, b.y + 1);
+        }
+
+        // Shooter cannon + aim line
+        var sx = w / 2, sy = h - 34;
+        ctx.save();
+        ctx.setLineDash([5, 6]);
+        ctx.strokeStyle = 'rgba(186, 230, 253, 0.45)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx + Math.cos(aimAngle) * 140, sy + Math.sin(aimAngle) * 140);
+        ctx.stroke();
+        ctx.restore();
+
+        // Active shooter orb
+        ctx.beginPath();
+        ctx.arc(sx, sy, 22, 0, Math.PI * 2);
+        ctx.fillStyle = shooterPair.color;
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '900 9px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(shooterPair.target, sx, sy + 1);
+
+        // Flying shot physics
+        if (shot) {
+          shot.x += shot.vx;
+          shot.y += shot.vy;
+          if (shot.x - shot.r <= 4 || shot.x + shot.r >= w - 4) {
+            shot.vx = -shot.vx;
+            shot.x = Math.max(shot.r + 4, Math.min(w - shot.r - 4, shot.x));
+          }
+          ctx.beginPath();
+          ctx.arc(shot.x, shot.y, shot.r, 0, Math.PI * 2);
+          ctx.fillStyle = shot.pair.color;
+          ctx.fill();
+          ctx.fillStyle = '#0f172a';
+          ctx.font = '900 9px sans-serif';
+          ctx.fillText(shot.pair.target, shot.x, shot.y + 1);
+
+          var collided = -1;
+          for (var j = 0; j < bubbles.length; j++) {
+            var bj = bubbles[j];
+            if (Math.hypot(shot.x - bj.x, shot.y - bj.y) <= shot.r + bj.r - 3) {
+              collided = j;
+              break;
+            }
+          }
+          if (collided !== -1) {
+            popCluster(collided);
+          } else if (shot.y - shot.r <= 12) {
+            bubbles.push({ x: shot.x, y: 34, r: 24, pair: shot.pair });
+            shot = null;
+            refreshPrompts();
+          }
+        }
+
+        for (var p = particles.length - 1; p >= 0; p--) {
+          var pt = particles[p];
+          pt.x += pt.vx; pt.y += pt.vy; pt.life -= 1;
+          ctx.globalAlpha = Math.max(0, pt.life / 22);
+          ctx.fillStyle = pt.color;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, 4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 1;
+          if (pt.life <= 0) particles.splice(p, 1);
+        }
+
+        window.requestAnimationFrame(step);
+      }
+
+      populateBoard();
+      window.requestAnimationFrame(step);
+    })();
+  </script>
+</body>
+</html>

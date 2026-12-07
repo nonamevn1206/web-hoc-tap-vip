@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-07T12:41:51.597770+00:00",
+  "generated_at": "2026-12-07T13:34:36.626865+00:00",
   "sources_count": 11,
   "sources": [
     {
@@ -182,7 +182,7 @@
     "quarantined": false,
     "review_state": "verified",
     "exam_id": 0,
-    "slug": "zopacrawl-toeic-reading-b1-acc84051",
+    "slug": "zopacrawl-toeic-reading-b1-3df4d028",
     "gate_failed_codes": [],
     "gate_passed_count": 10,
     "version": 0

@@ -1,0 +1,28 @@
+{
+  "schema": "zopalish-v25.8-liquid-glass-optical-qa",
+  "generated_at_utc": "2026-12-07T13:33:49.036164+00:00",
+  "viewport": "393x851 Mobile Emulation",
+  "exact_5_tabs": [
+    "Trang chủ",
+    "Học tập",
+    "Thư viện",
+    "Luyện thi",
+    "Cá nhân"
+  ],
+  "exact_5_tabs_match": true,
+  "center_delta_px": 0.1,
+  "magnified_mirror_active": true,
+  "overflow_px": 0,
+  "exams_main_blur_count": 0,
+  "games_catalog_cards": 19,
+  "games_live_verified": 19,
+  "all_games_http_and_canvas_ok": true,
+  "uncaught_exceptions": [],
+  "screenshots": {
+    "light": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\v25_8_final_qa\\v25_8_final_glass_light.png",
+    "dark": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\v25_8_final_qa\\v25_8_final_glass_dark.png",
+    "mid_drag": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\v25_8_final_qa\\v25_8_final_glass_drag.png",
+    "games_grid": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\v25_8_final_qa\\v25_8_final_games_grid.png"
+  },
+  "status": "PASS"
+}

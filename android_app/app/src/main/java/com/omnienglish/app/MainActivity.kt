@@ -428,7 +428,9 @@ class MainActivity : AppCompatActivity() {
                 error: WebResourceError?
             ) {
                 super.onReceivedError(view, request, error)
-                if (request?.isForMainFrame == true) {
+                val hasOfflineShell = ::zopaUpdateManager.isInitialized &&
+                    (zopaUpdateManager.getActiveBundleVersion().isNotEmpty() || zopaUpdateManager.hasBundledLocalShell())
+                if (request?.isForMainFrame == true && !hasOfflineShell) {
                     mainFrameFailed = true
                     swipeRefreshLayout.isRefreshing = false
                     showOfflineOverlay(
@@ -803,7 +805,9 @@ class MainActivity : AppCompatActivity() {
         pendingTargetUrl = targetUrl
         val allowDebugOfflineLoopback =
             BuildConfig.DEBUG && (targetUrl.contains("10.0.2.2") || targetUrl.contains("127.0.0.1"))
-        if (!isNetworkAvailable() && !allowDebugOfflineLoopback) {
+        val hasOfflineShell = ::zopaUpdateManager.isInitialized &&
+            (zopaUpdateManager.getActiveBundleVersion().isNotEmpty() || zopaUpdateManager.hasBundledLocalShell())
+        if (!isNetworkAvailable() && !allowDebugOfflineLoopback && !hasOfflineShell) {
             swipeRefreshLayout.isRefreshing = false
             showOfflineOverlay("Thiết bị đang ngoại tuyến. Vui lòng bật Wi-Fi hoặc dữ liệu di động.")
             return
@@ -1294,8 +1298,26 @@ class OmniAndroidBridge(private val activity: MainActivity) {
 
     @JavascriptInterface
     fun loadAuthSession(): String {
-        return activity.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE)
-            .getString(MainActivity.KEY_AUTH_SESSION_JSON, "") ?: ""
+        val prefs = activity.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE)
+        val raw = prefs.getString(MainActivity.KEY_AUTH_SESSION_JSON, "") ?: ""
+        if (raw.isEmpty()) return ""
+        return try {
+            val obj = org.json.JSONObject(raw)
+            val now = System.currentTimeMillis()
+            val lastActive = obj.optLong("lastActiveAt", 0L)
+            val fifteenDaysMs = 15L * 24L * 60L * 60L * 1000L
+            if (lastActive > 0L && now - lastActive > fifteenDaysMs) {
+                clearAuthSession()
+                ""
+            } else {
+                obj.put("lastActiveAt", now)
+                val updated = obj.toString()
+                prefs.edit().putString(MainActivity.KEY_AUTH_SESSION_JSON, updated).apply()
+                updated
+            }
+        } catch (_: Exception) {
+            raw
+        }
     }
 
     @JavascriptInterface

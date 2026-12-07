@@ -1,0 +1,22 @@
+{
+  "schema": "zopalish-v25.8-startup-benchmark",
+  "generated_at_utc": "2026-12-07T13:33:49.036164+00:00",
+  "android_physical_device": "NOT_TESTED",
+  "environment": "Chrome Mobile Emulation (393x851) + Uvicorn Local + APK zopa_bundle Audit",
+  "chrome_cold_shell_ms": 575.2,
+  "chrome_warm_swr_ms": 158.9,
+  "zopa_bundle_files": 86,
+  "zopa_bundle_mb": 9.25,
+  "backend_gzip_and_15d_session": {
+    "gzip_enabled": true,
+    "gzip_encoding_header": "gzip",
+    "catalog_wire_bytes": 12029,
+    "catalog_raw_bytes": 34548,
+    "games_count": 19,
+    "refresh_sliding_ok": true,
+    "expired_after_15d_inactivity_401": true,
+    "expired_refresh_http_status": 401,
+    "db_checked": "C:\\Users\\ASUS\\AppData\\Local\\Temp\\zopa_v258_users_63662.db"
+  },
+  "status": "PASS"
+}
