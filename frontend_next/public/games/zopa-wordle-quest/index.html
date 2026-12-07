@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Zopa Wordle Quest — CEFR 5-Letter Vocab</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg1: #041326;
+      --bg2: #0b2447;
+      --glass: rgba(14, 31, 62, 0.72);
+      --line: rgba(148, 210, 255, 0.24);
+      --text: #f0f7ff;
+      --muted: #9bc0e6;
+      --ok: #10b981;
+      --mid: #f59e0b;
+      --miss: #334155;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100dvh; overflow: hidden;
+      background: radial-gradient(circle at 20% 10%, #103b73, var(--bg1) 70%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    #auroraCanvas {
+      position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none;
+    }
+    .shell {
+      position: relative; z-index: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: space-between;
+      width: 100%; height: 100dvh; max-width: 560px; margin: 0 auto;
+      padding: 8px 10px 10px;
+      gap: 6px;
+    }
+    .hud {
+      width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      background: var(--glass); border: 1px solid var(--line); border-radius: 16px;
+      padding: 7px 11px; backdrop-filter: blur(10px);
+    }
+    .title { font-size: 14px; font-weight: 900; letter-spacing: 0.02em; color: #7dd3fc; }
+    .sub { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .pill-row { display: flex; align-items: center; gap: 6px; }
+    .pill {
+      border: 1px solid var(--line); background: rgba(56, 189, 248, 0.14);
+      color: #e0f2fe; border-radius: 999px; padding: 4px 9px; font-size: 11px; font-weight: 800;
+      cursor: pointer;
+    }
+    .pill.btn:active { transform: scale(0.95); }
+    .clue-bar {
+      width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(56, 189, 248, 0.28);
+      border-radius: 14px; padding: 6px 10px; font-size: 12px;
+    }
+    .clue-text { font-weight: 700; color: #e2e8f0; line-height: 1.3; }
+    .cefr-badge {
+      shrink: 0; font-size: 10px; font-weight: 900; border-radius: 8px;
+      padding: 3px 7px; background: #0284c7; color: #fff;
+    }
+    .board {
+      display: grid; grid-template-rows: repeat(6, minmax(0, 1fr)); gap: 5px;
+      width: min(86vw, 300px); flex: 1 1 auto; max-height: 330px; min-height: 210px;
+      align-content: center;
+    }
+    .row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+    .tile {
+      display: flex; align-items: center; justify-content: center;
+      border-radius: 10px; border: 1.5px solid rgba(148, 163, 184, 0.34);
+      background: rgba(15, 23, 42, 0.68);
+      font-size: clamp(16px, 4.2vw, 22px); font-weight: 900; text-transform: uppercase;
+      transition: transform 0.16s ease, background-color 0.2s ease, border-color 0.2s ease;
+    }
+    .tile.filled { border-color: #7dd3fc; transform: scale(1.03); }
+    .tile.correct { background: var(--ok); border-color: #34d399; color: #fff; }
+    .tile.present { background: var(--mid); border-color: #fbbf24; color: #0f172a; }
+    .tile.absent { background: var(--miss); border-color: #475569; color: #cbd5e1; }
+    .banner {
+      min-height: 26px; width: 100%; text-align: center; font-size: 12px; font-weight: 800;
+      color: #fde68a; display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .kbd { width: 100%; display: flex; flex-direction: column; gap: 5px; }
+    .kbd-row { display: flex; justify-content: center; gap: 4px; }
+    .key {
+      flex: 1; min-width: 0; max-width: 42px; height: 38px;
+      border: 1px solid rgba(148, 210, 255, 0.22); border-radius: 9px;
+      background: rgba(30, 58, 95, 0.85); color: #f8fafc;
+      font-size: 12px; font-weight: 800; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .key.wide { max-width: 64px; flex: 1.55; font-size: 11px; background: rgba(2, 132, 199, 0.72); }
+    .key.correct { background: var(--ok); border-color: #34d399; }
+    .key.present { background: var(--mid); border-color: #fbbf24; color: #0f172a; }
+    .key.absent { background: #1e293b; color: #64748b; }
+    .key:active { transform: scale(0.94); }
+  </style>
+</head>
+<body>
+  <canvas id="auroraCanvas" width="480" height="720" aria-hidden="true"></canvas>
+  <main class="shell" data-zopa-game-stage="wordle">
+    <header class="hud">
+      <div>
+        <div class="title">Zopa Wordle Quest</div>
+        <div class="sub">Điểm: <span id="scoreVal">0</span> • Chuỗi: <span id="streakVal">0</span></div>
+      </div>
+      <div class="pill-row">
+        <button type="button" class="pill btn" id="speakBtn" title="Nghe phát âm (TTS)">🔊 Nghe</button>
+        <button type="button" class="pill btn" id="hintBtn" title="Gợi ý chữ cái">💡 Gợi ý</button>
+        <button type="button" class="pill btn" id="nextBtn" title="Đổi từ mới">↻ Từ mới</button>
+      </div>
+    </header>
+
+    <div class="clue-bar">
+      <div class="clue-text" id="clueText">Gợi ý: loading...</div>
+      <span class="cefr-badge" id="cefrBadge">B1</span>
+    </div>
+
+    <section class="board" id="board" aria-label="Wordle 5x6"></section>
+
+    <div class="banner" id="banner">Nhập hoặc chạm bàn phím để đoán từ tiếng Anh 5 chữ cái</div>
+
+    <section class="kbd" id="keyboard" aria-label="English Keyboard"></section>
+  </main>
+
+  <script src="/games/zopa-v25-bridge.js" data-game-id="zopa_wordle_quest"></script>
+  <script>
+    (function () {
+      'use strict';
+      var WORDS = [
+        { w: 'OCEAN', ipa: '/ˈəʊ.ʃən/', cefr: 'A2', vi: 'đại dương bao la', clue: 'Vast salty water covering most of Earth' },
+        { w: 'BRAIN', ipa: '/breɪn/', cefr: 'A2', vi: 'não bộ, trí tuệ', clue: 'Organ inside your head used for thinking' },
+        { w: 'SHINE', ipa: '/ʃaɪn/', cefr: 'A2', vi: 'tỏa sáng', clue: 'To give out bright light' },
+        { w: 'BRAVE', ipa: '/breɪv/', cefr: 'B1', vi: 'can đảm, dũng cảm', clue: 'Showing courage when facing danger' },
+        { w: 'QUIET', ipa: '/ˈkwaɪ.ət/', cefr: 'A2', vi: 'yên tĩnh, lặng lẽ', clue: 'Making very little or no noise' },
+        { w: 'SMART', ipa: '/smɑːt/', cefr: 'A2', vi: 'thông minh, lanh lợi', clue: 'Clever or intelligent' },
+        { w: 'GLIDE', ipa: '/ɡlaɪd/', cefr: 'B1', vi: 'lướt nhẹ êm ái', clue: 'Move smoothly and effortlessly through air or water' },
+        { w: 'VIVID', ipa: '/ˈvɪv.ɪd/', cefr: 'B2', vi: 'sống động, rực rỡ', clue: 'Producing clear, bright images in the mind' },
+        { w: 'LUCID', ipa: '/ˈluː.sɪd/', cefr: 'C1', vi: 'minh mẫn, dễ hiểu', clue: 'Expressed clearly and easy to understand' },
+        { w: 'SPARK', ipa: '/spɑːk/', cefr: 'B1', vi: 'tia lửa, khơi nguồn', clue: 'Tiny bright flash that starts an idea or fire' },
+        { w: 'FOCUS', ipa: '/ˈfəʊ.kəs/', cefr: 'B1', vi: 'tập trung cao độ', clue: 'Center of attention and concentration' },
+        { w: 'FLOUR', ipa: '/flaʊər/', cefr: 'A2', vi: 'bột mì', clue: 'Fine white powder used to bake bread' },
+        { w: 'BLOOM', ipa: '/bluːm/', cefr: 'B1', vi: 'nở rộ, bung hoa', clue: 'When a flower opens its petals brightly' },
+        { w: 'PRIZE', ipa: '/praɪz/', cefr: 'A2', vi: 'giải thưởng', clue: 'Reward given for winning a competition' },
+        { w: 'TRUTH', ipa: '/truːθ/', cefr: 'B1', vi: 'sự thật', clue: 'True facts rather than something invented' },
+        { w: 'QUEST', ipa: '/kwest/', cefr: 'B1', vi: 'hành trình tìm kiếm', clue: 'Long search for something important' },
+        { w: 'UNITY', ipa: '/ˈjuː.nə.ti/', cefr: 'B2', vi: 'sự đoàn kết, thống nhất', clue: 'State of working together as one' },
+        { w: 'ADAPT', ipa: '/əˈdæpt/', cefr: 'B2', vi: 'thích nghi, điều chỉnh', clue: 'Change behavior to fit new conditions' },
+        { w: 'NOBLE', ipa: '/ˈnəʊ.bəl/', cefr: 'B2', vi: 'cao thượng', clue: 'Having fine personal moral qualities' },
+        { w: 'EAGER', ipa: '/ˈiː.ɡər/', cefr: 'B2', vi: 'háo hức, nhiệt tình', clue: 'Very excited and wanting to do something' },
+        { w: 'MERIT', ipa: '/ˈmer.ɪt/', cefr: 'C1', vi: 'giá trị xứng đáng', clue: 'Quality of being good and deserving praise' },
+        { w: 'CROWN', ipa: '/kraʊn/', cefr: 'B1', vi: 'vương miện', clue: 'Royal circular ornament worn on the head' },
+        { w: 'CRISP', ipa: '/krɪsp/', cefr: 'B2', vi: 'giòn tan, sắc nét', clue: 'Fresh, firm, or clearly detailed' },
+        { w: 'PEARL', ipa: '/pɜːl/', cefr: 'B1', vi: 'ngọc trai', clue: 'Smooth round gem formed inside an oyster' },
+        { w: 'CORAL', ipa: '/ˈkɒr.əl/', cefr: 'B1', vi: 'san hô', clue: 'Colorful marine organism forming ocean reefs' },
+        { w: 'ORBIT', ipa: '/ˈɔː.bɪt/', cefr: 'B1', vi: 'quỹ đạo', clue: 'Curved path around a planet or star' }
+      ];
+
+      var KBD_ROWS = [
+        ['Q','W','E','R','T','Y','U','I','O','P'],
+        ['A','S','D','F','G','H','J','K','L'],
+        ['ENTER','Z','X','C','V','B','N','M','DEL']
+      ];
+
+      var boardEl = document.getElementById('board');
+      var kbdEl = document.getElementById('keyboard');
+      var scoreEl = document.getElementById('scoreVal');
+      var streakEl = document.getElementById('streakVal');
+      var clueEl = document.getElementById('clueText');
+      var cefrEl = document.getElementById('cefrBadge');
+      var bannerEl = document.getElementById('banner');
+
+      var tiles = [];
+      var keyBtns = {};
+      var targetIdx = 0;
+      var targetObj = WORDS[0];
+      var guesses = [];
+      var currentGuess = '';
+      var roundDone = false;
+      var score = 0;
+      var streak = 0;
+      var hintedPos = {};
+
+      // Gentle 60fps Aurora Pearl Canvas
+      var canvas = document.getElementById('auroraCanvas');
+      var ctx = canvas.getContext('2d');
+      var particles = [];
+      for (var p = 0; p < 28; p++) {
+        particles.push({
+          x: Math.random() * 480, y: Math.random() * 720,
+          r: 1.5 + Math.random() * 3, vy: -0.25 - Math.random() * 0.45,
+          alpha: 0.16 + Math.random() * 0.35
+        });
+      }
+      function drawBg() {
+        var w = canvas.width = window.innerWidth;
+        var h = canvas.height = window.innerHeight;
+        ctx.clearRect(0, 0, w, h);
+        var grad = ctx.createRadialGradient(w * 0.72, h * 0.2, 20, w * 0.5, h * 0.5, Math.max(w, h) * 0.75);
+        grad.addColorStop(0, 'rgba(56, 189, 248, 0.20)');
+        grad.addColorStop(0.55, 'rgba(14, 165, 233, 0.08)');
+        grad.addColorStop(1, 'rgba(4, 19, 38, 0.0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+        for (var i = 0; i < particles.length; i++) {
+          var pt = particles[i];
+          pt.y += pt.vy;
+          if (pt.y < -10) { pt.y = h + 10; pt.x = Math.random() * w; }
+          ctx.beginPath();
+          ctx.arc(pt.x % w, pt.y, pt.r, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(186, 230, 253,' + pt.alpha + ')';
+          ctx.fill();
+        }
+        window.requestAnimationFrame(drawBg);
+      }
+      window.requestAnimationFrame(drawBg);
+
+      function speakWord(word) {
+        try {
+          if (window.speechSynthesis && typeof SpeechSynthesisUtterance !== 'undefined') {
+            window.speechSynthesis.cancel();
+            var u = new SpeechSynthesisUtterance(word.toLowerCase());
+            u.lang = 'en-US';
+            u.rate = 0.92;
+            window.speechSynthesis.speak(u);
+          }
+        } catch (_) {}
+      }
+
+      function buildDom() {
+        boardEl.innerHTML = '';
+        tiles = [];
+        for (var r = 0; r < 6; r++) {
+          var rowEl = document.createElement('div');
+          rowEl.className = 'row';
+          var rowTiles = [];
+          for (var c = 0; c < 5; c++) {
+            var t = document.createElement('div');
+            t.className = 'tile';
+            rowEl.appendChild(t);
+            rowTiles.push(t);
+          }
+          boardEl.appendChild(rowEl);
+          tiles.push(rowTiles);
+        }
+        kbdEl.innerHTML = '';
+        keyBtns = {};
+        KBD_ROWS.forEach(function (row) {
+          var rEl = document.createElement('div');
+          rEl.className = 'kbd-row';
+          row.forEach(function (k) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'key' + (k.length > 1 ? ' wide' : '');
+            b.textContent = k === 'DEL' ? '⌫' : k;
+            b.addEventListener('click', function () { handleInput(k); });
+            rEl.appendChild(b);
+            keyBtns[k] = b;
+          });
+          kbdEl.appendChild(rEl);
+        });
+      }
+
+      function startRound(idx) {
+        targetIdx = typeof idx === 'number' ? idx % WORDS.length : Math.floor(Math.random() * WORDS.length);
+        targetObj = WORDS[targetIdx];
+        guesses = [];
+        currentGuess = '';
+        roundDone = false;
+        hintedPos = {};
+        for (var r = 0; r < 6; r++) {
+          for (var c = 0; c < 5; c++) {
+            tiles[r][c].textContent = '';
+            tiles[r][c].className = 'tile';
+          }
+        }
+        Object.keys(keyBtns).forEach(function (k) {
+          if (k.length === 1) keyBtns[k].className = 'key';
+        });
+        cefrEl.textContent = targetObj.cefr;
+        clueEl.textContent = 'Clue: ' + targetObj.clue;
+        bannerEl.textContent = 'Đoán từ tiếng Anh 5 chữ cái (gõ phím hoặc chạm)';
+        speakWord(targetObj.w);
+      }
+
+      function renderActiveRow() {
+        var r = guesses.length;
+        if (r >= 6) return;
+        for (var c = 0; c < 5; c++) {
+          var ch = currentGuess[c] || '';
+          tiles[r][c].textContent = ch;
+          tiles[r][c].className = 'tile' + (ch ? ' filled' : '');
+        }
+      }
+
+      function scoreRow(guess, answer) {
+        var res = ['absent', 'absent', 'absent', 'absent', 'absent'];
+        var pool = answer.split('');
+        for (var i = 0; i < 5; i++) {
+          if (guess[i] === pool[i]) {
+            res[i] = 'correct';
+            pool[i] = null;
+          }
+        }
+        for (var j = 0; j < 5; j++) {
+          if (res[j] === 'correct') continue;
+          var pos = pool.indexOf(guess[j]);
+          if (pos !== -1) {
+            res[j] = 'present';
+            pool[pos] = null;
+          }
+        }
+        return res;
+      }
+
+      function submitGuess() {
+        if (roundDone || currentGuess.length !== 5) {
+          bannerEl.textContent = 'Hãy nhập đủ 5 chữ cái tiếng Anh!';
+          return;
+        }
+        var r = guesses.length;
+        var g = currentGuess.toUpperCase();
+        var marks = scoreRow(g, targetObj.w);
+        guesses.push(g);
+        for (var c = 0; c < 5; c++) {
+          tiles[r][c].textContent = g[c];
+          tiles[r][c].className = 'tile ' + marks[c];
+          var kb = keyBtns[g[c]];
+          if (kb) {
+            if (marks[c] === 'correct' || (!kb.classList.contains('correct') && marks[c] === 'present')) {
+              kb.className = 'key ' + marks[c];
+            } else if (!kb.classList.contains('correct') && !kb.classList.contains('present')) {
+              kb.className = 'key absent';
+            }
+          }
+        }
+        currentGuess = '';
+        if (g === targetObj.w) {
+          roundDone = true;
+          streak += 1;
+          var gained = (7 - guesses.length) * 25 + streak * 10;
+          score += gained;
+          scoreEl.textContent = String(score);
+          streakEl.textContent = String(streak);
+          bannerEl.textContent = 'Tuyệt vời! ' + targetObj.w + ' ' + targetObj.ipa + ' = ' + targetObj.vi + ' (+' + gained + 'đ)';
+          speakWord(targetObj.w);
+          if (window.__zopaV25Bridge) {
+            window.__zopaV25Bridge.reportScore(score, 'wordle_solved', { word: targetObj.w, cefr: targetObj.cefr });
+            if (guesses.length <= 5) {
+              window.__zopaV25Bridge.triggerEnglishCheckpoint('solved_' + targetObj.w);
+            }
+          }
+        } else if (guesses.length >= 6) {
+          roundDone = true;
+          streak = 0;
+          streakEl.textContent = '0';
+          bannerEl.textContent = 'Đáp án: ' + targetObj.w + ' ' + targetObj.ipa + ' — ' + targetObj.vi;
+          speakWord(targetObj.w);
+          if (window.__zopaV25Bridge) {
+            window.__zopaV25Bridge.reportScore(score, 'wordle_round', { word: targetObj.w });
+          }
+        } else {
+          bannerEl.textContent = 'Lượt ' + guesses.length + '/6 — Tiếp tục suy luận từ gợi ý!';
+        }
+      }
+
+      function handleInput(key) {
+        if (roundDone && key === 'ENTER') {
+          startRound(targetIdx + 1);
+          return;
+        }
+        if (roundDone) return;
+        var k = key.toUpperCase();
+        if (k === 'DEL' || k === 'BACKSPACE') {
+          currentGuess = currentGuess.slice(0, -1);
+          renderActiveRow();
+        } else if (k === 'ENTER') {
+          submitGuess();
+        } else if (/^[A-Z]$/.test(k) && currentGuess.length < 5) {
+          currentGuess += k;
+          renderActiveRow();
+        }
+      }
+
+      document.getElementById('speakBtn').addEventListener('click', function () {
+        speakWord(targetObj.w);
+        bannerEl.textContent = 'Đang phát âm từ mục tiêu (' + targetObj.ipa + ')';
+      });
+      document.getElementById('hintBtn').addEventListener('click', function () {
+        if (roundDone) return;
+        for (var i = 0; i < 5; i++) {
+          if (!hintedPos[i]) {
+            hintedPos[i] = true;
+            bannerEl.textContent = 'Gợi ý: Vị trí #' + (i + 1) + ' là "' + targetObj.w[i] + '" • Nghĩa: ' + targetObj.vi;
+            return;
+          }
+        }
+        bannerEl.textContent = 'Nghĩa tiếng Việt: ' + targetObj.vi + ' ' + targetObj.ipa;
+      });
+      document.getElementById('nextBtn').addEventListener('click', function () {
+        startRound(targetIdx + 1);
+      });
+      window.addEventListener('keydown', function (e) {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.key === 'Enter' || e.key === 'Backspace' || /^[a-zA-Z]$/.test(e.key)) {
+          handleInput(e.key);
+        }
+      });
+
+      buildDom();
+      startRound(0);
+    })();
+  </script>
+</body>
+</html>

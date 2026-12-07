@@ -305,6 +305,7 @@ SQLITE_SCHEMA_STATEMENTS: list[str] = [
         refresh_token_hash TEXT NOT NULL DEFAULT '',
         created_at TEXT NOT NULL DEFAULT (datetime('now')),
         expires_at INTEGER NOT NULL DEFAULT 0,
+        last_active_at INTEGER NOT NULL DEFAULT 0,
         revoked INTEGER NOT NULL DEFAULT 0
     )
     """,
@@ -883,6 +884,7 @@ class CloudUserDB:
             "ALTER TABLE users ADD COLUMN reset_code TEXT NOT NULL DEFAULT ''",
             "ALTER TABLE users ADD COLUMN reset_code_exp TEXT NOT NULL DEFAULT ''",
             "ALTER TABLE auth_sessions ADD COLUMN refresh_token_hash TEXT NOT NULL DEFAULT ''",
+            "ALTER TABLE auth_sessions ADD COLUMN last_active_at INTEGER NOT NULL DEFAULT 0",
         ]
         for stmt in alter_cols:
             try:

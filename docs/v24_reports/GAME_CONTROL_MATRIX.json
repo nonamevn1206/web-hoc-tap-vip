@@ -1,6 +1,7 @@
 {
-  "schema": "zopalish-v25.6-control-matrix",
-  "generated_at_utc": "2026-12-07T09:40:00+00:00",
+  "schema": "zopalish-v25.8-control-matrix",
+  "generated_at_utc": "2026-12-07T13:23:00.677309+00:00",
+  "total_profiles": 19,
   "profiles": [
     {
       "game_id": "hellshard",
@@ -8,7 +9,11 @@
       "touch_profile": "action_platformer",
       "controls_hint": "A/D di chuyển • Space nhảy • J đánh thường • K đánh mạnh • L kỹ năng • Shift lướt",
       "has_numeric_123_choices": true,
-      "supported_inputs": ["keyboard", "mouse", "touch"],
+      "supported_inputs": [
+        "keyboard",
+        "mouse",
+        "touch"
+      ],
       "bridge_injected": true
     },
     {
@@ -17,7 +22,11 @@
       "touch_profile": "topdown_arpg",
       "controls_hint": "WASD di chuyển • Chuột trái tấn công • Space lướt né • R tương tác NPC/Cổng • E túi đồ • L chỉ số",
       "has_numeric_123_choices": false,
-      "supported_inputs": ["keyboard", "mouse", "touch"],
+      "supported_inputs": [
+        "keyboard",
+        "mouse",
+        "touch"
+      ],
       "bridge_injected": true
     },
     {
@@ -26,7 +35,11 @@
       "touch_profile": "zelda_adventure",
       "controls_hint": "Mũi tên / WASD di chuyển • Z / Space chém kiếm & nói chuyện • X vật phẩm • Enter mở túi đồ",
       "has_numeric_123_choices": false,
-      "supported_inputs": ["keyboard", "mouse", "touch"],
+      "supported_inputs": [
+        "keyboard",
+        "mouse",
+        "touch"
+      ],
       "bridge_injected": true
     },
     {
@@ -35,7 +48,11 @@
       "touch_profile": "card_tactics",
       "controls_hint": "Chạm lá bài để chọn & ra đòn",
       "has_numeric_123_choices": false,
-      "supported_inputs": ["mouse", "touch", "keyboard"],
+      "supported_inputs": [
+        "mouse",
+        "touch",
+        "keyboard"
+      ],
       "bridge_injected": true
     },
     {
@@ -44,7 +61,10 @@
       "touch_profile": "racing_wheel",
       "controls_hint": "A/D hoặc Trái/Phải bẻ lái • Space tăng tốc",
       "has_numeric_123_choices": false,
-      "supported_inputs": ["keyboard", "touch"],
+      "supported_inputs": [
+        "keyboard",
+        "touch"
+      ],
       "bridge_injected": true
     },
     {
@@ -53,7 +73,11 @@
       "touch_profile": "pointer_grid",
       "controls_hint": "Chạm để đặt máy chủ, nâng cấp cân bằng tải & quan sát lưu lượng",
       "has_numeric_123_choices": false,
-      "supported_inputs": ["mouse", "touch", "keyboard"],
+      "supported_inputs": [
+        "mouse",
+        "touch",
+        "keyboard"
+      ],
       "bridge_injected": true
     },
     {
@@ -62,7 +86,10 @@
       "touch_profile": "topdown_arpg",
       "controls_hint": "Mũi tên / D-pad điều hướng viên bi • Rèn luyện phản xạ",
       "has_numeric_123_choices": false,
-      "supported_inputs": ["keyboard", "touch"],
+      "supported_inputs": [
+        "keyboard",
+        "touch"
+      ],
       "bridge_injected": true
     },
     {
@@ -71,7 +98,11 @@
       "touch_profile": "pointer_grid",
       "controls_hint": "Chạm màn hình hoặc nhấn Space để thả tầng nhà",
       "has_numeric_123_choices": false,
-      "supported_inputs": ["mouse", "touch", "keyboard"],
+      "supported_inputs": [
+        "mouse",
+        "touch",
+        "keyboard"
+      ],
       "bridge_injected": true
     },
     {
@@ -80,7 +111,11 @@
       "touch_profile": "topdown_arpg",
       "controls_hint": "WASD / D-pad bay • Chuột hoặc chạm để ngắm bắn",
       "has_numeric_123_choices": false,
-      "supported_inputs": ["keyboard", "mouse", "touch"],
+      "supported_inputs": [
+        "keyboard",
+        "mouse",
+        "touch"
+      ],
       "bridge_injected": true
     },
     {
@@ -89,7 +124,10 @@
       "touch_profile": "pointer_grid",
       "controls_hint": "Kéo thả hoặc chạm quân cờ để đi nước hợp lệ",
       "has_numeric_123_choices": false,
-      "supported_inputs": ["mouse", "touch"],
+      "supported_inputs": [
+        "mouse",
+        "touch"
+      ],
       "bridge_injected": true
     },
     {
@@ -98,7 +136,10 @@
       "touch_profile": "pointer_grid",
       "controls_hint": "Vuốt 4 hướng hoặc bấm phím mũi tên / D-pad",
       "has_numeric_123_choices": false,
-      "supported_inputs": ["keyboard", "touch"],
+      "supported_inputs": [
+        "keyboard",
+        "touch"
+      ],
       "bridge_injected": true
     },
     {
@@ -107,7 +148,102 @@
       "touch_profile": "action_platformer",
       "controls_hint": "Chạm màn hình / Click / Space để lượn lên • Bấm 1/2 chọn cổng nhanh • M tắt tiếng",
       "has_numeric_123_choices": true,
-      "supported_inputs": ["mouse", "touch", "keyboard"],
+      "supported_inputs": [
+        "mouse",
+        "touch",
+        "keyboard"
+      ],
+      "bridge_injected": true
+    },
+    {
+      "game_id": "zopa_wordle_quest",
+      "genre": "Word Puzzle",
+      "touch_profile": "pointer_grid",
+      "controls_hint": "Chạm bàn phím trên màn hình hoặc gõ chữ cái + Enter để đoán từ • Bấm Nghe để phát âm",
+      "has_numeric_123_choices": false,
+      "supported_inputs": [
+        "keyboard",
+        "mouse",
+        "touch"
+      ],
+      "bridge_injected": true
+    },
+    {
+      "game_id": "zopa_match3_reef",
+      "genre": "Match-3 Puzzle",
+      "touch_profile": "pointer_grid",
+      "controls_hint": "Chạm hoặc vuốt đổi chỗ 2 viên cạnh nhau • Chạm đáp án từ vựng để nạp Reef Blast",
+      "has_numeric_123_choices": false,
+      "supported_inputs": [
+        "keyboard",
+        "mouse",
+        "touch"
+      ],
+      "bridge_injected": true
+    },
+    {
+      "game_id": "zopa_bubble_words",
+      "genre": "Arcade Bubble",
+      "touch_profile": "pointer_grid",
+      "controls_hint": "Chạm/Kéo để ngắm và bắn • Hoặc A/D (Trái/Phải) + Space để bắn bóng",
+      "has_numeric_123_choices": false,
+      "supported_inputs": [
+        "keyboard",
+        "mouse",
+        "touch"
+      ],
+      "bridge_injected": true
+    },
+    {
+      "game_id": "t_rex_runner",
+      "genre": "Dino Runner",
+      "touch_profile": "action_platformer",
+      "controls_hint": "Chạm màn hình / Space / Mũi tên Lên để nhảy • Xuống để cúi thấp",
+      "has_numeric_123_choices": false,
+      "supported_inputs": [
+        "keyboard",
+        "mouse",
+        "touch"
+      ],
+      "bridge_injected": true
+    },
+    {
+      "game_id": "javascript_tetris",
+      "genre": "Classic Tetris",
+      "touch_profile": "pointer_grid",
+      "controls_hint": "Trái/Phải di chuyển • Lên xoay khối • Xuống hạ nhanh • Space bắt đầu/thả",
+      "has_numeric_123_choices": false,
+      "supported_inputs": [
+        "keyboard",
+        "mouse",
+        "touch"
+      ],
+      "bridge_injected": true
+    },
+    {
+      "game_id": "retro_highway",
+      "genre": "Retro Racing",
+      "touch_profile": "racing_wheel",
+      "controls_hint": "Mũi tên Trái/Phải bẻ lái • Lên tăng ga • Xuống phanh",
+      "has_numeric_123_choices": false,
+      "supported_inputs": [
+        "keyboard",
+        "mouse",
+        "touch"
+      ],
+      "bridge_injected": true
+    },
+    {
+      "game_id": "tower_platformer",
+      "genre": "Tower Platformer",
+      "touch_profile": "action_platformer",
+      "controls_hint": "Trái/Phải di chuyển quanh tháp • Space nhảy lên bậc",
+      "has_numeric_123_choices": false,
+      "supported_inputs": [
+        "keyboard",
+        "mouse",
+        "touch"
+      ],
       "bridge_injected": true
     }
   ]

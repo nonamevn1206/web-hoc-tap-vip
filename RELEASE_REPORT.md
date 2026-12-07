@@ -1,3 +1,24 @@
+# ZOPALISH V25.8 FINAL + V25.7 — OPTICAL LIQUID GLASS, 19 VERIFIED GAMES, 15-DAY SLIDING AUTH & LOCAL-FIRST ANDROID (`v2.5.1`)
+
+- **Release Tag:** `ZOPALISH-V25.8.1-20261207` (`build_id: "ZOPALISH-V25.8.1-20261207-local-first-liquid-glass"`)
+- **OWNER_ACCEPTED:** `0` | **ANDROID_PHYSICAL_DEVICE:** `NOT_TESTED` | **G08_15MIN_REAL_ANDROID:** `BLOCKED` | **OAUTH_E08:** `BLOCKED`
+- **OTA Sync Compatibility:** `bundle_seq: 250850`, `min_native_version_code: 5`, `recommended_native_version_code: 8`, Android `v2.5.1` (`versionCode = 8`), `android-v2.5.1-v25.8/Zopalish-Android-v2.5.1-debug.apk`
+- **Primary Evidence & Reports:** `docs/v24_reports/LIQUID_GLASS_OPTICAL_QA.json`, `docs/v24_reports/ANDROID_GESTURE_QA.json`, `docs/v24_reports/ANDROID_STARTUP_BENCHMARK.json`, `docs/v24_reports/NEW_GAME_MANIFEST.json`, `docs/v24_reports/GAME_LICENSE_MANIFEST.json`, `docs/v24_reports/GAME_CONTROL_MATRIX.json`, `docs/v24_reports/OTA_UPDATE_E2E.json`
+
+## V25.8 FINAL Verified Summary
+
+- **Optical Crystal Liquid Glass & Mobile 5-Tab Navigation (`index.css`, `ZopaGlassOpticsPrimitives.tsx`, `ZopaGlassInteractive.tsx`, `Layout.tsx`, `ExamAcademyPage.tsx`):**
+  - Replaced semi-opaque gray pill styling with a transparent optical crystal `GlassLens` + iridescent cyan/white Fresnel rim and zero-React-rerender `requestAnimationFrame` drag kinematics driving a synchronized `scale(1.16)`/`scale(1.08)` electric-blue magnified icon/label twin grid clipped inside the lens (`avg_raf_frame_ms = 17.3 ms`, `estimated_fps = 57.8`, `react_state_rerenders_during_drag = 0`).
+  - Locked mobile bottom `GlassTabBar` strictly to 5 balanced tabs (`Trang chủ`, `Học tập`, `Thư viện`, `Luyện thi`, `Cá nhân` -> `#settings`, `center_delta_px = 0.1`, `overflow_px = 0`), kept `Danh mục` exclusively on the header `<Menu />` drawer (`accidental_danh_muc_open = false`), added compact header-shrink on scroll (`scrollCompact`), mobile right-edge horizontal scroll fade on `#exams`, and `0` `#exams <main>` backdrop blur.
+- **Zero-Trash 19-Game Ecosystem (`package_v25_8_games.py`, `NEW_GAME_MANIFEST.json`, `GAME_LICENSE_MANIFEST.json`, `zopaGameInput.ts`, `GameWorldPage.tsx`, `zopagamehub_routes.py`, `zopa-v25-bridge.js`):**
+  - Rejected GPL-3.0 (`hextris`, `clumsy-bird`) and low-craft candidates (`canvas_td`, `forgotten_island`). Added 3 original `< 35 KB` instant HTML5 Canvas English-integrated games (`zopa_wordle_quest`, `zopa_match3_reef`, `zopa_bubble_words`) alongside 4 Chrome-CDP-verified permissive MIT/BSD-3-Clause games (`t_rex_runner`, `javascript_tetris`, `retro_highway`, `tower_platformer`), totaling **19 verified games** across distinct genres with LF-normalized `index.html` SHA-256 parity and zero uncaught runtime errors.
+- **Instant Local-First Android Startup, GZip Compression & 15-Day Sliding Auth (`ZopaUpdateManager.kt`, `MainActivity.kt`, `sync_android_local_bundle.py`, `cloud_user_db.py`, `server.py`, `api.ts`, `App.tsx`, `Layout.tsx`):**
+  - Bundled `86` core SPA + mascot + mini-game files (`9.25 MB`) into `android_app/app/src/main/assets/zopa_bundle/` synced via `ZopaUpdateManager.interceptWebRequest()` (verified OTA first -> APK `zopa_bundle` fallback) and guarded `MainActivity.loadPortal()` / `onReceivedError()` so cold mobile launches render immediately offline or while Render wakes without displaying a blocking server-boot error screen.
+  - Added backend `GZipMiddleware(minimum_size=500)` (`/api/v25/gamehub/catalog`: `34,548 B` -> `12,029 B` wire bytes), frontend persistent SWR `localStorage` cache (`zopa_swr_v1:`), non-blocking header backend status pill (`waking`/`offline`), and **15-day sliding inactivity session expiration** (`auth_sessions.last_active_at`, `omni_last_active_at`, and Android `loadAuthSession()` -> verified HTTP `401` after backdated `>15d` idle).
+  - Chrome mobile WebView emulation (`393x851` vs local Uvicorn) measured `chrome_cold_shell_ms = 575.2 ms`, `chrome_warm_swr_ms = 158.9 ms`; real physical Android APK runtime remains unverified on hardware (`ANDROID_PHYSICAL_DEVICE=NOT_TESTED`).
+
+---
+
 # ZOPALISH V25.8+ — PERSISTENT AUTH, EXAM INTEGRITY LOCK, TRUE VOLUMETRIC 3D ZOPA GLB, WORD-GATE FLYER & ZERO-STALL KARAOKE (`17.0.0-master`)
 
 - **Release Tag:** `ZOPALISH-V25.8-20261207` (`build_id: "ZOPALISH-V25.8-20261207-master-ui-exam-game-3d"`)

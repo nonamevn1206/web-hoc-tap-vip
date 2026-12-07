@@ -38,6 +38,8 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
   className = '',
 }) => {
   const trackRef = useRef<HTMLDivElement | null>(null);
+  const lensWrapperRef = useRef<HTMLDivElement | null>(null);
+  const lensMirrorRef = useRef<HTMLDivElement | null>(null);
   const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const trackerRef = useRef(createVelocityTracker());
   const activeIdx = Math.max(0, items.findIndex((it) => it.id === activeId));
@@ -45,10 +47,14 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
 
   const [dragging, setDragging] = useState(false);
   const [lifted, setLifted] = useState(false);
-  const [dragLeftPx, setDragLeftPx] = useState<number | null>(null);
   const [velocityX, setVelocityX] = useState(0);
-  const [lensBox, setLensBox] = useState<{ left: number; width: number }>({ left: 0, width: 72 });
+  const [lensBox, setLensBox] = useState<{ left: number; width: number; trackWidth: number }>({
+    left: 0,
+    width: 72,
+    trackWidth: 360,
+  });
   const suppressClickRef = useRef(false);
+  const rafMoveRef = useRef<number>(0);
   const itemsRef = useRef(items);
   itemsRef.current = items;
   const activeIdxRef = useRef(activeIdx);
@@ -95,26 +101,48 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
   const measureRef = useRef(measureSlotGeometry);
   measureRef.current = measureSlotGeometry;
 
+  const applyDomLensX = useCallback((leftPx: number, instant: boolean) => {
+    const wrap = lensWrapperRef.current;
+    const mir = lensMirrorRef.current;
+    const trans = instant
+      ? 'none'
+      : 'transform 320ms cubic-bezier(0.22, 1.18, 0.36, 1), width 260ms cubic-bezier(0.22, 1, 0.36, 1)';
+    if (wrap) {
+      wrap.style.transition = trans;
+      wrap.style.transform = `translate3d(${leftPx.toFixed(2)}px, 0, 0)`;
+    }
+    if (mir) {
+      mir.style.transition = trans;
+      mir.style.transform = `translate3d(${(-leftPx).toFixed(2)}px, 0, 0)`;
+    }
+  }, []);
+
   useLayoutEffect(() => {
     const update = () => {
       const g = measureSlotGeometry();
       setLensBox((prev) =>
-        Math.abs(prev.left - g.left) < 0.5 && Math.abs(prev.width - g.width) < 0.5
+        Math.abs(prev.left - g.left) < 0.5 &&
+        Math.abs(prev.width - g.width) < 0.5 &&
+        Math.abs(prev.trackWidth - g.trackWidth) < 0.5
           ? prev
-          : { left: g.left, width: g.width }
+          : { left: g.left, width: g.width, trackWidth: g.trackWidth }
       );
+      if (!startPtrRef.current.active) {
+        applyDomLensX(g.left, false);
+      }
     };
     update();
+    void document.fonts?.ready?.then?.(update);
     const track = trackRef.current;
     if (!track || typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(update);
     ro.observe(track);
     return () => ro.disconnect();
-  }, [measureSlotGeometry]);
+  }, [measureSlotGeometry, applyDomLensX]);
 
   // Reset transient drag coordinates cleanly if tab changes programmatically or window blurs
   useEffect(() => {
-    setDragLeftPx(null);
+    cancelAnimationFrame(rafMoveRef.current);
     setDragging(false);
     setLifted(false);
     setVelocityX(0);
@@ -122,11 +150,14 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
     startPtrRef.current.moved = false;
     startPtrRef.current.latestLeft = null;
     startPtrRef.current.latestVx = 0;
-  }, [activeId]);
+    const g = measureRef.current();
+    applyDomLensX(g.left, false);
+  }, [activeId, applyDomLensX]);
 
   const commitRelease = useCallback(
     (clientX: number, cancelled: boolean) => {
       if (!startPtrRef.current.active) return;
+      cancelAnimationFrame(rafMoveRef.current);
       const wasMoved = startPtrRef.current.moved;
       const latestLeft = startPtrRef.current.latestLeft;
       const latestVx = startPtrRef.current.latestVx;
@@ -138,8 +169,8 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
 
       if (cancelled) {
         setDragging(false);
-        setDragLeftPx(null);
         setVelocityX(0);
+        applyDomLensX(measureRef.current().left, false);
         return;
       }
 
@@ -163,12 +194,13 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
       }
 
       setDragging(false);
-      setDragLeftPx(null);
       setVelocityX(0);
       triggerHaptic(6);
+      const targetBtn = buttonRefs.current[targetIdx];
+      applyDomLensX(targetBtn ? targetBtn.offsetLeft : targetIdx * slotWidth, false);
       itemsRef.current[targetIdx]?.onSelect();
     },
-    [count]
+    [count, applyDomLensX]
   );
 
   useEffect(() => {
@@ -191,8 +223,10 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
       const vx = trackerRef.current.getVelocity().vx;
       startPtrRef.current.latestLeft = clamped;
       startPtrRef.current.latestVx = vx;
-      setDragLeftPx(clamped);
-      setVelocityX(vx);
+      cancelAnimationFrame(rafMoveRef.current);
+      rafMoveRef.current = requestAnimationFrame(() => {
+        applyDomLensX(clamped, true);
+      });
     };
     const onWinUp = (e: PointerEvent) => {
       if (startPtrRef.current.active) {
@@ -214,12 +248,13 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
     window.addEventListener('pointercancel', onWinCancel);
     window.addEventListener('blur', onBlur);
     return () => {
+      cancelAnimationFrame(rafMoveRef.current);
       window.removeEventListener('pointermove', onWinMove);
       window.removeEventListener('pointerup', onWinUp);
       window.removeEventListener('pointercancel', onWinCancel);
       window.removeEventListener('blur', onBlur);
     };
-  }, [commitRelease]);
+  }, [commitRelease, applyDomLensX]);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
@@ -247,8 +282,9 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
     }
   };
 
-  const activeLeft = dragLeftPx !== null ? dragLeftPx : lensBox.left;
+  const activeLeft = lensBox.left;
   const activeWidth = lensBox.width;
+  const trackWidthPx = lensBox.trackWidth;
 
   return (
     <div
@@ -277,19 +313,7 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
           style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}
           className="relative grid touch-none select-none items-center"
         >
-          <div
-            className="pointer-events-none absolute inset-y-0.5 left-0 z-0"
-            style={{
-              width: `${activeWidth}px`,
-              transform: `translate3d(${activeLeft}px, 0, 0)`,
-              transition:
-                dragLeftPx !== null
-                  ? 'none'
-                  : 'transform 300ms cubic-bezier(0.22, 1.18, 0.36, 1), width 260ms cubic-bezier(0.22, 1, 0.36, 1)',
-            }}
-          >
-            <GlassLens lifted={lifted || dragging} stretching={velocityX} className="h-full w-full" />
-          </div>
+          {/* Base crisp tab track */}
           {items.map((tab, idx) => {
             const Icon = tab.icon;
             const active = tab.id === activeId;
@@ -306,8 +330,10 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
                 onClick={() => {
                   if (!suppressClickRef.current && !dragging) tab.onSelect();
                 }}
-                className={`relative z-10 flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-0.5 py-1 text-[10px] sm:text-[11px] font-bold leading-none transition-colors ${
-                  active ? 'text-[var(--blue)] dark:text-sky-300' : 'text-[var(--ink)]/75 dark:text-slate-300'
+                className={`relative z-[1] flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-0.5 py-1 text-[10px] sm:text-[11px] font-bold leading-none transition-opacity duration-150 ${
+                  active && !dragging
+                    ? 'opacity-0'
+                    : 'text-[var(--ink)]/78 opacity-85 dark:text-slate-300'
                 }`}
               >
                 <Icon className="h-[18px] w-[18px] shrink-0" />
@@ -315,6 +341,49 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
               </button>
             );
           })}
+
+          {/* Crystal Magnifying Optical Liquid Glass Lens + Refracted Bright Blue Twin Grid */}
+          <div
+            ref={lensWrapperRef}
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 left-0 z-[5] overflow-hidden rounded-full"
+            style={{
+              width: `${activeWidth}px`,
+              transform: `translate3d(${activeLeft}px, 0, 0)`,
+              transition:
+                'transform 320ms cubic-bezier(0.22, 1.18, 0.36, 1), width 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+            }}
+          >
+            <GlassLens lifted={lifted || dragging} stretching={velocityX} className="absolute inset-0 h-full w-full" />
+            <div
+              ref={lensMirrorRef}
+              className="absolute inset-y-0 left-0 z-[6] grid items-center"
+              style={{
+                width: `${trackWidthPx}px`,
+                gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))`,
+                transform: `translate3d(${-activeLeft}px, 0, 0)`,
+                transition:
+                  'transform 320ms cubic-bezier(0.22, 1.18, 0.36, 1)',
+              }}
+            >
+              {items.map((tab) => {
+                const Icon = tab.icon;
+                return (
+                  <div
+                    key={`lens-${tab.id}`}
+                    className="flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-0.5 px-0.5 py-1 text-[10px] sm:text-[11px] font-extrabold leading-none text-blue-600 drop-shadow-[0_1px_6px_rgba(37,99,235,0.28)] dark:text-sky-400"
+                    style={{
+                      transform: lifted || dragging ? 'scale(1.16)' : 'scale(1.08)',
+                      transition: 'transform 160ms cubic-bezier(0.22, 1, 0.36, 1)',
+                    }}
+                  >
+                    <Icon className="h-[19px] w-[19px] shrink-0 stroke-[2.3]" />
+                    {!compact && <span className="whitespace-nowrap">{tab.label}</span>}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
         </div>
       </GlassSurface>
       {rightSlot}

@@ -274,6 +274,29 @@
     } catch (_) {}
   });
 
+  window.__zopaV25Bridge = {
+    reportScore: function (score, eventType, meta) {
+      pointerActions += 1;
+      postToHost({
+        type: 'zopa_v25_telemetry',
+        eventType: eventType || 'score',
+        score: Number(score || 0),
+        meta: meta || {},
+        playtimeSec: Math.round((activeMs / 1000) * 10) / 10,
+        actionsCount: keyActions + pointerActions,
+        canvasActive: detectCanvasActive(),
+      });
+    },
+    triggerEnglishCheckpoint: function (triggerName) {
+      postToHost({
+        type: 'zopa_v25_quest_trigger',
+        trigger: triggerName || 'gameplay_english_checkpoint',
+        context: gameId,
+        playtimeSec: Math.round((activeMs / 1000) * 10) / 10,
+      });
+    },
+  };
+
   setInterval(function () {
     emitTelemetry('zopa_v25_telemetry');
   }, 650);

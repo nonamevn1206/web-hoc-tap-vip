@@ -228,6 +228,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Download verified frontend dist artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend_next/dist
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Sync compact local-first shell into Android assets/zopa_bundle
+        run: python3 scripts/sync_android_local_bundle.py
+
       - name: Verify production URL configuration in Android build.gradle.kts
         run: grep -F 'https://zopalish.id.vn/' android_app/app/build.gradle.kts
 
@@ -243,15 +256,15 @@ jobs:
       - name: Build Android debug APK
         run: |
           gradle -p android_app assembleDebug --no-daemon
-          cp android_app/app/build/outputs/apk/debug/app-debug.apk android_app/Zopalish-Android-v2.4.0-debug.apk
-          ls -lh android_app/Zopalish-Android-v2.4.0-debug.apk
-          sha256sum android_app/Zopalish-Android-v2.4.0-debug.apk
+          cp android_app/app/build/outputs/apk/debug/app-debug.apk android_app/Zopalish-Android-v2.5.1-debug.apk
+          ls -lh android_app/Zopalish-Android-v2.5.1-debug.apk
+          sha256sum android_app/Zopalish-Android-v2.5.1-debug.apk
 
       - name: Upload built Android APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: zopalish-android-apk
-          path: android_app/Zopalish-Android-v2.4.0-debug.apk
+          path: android_app/Zopalish-Android-v2.5.1-debug.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -260,15 +273,15 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="android-v2.4.0-v25.2"
-          APK="android_app/Zopalish-Android-v2.4.0-debug.apk"
+          TAG="android-v2.5.1-v25.8"
+          APK="android_app/Zopalish-Android-v2.5.1-debug.apk"
           if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK" --repo "${{ github.repository }}" --clobber
           else
             gh release create "$TAG" "$APK" \
               --repo "${{ github.repository }}" \
-              --title "Zopalish Android v2.4.0 (V25.2 Liquid Glass + ZopaUpdate OTA)" \
-              --notes "Automated debug APK build from commit ${GITHUB_SHA}. V25.2 Liquid Glass High-Fidelity iOS 26 UI + Mobile-First Android Overhaul + Self-Hosted ZopaUpdate Automatic OTA."
+              --title "Zopalish Android v2.5.1 (V25.8 Liquid Glass + Instant Local-First)" \
+              --notes "Automated debug APK build from commit ${GITHUB_SHA}. V25.8 Optical Crystal Liquid Glass + Local-First Offline Shell + 15-Day Sliding Auth + 19 Verified Games."
           fi
 
   release-quality-gate:

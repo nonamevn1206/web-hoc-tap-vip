@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Zopa Match-3 Reef — English Coral Quest</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100dvh; overflow: hidden;
+      background: radial-gradient(circle at 50% 0%, #0d3b66 0%, #031527 72%);
+      color: #f0f9ff; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .wrap {
+      display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+      width: 100%; height: 100dvh; max-width: 560px; margin: 0 auto; padding: 8px 10px 10px; gap: 6px;
+    }
+    .hud {
+      width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: rgba(12, 32, 61, 0.78); border: 1px solid rgba(125, 211, 252, 0.28);
+      border-radius: 16px; padding: 7px 12px;
+    }
+    .brand { font-size: 14px; font-weight: 900; color: #7dd3fc; }
+    .stats { font-size: 11px; color: #bae6fd; font-weight: 700; }
+    .btn {
+      border: 1px solid rgba(125, 211, 252, 0.36); background: rgba(2, 132, 199, 0.45);
+      color: #fff; border-radius: 999px; padding: 5px 10px; font-size: 11px; font-weight: 800;
+      cursor: pointer;
+    }
+    .quiz-strip {
+      width: 100%; display: flex; flex-direction: column; gap: 5px;
+      background: rgba(7, 25, 48, 0.85); border: 1px solid rgba(52, 211, 153, 0.35);
+      border-radius: 14px; padding: 7px 10px;
+    }
+    .quiz-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; font-weight: 800; color: #fde68a; }
+    .quiz-opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    .q-btn {
+      border: 1px solid rgba(148, 210, 255, 0.25); background: rgba(15, 42, 76, 0.9);
+      color: #f8fafc; border-radius: 10px; padding: 6px 4px; font-size: 11px; font-weight: 800; cursor: pointer;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .q-btn:active { transform: scale(0.95); }
+    .stage-box {
+      position: relative; flex: 1 1 auto; width: 100%; display: flex; align-items: center; justify-content: center; min-height: 220px;
+    }
+    canvas {
+      max-width: 100%; max-height: 100%; border-radius: 18px;
+      border: 1.5px solid rgba(125, 211, 252, 0.35);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+      touch-action: none; cursor: pointer;
+    }
+    .footer-tip { font-size: 11px; color: #93c5fd; font-weight: 700; text-align: center; }
+  </style>
+</head>
+<body>
+  <main class="wrap" data-zopa-game-stage="match3">
+    <header class="hud">
+      <div>
+        <div class="brand">Zopa Match-3 Reef</div>
+        <div class="stats">Điểm: <span id="scoreVal">0</span> • Combo: <span id="comboVal">0</span>x • Blast: <span id="bombVal">0</span></div>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <button type="button" class="btn" id="blastBtn">💥 Reef Blast</button>
+        <button type="button" class="btn" id="resetBtn">↻ Ván mới</button>
+      </div>
+    </header>
+
+    <section class="quiz-strip" aria-label="Vocab Bomb Boost">
+      <div class="quiz-head">
+        <span id="vocabPrompt">🔊 Từ vựng Blast: "Resilient" nghĩa là gì?</span>
+        <button type="button" class="btn" id="listenWordBtn" style="padding:2px 8px;">🔊</button>
+      </div>
+      <div class="quiz-opts" id="quizOpts"></div>
+    </section>
+
+    <div class="stage-box">
+      <canvas id="reefCanvas" width="384" height="384"></canvas>
+    </div>
+
+    <div class="footer-tip" id="tipText">Chạm hoặc kéo 2 ô cạnh nhau để xếp hàng ≥3 • Trả lời đúng từ vựng để nạp Reef Blast!</div>
+  </main>
+
+  <script src="/games/zopa-v25-bridge.js" data-game-id="zopa_match3_reef"></script>
+  <script>
+    (function () {
+      'use strict';
+      var COLS = 7, ROWS = 7;
+      var TYPES = [
+        { name: 'Pearl', c1: '#38bdf8', c2: '#0284c7', glyph: '●' },
+        { name: 'Coral', c1: '#fb7185', c2: '#e11d48', glyph: '◆' },
+        { name: 'Kelp', c1: '#34d399', c2: '#059669', glyph: '▲' },
+        { name: 'Sun', c1: '#fbbf24', c2: '#d97706', glyph: '★' },
+        { name: 'Amethyst', c1: '#a78bfa', c2: '#7c3aed', glyph: '⬢' },
+        { name: 'Shell', c1: '#22d3ee', c2: '#0891b2', glyph: '◉' }
+      ];
+      var VOCAB_CARDS = [
+        { en: 'resilient', vi: 'kiên cường', wrong: ['mong manh', 'biến mất'] },
+        { en: 'harmony', vi: 'sự hài hòa', wrong: ['hỗn loạn', 'chậm trễ'] },
+        { en: 'treasure', vi: 'kho báu', wrong: ['bóng tối', 'rào cản'] },
+        { en: 'radiant', vi: 'rạng rỡ', wrong: ['nhàm chán', 'khô cằn'] },
+        { en: 'swift', vi: 'nhanh nhẹn', wrong: ['nặng nề', 'chật hẹp'] },
+        { en: 'habitat', vi: 'môi trường sống', wrong: ['động cơ', 'hóa đơn'] },
+        { en: 'curious', vi: 'tò mò ham học', wrong: ['thờ ơ', 'mệt mỏi'] },
+        { en: 'thrive', vi: 'phát triển mạnh', wrong: ['suy thoái', 'tạm dừng'] }
+      ];
+
+      var canvas = document.getElementById('reefCanvas');
+      var ctx = canvas.getContext('2d');
+      var scoreEl = document.getElementById('scoreVal');
+      var comboEl = document.getElementById('comboVal');
+      var bombEl = document.getElementById('bombVal');
+      var tipEl = document.getElementById('tipText');
+      var vocabPromptEl = document.getElementById('vocabPrompt');
+      var quizOptsEl = document.getElementById('quizOpts');
+
+      var board = [];
+      var selected = null;
+      var score = 0;
+      var combo = 0;
+      var blasts = 1;
+      var particles = [];
+      var cardIdx = 0;
+      var currentCard = VOCAB_CARDS[0];
+      var matchCounter = 0;
+
+      function speak(text) {
+        try {
+          if (window.speechSynthesis && typeof SpeechSynthesisUtterance !== 'undefined') {
+            window.speechSynthesis.cancel();
+            var u = new SpeechSynthesisUtterance(text);
+            u.lang = 'en-US';
+            u.rate = 0.94;
+            window.speechSynthesis.speak(u);
+          }
+        } catch (_) {}
+      }
+
+      function loadVocabQuiz() {
+        currentCard = VOCAB_CARDS[cardIdx % VOCAB_CARDS.length];
+        vocabPromptEl.textContent = 'Từ vựng Blast: "' + currentCard.en + '" = ?';
+        var opts = [
+          { label: currentCard.vi, ok: true },
+          { label: currentCard.wrong[0], ok: false },
+          { label: currentCard.wrong[1], ok: false }
+        ].sort(function () { return Math.random() - 0.5; });
+        quizOptsEl.innerHTML = '';
+        opts.forEach(function (o) {
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'q-btn';
+          b.textContent = o.label;
+          b.addEventListener('click', function () {
+            speak(currentCard.en);
+            if (o.ok) {
+              blasts += 1;
+              score += 35;
+              bombEl.textContent = String(blasts);
+              scoreEl.textContent = String(score);
+              tipEl.textContent = 'Chính xác! +1 Reef Blast & +35 điểm ("' + currentCard.en + '" = ' + currentCard.vi + ')';
+              if (window.__zopaV25Bridge) {
+                window.__zopaV25Bridge.reportScore(score, 'vocab_boost', { word: currentCard.en });
+              }
+              cardIdx += 1;
+              loadVocabQuiz();
+            } else {
+              tipEl.textContent = 'Thử lại nhé! Chạm nút 🔊 để nghe "' + currentCard.en + '".';
+            }
+          });
+          quizOptsEl.appendChild(b);
+        });
+      }
+
+      function randType() { return Math.floor(Math.random() * TYPES.length); }
+
+      function initBoard() {
+        board = [];
+        for (var r = 0; r < ROWS; r++) {
+          var row = [];
+          for (var c = 0; c < COLS; c++) {
+            var t = randType();
+            while ((c >= 2 && row[c-1] === t && row[c-2] === t) || (r >= 2 && board[r-1][c] === t && board[r-2][c] === t)) {
+              t = randType();
+            }
+            row.push(t);
+          }
+          board.push(row);
+        }
+        selected = null;
+      }
+
+      function findMatches() {
+        var matched = [];
+        for (var r = 0; r < ROWS; r++) matched.push(new Array(COLS).fill(false));
+        for (var r = 0; r < ROWS; r++) {
+          for (var c = 0; c < COLS - 2; c++) {
+            var v = board[r][c];
+            if (v >= 0 && v === board[r][c+1] && v === board[r][c+2]) {
+              matched[r][c] = matched[r][c+1] = matched[r][c+2] = true;
+            }
+          }
+        }
+        for (var c = 0; c < COLS; c++) {
+          for (var r = 0; r < ROWS - 2; r++) {
+            var v2 = board[r][c];
+            if (v2 >= 0 && v2 === board[r+1][c] && v2 === board[r+2][c]) {
+              matched[r][c] = matched[r+1][c] = matched[r+2][c] = true;
+            }
+          }
+        }
+        var count = 0;
+        for (var r = 0; r < ROWS; r++) {
+          for (var c = 0; c < COLS; c++) {
+            if (matched[r][c]) count += 1;
+          }
+        }
+        return { matched: matched, count: count };
+      }
+
+      function spawnBurst(r, c, color) {
+        var cell = canvas.width / COLS;
+        var cx = c * cell + cell / 2;
+        var cy = r * cell + cell / 2;
+        for (var i = 0; i < 6; i++) {
+          var ang = (Math.PI * 2 * i) / 6 + Math.random() * 0.4;
+          particles.push({
+            x: cx, y: cy, vx: Math.cos(ang) * 2.4, vy: Math.sin(ang) * 2.4,
+            life: 24, color: color
+          });
+        }
+      }
+
+      function resolveCascades() {
+        var safety = 0;
+        while (safety < 12) {
+          safety += 1;
+          var res = findMatches();
+          if (res.count === 0) break;
+          combo += 1;
+          matchCounter += 1;
+          var pts = res.count * 12 * combo;
+          score += pts;
+          for (var r = 0; r < ROWS; r++) {
+            for (var c = 0; c < COLS; c++) {
+              if (res.matched[r][c]) {
+                spawnBurst(r, c, TYPES[board[r][c]].c1);
+                board[r][c] = -1;
+              }
+            }
+          }
+          for (var c = 0; c < COLS; c++) {
+            var write = ROWS - 1;
+            for (var r = ROWS - 1; r >= 0; r--) {
+              if (board[r][c] >= 0) {
+                board[write][c] = board[r][c];
+                write -= 1;
+              }
+            }
+            while (write >= 0) {
+              board[write][c] = randType();
+              write -= 1;
+            }
+          }
+        }
+        scoreEl.textContent = String(score);
+        comboEl.textContent = String(combo);
+        if (window.__zopaV25Bridge && combo > 0) {
+          window.__zopaV25Bridge.reportScore(score, 'match3_combo', { combo: combo });
+          if (matchCounter >= 4 && matchCounter % 4 === 0) {
+            window.__zopaV25Bridge.triggerEnglishCheckpoint('reef_milestone_' + matchCounter);
+          }
+        }
+      }
+
+      function trySwap(r1, c1, r2, c2) {
+        if (Math.abs(r1 - r2) + Math.abs(c1 - c2) !== 1) return false;
+        var tmp = board[r1][c1];
+        board[r1][c1] = board[r2][c2];
+        board[r2][c2] = tmp;
+        if (findMatches().count > 0) {
+          combo = 0;
+          resolveCascades();
+          tipEl.textContent = 'Tuyệt! Combo ' + combo + 'x — Cộng điểm san hô!';
+          return true;
+        }
+        board[r2][c2] = board[r1][c1];
+        board[r1][c1] = tmp;
+        tipEl.textContent = 'Cần xếp thẳng hàng ≥3 viên cùng màu!';
+        return false;
+      }
+
+      function cellFromPointer(ev) {
+        var rect = canvas.getBoundingClientRect();
+        var x = (ev.clientX - rect.left) * (canvas.width / rect.width);
+        var y = (ev.clientY - rect.top) * (canvas.height / rect.height);
+        var c = Math.max(0, Math.min(COLS - 1, Math.floor(x / (canvas.width / COLS))));
+        var r = Math.max(0, Math.min(ROWS - 1, Math.floor(y / (canvas.height / ROWS))));
+        return { r: r, c: c };
+      }
+
+      var dragStart = null;
+      canvas.addEventListener('pointerdown', function (ev) {
+        var pos = cellFromPointer(ev);
+        dragStart = pos;
+        if (!selected) {
+          selected = pos;
+        } else if (selected.r === pos.r && selected.c === pos.c) {
+          selected = null;
+        } else if (Math.abs(selected.r - pos.r) + Math.abs(selected.c - pos.c) === 1) {
+          trySwap(selected.r, selected.c, pos.r, pos.c);
+          selected = null;
+        } else {
+          selected = pos;
+        }
+      });
+      canvas.addEventListener('pointermove', function (ev) {
+        if (!dragStart) return;
+        var pos = cellFromPointer(ev);
+        if (Math.abs(dragStart.r - pos.r) + Math.abs(dragStart.c - pos.c) === 1) {
+          trySwap(dragStart.r, dragStart.c, pos.r, pos.c);
+          selected = null;
+          dragStart = null;
+        }
+      });
+      window.addEventListener('pointerup', function () { dragStart = null; });
+
+      document.getElementById('blastBtn').addEventListener('click', function () {
+        if (blasts <= 0) {
+          tipEl.textContent = 'Hết Reef Blast — Hãy chọn đúng từ vựng phía trên để nạp thêm!';
+          return;
+        }
+        blasts -= 1;
+        bombEl.textContent = String(blasts);
+        var midR = Math.floor(ROWS / 2);
+        for (var c = 0; c < COLS; c++) {
+          spawnBurst(midR, c, '#fde68a');
+          board[midR][c] = randType();
+        }
+        score += 80;
+        scoreEl.textContent = String(score);
+        resolveCascades();
+        tipEl.textContent = 'BOOM! Reef Blast quét sạch hàng giữa (+80đ)!';
+      });
+      document.getElementById('resetBtn').addEventListener('click', function () {
+        combo = 0; initBoard(); comboEl.textContent = '0';
+      });
+      document.getElementById('listenWordBtn').addEventListener('click', function () {
+        speak(currentCard.en);
+      });
+
+      function render() {
+        var w = canvas.width, h = canvas.height;
+        var cell = w / COLS;
+        ctx.clearRect(0, 0, w, h);
+        ctx.fillStyle = 'rgba(6, 24, 46, 0.92)';
+        ctx.fillRect(0, 0, w, h);
+
+        for (var r = 0; r < ROWS; r++) {
+          for (var c = 0; c < COLS; c++) {
+            var x = c * cell, y = r * cell;
+            ctx.fillStyle = (r + c) % 2 === 0 ? 'rgba(30, 58, 95, 0.42)' : 'rgba(15, 39, 71, 0.42)';
+            ctx.fillRect(x + 2, y + 2, cell - 4, cell - 4);
+            var t = TYPES[board[r][c]] || TYPES[0];
+            var cx = x + cell / 2, cy = y + cell / 2, rad = cell * 0.36;
+            var g = ctx.createRadialGradient(cx - 5, cy - 6, 2, cx, cy, rad);
+            g.addColorStop(0, '#ffffff');
+            g.addColorStop(0.28, t.c1);
+            g.addColorStop(1, t.c2);
+            ctx.beginPath();
+            ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+            ctx.fillStyle = g;
+            ctx.fill();
+            ctx.fillStyle = 'rgba(255,255,255,0.88)';
+            ctx.font = 'bold 16px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(t.glyph, cx, cy + 1);
+
+            if (selected && selected.r === r && selected.c === c) {
+              ctx.strokeStyle = '#fde047';
+              ctx.lineWidth = 3;
+              ctx.strokeRect(x + 3, y + 3, cell - 6, cell - 6);
+            }
+          }
+        }
+
+        for (var i = particles.length - 1; i >= 0; i--) {
+          var p = particles[i];
+          p.x += p.vx; p.y += p.vy; p.life -= 1;
+          ctx.globalAlpha = Math.max(0, p.life / 24);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 1;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+
+        window.requestAnimationFrame(render);
+      }
+
+      initBoard();
+      loadVocabQuiz();
+      window.requestAnimationFrame(render);
+    })();
+  </script>
+</body>
+</html>

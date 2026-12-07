@@ -229,29 +229,72 @@ class ZopaUpdateManager(private val context: Context) {
         }
     }
 
-    /** Serve verified local OTA assets offline or cleanly before falling back to network. */
+    /** True when APK ships an embedded local-first core bundle in assets/zopa_bundle/. */
+    fun hasBundledLocalShell(): Boolean {
+        return try {
+            context.assets.open("zopa_bundle/index.html").close()
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /** Serve verified local OTA assets or APK-embedded local-first bundle before falling back to network. */
     fun interceptWebRequest(uri: Uri): WebResourceResponse? {
         val host = uri.host ?: ""
         if (host != "zopalish.id.vn") return null
-        val active = getActiveBundleVersion()
-        if (active.isEmpty()) return null
         val path = uri.path ?: return null
-        if (!path.startsWith("/app-assets/") && path != "/" && path != "/index.html") return null
+        if (path.contains("..")) return null
+        val allowedPrefix = path == "/" ||
+            path == "/index.html" ||
+            path == "/manifest.json" ||
+            path == "/sw.js" ||
+            path.startsWith("/app-assets/") ||
+            path.startsWith("/assets/brand/") ||
+            path.startsWith("/assets/zopa/") ||
+            path.startsWith("/games/")
+        if (!allowedPrefix) return null
 
-        val activeDir = File(bundlesDir, sanitizeName(active))
-        if (!activeDir.isDirectory) return null
         val rel = if (path == "/") "index.html" else path.removePrefix("/")
-        val target = File(activeDir, rel)
-        if (!target.isFile) return null
+        val cleanRel = rel.lowercase(java.util.Locale.US)
         val mime = when {
-            rel.endsWith(".html") -> "text/html"
-            rel.endsWith(".js") -> "application/javascript"
-            rel.endsWith(".css") -> "text/css"
-            rel.endsWith(".json") -> "application/json"
+            cleanRel.endsWith(".html") -> "text/html"
+            cleanRel.endsWith(".js") -> "application/javascript"
+            cleanRel.endsWith(".css") -> "text/css"
+            cleanRel.endsWith(".json") -> "application/json"
+            cleanRel.endsWith(".png") -> "image/png"
+            cleanRel.endsWith(".webp") -> "image/webp"
+            cleanRel.endsWith(".jpg") || cleanRel.endsWith(".jpeg") -> "image/jpeg"
+            cleanRel.endsWith(".svg") -> "image/svg+xml"
+            cleanRel.endsWith(".glb") -> "model/gltf-binary"
+            cleanRel.endsWith(".mp3") -> "audio/mpeg"
+            cleanRel.endsWith(".wav") -> "audio/wav"
+            cleanRel.endsWith(".woff2") -> "font/woff2"
             else -> return null
         }
+
+        // 1. Prefer verified atomic OTA bundle if staged on disk
+        val active = getActiveBundleVersion()
+        if (active.isNotEmpty()) {
+            val activeDir = File(bundlesDir, sanitizeName(active))
+            val target = File(activeDir, rel)
+            if (activeDir.isDirectory && target.isFile) {
+                try {
+                    return WebResourceResponse(mime, "UTF-8", FileInputStream(target))
+                } catch (_: Exception) {
+                }
+            }
+        }
+
+        // 2. Instant local-first fallback from APK assets/zopa_bundle/
         return try {
-            WebResourceResponse(mime, "UTF-8", FileInputStream(target))
+            val stream = context.assets.open("zopa_bundle/$rel")
+            val headers = mutableMapOf(
+                "Cache-Control" to "public, max-age=3600",
+                "Access-Control-Allow-Origin" to "https://zopalish.id.vn"
+            )
+            val statusReason = "OK"
+            WebResourceResponse(mime, "UTF-8", 200, statusReason, headers, stream)
         } catch (_: Exception) {
             null
         }

@@ -60,6 +60,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.datastructures import Headers
+from starlette.middleware.gzip import GZipMiddleware
 from starlette.staticfiles import NotModifiedResponse
 from starlette.types import Scope
 from youtube_transcript_api import YouTubeTranscriptApi
@@ -117,8 +118,8 @@ except ImportError:
     except ImportError:
         _zopagamehub_routes = None
 
-ZOPALISH_BUILD_ID = os.environ.get("ZOPALISH_BUILD_ID", "ZOPALISH-V25.8-20261207-master-ui-exam-game-3d")
-ZOPALISH_RELEASE_TAG = os.environ.get("ZOPALISH_RELEASE_TAG", "ZOPALISH-V25.8-20261207")
+ZOPALISH_BUILD_ID = os.environ.get("ZOPALISH_BUILD_ID", "ZOPALISH-V25.8.1-20261207-local-first-liquid-glass")
+ZOPALISH_RELEASE_TAG = os.environ.get("ZOPALISH_RELEASE_TAG", "ZOPALISH-V25.8.1-20261207")
 BUILD_ID = ZOPALISH_BUILD_ID
 CEFR_LEVELS = ("PRE-A1", "A1", "A2", "B1", "B2", "C1", "C2")
 MONETIZATION_ENABLED = os.environ.get("MONETIZATION_ENABLED", "false").lower() == "true"
@@ -223,8 +224,12 @@ def _is_https_request(request: Request) -> bool:
     return proto.startswith("https")
 
 
+SESSION_INACTIVITY_DAYS = 15
+SESSION_INACTIVITY_SECONDS = SESSION_INACTIVITY_DAYS * 86400
+
+
 def _set_auth_cookie(response: Response, token: str, request: Request, remember: bool = True) -> None:
-    max_age = 90 * 86400 if remember else None
+    max_age = SESSION_INACTIVITY_SECONDS if remember else None
     secure = _is_https_request(request)
     response.set_cookie(
         key=AUTH_COOKIE_NAME,
@@ -241,7 +246,7 @@ def _set_auth_cookie(response: Response, token: str, request: Request, remember:
 def _set_refresh_cookie(response: Response, refresh_token: str, request: Request, remember: bool = True) -> None:
     if not refresh_token:
         return
-    max_age = 90 * 86400 if remember else 14 * 86400
+    max_age = SESSION_INACTIVITY_SECONDS if remember else 14 * 86400
     response.set_cookie(
         key=REFRESH_COOKIE_NAME,
         value=refresh_token,
@@ -678,6 +683,10 @@ async def lifespan(app_instance: FastAPI):
 app = FastAPI(title="OmniEnglish AI V9.0 Cloud API", version="9.0.0", lifespan=lifespan)
 
 app.add_middleware(
+    GZipMiddleware,
+    minimum_size=500,
+)
+app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://127.0.0.1:8090",
@@ -867,16 +876,17 @@ def _extract_jwt_jti(token: str) -> str:
 async def _issue_refresh_session(uid: str, token_jti: str, remember: bool = True) -> str:
     raw_refresh = f"zpr_{secrets.token_urlsafe(36)}"
     rhash = _hash_refresh_token(raw_refresh)
-    ttl_sec = (90 if remember else 14) * 86400
-    exp_ts = int(time.time()) + ttl_sec
+    ttl_sec = SESSION_INACTIVITY_SECONDS if remember else 14 * 86400
+    now_ts = int(time.time())
+    exp_ts = now_ts + ttl_sec
     sid = f"ses_{secrets.token_hex(12)}"
     try:
         await cloud_db.execute(
             """
-            INSERT INTO auth_sessions(session_id, user_id, token_jti, refresh_token_hash, expires_at, revoked)
-            VALUES (?, ?, ?, ?, ?, 0)
+            INSERT INTO auth_sessions(session_id, user_id, token_jti, refresh_token_hash, expires_at, last_active_at, revoked)
+            VALUES (?, ?, ?, ?, ?, ?, 0)
             """,
-            (sid, uid, token_jti, rhash, exp_ts),
+            (sid, uid, token_jti, rhash, exp_ts, now_ts),
         )
     except Exception:
         pass
@@ -2040,12 +2050,28 @@ async def auth_refresh(request: Request, response: Response) -> dict[str, Any]:
         raise HTTPException(status_code=401, detail="Phiên làm mới không hợp lệ.")
     rhash = _hash_refresh_token(raw_refresh)
     sess = await cloud_db.query_one(
-        "SELECT session_id, user_id, expires_at, revoked FROM auth_sessions WHERE refresh_token_hash = ? LIMIT 1",
+        "SELECT session_id, user_id, expires_at, last_active_at, revoked FROM auth_sessions WHERE refresh_token_hash = ? LIMIT 1",
         (rhash,),
     )
     now_ts = int(time.time())
-    if not sess or int(sess.get("revoked") or 0) == 1 or int(sess.get("expires_at") or 0) <= now_ts:
-        raise HTTPException(status_code=401, detail="Phiên đăng nhập đã hết hạn hoặc đã thu hồi.")
+    last_active_ts = int(sess.get("last_active_at") or 0) if sess else 0
+    if sess and last_active_ts <= 0 and int(sess.get("expires_at") or 0) > 0:
+        # Backfill legacy 90d row conservatively from expires_at
+        last_active_ts = now_ts
+    inactivity_expired = bool(sess and last_active_ts > 0 and (now_ts - last_active_ts) > SESSION_INACTIVITY_SECONDS)
+    if not sess or int(sess.get("revoked") or 0) == 1 or int(sess.get("expires_at") or 0) <= now_ts or inactivity_expired:
+        if sess and inactivity_expired:
+            try:
+                await cloud_db.execute(
+                    "UPDATE auth_sessions SET revoked = 1 WHERE session_id = ?",
+                    (str(sess["session_id"]),),
+                )
+            except Exception:
+                pass
+        raise HTTPException(
+            status_code=401,
+            detail="Phiên đăng nhập đã hết hạn sau 15 ngày không hoạt động hoặc đã bị thu hồi. Vui lòng đăng nhập lại.",
+        )
     user = await cloud_db.query_one("SELECT * FROM users WHERE id = ?", (str(sess["user_id"]),))
     if not user:
         raise HTTPException(status_code=401, detail="Tài khoản không còn tồn tại.")
@@ -2056,8 +2082,8 @@ async def auth_refresh(request: Request, response: Response) -> dict[str, Any]:
     new_jti = _extract_jwt_jti(new_token)
     try:
         await cloud_db.execute(
-            "UPDATE auth_sessions SET token_jti = ?, expires_at = ? WHERE session_id = ?",
-            (new_jti, now_ts + 90 * 86400, str(sess["session_id"])),
+            "UPDATE auth_sessions SET token_jti = ?, last_active_at = ?, expires_at = ? WHERE session_id = ?",
+            (new_jti, now_ts, now_ts + SESSION_INACTIVITY_SECONDS, str(sess["session_id"])),
         )
     except Exception:
         pass
@@ -2560,6 +2586,17 @@ async def auth_me(request: Request) -> dict[str, Any]:
 
     safe_user["is_guest"] = False
     role = str(safe_user.get("role") or "student")
+    # Slide 15-day inactivity TTL on authenticated /me heartbeat
+    jti_claim = str(getattr(getattr(request, "state", None), "token_jti", "") or "").strip()
+    if jti_claim:
+        try:
+            now_ts = int(time.time())
+            await cloud_db.execute(
+                "UPDATE auth_sessions SET last_active_at = ?, expires_at = ? WHERE user_id = ? AND token_jti = ? AND revoked = 0",
+                (now_ts, now_ts + SESSION_INACTIVITY_SECONDS, uid, jti_claim),
+            )
+        except Exception:
+            pass
     return {
         "user": safe_user,
         "auth_state": "ADMIN" if role == "admin" else "AUTHENTICATED_USER",

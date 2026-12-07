@@ -189,11 +189,11 @@ export const GlassLens: React.FC<GlassLensProps> = ({
   }, [lensFilterId, size.w, size.h, lifted, tier]);
 
   const stretchRatio = Math.min(0.14, Math.abs(stretching) * 0.1);
-  const scaleX = (1 + stretchRatio + (lifted ? 0.05 : 0)).toFixed(3);
-  const scaleY = (1 - stretchRatio * 0.3 + (lifted ? 0.07 : 0)).toFixed(3);
+  const scaleX = (1 + stretchRatio + (lifted ? 0.055 : 0)).toFixed(3);
+  const scaleY = (1 - stretchRatio * 0.28 + (lifted ? 0.085 : 0)).toFixed(3);
   const backdropCss = lensFilterMarkup
-    ? `url(#${lensFilterId}) saturate(185%) brightness(1.06) contrast(1.05)`
-    : undefined;
+    ? `url(#${lensFilterId}) blur(1.2px) saturate(195%) brightness(1.05) contrast(1.06)`
+    : 'blur(4px) saturate(185%) brightness(1.04)';
 
   return (
     <div

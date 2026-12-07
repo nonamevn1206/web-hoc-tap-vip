@@ -33,9 +33,17 @@ interface LegacyHistoryItem {
 }
 
 const GENRE_FILTERS: Array<{ id: string; label: string }> = [
-  { id: 'ALL', label: 'Tất cả (12 thể loại)' },
+  { id: 'ALL', label: 'Tất cả (19 game)' },
   { id: 'FAVORITES', label: 'Đã lưu' },
   { id: 'KID_SAFE', label: 'An toàn (6+)' },
+  { id: 'Word Puzzle', label: 'Wordle Vocab' },
+  { id: 'Match-3 Puzzle', label: 'Match-3 Reef' },
+  { id: 'Arcade Bubble', label: 'Bubble Words' },
+  { id: 'Word-Gate Flyer', label: 'Word-Gate Flyer' },
+  { id: 'Dino Runner', label: 'Dino Runner' },
+  { id: 'Classic Tetris', label: 'Classic Tetris' },
+  { id: 'Retro Racing', label: 'Retro Racing' },
+  { id: 'Tower Platformer', label: 'Tower Platformer' },
   { id: 'Action Roguelite', label: 'Action Roguelite' },
   { id: 'Action RPG', label: 'Action RPG' },
   { id: 'Interactive Story', label: 'Interactive Story' },
@@ -47,7 +55,6 @@ const GENRE_FILTERS: Array<{ id: string; label: string }> = [
   { id: 'Neon Space Shooter', label: 'Space Shooter' },
   { id: 'Board Strategy', label: 'Chess AI' },
   { id: 'Tile Strategy', label: '2048 Logic' },
-  { id: 'Word-Gate Flyer', label: 'Word-Gate Flyer' },
 ];
 
 const FAV_KEY = 'zopa_v25_fav_games';

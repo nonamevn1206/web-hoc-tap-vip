@@ -442,11 +442,12 @@ export const ExamAcademyPage: React.FC<ExamAcademyPageProps> = ({ examType }) =>
       {/* Linear Clean Toolbar & Filters */}
       <div className="space-y-3 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div
-            role="tablist"
-            aria-label="Lọc kỹ năng bài thi"
-            className="zopa-scroll-x no-scrollbar items-center gap-1 rounded-xl border border-[var(--line)] bg-[var(--bg)] p-1.5"
-          >
+          <div className="relative min-w-0 flex-1">
+            <div
+              role="tablist"
+              aria-label="Lọc kỹ năng bài thi"
+              className="zopa-scroll-x no-scrollbar items-center gap-1 rounded-xl border border-[var(--line)] bg-[var(--bg)] p-1.5 pr-8"
+            >
             {SKILL_OPTIONS.map((sk) => {
               if (sk.key === 'grammar_vocab' && examType !== 'APTIS') return null;
               if (sk.key === 'reading_writing' && examType !== 'CAMBRIDGE') return null;
@@ -479,6 +480,11 @@ export const ExamAcademyPage: React.FC<ExamAcademyPageProps> = ({ examType }) =>
                 </button>
               );
             })}
+            </div>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-1 right-1 w-7 rounded-r-xl bg-gradient-to-l from-[var(--bg)] via-[var(--bg)]/70 to-transparent lg:hidden"
+            />
           </div>
 
           <div className="flex flex-wrap items-center gap-2">

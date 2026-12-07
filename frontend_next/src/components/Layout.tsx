@@ -49,7 +49,7 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
-import { apiGet } from '../lib/api';
+import { apiGet, getBackendStatus, type BackendConnectionStatus } from '../lib/api';
 import { ReadingScrollBar, RouteTransitionWrapper, ZOPA_MOTION_TOKENS } from '../lib/motion';
 import type { AuthState, DashboardData, NavRouteId, PreferredAccent, ThemeMode, UserProfile } from '../types';
 import { AuroraBackground } from './AuroraBackground';
@@ -791,6 +791,9 @@ export const Layout: React.FC<LayoutProps> = ({
   const [dashSummary, setDashSummary] = useState<DashboardData | null>(null);
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const [scrollCompact, setScrollCompact] = useState(false);
+  const [backendStatus, setBackendStatus] = useState<BackendConnectionStatus>(() =>
+    getBackendStatus()
+  );
 
   const [ageProfile, setAgeProfileState] = useState<AgeProfile>(() => getStoredAgeProfile());
   const [reducedMotion, setReducedMotionState] = useState<boolean>(() => getStoredReducedMotion());
@@ -838,6 +841,18 @@ export const Layout: React.FC<LayoutProps> = ({
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onStatus = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ status?: BackendConnectionStatus }>).detail;
+      if (detail?.status) {
+        setBackendStatus(detail.status);
+      }
+    };
+    window.addEventListener('zopa:backend-status', onStatus);
+    return () => window.removeEventListener('zopa:backend-status', onStatus);
   }, []);
 
   useEffect(() => {
@@ -1725,12 +1740,16 @@ export const Layout: React.FC<LayoutProps> = ({
             {/* Compact Non-Duplicated Floating Liquid Glass Top Bar */}
             {!strictExam && (
               <header
-                className={`sticky top-0 z-40 border-b border-[var(--line)] bg-[var(--bg)]/90 backdrop-blur-md pt-[env(safe-area-inset-top)] transition-shadow duration-200 ${
+                className={`sticky top-0 z-40 border-b border-[var(--line)] bg-[var(--bg)]/85 backdrop-blur-lg pt-[env(safe-area-inset-top)] transition-all duration-200 ${
                   scrollCompact ? 'shadow-sm' : ''
                 }`}
               >
                 <div className="mx-auto max-w-[1440px] px-2.5 sm:px-5 lg:px-6">
-                  <div className="flex min-h-[50px] items-center justify-between gap-2 lg:min-h-[54px]">
+                  <div
+                    className={`flex items-center justify-between gap-2 transition-all duration-200 ${
+                      scrollCompact ? 'min-h-[44px] lg:min-h-[48px]' : 'min-h-[50px] lg:min-h-[54px]'
+                    }`}
+                  >
                     {/* Left: Sidebar/Drawer Toggle + Contextual Back & Clean Direct Title */}
                     <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2 overflow-hidden">
                       {/* Desktop Sidebar Collapse / Restore Toggle */}
@@ -1811,8 +1830,33 @@ export const Layout: React.FC<LayoutProps> = ({
                       </nav>
                     </div>
 
-                    {/* Right: Search, Distraction-Free, Notifications, Motion, Accent, Theme, Age Profile, User */}
+                    {/* Right: Backend Status, Search, Distraction-Free, Notifications, Motion, Accent, Theme, Age Profile, User */}
                     <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+                      {backendStatus !== 'online' && (
+                        <div
+                          role="status"
+                          aria-live="polite"
+                          data-backend-status={backendStatus}
+                          title={
+                            backendStatus === 'offline'
+                              ? 'Đang dùng dữ liệu offline đã lưu'
+                              : 'Đang đánh thức máy chủ trong nền — các bài học đã lưu vẫn mở bình thường'
+                          }
+                          className="inline-flex h-7 max-w-[140px] items-center gap-1.5 rounded-full border border-amber-300/80 bg-amber-50/90 px-2 text-[10px] font-bold text-amber-800 shadow-xs dark:border-amber-500/40 dark:bg-amber-950/75 dark:text-amber-200 sm:max-w-none"
+                        >
+                          <span
+                            aria-hidden="true"
+                            className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                              backendStatus === 'offline'
+                                ? 'bg-slate-400'
+                                : 'animate-pulse bg-amber-500'
+                            }`}
+                          />
+                          <span className="truncate">
+                            {backendStatus === 'offline' ? 'Đang dùng dữ liệu offline' : 'Đang đánh thức máy chủ...'}
+                          </span>
+                        </div>
+                      )}
                       {/* Global Search Trigger (Ctrl+K / Cmd+K) — clean borderless on mobile */}
                       <button
                         type="button"
@@ -2254,7 +2298,7 @@ export const Layout: React.FC<LayoutProps> = ({
             </button>
           )}
 
-          {/* Mobile Floating Liquid Glass Tab Bar (<1024px, sleek centered pill, zero conflicting FAB) */}
+          {/* Mobile Floating Liquid Glass Tab Bar (<1024px, exact 5 tabs: Trang chủ — Học tập — Thư viện — Luyện thi — Cá nhân) */}
           {!strictExam && (
             <nav
               aria-label="Thanh điều hướng nhanh di động"
@@ -2263,17 +2307,15 @@ export const Layout: React.FC<LayoutProps> = ({
               }`}
             >
               {(() => {
-                const mobileActiveId = mobileSheetOpen
-                  ? 'mob-more'
-                  : isOnHome
-                    ? 'mob-home'
-                    : activeGroup.id === 'learning'
-                      ? 'mob-learning'
-                      : activeGroup.id === 'library'
-                        ? 'mob-library'
-                        : activeGroup.id === 'exams'
-                          ? 'mob-exams'
-                          : 'mob-more';
+                const mobileActiveId = isOnHome
+                  ? 'mob-home'
+                  : activeGroup.id === 'learning' || activeGroup.id === 'games'
+                    ? 'mob-learning'
+                    : activeGroup.id === 'library'
+                      ? 'mob-library'
+                      : activeGroup.id === 'exams'
+                        ? 'mob-exams'
+                        : 'mob-profile';
                 const mobileTabs = [
                   {
                     id: 'mob-home',
@@ -2300,10 +2342,14 @@ export const Layout: React.FC<LayoutProps> = ({
                     onSelect: () => handleSelectItem(NAV_GROUPS[3].items[0]),
                   },
                   {
-                    id: 'mob-more',
-                    label: 'Thêm',
-                    icon: LayoutGrid,
-                    onSelect: () => setMobileSheetOpen(true),
+                    id: 'mob-profile',
+                    label: 'Cá nhân',
+                    icon: User,
+                    onSelect: () => {
+                      const settingsItem = ALL_NAV_ITEMS.find((i) => i.route === 'settings');
+                      if (settingsItem) handleSelectItem(settingsItem);
+                      else onNavigate('settings');
+                    },
                   },
                 ];
                 return (
