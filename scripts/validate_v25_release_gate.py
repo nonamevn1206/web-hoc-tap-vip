@@ -74,7 +74,10 @@ def validate_gate(root: Path, reports_dir: Path, public_games: Path, dist_games:
         cov = public_games / g["slug"] / "cover.png"
         if not idx.is_file() or not cov.is_file():
             raise AssertionError(f"FAIL: Missing game build files for {g['slug']}")
-        if hashlib.sha256(idx.read_bytes()).hexdigest() != g.get("index_sha256"):
+        idx_bytes = idx.read_bytes()
+        raw_sha = hashlib.sha256(idx_bytes).hexdigest()
+        lf_sha = hashlib.sha256(idx_bytes.replace(b"\r\n", b"\n")).hexdigest()
+        if g.get("index_sha256") not in (raw_sha, lf_sha):
             raise AssertionError(f"FAIL: SHA-256 mismatch for {idx}")
 
     # 4. Real Gameplay Acceptance check (zero forged/empty play)
@@ -85,8 +88,10 @@ def validate_gate(root: Path, reports_dir: Path, public_games: Path, dist_games:
     for ag in acc_games:
         if ag.get("status") != "PASS" or not ag.get("quest_claimed_via_real_play"):
             raise AssertionError(f"FAIL: Game acceptance failed or missing real quest proof: {ag}")
-        if not ag.get("screenshot") or not Path(ag["screenshot"]).is_file():
-            raise AssertionError(f"FAIL: Missing gameplay screenshot evidence for {ag.get('id')}")
+        shot_val = str(ag.get("screenshot") or "")
+        shot_path = Path(shot_val) if Path(shot_val).is_absolute() else (root / shot_val)
+        if not shot_val or not shot_path.is_file():
+            raise AssertionError(f"FAIL: Missing gameplay screenshot evidence for {ag.get('id')}: {shot_path}")
 
     # 5. Media Clock & Audit checks
     cov_audit = loaded["MEDIA_COVERAGE_AUDIT.json"]

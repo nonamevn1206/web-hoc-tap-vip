@@ -306,8 +306,8 @@ def test_4_storage_care_and_resource_guard() -> dict[str, object]:
 
 
 def test_5_server_endpoints_and_audio(client: TestClient, admin_id: str) -> dict[str, object]:
-    assert ZOPALISH_RELEASE_TAG.startswith("ZOPALISH-V24.")
-    assert ZOPALISH_BUILD_ID.startswith("ZOPALISH-V24.")
+    assert ZOPALISH_RELEASE_TAG.startswith(("ZOPALISH-V24.", "ZOPALISH-V25."))
+    assert ZOPALISH_BUILD_ID.startswith(("ZOPALISH-V24.", "ZOPALISH-V25."))
 
     rh = client.get("/health")
     assert rh.status_code == 200
