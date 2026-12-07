@@ -29,9 +29,9 @@ Source & build manifest: `docs/v24_reports/NEW_GAME_MANIFEST.json` (`frontend_ne
 
 | Game ID | Title | Upstream Repo | Pinned Commit SHA | License | Built Size / Files | `index.html` SHA-256 |
 |---|---|---|---|---|---:|---|
-| `hellshard` | HELLSHARD: Dark Fantasy Roguelite | `https://github.com/JaynusHUB/hellshard` | `3385d9c84c13d977c6b842c57d917939cd1e1677` | MIT (Code/Generated) + CC0 Art (`CREDITS.md`) | `9,831,677 B` / `396` files | `d19ee2068dbf31a7aee37a71872e4355101a904954f77a7eecf37a2272a7a7e4` |
-| `infernal_ascent` | Infernal Ascent: Dungeon Crawler RPG | `https://github.com/JohnVonDrashek/dungeon-crawler-now` | `c64ee3c6247eafd9f0efa09403b111a6925232c7` | MIT | `3,640,512 B` / `84` files | `623a475b06d8bae61b06ec79ee4b0ef1072547b2293d9eac27633e740730246e` |
-| `embervale` | Embervale: A Fox Tale | `https://github.com/NicholasAryelFerreira/embervale` | `4f6f53f4f847118ba58e478e5edb0ba930d048ec` | MIT (100% code-generated pixel art & chiptune) | `185,390 B` / `9` files | `28f04617fd2f5b98500da2fdce85a6e9efb7ac01e18219b4cb4da4d48c0fdb62` |
+| `hellshard` | HELLSHARD: Dark Fantasy Roguelite | `https://github.com/JaynusHUB/hellshard` | `3385d9c84c13d977c6b842c57d917939cd1e1677` | MIT (Code/Generated) + CC0 Art (`CREDITS.md`) | `9,831,677 B` / `396` files | `8c8ac2fef5047c8d74377a1ae7b0f40b24613ce4ca5c94dda6ab26df92aeb555` |
+| `infernal_ascent` | Infernal Ascent: Dungeon Crawler RPG | `https://github.com/JohnVonDrashek/dungeon-crawler-now` | `c64ee3c6247eafd9f0efa09403b111a6925232c7` | MIT | `3,640,512 B` / `84` files | `0aa22dbd18d01c7af2021de87e9bfe61e8201a86b14cae080679577aa002aa47` |
+| `embervale` | Embervale: A Fox Tale | `https://github.com/NicholasAryelFerreira/embervale` | `4f6f53f4f847118ba58e478e5edb0ba930d048ec` | MIT (100% code-generated pixel art & chiptune) | `185,390 B` / `9` files | `546956166a0c4c1a0218de80b4fc4e1a5317b1e60b4dac7ecaf7930c79e762b9` |
 
 ---
 
