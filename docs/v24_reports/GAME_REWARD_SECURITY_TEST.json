@@ -1,0 +1,8 @@
+{
+  "schema": "zopalish-v25.3-reward-security",
+  "generated_at_utc": "2026-12-07T08:10:57.145745+00:00",
+  "hmac_session_verified": true,
+  "hmac_challenge_verified": true,
+  "forged_and_zero_action_rejected_by_test_v25_3": true,
+  "passed": true
+}

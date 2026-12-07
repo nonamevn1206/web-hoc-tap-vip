@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, ListMusic, Pause, Play, SkipBack, SkipForward, Volume2, X } from 'lucide-react';
 import { usePrefersReducedMotion } from '../../lib/motion';
 import {
@@ -25,9 +25,10 @@ export interface GlassTabBarProps {
 }
 
 /**
- * Interactive Liquid Glass Tab Bar (iOS 26 Photos / Music style).
- * Real pointer-capture draggable GlassLens: tracks finger smoothly on drag,
- * applies momentum snap on fling, navigates immediately on release, cancels cleanly.
+ * Interactive Liquid Glass Tab Bar (iOS 26 Photos / Album style).
+ * Uses CSS Grid equal columns + ResizeObserver offset measurement so GlassLens
+ * centers identically (<= 1px) over the active tab, while tracking pointer drags
+ * smoothly via GPU translate3d and snapping via spring velocity on release.
  */
 export const GlassTabBar: React.FC<GlassTabBarProps> = ({
   items,
@@ -37,107 +38,203 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
   className = '',
 }) => {
   const trackRef = useRef<HTMLDivElement | null>(null);
+  const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const trackerRef = useRef(createVelocityTracker());
   const activeIdx = Math.max(0, items.findIndex((it) => it.id === activeId));
+  const count = Math.max(1, items.length);
 
   const [dragging, setDragging] = useState(false);
   const [lifted, setLifted] = useState(false);
   const [dragLeftPx, setDragLeftPx] = useState<number | null>(null);
   const [velocityX, setVelocityX] = useState(0);
-  const holdTimerRef = useRef<number | null>(null);
-  const startPtrRef = useRef<{ x: number; y: number; active: boolean; moved: boolean }>({
+  const [lensBox, setLensBox] = useState<{ left: number; width: number }>({ left: 0, width: 72 });
+  const suppressClickRef = useRef(false);
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+  const activeIdxRef = useRef(activeIdx);
+  activeIdxRef.current = activeIdx;
+  const startPtrRef = useRef<{
+    x: number;
+    y: number;
+    startLeft: number;
+    active: boolean;
+    moved: boolean;
+    latestLeft: number | null;
+    latestVx: number;
+  }>({
     x: 0,
     y: 0,
+    startLeft: 0,
     active: false,
     moved: false,
+    latestLeft: null,
+    latestVx: 0,
   });
 
-  const count = Math.max(1, items.length);
-  const clearHold = () => {
-    if (holdTimerRef.current !== null) {
-      window.clearTimeout(holdTimerRef.current);
-      holdTimerRef.current = null;
+  const measureSlotGeometry = useCallback(() => {
+    const track = trackRef.current;
+    const btn = buttonRefs.current[activeIdx];
+    if (!track) return { left: 0, width: 72, trackWidth: 320, slotWidth: 64 };
+    const trackWidth = track.clientWidth || track.getBoundingClientRect().width || 320;
+    const slotWidth = trackWidth / count;
+    if (btn) {
+      return {
+        left: btn.offsetLeft,
+        width: btn.offsetWidth || slotWidth,
+        trackWidth,
+        slotWidth,
+      };
     }
-  };
+    return {
+      left: activeIdx * slotWidth,
+      width: slotWidth,
+      trackWidth,
+      slotWidth,
+    };
+  }, [activeIdx, count]);
+  const measureRef = useRef(measureSlotGeometry);
+  measureRef.current = measureSlotGeometry;
 
-  useEffect(() => clearHold, []);
+  useLayoutEffect(() => {
+    const update = () => {
+      const g = measureSlotGeometry();
+      setLensBox((prev) =>
+        Math.abs(prev.left - g.left) < 0.5 && Math.abs(prev.width - g.width) < 0.5
+          ? prev
+          : { left: g.left, width: g.width }
+      );
+    };
+    update();
+    const track = trackRef.current;
+    if (!track || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(update);
+    ro.observe(track);
+    return () => ro.disconnect();
+  }, [measureSlotGeometry]);
 
-  const measureSlot = useCallback(() => {
-    const el = trackRef.current;
-    if (!el) return { trackLeft: 0, trackWidth: 300, slotWidth: 60 };
-    const r = el.getBoundingClientRect();
-    return { trackLeft: r.left, trackWidth: r.width, slotWidth: r.width / count };
-  }, [count]);
-
-  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0 && e.pointerType === 'mouse') return;
-    const { trackLeft, slotWidth, trackWidth } = measureSlot();
-    const relX = Math.max(0, Math.min(trackWidth - slotWidth, e.clientX - trackLeft - slotWidth / 2));
-    trackerRef.current.reset(e.clientX, e.clientY);
-    startPtrRef.current = { x: e.clientX, y: e.clientY, active: true, moved: false };
-    setLifted(true);
-    clearHold();
-    holdTimerRef.current = window.setTimeout(() => {
-      triggerHaptic(10);
-      setDragging(true);
-      setDragLeftPx(relX);
-    }, 150);
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {
-      // ignore synthetic CDP/event dispatch without pointerId
-    }
-  };
-
-  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!startPtrRef.current.active) return;
-    const dx = e.clientX - startPtrRef.current.x;
-    const dy = e.clientY - startPtrRef.current.y;
-    if (Math.abs(dx) > 6 && Math.abs(dx) >= Math.abs(dy) * 0.8) {
-      startPtrRef.current.moved = true;
-      clearHold();
-      setDragging(true);
-    }
-    if (!startPtrRef.current.moved && !dragging) return;
-    trackerRef.current.push(e.clientX, e.clientY);
-    const { trackLeft, trackWidth, slotWidth } = measureSlot();
-    const raw = e.clientX - trackLeft - slotWidth / 2;
-    const maxLeft = Math.max(0, trackWidth - slotWidth);
-    const clamped =
-      raw < 0 ? rubberBand(raw, 20, 0.35) : raw > maxLeft ? maxLeft + rubberBand(raw - maxLeft, 20, 0.35) : raw;
-    setDragLeftPx(clamped);
-    setVelocityX(trackerRef.current.getVelocity().vx);
-  };
-
-  const commitRelease = (clientX: number, cancelled: boolean) => {
-    clearHold();
-    const wasMoved = startPtrRef.current.moved;
+  // Reset transient drag coordinates cleanly if tab changes programmatically or window blurs
+  useEffect(() => {
+    setDragLeftPx(null);
+    setDragging(false);
+    setLifted(false);
+    setVelocityX(0);
     startPtrRef.current.active = false;
     startPtrRef.current.moved = false;
-    setLifted(false);
+    startPtrRef.current.latestLeft = null;
+    startPtrRef.current.latestVx = 0;
+  }, [activeId]);
 
-    if (cancelled) {
+  const commitRelease = useCallback(
+    (clientX: number, cancelled: boolean) => {
+      if (!startPtrRef.current.active) return;
+      const wasMoved = startPtrRef.current.moved;
+      const latestLeft = startPtrRef.current.latestLeft;
+      const latestVx = startPtrRef.current.latestVx;
+      startPtrRef.current.active = false;
+      startPtrRef.current.moved = false;
+      startPtrRef.current.latestLeft = null;
+      startPtrRef.current.latestVx = 0;
+      setLifted(false);
+
+      if (cancelled) {
+        setDragging(false);
+        setDragLeftPx(null);
+        setVelocityX(0);
+        return;
+      }
+
+      const { trackWidth, slotWidth } = measureRef.current();
+      const trackLeft = trackRef.current?.getBoundingClientRect().left ?? 0;
+      const curIdx = activeIdxRef.current;
+      let targetIdx = curIdx;
+      if (wasMoved && latestLeft !== null) {
+        targetIdx = resolveMomentumSnapIndex(latestLeft, latestVx * 0.25, slotWidth, count);
+        suppressClickRef.current = true;
+        window.setTimeout(() => {
+          suppressClickRef.current = false;
+        }, 80);
+      } else {
+        const relX = Math.max(0, Math.min(trackWidth - 1, clientX - trackLeft));
+        targetIdx = Math.max(0, Math.min(count - 1, Math.floor(relX / Math.max(1, slotWidth))));
+        suppressClickRef.current = true;
+        window.setTimeout(() => {
+          suppressClickRef.current = false;
+        }, 80);
+      }
+
       setDragging(false);
       setDragLeftPx(null);
       setVelocityX(0);
-      return;
-    }
+      triggerHaptic(6);
+      itemsRef.current[targetIdx]?.onSelect();
+    },
+    [count]
+  );
 
-    const { trackLeft, slotWidth } = measureSlot();
-    let targetIdx = activeIdx;
-    if (wasMoved || dragging) {
-      const currentLeft = dragLeftPx ?? activeIdx * slotWidth;
-      targetIdx = resolveMomentumSnapIndex(currentLeft, velocityX, slotWidth, count);
-    } else {
-      const clickedIdx = Math.floor((clientX - trackLeft) / Math.max(1, slotWidth));
-      targetIdx = Math.max(0, Math.min(count - 1, clickedIdx));
-    }
+  useEffect(() => {
+    const onWinMove = (e: PointerEvent) => {
+      if (!startPtrRef.current.active) return;
+      const dx = e.clientX - startPtrRef.current.x;
+      const dy = e.clientY - startPtrRef.current.y;
+      if (!startPtrRef.current.moved && Math.abs(dx) > 5 && Math.abs(dx) >= Math.abs(dy) * 0.65) {
+        startPtrRef.current.moved = true;
+        setDragging(true);
+        triggerHaptic(8);
+      }
+      if (!startPtrRef.current.moved) return;
+      trackerRef.current.push(e.clientX, e.clientY);
+      const { trackWidth, width } = measureRef.current();
+      const raw = e.clientX - (trackRef.current?.getBoundingClientRect().left ?? 0) - width / 2;
+      const maxLeft = Math.max(0, trackWidth - width);
+      const clamped =
+        raw < 0 ? rubberBand(raw, 18, 0.32) : raw > maxLeft ? maxLeft + rubberBand(raw - maxLeft, 18, 0.32) : raw;
+      const vx = trackerRef.current.getVelocity().vx;
+      startPtrRef.current.latestLeft = clamped;
+      startPtrRef.current.latestVx = vx;
+      setDragLeftPx(clamped);
+      setVelocityX(vx);
+    };
+    const onWinUp = (e: PointerEvent) => {
+      if (startPtrRef.current.active) {
+        commitRelease(e.clientX, false);
+      }
+    };
+    const onWinCancel = (e: PointerEvent) => {
+      if (startPtrRef.current.active) {
+        commitRelease(e.clientX, true);
+      }
+    };
+    const onBlur = () => {
+      if (startPtrRef.current.active) {
+        commitRelease(startPtrRef.current.x, true);
+      }
+    };
+    window.addEventListener('pointermove', onWinMove, { passive: true });
+    window.addEventListener('pointerup', onWinUp);
+    window.addEventListener('pointercancel', onWinCancel);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('pointermove', onWinMove);
+      window.removeEventListener('pointerup', onWinUp);
+      window.removeEventListener('pointercancel', onWinCancel);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, [commitRelease]);
 
-    setDragging(false);
-    setDragLeftPx(null);
-    setVelocityX(0);
-    triggerHaptic(6);
-    items[targetIdx]?.onSelect();
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    const g = measureSlotGeometry();
+    trackerRef.current.reset(e.clientX, e.clientY);
+    startPtrRef.current = {
+      x: e.clientX,
+      y: e.clientY,
+      startLeft: g.left,
+      active: true,
+      moved: false,
+      latestLeft: g.left,
+      latestVx: 0,
+    };
+    setLifted(true);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -150,10 +247,8 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
     }
   };
 
-  const lensLeftStyle =
-    dragLeftPx !== null
-      ? { left: `${dragLeftPx}px`, width: `${100 / count}%` }
-      : { left: `${(activeIdx * 100) / count}%`, width: `${100 / count}%` };
+  const activeLeft = dragLeftPx !== null ? dragLeftPx : lensBox.left;
+  const activeWidth = lensBox.width;
 
   return (
     <div
@@ -164,11 +259,11 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
       <GlassSurface
         level={3}
         rounded="rounded-full"
-        radiusPx={32}
-        bevelDepth={18}
+        radiusPx={30}
+        bevelDepth={16}
         refractionScale={dragging || lifted ? 26 : 18}
-        aberration={dragging ? 3.2 : 2.2}
-        className={`min-w-0 flex-1 px-1.5 transition-all duration-200 ${compact ? 'py-1' : 'py-1.5'}`}
+        aberration={dragging ? 3.4 : 2.2}
+        className={`min-w-0 flex-1 px-1 transition-all duration-200 ${compact ? 'py-0.5' : 'py-1'}`}
       >
         <div
           ref={trackRef}
@@ -177,41 +272,46 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
           tabIndex={0}
           onKeyDown={handleKeyDown}
           onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={(e) => commitRelease(e.clientX, false)}
-          onPointerCancel={(e) => commitRelease(e.clientX, true)}
           data-no-swipe="true"
           data-dragging={dragging ? 'true' : 'false'}
-          className="relative flex touch-none select-none items-center"
+          style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}
+          className="relative grid touch-none select-none items-center"
         >
           <div
-            className="pointer-events-none absolute inset-y-0 z-0"
+            className="pointer-events-none absolute inset-y-0.5 left-0 z-0"
             style={{
-              ...lensLeftStyle,
-              transition: dragLeftPx !== null ? 'none' : 'left 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+              width: `${activeWidth}px`,
+              transform: `translate3d(${activeLeft}px, 0, 0)`,
+              transition:
+                dragLeftPx !== null
+                  ? 'none'
+                  : 'transform 300ms cubic-bezier(0.22, 1.18, 0.36, 1), width 260ms cubic-bezier(0.22, 1, 0.36, 1)',
             }}
           >
             <GlassLens lifted={lifted || dragging} stretching={velocityX} className="h-full w-full" />
           </div>
-          {items.map((tab) => {
+          {items.map((tab, idx) => {
             const Icon = tab.icon;
             const active = tab.id === activeId;
             return (
               <button
                 key={tab.id}
+                ref={(el) => {
+                  buttonRefs.current[idx] = el;
+                }}
                 role="tab"
                 type="button"
                 aria-selected={active}
                 data-tab-id={tab.id}
                 onClick={() => {
-                  if (!dragging) tab.onSelect();
+                  if (!suppressClickRef.current && !dragging) tab.onSelect();
                 }}
-                className={`relative z-10 flex min-h-[48px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1 text-[11px] font-bold transition-colors ${
-                  active ? 'text-[var(--blue)] dark:text-sky-300' : 'text-[var(--muted)]'
+                className={`relative z-10 flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-0.5 py-1 text-[10px] sm:text-[11px] font-bold leading-none transition-colors ${
+                  active ? 'text-[var(--blue)] dark:text-sky-300' : 'text-[var(--ink)]/75 dark:text-slate-300'
                 }`}
               >
-                <Icon className="h-4 w-4 shrink-0" />
-                {!compact && <span className="max-w-full truncate">{tab.label}</span>}
+                <Icon className="h-[18px] w-[18px] shrink-0" />
+                {!compact && <span className="whitespace-nowrap">{tab.label}</span>}
               </button>
             );
           })}

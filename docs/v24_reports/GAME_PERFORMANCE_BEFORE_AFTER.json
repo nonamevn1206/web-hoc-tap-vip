@@ -1,0 +1,62 @@
+{
+  "schema": "zopalish-v25.3-game-performance",
+  "generated_at_utc": "2026-12-07T08:10:57.145745+00:00",
+  "hellshard_before_stage_px": "640x360 (floor integer scale=1, black border bars)",
+  "hellshard_after_stage_px": "1390x782 (proportional fill)",
+  "mobile_scroll_fps": {
+    "avg_frame_ms": 6.94,
+    "p95_frame_ms": 7.1,
+    "estimated_fps": 144
+  },
+  "per_game_load_ms": [
+    {
+      "id": "hellshard",
+      "load_ms": 2033.4
+    },
+    {
+      "id": "infernal_ascent",
+      "load_ms": 2025.6
+    },
+    {
+      "id": "embervale",
+      "load_ms": 2007.7
+    },
+    {
+      "id": "stolen_sword",
+      "load_ms": 2013.5
+    },
+    {
+      "id": "canvas_td",
+      "load_ms": 2015.6
+    },
+    {
+      "id": "out_run_racer",
+      "load_ms": 2009.6
+    },
+    {
+      "id": "black_hole_square",
+      "load_ms": 2026.0
+    },
+    {
+      "id": "last_spartan",
+      "load_ms": 2009.6
+    },
+    {
+      "id": "farm_simulator",
+      "load_ms": 2009.1
+    },
+    {
+      "id": "rapscallion",
+      "load_ms": 2010.4
+    },
+    {
+      "id": "neon_noodle_stall",
+      "load_ms": 2022.8
+    },
+    {
+      "id": "finger_dancer",
+      "load_ms": 2020.9
+    }
+  ],
+  "passed": true
+}

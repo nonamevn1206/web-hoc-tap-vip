@@ -1,8 +1,10 @@
 {
   "schema": "zopalish-new-game-manifest-v25.0",
-  "generated_at_utc": "2026-12-07T05:39:43.243962+00:00",
+  "v25_3_schema": "zopalish-game-expansion-v25.3",
+  "generated_at_utc": "2026-12-07T07:56:52.987163+00:00",
   "owner_accepted": 0,
   "active_legacy_games": 0,
+  "total_verified_games": 12,
   "games": [
     {
       "id": "hellshard",
@@ -35,7 +37,7 @@
       "summary_vi": "Roguelite hành động phong cách Dead Cells: 4 lớp nhân vật (Frostbow, Berserker, Frostweaver, Shadowblade), nâng cấp ngẫu nhiên, né đòn i-frame và đấu 2 trùm khu vực. Phù hợp Teen/Adult.",
       "controls_hint": "A/D di chuyển • Space nhảy • J đánh thường • K đánh mạnh • L kỹ năng • Shift lướt",
       "touch_profile": "action_platformer",
-      "staging_status": "CANDIDATE_BUILT"
+      "staging_status": "VERIFIED_PLAYABLE"
     },
     {
       "id": "infernal_ascent",
@@ -69,14 +71,14 @@
       "summary_vi": "Action RPG đi hầm ngục góc nhìn từ trên xuống: Sảnh The Hub với NPC Chronicler, Đài hồi máu, Cửa hàng trang bị, túi đồ E/L và 7 thế giới kèm Boss chiến.",
       "controls_hint": "WASD di chuyển • Chuột trái tấn công • Space lướt né • R tương tác NPC/Cổng • E túi đồ • L chỉ số",
       "touch_profile": "topdown_arpg",
-      "staging_status": "CANDIDATE_BUILT"
+      "staging_status": "VERIFIED_PLAYABLE"
     },
     {
       "id": "embervale",
       "slug": "embervale",
       "title": "Embervale: A Fox Tale",
       "subtitle": "Pixel Village & Dungeon Adventure · Brookhollow NPC, Eldritch Sword & Ruins",
-      "genre": "Adventure RPG",
+      "genre": "Interactive Story",
       "category_tags": [
         "ADVENTURE",
         "RPG",
@@ -102,7 +104,304 @@
       "summary_vi": "Phiêu lưu giải cứu rừng xanh cùng chú cáo Rua: thăm làng Brookhollow, trò chuyện với Elder & chủ tiệm, nhận kiếm và khám phá phế tích Hollow Ruins. An toàn cho mọi lứa tuổi.",
       "controls_hint": "Mũi tên / WASD di chuyển • Z / Space chém kiếm & nói chuyện • X vật phẩm • Enter mở túi đồ",
       "touch_profile": "zelda_adventure",
-      "staging_status": "CANDIDATE_BUILT"
+      "staging_status": "VERIFIED_PLAYABLE"
+    },
+    {
+      "id": "stolen_sword",
+      "slug": "stolen-sword",
+      "title": "Tower Ascent Platformer",
+      "subtitle": "2.5D Rotating Tower Platformer • Ladders, Coins & Lava",
+      "genre": "Platformer",
+      "category_tags": [
+        "PLATFORMER",
+        "ACTION",
+        "KID_SAFE"
+      ],
+      "age_group": "6+ (All Ages)",
+      "kid_safe": true,
+      "cefr_levels": [
+        "A1",
+        "A2",
+        "B1"
+      ],
+      "iframe_src": "/games/stolen-sword/index.html",
+      "cover_src": "/games/stolen-sword/cover.png",
+      "upstream_url": "https://github.com/jakesgordon/javascript-tower-platformer",
+      "commit_sha": "d242450d05af9e43c5901f8797935228d5f8ee6b",
+      "author": "Jake Gordon",
+      "license": "MIT",
+      "file_count": 67,
+      "size_bytes": 442886,
+      "size_label": "433 KB",
+      "index_sha256": "2f82a47faaeaa46c18f04992547bdd9003c158b9450e33b640e8652af6be8d9b",
+      "summary_vi": "Game platformer leo tháp xoay tròn: nhảy vượt chướng ngại vật, leo thang, thu thập tiền xu và tránh quái vật.",
+      "controls_hint": "Trái/Phải chạy • Lên/Xuống leo thang • Space nhảy",
+      "touch_profile": "action_platformer",
+      "staging_status": "VERIFIED_PLAYABLE"
+    },
+    {
+      "id": "canvas_td",
+      "slug": "canvas-td",
+      "title": "Canvas Bastion Defense",
+      "subtitle": "Classic HTML5 Canvas Tower Defense • Waves & Upgrades",
+      "genre": "Tower Defense",
+      "category_tags": [
+        "TOWER_DEFENSE",
+        "STRATEGY",
+        "KID_SAFE"
+      ],
+      "age_group": "8+ (All Ages)",
+      "kid_safe": true,
+      "cefr_levels": [
+        "A2",
+        "B1",
+        "B2"
+      ],
+      "iframe_src": "/games/canvas-td/index.html",
+      "cover_src": "/games/canvas-td/cover.png",
+      "upstream_url": "https://github.com/tddyco/canvas-td",
+      "commit_sha": "3309b741e7bf86cacb7fd3c1938ac20442c3bbbc",
+      "author": "tddyco",
+      "license": "MIT",
+      "file_count": 38,
+      "size_bytes": 106193,
+      "size_label": "104 KB",
+      "index_sha256": "b47eebef94d4acf4e1917bd1dbfc96ffd6b7d080ef6e18fb84900fd2d979acc1",
+      "summary_vi": "Thủ thành chiến thuật trên canvas: xây và nâng cấp pháo đài, kết hợp thử thách ngữ pháp giữa các đợt tấn công.",
+      "controls_hint": "Chạm bản đồ đặt tháp • Chạm nâng cấp",
+      "touch_profile": "pointer_grid",
+      "staging_status": "VERIFIED_PLAYABLE"
+    },
+    {
+      "id": "out_run_racer",
+      "slug": "out-run-racer",
+      "title": "Turbo Horizon Racer",
+      "subtitle": "Pseudo-3D Outrun Highway Racing • Curves, Hills & Traffic",
+      "genre": "Racing",
+      "category_tags": [
+        "RACING",
+        "ARCADE",
+        "KID_SAFE"
+      ],
+      "age_group": "6+ (All Ages)",
+      "kid_safe": true,
+      "cefr_levels": [
+        "A1",
+        "A2",
+        "B1"
+      ],
+      "iframe_src": "/games/out-run-racer/index.html",
+      "cover_src": "/games/out-run-racer/cover.png",
+      "upstream_url": "https://github.com/jakesgordon/javascript-racer",
+      "commit_sha": "3e8a060b5900755db27f899612a74a77427c853e",
+      "author": "Jake Gordon",
+      "license": "MIT",
+      "file_count": 57,
+      "size_bytes": 8981547,
+      "size_label": "8.6 MB",
+      "index_sha256": "5e95f474a1f3483430a0b85bcb3f57815d392ef8e8dfc0e76b56e4c71bde6c1c",
+      "summary_vi": "Đua xe tốc độ cổ điển góc nhìn hậu cảnh 3D: vượt đối thủ qua khúc cua, đồi dốc và nghe chỉ dẫn đường đua.",
+      "controls_hint": "Trái/Phải đánh lái • Lên tăng tốc • Xuống phanh",
+      "touch_profile": "racing_wheel",
+      "staging_status": "VERIFIED_PLAYABLE"
+    },
+    {
+      "id": "black_hole_square",
+      "slug": "black-hole-square",
+      "title": "Black Hole Square",
+      "subtitle": "Spatial Logic Gravity Puzzle • JS13K",
+      "genre": "Puzzle & Hidden Objects",
+      "category_tags": [
+        "PUZZLE",
+        "LOGIC",
+        "KID_SAFE"
+      ],
+      "age_group": "6+ (All Ages)",
+      "kid_safe": true,
+      "cefr_levels": [
+        "A1",
+        "A2",
+        "B1"
+      ],
+      "iframe_src": "/games/black-hole-square/index.html",
+      "cover_src": "/games/black-hole-square/cover.png",
+      "upstream_url": "https://github.com/js13kGames/forgotten-island",
+      "commit_sha": "6caba60b1728308d7e9a34a3b394c6a8cb981e52",
+      "author": "Quinten",
+      "license": "MIT",
+      "file_count": 25,
+      "size_bytes": 274385,
+      "size_label": "268 KB",
+      "index_sha256": "08d58d5f59537a8881d00d56d6a393bb61797a1a71bf3b0ef9bc08036371e62d",
+      "summary_vi": "Giải đố trọng lực không gian: sắp xếp bước trượt hợp lý đưa các khối vào đúng hố đen mục tiêu.",
+      "controls_hint": "Mũi tên / WASD di chuyển • Z hoàn tác • R làm lại",
+      "touch_profile": "pointer_grid",
+      "staging_status": "VERIFIED_PLAYABLE"
+    },
+    {
+      "id": "last_spartan",
+      "slug": "last-spartan",
+      "title": "The Last Spartan",
+      "subtitle": "Top-Down Arena Survival & Crafting • JS13K",
+      "genre": "Survival & Crafting",
+      "category_tags": [
+        "SURVIVAL",
+        "ACTION",
+        "TEEN_ADULT"
+      ],
+      "age_group": "12+ (Teen / Adult)",
+      "kid_safe": false,
+      "cefr_levels": [
+        "A2",
+        "B1",
+        "B2"
+      ],
+      "iframe_src": "/games/last-spartan/index.html",
+      "cover_src": "/games/last-spartan/cover.png",
+      "upstream_url": "https://github.com/ferronsays/js13k-TheLastSpartan",
+      "commit_sha": "2fd8dc38a6c0869e895b995b4090d5a9d117fbfe",
+      "author": "ferronsays",
+      "license": "MIT",
+      "file_count": 3,
+      "size_bytes": 197184,
+      "size_label": "193 KB",
+      "index_sha256": "f908e0ca7061081a26143e290ffc2e7f8b524244d0e05fd29f9c64657359b3df",
+      "summary_vi": "Sinh tồn giữa đấu trường cổ đại: thu thập nguyên liệu, né đòn lướt nhanh và chế tạo kỹ năng chống đợt địch.",
+      "controls_hint": "WASD / D-pad di chuyển • Space tấn công • Shift né",
+      "touch_profile": "topdown_arpg",
+      "staging_status": "VERIFIED_PLAYABLE"
+    },
+    {
+      "id": "farm_simulator",
+      "slug": "farm-simulator",
+      "title": "Harvest Valley Farm",
+      "subtitle": "2D Farming & Market Trade Simulation",
+      "genre": "Farming Simulator",
+      "category_tags": [
+        "FARMING",
+        "SIMULATION",
+        "KID_SAFE"
+      ],
+      "age_group": "6+ (All Ages)",
+      "kid_safe": true,
+      "cefr_levels": [
+        "A1",
+        "A2",
+        "B1"
+      ],
+      "iframe_src": "/games/farm-simulator/index.html",
+      "cover_src": "/games/farm-simulator/cover.png",
+      "upstream_url": "https://github.com/devhitp/FarmSimulator",
+      "commit_sha": "29ec1c256c3eabc4d6f1bb5b145bee00f5faba69",
+      "author": "devhitp",
+      "license": "MIT",
+      "file_count": 193,
+      "size_bytes": 224273,
+      "size_label": "219 KB",
+      "index_sha256": "92de7ae84a66f1e5f9a9f570fbfbbdeba6f73e9b7e279ac3a8b662c49f087c4a",
+      "summary_vi": "Mô phỏng nông trại 2D: cuốc đất, gieo hạt, tưới tiêu, thu hoạch nông sản và học từ vựng nông nghiệp.",
+      "controls_hint": "Chạm ô đất để làm vườn & thu hoạch",
+      "touch_profile": "pointer_grid",
+      "staging_status": "VERIFIED_PLAYABLE"
+    },
+    {
+      "id": "rapscallion",
+      "slug": "rapscallion",
+      "title": "Dungeon Cards Tactics",
+      "subtitle": "Turn-Based Dungeon Card Battle",
+      "genre": "Card Battle",
+      "category_tags": [
+        "CARD_BATTLE",
+        "STRATEGY",
+        "KID_SAFE"
+      ],
+      "age_group": "10+ (Upper Primary – Adult)",
+      "kid_safe": true,
+      "cefr_levels": [
+        "A2",
+        "B1",
+        "B2"
+      ],
+      "iframe_src": "/games/rapscallion/index.html",
+      "cover_src": "/games/rapscallion/cover.png",
+      "upstream_url": "https://github.com/ilhamnurdin99/dungeon-cards",
+      "commit_sha": "cb8d7c71867abd35c5f47381d7cea5539309b408",
+      "author": "ilhamnurdin99",
+      "license": "MIT",
+      "file_count": 16,
+      "size_bytes": 322980,
+      "size_label": "315 KB",
+      "index_sha256": "039d363e6feacbc34704b42f02c5843e98ab24468c3da970134da6f17436ab00",
+      "summary_vi": "Đấu bài chiến thuật hầm ngục: đọc hiểu hiệu ứng lá bài tiếng Anh để kết hợp tấn công, phòng thủ và hồi phục.",
+      "controls_hint": "Chạm lá bài để chọn & ra đòn",
+      "touch_profile": "card_tactics",
+      "staging_status": "VERIFIED_PLAYABLE"
+    },
+    {
+      "id": "neon_noodle_stall",
+      "slug": "neon-noodle-stall",
+      "title": "Nexus Kitchen & Sushi Bar",
+      "subtitle": "Culinary Order Reading & Recipe Simulator",
+      "genre": "Cooking Simulator",
+      "category_tags": [
+        "COOKING",
+        "SIMULATION",
+        "KID_SAFE"
+      ],
+      "age_group": "6+ (All Ages)",
+      "kid_safe": true,
+      "cefr_levels": [
+        "A1",
+        "A2",
+        "B1"
+      ],
+      "iframe_src": "/games/neon-noodle-stall/index.html",
+      "cover_src": "/games/neon-noodle-stall/cover.png",
+      "upstream_url": "https://github.com/sayjinblackbelt/nexus-sushi-bar",
+      "commit_sha": "9501d6a8d2ac1052f58b61bb75ea058cd7c2efa4",
+      "author": "sayjinblackbelt",
+      "license": "MIT",
+      "file_count": 34,
+      "size_bytes": 389597,
+      "size_label": "380 KB",
+      "index_sha256": "05b8f2907063d04253e7ec45692327b55e7e30a1c2964691b8e02f1ae6b560b6",
+      "summary_vi": "Nhà hàng ẩm thực tương tác: đọc phiếu gọi món tiếng Anh, phối nguyên liệu chuẩn công thức và phục vụ thực khách.",
+      "controls_hint": "Chạm nguyên liệu & món theo đơn tiếng Anh",
+      "touch_profile": "pointer_grid",
+      "staging_status": "VERIFIED_PLAYABLE"
+    },
+    {
+      "id": "finger_dancer",
+      "slug": "finger-dancer",
+      "title": "FingerDancer Rhythm",
+      "subtitle": "4-Lane Keyboard & Touch Music Rhythm Game",
+      "genre": "Rhythm & Music",
+      "category_tags": [
+        "RHYTHM",
+        "MUSIC",
+        "KID_SAFE"
+      ],
+      "age_group": "6+ (All Ages)",
+      "kid_safe": true,
+      "cefr_levels": [
+        "A1",
+        "A2",
+        "B1"
+      ],
+      "iframe_src": "/games/finger-dancer/index.html",
+      "cover_src": "/games/finger-dancer/cover.png",
+      "upstream_url": "https://github.com/faithleysath/FingerDancer",
+      "commit_sha": "86f1c32aa083345700e20279c40291c2123f1724",
+      "author": "faithleysath",
+      "license": "MIT",
+      "file_count": 37,
+      "size_bytes": 1822165,
+      "size_label": "1.7 MB",
+      "index_sha256": "9f56ee6faa11682db2e9ebaaffd5a016e88851c2eae120f5c8b39fbe1c64160d",
+      "summary_vi": "Trò chơi âm nhạc 4 làn nhịp: chạm cảm ứng hoặc bấm D-F-J-K khớp nhịp điệu và mở thử thách từ vựng âm nhạc.",
+      "controls_hint": "Phím D / F / J / K hoặc chạm 4 làn nốt",
+      "touch_profile": "rhythm_lanes",
+      "staging_status": "VERIFIED_PLAYABLE"
     }
   ]
 }

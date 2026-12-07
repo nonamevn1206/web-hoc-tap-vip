@@ -1,0 +1,15 @@
+{
+  "schema": "zopalish-v25.3-gameplay-videos-manifest",
+  "generated_at_utc": "2026-12-07T08:10:57.145745+00:00",
+  "mobile_liquid_video": {
+    "path": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\v25_4_qa\\v25_4_mobile_scroll_and_liquid.webm",
+    "bytes": 192489,
+    "sha256": "f44894c2327057028583dfee62d7084fc68fcae4efa4d63e8d03d74166593e16"
+  },
+  "games12_video": {
+    "path": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\v25_4_qa\\v25_3_games12_acceptance.webm",
+    "bytes": 166880,
+    "sha256": "6b743b418a88ad1f19633460cce2b5c35ad6e9eab060839743555c1ebb421355"
+  },
+  "note": "Short automated CDP verification clips stored outside git in artifacts; 15-min manual physical-Android session remains G08_15MIN_REAL_ANDROID=BLOCKED (OWNER_ACCEPTED=0)."
+}

@@ -134,6 +134,135 @@ export function generateDisplacementMapUrl(opts: DisplacementSpec): string {
   return url;
 }
 
+/**
+ * Compute convex water-droplet / iOS 26 active lens displacement bytes:
+ * combines center radial dome magnification with steep curved-bevel refraction at the perimeter.
+ */
+export function computeConvexLensDisplacementData(opts: DisplacementSpec): {
+  data: Uint8ClampedArray<ArrayBuffer>;
+  width: number;
+  height: number;
+} {
+  const W = Math.max(16, Math.round(opts.width));
+  const H = Math.max(16, Math.round(opts.height));
+  const halfW = W / 2;
+  const halfH = H / 2;
+  const r = Math.min(opts.radius, halfW, halfH);
+  const bevel = Math.max(4, Math.min(opts.bevelDepth, Math.min(halfW, halfH) * 0.65));
+
+  const data = new Uint8ClampedArray(new ArrayBuffer(W * H * 4));
+  const eps = 1;
+
+  for (let y = 0; y < H; y += 1) {
+    const py = y - halfH + 0.5;
+    for (let x = 0; x < W; x += 1) {
+      const px = x - halfW + 0.5;
+      const idx = (y * W + x) << 2;
+      const d = sdRoundedBox(px, py, halfW, halfH, r);
+      let dx = 0;
+      let dy = 0;
+
+      if (d <= 0) {
+        // Gentle radial inward pull -> magnifies content under the central dome
+        dx = -(px / Math.max(1, halfW)) * 0.34;
+        dy = -(py / Math.max(1, halfH)) * 0.34;
+
+        // Steep Fresnel curvature refraction along rounded edge
+        if (d >= -bevel) {
+          const mag = smootherstep(-bevel, 0, d);
+          const gx = sdRoundedBox(px + eps, py, halfW, halfH, r) - sdRoundedBox(px - eps, py, halfW, halfH, r);
+          const gy = sdRoundedBox(px, py + eps, halfW, halfH, r) - sdRoundedBox(px, py - eps, halfW, halfH, r);
+          const len = Math.hypot(gx, gy) || 1;
+          dx = dx * (1 - mag * 0.6) - (gx / len) * mag * 0.95;
+          dy = dy * (1 - mag * 0.6) - (gy / len) * mag * 0.95;
+        }
+      }
+
+      data[idx] = Math.min(255, Math.max(0, Math.round(128 + dx * 127)));
+      data[idx + 1] = Math.min(255, Math.max(0, Math.round(128 + dy * 127)));
+      data[idx + 2] = 128;
+      data[idx + 3] = 255;
+    }
+  }
+  return { data, width: W, height: H };
+}
+
+/** Generate cached PNG data URL encoding convex lens magnification + rim refraction. */
+export function generateLensDisplacementMapUrl(opts: DisplacementSpec): string {
+  if (typeof document === 'undefined') return '';
+  const qw = Math.max(32, Math.round(opts.width / 4) * 4);
+  const qh = Math.max(32, Math.round(opts.height / 4) * 4);
+  const qr = Math.round(opts.radius / 2) * 2;
+  const qb = Math.round(opts.bevelDepth / 2) * 2;
+  const key = `lens:${qw}x${qh}:${qr}:${qb}`;
+
+  const cached = DISPLACEMENT_CACHE.get(key);
+  if (cached) return cached;
+
+  const { data, width, height } = computeConvexLensDisplacementData({
+    width: qw,
+    height: qh,
+    radius: qr,
+    bevelDepth: qb,
+    dpr: 1,
+  });
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return '';
+  ctx.putImageData(new ImageData(data, width, height), 0, 0);
+  const url = canvas.toDataURL('image/png');
+
+  if (DISPLACEMENT_CACHE.size >= MAX_CACHE_ENTRIES) {
+    const oldest = DISPLACEMENT_CACHE.keys().next().value;
+    if (oldest) DISPLACEMENT_CACHE.delete(oldest);
+  }
+  DISPLACEMENT_CACHE.set(key, url);
+  return url;
+}
+
+/** Ultra-clear optical lens SVG filter with chromatic RGB dispersion and crisp magnification. */
+export function buildZopaLensFilterMarkup(spec: OpticalFilterSpec): string {
+  const { id, mapUrl, width, height, scale, aberration, frost, tier } = spec;
+  if (!mapUrl || tier === 'LOW' || tier === 'REDUCED_MOTION') {
+    return '';
+  }
+
+  const pad = Math.ceil(scale + aberration + 4);
+  const px = ((pad / Math.max(1, width)) * 100).toFixed(3);
+  const py = ((pad / Math.max(1, height)) * 100).toFixed(3);
+  const fw = (100 + 2 * Number(px)).toFixed(3);
+  const fh = (100 + 2 * Number(py)).toFixed(3);
+
+  if (tier === 'BALANCED') {
+    return `<filter id="${id}" color-interpolation-filters="sRGB" x="-${px}%" y="-${py}%" width="${fw}%" height="${fh}%">
+  <feImage href="${mapUrl}" x="0" y="0" width="${width}" height="${height}" result="map" preserveAspectRatio="none"/>
+  <feDisplacementMap in="SourceGraphic" in2="map" scale="${scale.toFixed(1)}" xChannelSelector="R" yChannelSelector="G" result="disp"/>
+  <feGaussianBlur in="disp" stdDeviation="${Math.max(0.15, frost * 0.45).toFixed(2)}"/>
+</filter>`;
+  }
+
+  const spread = tier === 'HIGH' ? aberration * 0.7 : aberration;
+  const sR = (scale + spread).toFixed(1);
+  const sG = scale.toFixed(1);
+  const sB = Math.max(2, scale - spread).toFixed(1);
+
+  return `<filter id="${id}" color-interpolation-filters="sRGB" x="-${px}%" y="-${py}%" width="${fw}%" height="${fh}%">
+  <feImage href="${mapUrl}" x="0" y="0" width="${width}" height="${height}" result="map" preserveAspectRatio="none"/>
+  <feDisplacementMap in="SourceGraphic" in2="map" scale="${sR}" xChannelSelector="R" yChannelSelector="G" result="dispR"/>
+  <feColorMatrix in="dispR" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="red"/>
+  <feDisplacementMap in="SourceGraphic" in2="map" scale="${sG}" xChannelSelector="R" yChannelSelector="G" result="dispG"/>
+  <feColorMatrix in="dispG" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="green"/>
+  <feDisplacementMap in="SourceGraphic" in2="map" scale="${sB}" xChannelSelector="R" yChannelSelector="G" result="dispB"/>
+  <feColorMatrix in="dispB" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="blue"/>
+  <feBlend in="red" in2="green" mode="screen" result="rg"/>
+  <feBlend in="rg" in2="blue" mode="screen" result="rgb"/>
+  <feGaussianBlur in="rgb" stdDeviation="${Math.max(0.2, frost).toFixed(2)}"/>
+</filter>`;
+}
+
 /** Build SVG `<filter>` markup matching tier optical fidelity (3-pass RGB dispersion on ULTRA/HIGH). */
 export function buildZopaGlassFilterMarkup(spec: OpticalFilterSpec): string {
   const { id, mapUrl, width, height, scale, aberration, frost, tier } = spec;

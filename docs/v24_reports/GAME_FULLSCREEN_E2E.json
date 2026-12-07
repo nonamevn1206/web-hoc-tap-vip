@@ -1,0 +1,155 @@
+{
+  "schema": "zopalish-v25.3-fullscreen-e2e",
+  "generated_at_utc": "2026-12-07T08:10:57.145745+00:00",
+  "hellshard_desktop_fix": {
+    "hostFullscreen": true,
+    "scaledStageW": 1390,
+    "scaledStageH": 782,
+    "mascotHidden": true,
+    "choiceBtns": [
+      true,
+      true,
+      true
+    ]
+  },
+  "hellshard_mobile_fix": {
+    "iframeOk": true,
+    "choice1VisibleInsideViewport": true
+  },
+  "games_verified_count": 12,
+  "games": [
+    {
+      "id": "hellshard",
+      "genre": "Action Roguelite",
+      "iframe_w": 1280,
+      "iframe_h": 682,
+      "load_ms": 2033.4,
+      "telemetry": "4s · 2 thao tác",
+      "console_errors": 0,
+      "http_failures": 0,
+      "status": "PASS"
+    },
+    {
+      "id": "infernal_ascent",
+      "genre": "Action RPG",
+      "iframe_w": 1280,
+      "iframe_h": 743,
+      "load_ms": 2025.6,
+      "telemetry": "3s · 2 thao tác",
+      "console_errors": 0,
+      "http_failures": 0,
+      "status": "PASS"
+    },
+    {
+      "id": "embervale",
+      "genre": "Interactive Story",
+      "iframe_w": 1280,
+      "iframe_h": 743,
+      "load_ms": 2007.7,
+      "telemetry": "3s · 2 thao tác",
+      "console_errors": 0,
+      "http_failures": 0,
+      "status": "PASS"
+    },
+    {
+      "id": "stolen_sword",
+      "genre": "Platformer",
+      "iframe_w": 1280,
+      "iframe_h": 743,
+      "load_ms": 2013.5,
+      "telemetry": "3s · 2 thao tác",
+      "console_errors": 0,
+      "http_failures": 0,
+      "status": "PASS"
+    },
+    {
+      "id": "canvas_td",
+      "genre": "Tower Defense",
+      "iframe_w": 1280,
+      "iframe_h": 743,
+      "load_ms": 2015.6,
+      "telemetry": "3s · 2 thao tác",
+      "console_errors": 0,
+      "http_failures": 0,
+      "status": "PASS"
+    },
+    {
+      "id": "out_run_racer",
+      "genre": "Racing",
+      "iframe_w": 1280,
+      "iframe_h": 743,
+      "load_ms": 2009.6,
+      "telemetry": "3s · 2 thao tác",
+      "console_errors": 0,
+      "http_failures": 0,
+      "status": "PASS"
+    },
+    {
+      "id": "black_hole_square",
+      "genre": "Puzzle & Hidden Objects",
+      "iframe_w": 1280,
+      "iframe_h": 743,
+      "load_ms": 2026.0,
+      "telemetry": "3s · 2 thao tác",
+      "console_errors": 0,
+      "http_failures": 0,
+      "status": "PASS"
+    },
+    {
+      "id": "last_spartan",
+      "genre": "Survival & Crafting",
+      "iframe_w": 1280,
+      "iframe_h": 743,
+      "load_ms": 2009.6,
+      "telemetry": "3s · 2 thao tác",
+      "console_errors": 0,
+      "http_failures": 0,
+      "status": "PASS"
+    },
+    {
+      "id": "farm_simulator",
+      "genre": "Farming Simulator",
+      "iframe_w": 1280,
+      "iframe_h": 743,
+      "load_ms": 2009.1,
+      "telemetry": "3s · 2 thao tác",
+      "console_errors": 0,
+      "http_failures": 0,
+      "status": "PASS"
+    },
+    {
+      "id": "rapscallion",
+      "genre": "Card Battle",
+      "iframe_w": 1280,
+      "iframe_h": 743,
+      "load_ms": 2010.4,
+      "telemetry": "3s · 2 thao tác",
+      "console_errors": 0,
+      "http_failures": 0,
+      "status": "PASS"
+    },
+    {
+      "id": "neon_noodle_stall",
+      "genre": "Cooking Simulator",
+      "iframe_w": 1280,
+      "iframe_h": 743,
+      "load_ms": 2022.8,
+      "telemetry": "3s · 2 thao tác",
+      "console_errors": 0,
+      "http_failures": 0,
+      "status": "PASS"
+    },
+    {
+      "id": "finger_dancer",
+      "genre": "Rhythm & Music",
+      "iframe_w": 1280,
+      "iframe_h": 743,
+      "load_ms": 2020.9,
+      "telemetry": "3s · 2 thao tác",
+      "console_errors": 0,
+      "http_failures": 0,
+      "status": "PASS"
+    }
+  ],
+  "passed": true
+}

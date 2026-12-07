@@ -1,0 +1,166 @@
+{
+  "schema": "zopalish-v25.4-mobile-liquid-qa",
+  "generated_at_utc": "2026-12-07T08:10:57.145745+00:00",
+  "mobile_pages_checked": 9,
+  "pages": [
+    {
+      "route": "#home",
+      "overflow": 0,
+      "hdrHeight": 54,
+      "headerOverlap": false,
+      "centerDelta": 0.1,
+      "lensOptics": "svg-convex-sdf",
+      "truncTabs": [],
+      "fabSearch": 0
+    },
+    {
+      "route": "#vocab",
+      "overflow": 0,
+      "hdrHeight": 54,
+      "headerOverlap": false,
+      "centerDelta": 0.3,
+      "lensOptics": "svg-convex-sdf",
+      "truncTabs": [],
+      "fabSearch": 0
+    },
+    {
+      "route": "#roadmap",
+      "overflow": 0,
+      "hdrHeight": 54,
+      "headerOverlap": false,
+      "centerDelta": 0.3,
+      "lensOptics": "svg-convex-sdf",
+      "truncTabs": [],
+      "fabSearch": 0
+    },
+    {
+      "route": "#stories",
+      "overflow": 0,
+      "hdrHeight": 54,
+      "headerOverlap": false,
+      "centerDelta": 0.51,
+      "lensOptics": "svg-convex-sdf",
+      "truncTabs": [],
+      "fabSearch": 0
+    },
+    {
+      "route": "#exams",
+      "overflow": 0,
+      "hdrHeight": 54,
+      "headerOverlap": false,
+      "centerDelta": 0.29,
+      "lensOptics": "svg-convex-sdf",
+      "truncTabs": [],
+      "fabSearch": 0
+    },
+    {
+      "route": "#settings",
+      "overflow": 0,
+      "hdrHeight": 54,
+      "headerOverlap": false,
+      "centerDelta": 0.09,
+      "lensOptics": "svg-convex-sdf",
+      "truncTabs": [],
+      "fabSearch": 0
+    },
+    {
+      "route": "#music",
+      "overflow": 0,
+      "hdrHeight": 54,
+      "headerOverlap": false,
+      "centerDelta": 0.51,
+      "lensOptics": "svg-convex-sdf",
+      "truncTabs": [],
+      "fabSearch": 0
+    },
+    {
+      "route": "#classroom",
+      "overflow": 0,
+      "hdrHeight": 54,
+      "headerOverlap": false,
+      "centerDelta": 0.09,
+      "lensOptics": "svg-convex-sdf",
+      "truncTabs": [],
+      "fabSearch": 0
+    },
+    {
+      "route": "#games",
+      "overflow": 0,
+      "hdrHeight": 54,
+      "headerOverlap": false,
+      "centerDelta": 0.09,
+      "lensOptics": "svg-convex-sdf",
+      "truncTabs": [],
+      "fabSearch": 0
+    }
+  ],
+  "lens_alignment": [
+    {
+      "route": "#home",
+      "center_delta_px": 0.1,
+      "lens_optics": "svg-convex-sdf"
+    },
+    {
+      "route": "#vocab",
+      "center_delta_px": 0.3,
+      "lens_optics": "svg-convex-sdf"
+    },
+    {
+      "route": "#roadmap",
+      "center_delta_px": 0.3,
+      "lens_optics": "svg-convex-sdf"
+    },
+    {
+      "route": "#stories",
+      "center_delta_px": 0.51,
+      "lens_optics": "svg-convex-sdf"
+    },
+    {
+      "route": "#exams",
+      "center_delta_px": 0.29,
+      "lens_optics": "svg-convex-sdf"
+    },
+    {
+      "route": "#settings",
+      "center_delta_px": 0.09,
+      "lens_optics": "svg-convex-sdf"
+    },
+    {
+      "route": "#music",
+      "center_delta_px": 0.51,
+      "lens_optics": "svg-convex-sdf"
+    },
+    {
+      "route": "#classroom",
+      "center_delta_px": 0.09,
+      "lens_optics": "svg-convex-sdf"
+    },
+    {
+      "route": "#games",
+      "center_delta_px": 0.09,
+      "lens_optics": "svg-convex-sdf"
+    }
+  ],
+  "tab_drag_navigation_hash": "#ielts",
+  "scroll_fps": {
+    "avg_frame_ms": 6.94,
+    "p95_frame_ms": 7.1,
+    "estimated_fps": 144
+  },
+  "screenshots": {
+    "home_light_after": "reports/v25_4_qa/home_light_after.png",
+    "home_dark_after": "reports/v25_4_qa/home_dark_after.png",
+    "roadmap_light_after": "reports/v25_4_qa/roadmap_light_after.png",
+    "roadmap_dark_after": "reports/v25_4_qa/roadmap_dark_after.png",
+    "games_catalog_p01": "reports/v25_4_qa/games_catalog_p01.png",
+    "hellshard_fullscreen_desktop": "reports/v25_4_qa/hellshard_fullscreen_desktop.png",
+    "zopaquest_modal": "reports/v25_4_qa/zopaquest_modal.png",
+    "hellshard_fullscreen_mobile": "reports/v25_4_qa/hellshard_fullscreen_mobile.png"
+  },
+  "mobile_scroll_video": {
+    "path": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\v25_4_qa\\v25_4_mobile_scroll_and_liquid.webm",
+    "bytes": 192489,
+    "sha256": "f44894c2327057028583dfee62d7084fc68fcae4efa4d63e8d03d74166593e16"
+  },
+  "passed": true
+}

@@ -4,8 +4,10 @@ import { Search } from 'lucide-react';
 import { ZOPA_MOTION_TOKENS, usePrefersReducedMotion } from '../../lib/motion';
 import {
   buildZopaGlassFilterMarkup,
+  buildZopaLensFilterMarkup,
   detectGlassQualityTier,
   generateDisplacementMapUrl,
+  generateLensDisplacementMapUrl,
   type GlassQualityTier,
 } from './zopaGlassOptics';
 
@@ -83,7 +85,7 @@ export const GlassSurface: React.FC<GlassSurfaceProps> = ({
       height: size.h,
       scale: level === 3 ? refractionScale + 4 : refractionScale,
       aberration,
-      frost: level === 1 ? frost * 0.75 : frost,
+      frost: level === 1 ? frost * 0.55 : frost * 0.72,
       tier,
     });
   }, [optical, size.w, size.h, radiusPx, bevelDepth, refractionScale, aberration, frost, level, tier, filterId]);
@@ -91,7 +93,7 @@ export const GlassSurface: React.FC<GlassSurfaceProps> = ({
   const backdropCss = useMemo(() => {
     if (!optical || tier === 'LOW' || tier === 'REDUCED_MOTION') return undefined;
     if (filterMarkup) {
-      return `url(#${filterId}) saturate(165%) brightness(1.03)`;
+      return `url(#${filterId}) saturate(170%) brightness(1.03)`;
     }
     return undefined;
   }, [optical, tier, filterMarkup, filterId]);
@@ -142,23 +144,89 @@ export const GlassLens: React.FC<GlassLensProps> = ({
   children,
   ...rest
 }) => {
-  const stretchRatio = Math.min(0.16, Math.abs(stretching) * 0.12);
-  const scaleX = (1 + stretchRatio + (lifted ? 0.04 : 0)).toFixed(3);
-  const scaleY = (1 - stretchRatio * 0.35 + (lifted ? 0.06 : 0)).toFixed(3);
+  const lensRef = useRef<HTMLDivElement | null>(null);
+  const reactId = useId().replace(/:/g, '');
+  const [size, setSize] = useState<{ w: number; h: number }>({ w: 72, h: 48 });
+  const [tier, setTier] = useState<GlassQualityTier>(() => detectGlassQualityTier());
+
+  useEffect(() => {
+    setTier(detectGlassQualityTier());
+  }, []);
+
+  useEffect(() => {
+    const el = lensRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver((entries) => {
+      const rect = entries[0]?.contentRect;
+      if (!rect) return;
+      const qw = Math.max(32, Math.round(rect.width / 4) * 4);
+      const qh = Math.max(32, Math.round(rect.height / 4) * 4);
+      setSize((prev) => (prev.w === qw && prev.h === qh ? prev : { w: qw, h: qh }));
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const lensFilterId = `zg-lens-${reactId}-${size.w}x${size.h}`;
+  const lensFilterMarkup = useMemo(() => {
+    if (tier === 'LOW' || tier === 'REDUCED_MOTION') return '';
+    const mapUrl = generateLensDisplacementMapUrl({
+      width: size.w,
+      height: size.h,
+      radius: Math.round(size.h / 2),
+      bevelDepth: 16,
+    });
+    return buildZopaLensFilterMarkup({
+      id: lensFilterId,
+      mapUrl,
+      width: size.w,
+      height: size.h,
+      scale: lifted ? 34 : 26,
+      aberration: lifted ? 5.0 : 3.8,
+      frost: 0.25,
+      tier,
+    });
+  }, [lensFilterId, size.w, size.h, lifted, tier]);
+
+  const stretchRatio = Math.min(0.14, Math.abs(stretching) * 0.1);
+  const scaleX = (1 + stretchRatio + (lifted ? 0.05 : 0)).toFixed(3);
+  const scaleY = (1 - stretchRatio * 0.3 + (lifted ? 0.07 : 0)).toFixed(3);
+  const backdropCss = lensFilterMarkup
+    ? `url(#${lensFilterId}) saturate(185%) brightness(1.06) contrast(1.05)`
+    : undefined;
 
   return (
     <div
+      ref={lensRef}
       aria-hidden="true"
       data-glass-primitive="lens"
       data-lens-lifted={lifted ? 'true' : 'false'}
+      data-lens-optics={lensFilterMarkup ? 'svg-convex-sdf' : 'css-fallback'}
       className={`zopa-liquid-lens pointer-events-none rounded-full ${className}`}
       style={{
         transform: `scale(${scaleX}, ${scaleY})`,
-        transition: lifted ? 'box-shadow 140ms ease' : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+        transition: lifted
+          ? 'transform 110ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 140ms ease'
+          : 'transform 260ms cubic-bezier(0.22, 1.18, 0.36, 1)',
+        ...(backdropCss
+          ? {
+              backdropFilter: backdropCss,
+              WebkitBackdropFilter: backdropCss,
+            }
+          : {}),
         ...style,
       }}
       {...rest}
     >
+      {lensFilterMarkup && (
+        <svg
+          width="0"
+          height="0"
+          aria-hidden="true"
+          className="pointer-events-none absolute h-0 w-0 overflow-hidden"
+          dangerouslySetInnerHTML={{ __html: lensFilterMarkup }}
+        />
+      )}
       {children}
     </div>
   );

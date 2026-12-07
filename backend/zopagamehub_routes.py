@@ -158,7 +158,287 @@ _QUEST_BANK: dict[str, list[dict[str, Any]]] = {
     ],
 }
 
-_ACTIVE_GAME_IDS: frozenset[str] = frozenset(_QUEST_BANK.keys())
+_DEFAULT_EXPANSION_QUESTS: dict[str, list[dict[str, Any]]] = {
+    "stolen_sword": [
+        {
+            "id": "ss_q1_vault",
+            "cefr": "A2",
+            "title_en": "Reclaim the Stolen Blade",
+            "objective_en": "Time your jumps across dungeon spikes and reach the first checkpoint gate.",
+            "objective_vi": "Canh nhịp nhảy qua bẫy gai trong hầm ngục để mở cổng checkpoint đầu tiên.",
+            "clue_en": "Use Space or tap the screen cleanly at each platform ledge.",
+            "min_play_sec": 6,
+            "min_actions": 4,
+            "vocab": [
+                {"word": "leap", "ipa": "/liːp/", "vi": "bật nhảy xa"},
+                {"word": "blade", "ipa": "/bleɪd/", "vi": "lưỡi kiếm"},
+                {"word": "checkpoint", "ipa": "/ˈtʃek.pɔɪnt/", "vi": "điểm lưu hành trình"},
+            ],
+            "reward_xp": 30,
+        }
+    ],
+    "canvas_td": [
+        {
+            "id": "td_q1_bastion",
+            "cefr": "B1",
+            "title_en": "Fortify Wave Perimeter",
+            "objective_en": "Place strategic defense towers along bends and defend through Wave 1.",
+            "objective_vi": "Đặt tháp phòng thủ dọc các khúc cua và bảo vệ thành trì qua đợt tấn công 1.",
+            "clue_en": "Upgrade turrets between enemy waves and complete ZopaQuest grammar checks.",
+            "min_play_sec": 6,
+            "min_actions": 3,
+            "vocab": [
+                {"word": "perimeter", "ipa": "/pəˈrɪm.ɪ.tər/", "vi": "vành đai phòng thủ"},
+                {"word": "fortify", "ipa": "/ˈfɔː.tɪ.faɪ/", "vi": "củng cố, gia cố"},
+                {"word": "trajectory", "ipa": "/trəˈdʒek.tər.i/", "vi": "quỹ đạo"},
+            ],
+            "reward_xp": 35,
+        }
+    ],
+    "out_run_racer": [
+        {
+            "id": "or_q1_apex",
+            "cefr": "A2",
+            "title_en": "Clean Cornering Reflex",
+            "objective_en": "Steer cleanly along curved highway sections without crashing off-road.",
+            "objective_vi": "Điều khiển vô lăng vượt qua các khúc cua tốc độ cao an toàn.",
+            "clue_en": "Ease off acceleration slightly before sharp bends and watch horizon markers.",
+            "min_play_sec": 6,
+            "min_actions": 4,
+            "vocab": [
+                {"word": "accelerate", "ipa": "/əkˈsel.ə.reɪt/", "vi": "tăng tốc"},
+                {"word": "overtake", "ipa": "/ˌəʊ.vəˈteɪk/", "vi": "vượt xe"},
+                {"word": "checkpoint", "ipa": "/ˈtʃek.pɔɪnt/", "vi": "trạm kiểm soát"},
+            ],
+            "reward_xp": 30,
+        }
+    ],
+    "black_hole_square": [
+        {
+            "id": "bh_q1_gravity",
+            "cefr": "A2",
+            "title_en": "Decode Gravity Puzzle",
+            "objective_en": "Guide sliding blocks into matching black holes using spatial logic.",
+            "objective_vi": "Di chuyển khối vuông vào đúng hố đen bằng tư duy không gian.",
+            "clue_en": "Think two moves ahead before sliding across open floor tiles.",
+            "min_play_sec": 6,
+            "min_actions": 4,
+            "vocab": [
+                {"word": "gravity", "ipa": "/ˈɡræv.ə.ti/", "vi": "trọng lực"},
+                {"word": "align", "ipa": "/əˈlaɪn/", "vi": "căn chỉnh thẳng hàng"},
+                {"word": "sequence", "ipa": "/ˈsiː.kwəns/", "vi": "trình tự bước đi"},
+            ],
+            "reward_xp": 30,
+        }
+    ],
+    "last_spartan": [
+        {
+            "id": "ls_q1_forge",
+            "cefr": "B1",
+            "title_en": "Hold the Phalanx Line",
+            "objective_en": "Survive encroaching waves, gather dropped resources, and dodge lethal strikes.",
+            "objective_vi": "Sinh tồn trước các đợt địch, thu thập tài nguyên và né đòn đúng lúc.",
+            "clue_en": "Use Shift roll-dodge to escape surrounded formations.",
+            "min_play_sec": 6,
+            "min_actions": 4,
+            "vocab": [
+                {"word": "forage", "ipa": "/ˈfɒr.ɪdʒ/", "vi": "tìm kiếm lương thảo"},
+                {"word": "resilience", "ipa": "/rɪˈzɪl.i.əns/", "vi": "sức bền bỉ"},
+                {"word": "provision", "ipa": "/prəˈvɪʒ.ən/", "vi": "vật tư dự trữ"},
+            ],
+            "reward_xp": 35,
+        }
+    ],
+    "farm_simulator": [
+        {
+            "id": "fm_q1_harvest",
+            "cefr": "A1",
+            "title_en": "Plant & Water First Harvest",
+            "objective_en": "Till soil plots, sow seeds, water crops, and collect your first yield.",
+            "objective_vi": "Làm đất, gieo hạt, tưới cây và thu hoạch vụ mùa đầu tiên.",
+            "clue_en": "Match agricultural English terms (soil, sow, irrigate, harvest) during market sales.",
+            "min_play_sec": 6,
+            "min_actions": 3,
+            "vocab": [
+                {"word": "harvest", "ipa": "/ˈhɑː.vɪst/", "vi": "thu hoạch"},
+                {"word": "irrigate", "ipa": "/ˈɪr.ɪ.ɡeɪt/", "vi": "tưới tiêu"},
+                {"word": "seedling", "ipa": "/ˈsiːd.lɪŋ/", "vi": "cây giống non"},
+            ],
+            "reward_xp": 25,
+        }
+    ],
+    "rapscallion": [
+        {
+            "id": "rp_q1_deck",
+            "cefr": "B1",
+            "title_en": "Read Card Synergies",
+            "objective_en": "Inspect card descriptions carefully and chain attack and shield combos in dungeon battle.",
+            "objective_vi": "Đọc kỹ mô tả hiệu ứng bài bằng tiếng Anh để phối hợp công thủ hạ quái.",
+            "clue_en": "Read conditional keywords (if, block, draw, discard) before playing your hand.",
+            "min_play_sec": 6,
+            "min_actions": 3,
+            "vocab": [
+                {"word": "synergy", "ipa": "/ˈsɪn.ə.dʒi/", "vi": "hiệu ứng cộng hưởng"},
+                {"word": "draw", "ipa": "/drɔː/", "vi": "rút bài"},
+                {"word": "counter", "ipa": "/ˈkaʊn.tər/", "vi": "phản đòn"},
+            ],
+            "reward_xp": 35,
+        }
+    ],
+    "neon_noodle_stall": [
+        {
+            "id": "nn_q1_order",
+            "cefr": "A2",
+            "title_en": "Serve Accurate Customer Orders",
+            "objective_en": "Read diners' English noodle orders, assemble matching ingredients, and serve promptly.",
+            "objective_vi": "Đọc đơn gọi món bằng tiếng Anh, ghép đúng nguyên liệu và phục vụ kịp giờ.",
+            "clue_en": "Check broth, noodle style, and garnish keywords on each order ticket.",
+            "min_play_sec": 6,
+            "min_actions": 3,
+            "vocab": [
+                {"word": "broth", "ipa": "/brɒθ/", "vi": "nước dùng"},
+                {"word": "garnish", "ipa": "/ˈɡɑː.nɪʃ/", "vi": "rau trang trí món ăn"},
+                {"word": "simmer", "ipa": "/ˈsɪm.ər/", "vi": "ninh nhỏ lửa"},
+            ],
+            "reward_xp": 30,
+        }
+    ],
+    "finger_dancer": [
+        {
+            "id": "fd_q1_tempo",
+            "cefr": "A2",
+            "title_en": "Lock In the Beat Combo",
+            "objective_en": "Tap rhythm lanes in sync with audio markers and build an accuracy streak.",
+            "objective_vi": "Chạm đúng làn nhịp theo giai điệu nhạc để giữ chuỗi combo chính xác.",
+            "clue_en": "Listen for downbeats (tempo, beat, chorus) and watch lane highlights.",
+            "min_play_sec": 6,
+            "min_actions": 4,
+            "vocab": [
+                {"word": "tempo", "ipa": "/ˈtem.pəʊ/", "vi": "tốc độ nhịp điệu"},
+                {"word": "cadence", "ipa": "/ˈkeɪ.dəns/", "vi": "tiết tấu nhạc"},
+                {"word": "harmony", "ipa": "/ˈhɑː.mə.ni/", "vi": "hòa âm"},
+            ],
+            "reward_xp": 30,
+        }
+    ],
+}
+
+_QUEST_BANK.update(_DEFAULT_EXPANSION_QUESTS)
+
+_ZOPAQUEST_CHALLENGES: list[dict[str, Any]] = [
+    {
+        "challenge_id": "zq_cond2_sword",
+        "games": ["hellshard", "infernal_ascent", "stolen_sword"],
+        "cefr": "B1",
+        "skill": "grammar",
+        "prompt_en": "The Ancient Shrine: 'If I had enough gold, I ___ a legendary sword.'",
+        "context_vi": "Thử thách mở khóa phần thưởng tại điểm nâng cấp",
+        "options": ["will buy", "would buy", "bought", "have bought"],
+        "correct_index": 1,
+        "explanation_vi": "Câu điều kiện loại 2 giả định trái với hiện tại: If + S + V2/ed, S + would + V nguyên mẫu ('would buy').",
+        "tts_word": "legendary",
+        "source_provenance": "ZopaQuest Verified Grammar Bank (CEFR B1)",
+        "reward_xp": 20,
+    },
+    {
+        "challenge_id": "zq_vocab_resilient",
+        "games": ["hellshard", "last_spartan"],
+        "cefr": "B2",
+        "skill": "vocabulary",
+        "prompt_en": "Choose the closest synonym for 'resilient' when your hero survives heavy damage:",
+        "context_vi": "Từ vựng hành động & sinh tồn",
+        "options": ["fragile", "tough and quick to recover", "invisible", "hesitant"],
+        "correct_index": 1,
+        "explanation_vi": "'Resilient' nghĩa là kiên cường, nhanh chóng hồi phục sau khó khăn hoặc sát thương.",
+        "tts_word": "resilient",
+        "source_provenance": "ZopaQuest Verified Vocabulary Bank (CEFR B2)",
+        "reward_xp": 20,
+    },
+    {
+        "challenge_id": "zq_td_strategy",
+        "games": ["canvas_td", "rapscallion"],
+        "cefr": "B1",
+        "skill": "reading",
+        "prompt_en": "Wave Briefing: 'Unless the bastion ___ reinforced before dusk, enemies will breach the gate.'",
+        "context_vi": "Đọc hiểu chiến thuật giữa đợt tấn công",
+        "options": ["is", "are", "was being", "had been"],
+        "correct_index": 0,
+        "explanation_vi": "Trong mệnh đề điều kiện hiện tại với 'Unless' (= If ... not) + danh từ số ít 'the bastion', dùng hiện tại đơn 'is reinforced'.",
+        "tts_word": "fortify",
+        "source_provenance": "ZopaQuest Verified Grammar Bank (CEFR B1)",
+        "reward_xp": 20,
+    },
+    {
+        "challenge_id": "zq_story_village",
+        "games": ["embervale", "infernal_ascent"],
+        "cefr": "A2",
+        "skill": "dialogue",
+        "prompt_en": "The village Elder asks: 'Could you tell me ___ to Hollow Ruins?'",
+        "context_vi": "Hội thoại khám phá làng cổ",
+        "options": ["where is the gate", "which path leads", "how far is", "what going"],
+        "correct_index": 1,
+        "explanation_vi": "Mệnh đề danh ngữ sau 'Could you tell me...' không đảo trợ động từ: 'which path leads to Hollow Ruins'.",
+        "tts_word": "meadow",
+        "source_provenance": "ZopaQuest Dialogue Bank (CEFR A2)",
+        "reward_xp": 15,
+    },
+    {
+        "challenge_id": "zq_racing_sign",
+        "games": ["out_run_racer"],
+        "cefr": "A2",
+        "skill": "reading",
+        "prompt_en": "Pit Crew Radio: 'Sharp hairpin curve ahead — ___ down before entering turn three!'",
+        "context_vi": "Chỉ dẫn đường đua tốc độ",
+        "options": ["slow", "slowing", "slowed", "to slow"],
+        "correct_index": 0,
+        "explanation_vi": "Câu mệnh lệnh chỉ dẫn trực tiếp bắt đầu bằng động từ nguyên mẫu: 'slow down'.",
+        "tts_word": "accelerate",
+        "source_provenance": "ZopaQuest Action Listening/Reading (CEFR A2)",
+        "reward_xp": 15,
+    },
+    {
+        "challenge_id": "zq_farm_harvest",
+        "games": ["farm_simulator", "black_hole_square"],
+        "cefr": "A1",
+        "skill": "vocabulary",
+        "prompt_en": "Before seeds can sprout well in dry summer soil, farmers must ___ the crops regularly.",
+        "context_vi": "Từ vựng nông trại & tự nhiên",
+        "options": ["water", "freeze", "hide", "erase"],
+        "correct_index": 0,
+        "explanation_vi": "'Water crops' nghĩa là tưới nước cho cây trồng phát triển.",
+        "tts_word": "harvest",
+        "source_provenance": "ZopaQuest Foundation Bank (CEFR A1)",
+        "reward_xp": 15,
+    },
+    {
+        "challenge_id": "zq_cooking_order",
+        "games": ["neon_noodle_stall", "finger_dancer"],
+        "cefr": "A2",
+        "skill": "context_comprehension",
+        "prompt_en": "Customer ticket: 'I'd like a bowl of hot noodles with extra herbs and ___ broth, please.'",
+        "context_vi": "Đọc hiểu order tại quầy ẩm thực",
+        "options": ["rich savory", "rusty metal", "quietly sleep", "broken pencil"],
+        "correct_index": 0,
+        "explanation_vi": "'Rich savory broth' nghĩa là nước dùng đậm đà thơm ngon — cụm miêu tả ẩm thực chuẩn xác.",
+        "tts_word": "broth",
+        "source_provenance": "ZopaQuest Daily Life Bank (CEFR A2)",
+        "reward_xp": 15,
+    },
+]
+
+def _get_active_ids() -> frozenset[str]:
+    ids = set(_QUEST_BANK.keys())
+    manifest_file = DIST_MANIFEST_PATH if DIST_MANIFEST_PATH.is_file() else MANIFEST_PATH
+    if manifest_file.is_file():
+        try:
+            data = json.loads(manifest_file.read_text(encoding="utf-8"))
+            for g in data.get("games") or []:
+                gid = str(g.get("id") or "").strip().lower()
+                if gid and gid not in _RETIRED_LEGACY_GAME_IDS:
+                    ids.add(gid)
+        except Exception:
+            pass
+    return frozenset(ids)
 
 
 def _hmac_secret() -> bytes:
@@ -235,7 +515,7 @@ def _guard_game_id(game_id: str) -> str:
             status_code=410,
             detail=f"Legacy game '{gid}' was retired in Zopalish V25.0. Historical XP remains preserved under legacy history.",
         )
-    if gid not in _ACTIVE_GAME_IDS:
+    if gid not in _get_active_ids():
         raise HTTPException(status_code=404, detail=f"Unknown or unapproved game_id '{gid}'.")
     return gid
 
@@ -251,9 +531,10 @@ def _load_manifest() -> dict[str, Any]:
     if manifest_file.is_file():
         data = json.loads(manifest_file.read_text(encoding="utf-8"))
     # Strictly filter out any legacy IDs as defense-in-depth
+    allowed = _get_active_ids()
     filtered = [
         g for g in (data.get("games") or [])
-        if str(g.get("id") or "") in _ACTIVE_GAME_IDS and str(g.get("id") or "") not in _RETIRED_LEGACY_GAME_IDS
+        if str(g.get("id") or "") in allowed and str(g.get("id") or "") not in _RETIRED_LEGACY_GAME_IDS
     ]
     for g in filtered:
         gid = g.get("id", "")
@@ -285,6 +566,151 @@ async def create_game_session(payload: GameSessionRequest, request: Request) -> 
         "build_sha": build_sha,
         "session_token": token,
         "expires_at": exp,
+    }
+
+
+class QuestChallengeVerifyRequest(BaseModel):
+    game_id: str = Field(..., min_length=2, max_length=64)
+    challenge_id: str = Field(..., min_length=2, max_length=64)
+    challenge_token: str = Field(..., min_length=8, max_length=256)
+    session_token: str = Field(..., min_length=8, max_length=256)
+    event_id: str = Field(..., min_length=4, max_length=128)
+    selected_index: int = Field(..., ge=0, le=5)
+    playtime_sec: float = Field(default=0.0, ge=0.0, le=86400.0)
+    actions_count: int = Field(default=0, ge=0, le=1000000)
+    canvas_active: bool = Field(default=False)
+
+
+def _sign_challenge_token(game_id: str, challenge_id: str, correct_index: int, reward_xp: int, exp: int, nonce: str) -> str:
+    payload = f"zq|{game_id}|{challenge_id}|{correct_index}|{reward_xp}|{exp}|{nonce}"
+    sig = hmac.new(_hmac_secret(), payload.encode("utf-8"), hashlib.sha256).hexdigest()
+    return f"{exp}.{nonce}.{sig}"
+
+
+def _verify_challenge_token(token: str, game_id: str, challenge_id: str, correct_index: int, reward_xp: int) -> bool:
+    parts = (token or "").strip().split(".")
+    if len(parts) != 3:
+        return False
+    exp_s, nonce, sig = parts
+    try:
+        exp = int(exp_s)
+    except ValueError:
+        return False
+    if exp < int(time.time()):
+        return False
+    payload = f"zq|{game_id}|{challenge_id}|{correct_index}|{reward_xp}|{exp}|{nonce}"
+    expected_sig = hmac.new(_hmac_secret(), payload.encode("utf-8"), hashlib.sha256).hexdigest()
+    return hmac.compare_digest(sig, expected_sig)
+
+
+@router_v25.get("/quest-challenge")
+async def get_zopaquest_challenge(
+    game_id: str = Query(..., min_length=2, max_length=64),
+    trigger: str = Query(default="gameplay_milestone", max_length=64),
+    mode: str = Query(default="LEARNING", max_length=24),
+) -> dict[str, Any]:
+    gid = _guard_game_id(game_id)
+    pool = [c for c in _ZOPAQUEST_CHALLENGES if gid in c.get("games", [])] or _ZOPAQUEST_CHALLENGES
+    pick = secrets.choice(pool)
+    exp = int(time.time()) + 1800
+    nonce = secrets.token_hex(8)
+    ctok = _sign_challenge_token(gid, pick["challenge_id"], int(pick["correct_index"]), int(pick["reward_xp"]), exp, nonce)
+    return {
+        "ok": True,
+        "challenge": {
+            "challenge_id": pick["challenge_id"],
+            "challenge_token": ctok,
+            "trigger": trigger,
+            "mode": mode,
+            "cefr": pick["cefr"],
+            "skill": pick["skill"],
+            "prompt_en": pick["prompt_en"],
+            "context_vi": pick["context_vi"],
+            "options": list(pick["options"]),
+            "tts_word": pick.get("tts_word"),
+            "source_provenance": pick["source_provenance"],
+            "reward_xp": int(pick["reward_xp"]),
+        },
+    }
+
+
+@router_v25.post("/quest-challenge/verify")
+async def verify_zopaquest_challenge(payload: QuestChallengeVerifyRequest, request: Request) -> dict[str, Any]:
+    gid = _guard_game_id(payload.game_id)
+    uid = _uid(request)
+
+    if not _verify_session_token(payload.session_token, uid, gid):
+        raise HTTPException(status_code=403, detail="Invalid or missing server-signed game session_token.")
+
+    item = next((c for c in _ZOPAQUEST_CHALLENGES if c["challenge_id"] == payload.challenge_id), None)
+    if not item:
+        raise HTTPException(status_code=404, detail=f"Unknown challenge_id '{payload.challenge_id}'.")
+
+    correct_idx = int(item["correct_index"])
+    reward_xp = int(item["reward_xp"])
+    if not _verify_challenge_token(payload.challenge_token, gid, payload.challenge_id, correct_idx, reward_xp):
+        raise HTTPException(status_code=403, detail="Forged or expired ZopaQuest challenge_token.")
+
+    # Reject fake zero-play / route-mount calls cleanly
+    if float(payload.playtime_sec) < 2.0 or int(payload.actions_count) < 1 or not payload.canvas_active:
+        raise HTTPException(
+            status_code=422,
+            detail="ZopaQuest reward requires verified active gameplay (playtime>=2s, actions>=1, canvas_active=True).",
+        )
+
+    correct = payload.selected_index == correct_idx
+    cur = await get_gamehub_state(request, game_id=gid)
+    xp = int(cur.get("xp") or 0)
+    completed = list(cur.get("completed_quests") or [])
+    completed_events = list(cur.get("completed_events") or [])
+    inventory = list(cur.get("inventory") or ["Zopa Lexicon Tome"])
+    srs_words = list(cur.get("srs_words") or [])
+    save_snap = dict(cur.get("save_snapshot") or {})
+
+    duplicate = payload.event_id in completed_events
+    xp_awarded = 0
+    if correct and not duplicate:
+        xp_awarded = reward_xp
+        xp += xp_awarded
+        completed_events.append(payload.event_id)
+        tts_w = str(item.get("tts_word") or "").strip().lower()
+        if tts_w and tts_w not in srs_words:
+            srs_words.append(tts_w)
+
+    if _cloud_db is not None and xp_awarded > 0:
+        now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+        meta = {
+            "xp": xp,
+            "cefr": item["cefr"],
+            "last_event": "zopaquest_verify",
+            "playtime_sec": max(float(cur.get("playtime_sec") or 0.0), float(payload.playtime_sec)),
+            "completed_quests": completed[-30:],
+            "completed_events": completed_events[-80:],
+            "inventory": inventory[-30:],
+            "srs_words": srs_words[-80:],
+            "save_snapshot": save_snap,
+        }
+        await _cloud_db.execute(
+            """
+            INSERT INTO user_progress(user_id, kind, item_key, completed, best_score, meta_json, updated_at)
+            VALUES (?, 'gamehub_v25_state', ?, ?, ?, ?, ?)
+            ON CONFLICT(user_id, kind, item_key) DO UPDATE SET
+              completed = excluded.completed,
+              best_score = excluded.best_score,
+              meta_json = excluded.meta_json,
+              updated_at = excluded.updated_at
+            """,
+            (uid, gid, len(completed), xp, json.dumps(meta, ensure_ascii=False), now),
+        )
+
+    return {
+        "ok": True,
+        "correct": correct,
+        "correct_index": correct_idx,
+        "explanation_vi": item["explanation_vi"],
+        "xp": xp,
+        "xp_awarded": xp_awarded,
+        "idempotent_duplicate": duplicate,
     }
 
 

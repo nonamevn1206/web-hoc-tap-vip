@@ -1,3 +1,24 @@
+# ZOPALISH V25.4 & V25.3 — LIQUID GLASS EXACT VISUAL FIX, MOBILE LAYOUT & 12-GAME REAL EXPANSION (`17.0.0-master`)
+
+- **Release Tag:** `ZOPALISH-V25.4-20261207` (`build_id: "ZOPALISH-V25.4-20261207-games12-liquid-mobile"`)
+- **OWNER_ACCEPTED:** `0` | **ANDROID_PHYSICAL_DEVICE:** `NOT_TESTED` | **G08_15MIN_REAL_ANDROID:** `BLOCKED` | **OAUTH_E08:** `BLOCKED`
+- **OTA Sync Compatibility:** `bundle_seq: 250400`, `min_native_version_code: 5` (`sw.js`: `zopalish-root-v25-4`, automatic sync to existing Android `v2.4.0` `versionCode = 6` via `ZopaUpdateManager.kt`)
+- **QA & Evidence Reports:** `reports/v25_4_qa/V25_4_MOBILE_LIQUID_QA.json`, `docs/v24_reports/GAME_EXECUTION_LEDGER.json`, `docs/v24_reports/GAME_FULLSCREEN_E2E.json`, `docs/v24_reports/GAME_LEARNING_INTEGRATION.json`, `docs/v24_reports/GAME_CANDIDATE_MATRIX.json`, `docs/v24_reports/GAME_LICENSE_MANIFEST.json`, `docs/v24_reports/GAME_CONTROL_MATRIX.json`
+
+## V25.4 & V25.3 Verified Summary
+
+- **V25.4 Liquid Glass Exact Fix & Mobile Layout (`zopaGlassOptics.ts`, `ZopaGlassOpticsPrimitives.tsx`, `ZopaGlassInteractive.tsx`, `Layout.tsx`, `index.css`):**
+  - Replaced milky opaque tab pill with a convex-dome radial SVG `feDisplacementMap` (`data-lens-optics="svg-convex-sdf"`) refracting underlying text cleanly with crystal specular highlights & chromatic Fresnel rim (`max center_delta_px = 0.51 px <= 2.5 px` across all `9` mobile routes).
+  - Rewrote `GlassTabBar` to CSS Grid equal columns + `ResizeObserver` `offsetLeft` tracking + window-level pointer listeners (`#home` drag navigated to `#ielts` cleanly without double-click or overshoot).
+  - Replaced the double-container header with one slim `54px` sticky `<header>` (zero nested title pill, zero first-card overlap), removed the conflicting bottom-right Search FAB beside mobile bottom nav, enforced zero truncated Vietnamese tab labels (`Trang chủ`, `Học tập`, `Thư viện`, `Luyện thi`, `Thêm`), and verified `0px` horizontal overflow across `320x640`, `393x851`, and `844x390` landscape at `144 FPS` (`avg_frame_ms = 6.94`), with zero `#exams <main>` blur.
+- **V25.3 Real Game Fix, Fullscreen Player, ZopaQuest & 12-Game Expansion (`GamePlayerHost.tsx`, `zopaGameInput.ts`, `ZopaQuestModal.tsx`, `GameWorldPage.tsx`, `zopagamehub_routes.py`):**
+  - Fixed `hellshard` tiny `640x360` scaling lock (`index-1zY5ENG6.js` `Math.max(.35, ...)`), added `zopa-v25-bridge.js` stuck-key release + `.level-card` observer + `Choosing 1/2/3` tactile buttons (`Chọn 1`, `Chọn 2`, `Chọn 3`), and upgraded `GamePlayerHost` to a dedicated `100dvh` fullscreen host (`zopaBus.setStrictExam(true)` hiding header, nav & Zopa mascot).
+  - Verified desktop `1440x900` (`scaledStageW = 1390`, `scaledStageH = 782`, `mascotHidden = true`, `choiceBtns = [true, true, true]`) and mobile `393x851` (`iframeOk = true`, `choice1VisibleInsideViewport = true`).
+  - Integrated server-signed `ZopaQuest` CEFR challenges (`/api/v25/gamehub/quest-challenge` & `/verify` with HMAC-SHA256 tokens, real gameplay telemetry, and zero soft-lock skip/retry).
+  - Acquired & Chrome-CDP verified **`12/12` pure-MIT/CC0 open-source games across `12` distinct genres** (`hellshard`, `infernal_ascent`, `embervale`, `stolen_sword`, `canvas_td`, `out_run_racer`, `black_hole_square`, `last_spartan`, `farm_simulator`, `rapscallion`, `neon_noodle_stall`, `finger_dancer`) with zero V25.0 legacy restorations, `0` console/HTTP failures, and `initial_js_gzip_bytes = 155,362 B <= 256,000 B`.
+
+---
+
 # ZOPALISH V25.2 — LIQUID GLASS HIGH-FIDELITY, ANDROID MOBILE OVERHAUL & ZOPAUPDATE OTA (`17.0.0-master`)
 
 - **Release Tag:** `ZOPALISH-V25.2-20261207` (`build_id: "ZOPALISH-V25.2-20261207-liquid-ota-mobile"`)

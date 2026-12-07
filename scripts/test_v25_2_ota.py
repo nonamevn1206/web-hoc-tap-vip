@@ -171,11 +171,11 @@ def run_suite() -> dict:
     settings_tsx = (ROOT / "frontend_next" / "src" / "pages" / "ProfileSettingsPage.tsx").read_text(encoding="utf-8")
     record(
         "11_sw_and_settings_ota_panel",
-        "zopalish-root-v25-2" in sw_js
+        "zopalish-root-v25-" in sw_js
         and "ZOPA_OTA_PREFETCH" in sw_js
         and "settings-ota-section" in settings_tsx
         and "ota-check-now-btn" in settings_tsx,
-        "sw.js v25-2 cache + ProfileSettingsPage ZopaUpdate panel present",
+        "sw.js v25 cache + ProfileSettingsPage ZopaUpdate panel present",
     )
 
     # 12. OTA telemetry endpoint

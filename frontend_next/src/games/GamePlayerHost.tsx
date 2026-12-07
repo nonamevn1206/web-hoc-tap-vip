@@ -21,7 +21,11 @@ import {
 } from 'lucide-react';
 import { apiGet, apiPost } from '../lib/api';
 import { zopaAudio } from '../lib/audio';
+import { setOtaBusy } from '../lib/zopaUpdate';
+import { zopaBus } from '../lib/zopaBus';
 import type { PreferredAccent } from '../types';
+import { resolveGameControlProfile, type ZopaLearningMode } from './zopaGameInput';
+import { ZopaQuestModal } from './ZopaQuestModal';
 
 export interface GameQuestVocab {
   word: string;
@@ -43,7 +47,7 @@ export interface V25GameQuest {
 }
 
 export interface V25GameCatalogItem {
-  id: 'hellshard' | 'infernal_ascent' | 'embervale';
+  id: string;
   slug: string;
   title: string;
   subtitle: string;
@@ -64,7 +68,7 @@ export interface V25GameCatalogItem {
   index_sha256: string;
   summary_vi: string;
   controls_hint: string;
-  touch_profile: 'action_platformer' | 'topdown_arpg' | 'zelda_adventure';
+  touch_profile: string;
   staging_status: string;
   quests: V25GameQuest[];
 }
@@ -72,47 +76,26 @@ export interface V25GameCatalogItem {
 interface GamePlayerHostProps {
   game: V25GameCatalogItem;
   accent: PreferredAccent;
+  initialMode?: ZopaLearningMode;
   onExit: () => void;
   onXpUpdated?: () => void;
 }
 
-interface TouchButtonSpec {
+interface ActiveOfferChoice {
+  index: number;
   label: string;
-  key: string;
-  code: string;
-  keyCode: number;
-  accentCls: string;
 }
-
-const TOUCH_ACTIONS: Record<V25GameCatalogItem['touch_profile'], TouchButtonSpec[]> = {
-  action_platformer: [
-    { label: 'Nhảy', key: ' ', code: 'Space', keyCode: 32, accentCls: 'bg-sky-600/85' },
-    { label: 'Đánh (J)', key: 'j', code: 'KeyJ', keyCode: 74, accentCls: 'bg-rose-600/85' },
-    { label: 'Mạnh (K)', key: 'k', code: 'KeyK', keyCode: 75, accentCls: 'bg-amber-600/85' },
-    { label: 'Kỹ năng (L)', key: 'l', code: 'KeyL', keyCode: 76, accentCls: 'bg-indigo-600/85' },
-    { label: 'Lướt', key: 'Shift', code: 'ShiftLeft', keyCode: 16, accentCls: 'bg-emerald-600/85' },
-  ],
-  topdown_arpg: [
-    { label: 'Lướt', key: ' ', code: 'Space', keyCode: 32, accentCls: 'bg-emerald-600/85' },
-    { label: 'Nói/R', key: 'r', code: 'KeyR', keyCode: 82, accentCls: 'bg-sky-600/85' },
-    { label: 'Túi/E', key: 'e', code: 'KeyE', keyCode: 69, accentCls: 'bg-amber-600/85' },
-    { label: 'Chỉ số/L', key: 'l', code: 'KeyL', keyCode: 76, accentCls: 'bg-indigo-600/85' },
-  ],
-  zelda_adventure: [
-    { label: 'Kiếm / Nói (Z)', key: 'z', code: 'KeyZ', keyCode: 90, accentCls: 'bg-emerald-600/85' },
-    { label: 'Vật phẩm (X)', key: 'x', code: 'KeyX', keyCode: 88, accentCls: 'bg-sky-600/85' },
-    { label: 'Túi đồ', key: 'Enter', code: 'Enter', keyCode: 13, accentCls: 'bg-amber-600/85' },
-  ],
-};
 
 export const GamePlayerHost: React.FC<GamePlayerHostProps> = ({
   game,
   accent,
+  initialMode = 'LEARNING',
   onExit,
   onXpUpdated,
 }) => {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const profile = useMemo(() => resolveGameControlProfile(game.id), [game.id]);
 
   const [sessionToken, setSessionToken] = useState<string>('');
   const [xp, setXp] = useState<number>(0);
@@ -123,17 +106,35 @@ export const GamePlayerHost: React.FC<GamePlayerHostProps> = ({
   const [canvasActive, setCanvasActive] = useState<boolean>(false);
 
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const [fitMode, setFitMode] = useState<'fit' | 'fill'>('fit');
   const [paused, setPaused] = useState<boolean>(false);
   const [muted, setMuted] = useState<boolean>(false);
+  const [learningMode, setLearningMode] = useState<ZopaLearningMode>(initialMode);
   const [showEnglishDrawer, setShowEnglishDrawer] = useState<boolean>(false);
   const [showControlsGuide, setShowControlsGuide] = useState<boolean>(false);
-  const [showTouchPad, setShowTouchPad] = useState<boolean>(() =>
-    typeof window !== 'undefined' ? window.innerWidth < 1024 : false
-  );
+  const [showTouchPad, setShowTouchPad] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return window.innerWidth < 1024 && (profile.has_dpad || profile.touch_actions.length > 0 || profile.has_numeric_choices);
+  });
+
+  const [offerChoices, setOfferChoices] = useState<ActiveOfferChoice[]>([]);
+  const [questModalOpen, setQuestModalOpen] = useState<boolean>(false);
+  const [questTrigger, setQuestTrigger] = useState<string>('gameplay_milestone');
   const [statusNotice, setStatusNotice] = useState<string>('');
   const [busyQuestId, setBusyQuestId] = useState<string>('');
+  const autoQuestCooldownRef = useRef<number>(0);
 
   const sameOrigin = typeof window !== 'undefined' ? window.location.origin : '';
+
+  // Dedicated Immersive Focus Mode: hides main nav, mascot, header, bottom bar & pauses OTA reload
+  useEffect(() => {
+    zopaBus.setStrictExam(true);
+    setOtaBusy('game_player', true);
+    return () => {
+      zopaBus.setStrictExam(false);
+      setOtaBusy('game_player', false);
+    };
+  }, []);
 
   // Load verified server session token & persisted user state
   useEffect(() => {
@@ -164,13 +165,40 @@ export const GamePlayerHost: React.FC<GamePlayerHostProps> = ({
     };
   }, [game.id]);
 
-  // Listen ONLY to same-origin zopa_v25_game_bridge heartbeats
+  // Listen ONLY to same-origin zopa_v25_game_bridge heartbeats & real gameplay triggers
   useEffect(() => {
     const onMessage = (ev: MessageEvent) => {
       if (sameOrigin && ev.origin !== sameOrigin) return;
       if (!ev.data || typeof ev.data !== 'object') return;
       const msg = ev.data as Record<string, unknown>;
       if (msg.source !== 'zopa_v25_game_bridge' || msg.gameId !== game.id) return;
+
+      if (msg.type === 'zopa_v25_state') {
+        const rawChoices = Array.isArray(msg.choices) ? (msg.choices as ActiveOfferChoice[]) : [];
+        setOfferChoices(msg.state === 'levelup_choice' ? rawChoices : []);
+        if (msg.state === 'levelup_choice' && learningMode !== 'CASUAL') {
+          const now = Date.now();
+          if (now - autoQuestCooldownRef.current > 45_000) {
+            autoQuestCooldownRef.current = now;
+            setQuestTrigger('upgrade_choice');
+            setPaused(true);
+            iframeRef.current?.contentWindow?.postMessage({ type: 'zopa_v25_pause', paused: true }, sameOrigin || '*');
+            setQuestModalOpen(true);
+          }
+        }
+        return;
+      }
+
+      if (msg.type === 'zopa_v25_quest_trigger') {
+        if (learningMode !== 'CASUAL') {
+          setQuestTrigger(String(msg.trigger || 'gameplay_milestone'));
+          setPaused(true);
+          iframeRef.current?.contentWindow?.postMessage({ type: 'zopa_v25_pause', paused: true }, sameOrigin || '*');
+          setQuestModalOpen(true);
+        }
+        return;
+      }
+
       setPlaytimeSec(Number(msg.playtimeSec || 0));
       setActionsCount(Number(msg.actionsCount || 0));
       setCanvasActive(Boolean(msg.canvasActive));
@@ -179,14 +207,23 @@ export const GamePlayerHost: React.FC<GamePlayerHostProps> = ({
     return () => {
       window.removeEventListener('message', onMessage);
     };
-  }, [game.id, sameOrigin]);
+  }, [game.id, learningMode, sameOrigin]);
 
-  // Sync fullscreen state cleanly
+  // Sync fullscreen & Esc handling cleanly
   useEffect(() => {
     const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !document.fullscreenElement && !questModalOpen) {
+        onExit();
+      }
+    };
     document.addEventListener('fullscreenchange', onFsChange);
-    return () => document.removeEventListener('fullscreenchange', onFsChange);
-  }, []);
+    window.addEventListener('keydown', onEsc);
+    return () => {
+      document.removeEventListener('fullscreenchange', onFsChange);
+      window.removeEventListener('keydown', onEsc);
+    };
+  }, [onExit, questModalOpen]);
 
   // Release iframe focus / mute cleanly on exit
   useEffect(() => {
@@ -220,6 +257,20 @@ export const GamePlayerHost: React.FC<GamePlayerHostProps> = ({
     [sameOrigin]
   );
 
+  const sendOfferChoice = useCallback(
+    (idx: number) => {
+      const win = iframeRef.current?.contentWindow;
+      if (!win) return;
+      try {
+        iframeRef.current?.focus();
+        win.postMessage({ type: 'zopa_v25_choice', index: idx }, sameOrigin || '*');
+      } catch {
+        // ignore
+      }
+    },
+    [sameOrigin]
+  );
+
   const toggleFullscreen = async () => {
     const el = stageRef.current;
     if (!el) return;
@@ -230,26 +281,40 @@ export const GamePlayerHost: React.FC<GamePlayerHostProps> = ({
         await document.exitFullscreen();
       }
     } catch {
-      // Fallback handled by responsive layout
+      // Responsive dedicated 100dvh viewport fallback already active
     }
+  };
+
+  const toggleFitMode = () => {
+    const next = fitMode === 'fit' ? 'fill' : 'fit';
+    setFitMode(next);
+    iframeRef.current?.contentWindow?.postMessage({ type: 'zopa_v25_fit_mode', mode: next }, sameOrigin || '*');
   };
 
   const togglePause = () => {
     const next = !paused;
     setPaused(next);
-    iframeRef.current?.contentWindow?.postMessage(
-      { type: 'zopa_v25_pause', paused: next },
-      sameOrigin || '*'
-    );
+    iframeRef.current?.contentWindow?.postMessage({ type: 'zopa_v25_pause', paused: next }, sameOrigin || '*');
   };
 
   const toggleMute = () => {
     const next = !muted;
     setMuted(next);
-    iframeRef.current?.contentWindow?.postMessage(
-      { type: 'zopa_v25_mute', muted: next },
-      sameOrigin || '*'
-    );
+    iframeRef.current?.contentWindow?.postMessage({ type: 'zopa_v25_mute', muted: next }, sameOrigin || '*');
+  };
+
+  const openQuestChallenge = (triggerName: string) => {
+    setQuestTrigger(triggerName);
+    setPaused(true);
+    iframeRef.current?.contentWindow?.postMessage({ type: 'zopa_v25_pause', paused: true }, sameOrigin || '*');
+    setQuestModalOpen(true);
+  };
+
+  const closeQuestAndResume = () => {
+    setQuestModalOpen(false);
+    setPaused(false);
+    iframeRef.current?.contentWindow?.postMessage({ type: 'zopa_v25_pause', paused: false }, sameOrigin || '*');
+    iframeRef.current?.focus();
   };
 
   const handleSaveVocabWord = async (word: string) => {
@@ -304,30 +369,30 @@ export const GamePlayerHost: React.FC<GamePlayerHostProps> = ({
     }
   };
 
-  const touchButtons = useMemo(() => TOUCH_ACTIONS[game.touch_profile] || [], [game.touch_profile]);
+  const showNumericBar = offerChoices.length > 0 || profile.has_numeric_choices;
 
   return (
     <div
       ref={stageRef}
       data-testid="v25-game-player-host"
-      className="relative flex flex-col overflow-hidden rounded-3xl border border-slate-800 bg-[#070a10] text-slate-100 shadow-2xl"
+      className="fixed inset-0 z-[70] flex h-[100dvh] w-screen flex-col overflow-hidden bg-[#05070c] text-slate-100"
     >
-      {/* Top Immersive Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/90 bg-[#0d111a]/95 px-3 py-2.5 sm:px-4">
-        <div className="flex min-w-0 items-center gap-2.5">
+      {/* Compact Dedicated Top Bar (pt safe-area for Android notch/status bar) */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/90 bg-[#0b101b]/95 px-2.5 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-4">
+        <div className="flex min-w-0 items-center gap-2">
           <button
             type="button"
             onClick={onExit}
             data-testid="v25-exit-game-btn"
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-bold text-slate-200 hover:bg-slate-800"
+            className="inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-bold text-slate-100 hover:bg-slate-800"
           >
             <X className="h-3.5 w-3.5" />
-            <span>Thoát game</span>
+            <span>Thoát</span>
           </button>
           <div className="min-w-0">
-            <h2 className="truncate text-sm font-extrabold text-white">{game.title}</h2>
-            <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
-              <span>{game.genre}</span>
+            <h2 className="truncate text-xs sm:text-sm font-extrabold text-white">{game.title}</h2>
+            <div className="flex flex-wrap items-center gap-1.5 text-[10px] sm:text-[11px] text-slate-400">
+              <span>{profile.genre}</span>
               <span>•</span>
               <span className="font-mono text-emerald-400" data-testid="v25-live-telemetry">
                 {Math.round(playtimeSec)}s · {actionsCount} thao tác
@@ -338,35 +403,57 @@ export const GamePlayerHost: React.FC<GamePlayerHostProps> = ({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1">
+          <select
+            aria-label="Chế độ học tiếng Anh trong game"
+            value={learningMode}
+            onChange={(e) => setLearningMode(e.target.value as ZopaLearningMode)}
+            className="min-h-[38px] rounded-xl border border-slate-700 bg-slate-900 px-2 text-[11px] font-bold text-amber-200 outline-none"
+          >
+            <option value="CASUAL">Casual</option>
+            <option value="LEARNING">Learning</option>
+            <option value="CHALLENGE">Challenge</option>
+            <option value="EXAM">Exam Practice</option>
+          </select>
+
+          <button
+            type="button"
+            onClick={() => openQuestChallenge('manual_checkpoint')}
+            data-testid="v25-trigger-quest-btn"
+            className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-amber-500/45 bg-amber-500/15 px-2.5 py-1 text-[11px] font-extrabold text-amber-200 hover:bg-amber-500/25"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Thử thách</span>
+          </button>
+
           <button
             type="button"
             onClick={() => setShowControlsGuide((p) => !p)}
-            className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-bold text-slate-200 hover:bg-slate-800"
-            title="Hướng dẫn phím"
+            className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-slate-700 bg-slate-900 px-2.5 py-1 text-xs font-bold text-slate-200 hover:bg-slate-800"
+            title="Hướng dẫn phím & cảm ứng"
           >
             <HelpCircle className="h-3.5 w-3.5 text-sky-400" />
-            <span className="hidden sm:inline">Phím</span>
+            <span className="hidden md:inline">Hướng dẫn</span>
           </button>
 
           <button
             type="button"
             onClick={() => setShowTouchPad((p) => !p)}
-            className={`inline-flex min-h-[38px] items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
+            className={`inline-flex min-h-[38px] items-center gap-1 rounded-xl border px-2.5 py-1 text-xs font-bold transition ${
               showTouchPad
                 ? 'border-indigo-500 bg-indigo-600/30 text-indigo-200'
                 : 'border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800'
             }`}
           >
             <Gamepad2 className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Cảm ứng</span>
+            <span className="hidden md:inline">Cảm ứng</span>
           </button>
 
           <button
             type="button"
             onClick={() => setShowEnglishDrawer((p) => !p)}
             data-testid="v25-toggle-english-drawer"
-            className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+            className={`inline-flex min-h-[38px] items-center gap-1 rounded-xl border px-2.5 py-1 text-xs font-bold transition ${
               showEnglishDrawer
                 ? 'border-emerald-500 bg-emerald-600/25 text-emerald-200'
                 : 'border-slate-700 bg-slate-900 text-emerald-300 hover:bg-slate-800'
@@ -374,8 +461,17 @@ export const GamePlayerHost: React.FC<GamePlayerHostProps> = ({
           >
             <BookOpen className="h-3.5 w-3.5" />
             <span>
-              Tiếng Anh ({completedQuests.length}/{game.quests.length})
+              ({completedQuests.length}/{game.quests.length})
             </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleFitMode}
+            className="hidden sm:inline-flex min-h-[38px] items-center rounded-xl border border-slate-700 bg-slate-900 px-2 text-[11px] font-bold text-slate-200 hover:bg-slate-800"
+            title="Chuyển Fit / Fill"
+          >
+            {fitMode === 'fit' ? 'Fit' : 'Fill'}
           </button>
 
           <button
@@ -407,23 +503,30 @@ export const GamePlayerHost: React.FC<GamePlayerHostProps> = ({
         </div>
       </div>
 
-      {/* Controls Tip Bar (optional) */}
+      {/* Controls & Tutorial Drawer */}
       {showControlsGuide && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-slate-900/95 px-4 py-2 text-xs text-slate-300">
-          <div className="flex items-center gap-2">
-            <Info className="h-4 w-4 shrink-0 text-sky-400" />
-            <span>{game.controls_hint}</span>
+        <div className="border-b border-slate-800 bg-slate-900/95 px-4 py-2.5 text-xs text-slate-200">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 font-semibold">
+              <Info className="h-4 w-4 shrink-0 text-sky-400" />
+              <span>{profile.tutorial_summary_vi}</span>
+            </div>
+            <span className="font-mono text-[10px] text-slate-400">
+              {game.license} • {game.commit_sha.slice(0, 7)}
+            </span>
           </div>
-          <span className="font-mono text-[11px] text-slate-400">
-            License: {game.license} • {game.commit_sha.slice(0, 7)}
-          </span>
+          <ol className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 pl-4 text-[11px] text-slate-400 list-decimal">
+            {profile.tutorial_steps.map((s) => (
+              <li key={s}>{s}</li>
+            ))}
+          </ol>
         </div>
       )}
 
-      {/* Main Responsive Play Viewport + Non-Blocking Side Drawer */}
-      <div className="relative flex flex-1 flex-col lg:flex-row">
+      {/* Main Maximized Viewport + Non-Blocking Drawer */}
+      <div className="relative flex min-h-0 flex-1 flex-col lg:flex-row">
         <div
-          className="relative flex-1 bg-black"
+          className="relative flex min-h-0 flex-1 flex-col bg-black"
           onClick={() => {
             try {
               iframeRef.current?.focus();
@@ -438,70 +541,98 @@ export const GamePlayerHost: React.FC<GamePlayerHostProps> = ({
             title={game.title}
             sandbox="allow-scripts allow-same-origin allow-pointer-lock"
             allow="autoplay; fullscreen"
-            className="block h-[66vh] min-h-[420px] w-full border-0 lg:h-[78vh]"
+            className="block min-h-0 w-full flex-1 border-0"
           />
 
-          {/* Mobile / Touch Virtual Controls Overlay (only shown when Touch Pad enabled) */}
-          {showTouchPad && (
-            <div className="pointer-events-none flex items-center justify-between gap-3 border-t border-slate-800/80 bg-[#0b101b]/95 px-3 py-3 select-none">
-              <div className="pointer-events-auto grid grid-cols-3 gap-1.5">
-                <div />
-                <button
-                  type="button"
-                  aria-label="Up"
-                  onPointerDown={() => sendVirtualKey('down', 'ArrowUp', 'ArrowUp', 38)}
-                  onPointerUp={() => sendVirtualKey('up', 'ArrowUp', 'ArrowUp', 38)}
-                  onPointerCancel={() => sendVirtualKey('up', 'ArrowUp', 'ArrowUp', 38)}
-                  className="flex h-12 w-12 items-center justify-center rounded-xl bg-slate-800 text-white active:bg-slate-600"
-                >
-                  <ArrowUp className="h-5 w-5" />
-                </button>
-                <div />
-                <button
-                  type="button"
-                  aria-label="Left"
-                  onPointerDown={() => sendVirtualKey('down', 'ArrowLeft', 'ArrowLeft', 37)}
-                  onPointerUp={() => sendVirtualKey('up', 'ArrowLeft', 'ArrowLeft', 37)}
-                  onPointerCancel={() => sendVirtualKey('up', 'ArrowLeft', 'ArrowLeft', 37)}
-                  className="flex h-12 w-12 items-center justify-center rounded-xl bg-slate-800 text-white active:bg-slate-600"
-                >
-                  <ArrowLeft className="h-5 w-5" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Down"
-                  onPointerDown={() => sendVirtualKey('down', 'ArrowDown', 'ArrowDown', 40)}
-                  onPointerUp={() => sendVirtualKey('up', 'ArrowDown', 'ArrowDown', 40)}
-                  onPointerCancel={() => sendVirtualKey('up', 'ArrowDown', 'ArrowDown', 40)}
-                  className="flex h-12 w-12 items-center justify-center rounded-xl bg-slate-800 text-white active:bg-slate-600"
-                >
-                  <ArrowDown className="h-5 w-5" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Right"
-                  onPointerDown={() => sendVirtualKey('down', 'ArrowRight', 'ArrowRight', 39)}
-                  onPointerUp={() => sendVirtualKey('up', 'ArrowRight', 'ArrowRight', 39)}
-                  onPointerCancel={() => sendVirtualKey('up', 'ArrowRight', 'ArrowRight', 39)}
-                  className="flex h-12 w-12 items-center justify-center rounded-xl bg-slate-800 text-white active:bg-slate-600"
-                >
-                  <ArrowRight className="h-5 w-5" />
-                </button>
-              </div>
-
-              <div className="pointer-events-auto flex flex-wrap justify-end gap-2">
-                {touchButtons.map((btn) => (
+          {/* Dynamic 1 / 2 / 3 Upgrade Choices + Profile Touch Controls Bar (never cropped off-screen) */}
+          {(showTouchPad || showNumericBar) && (
+            <div
+              data-testid="v25-touch-controls-bar"
+              className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 bg-[#0b101b]/95 px-3 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] select-none"
+            >
+              {showTouchPad && profile.has_dpad ? (
+                <div className="flex items-center gap-1">
                   <button
-                    key={btn.key}
                     type="button"
-                    onPointerDown={() => sendVirtualKey('down', btn.key, btn.code, btn.keyCode)}
-                    onPointerUp={() => sendVirtualKey('up', btn.key, btn.code, btn.keyCode)}
-                    onPointerCancel={() => sendVirtualKey('up', btn.key, btn.code, btn.keyCode)}
-                    className={`min-h-[48px] rounded-2xl px-3.5 py-2 text-xs font-extrabold text-white shadow active:scale-95 ${btn.accentCls}`}
+                    aria-label="Left"
+                    onPointerDown={() => sendVirtualKey('down', 'ArrowLeft', 'ArrowLeft', 37)}
+                    onPointerUp={() => sendVirtualKey('up', 'ArrowLeft', 'ArrowLeft', 37)}
+                    onPointerCancel={() => sendVirtualKey('up', 'ArrowLeft', 'ArrowLeft', 37)}
+                    className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-800 text-white active:bg-slate-600"
                   >
-                    {btn.label}
+                    <ArrowLeft className="h-5 w-5" />
                   </button>
-                ))}
+                  <div className="flex flex-col gap-1">
+                    <button
+                      type="button"
+                      aria-label="Up"
+                      onPointerDown={() => sendVirtualKey('down', 'ArrowUp', 'ArrowUp', 38)}
+                      onPointerUp={() => sendVirtualKey('up', 'ArrowUp', 'ArrowUp', 38)}
+                      onPointerCancel={() => sendVirtualKey('up', 'ArrowUp', 'ArrowUp', 38)}
+                      className="flex h-9 w-11 items-center justify-center rounded-xl bg-slate-800 text-white active:bg-slate-600"
+                    >
+                      <ArrowUp className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Down"
+                      onPointerDown={() => sendVirtualKey('down', 'ArrowDown', 'ArrowDown', 40)}
+                      onPointerUp={() => sendVirtualKey('up', 'ArrowDown', 'ArrowDown', 40)}
+                      onPointerCancel={() => sendVirtualKey('up', 'ArrowDown', 'ArrowDown', 40)}
+                      className="flex h-9 w-11 items-center justify-center rounded-xl bg-slate-800 text-white active:bg-slate-600"
+                    >
+                      <ArrowDown className="h-4 w-4" />
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Right"
+                    onPointerDown={() => sendVirtualKey('down', 'ArrowRight', 'ArrowRight', 39)}
+                    onPointerUp={() => sendVirtualKey('up', 'ArrowRight', 'ArrowRight', 39)}
+                    onPointerCancel={() => sendVirtualKey('up', 'ArrowRight', 'ArrowRight', 39)}
+                    className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-800 text-white active:bg-slate-600"
+                  >
+                    <ArrowRight className="h-5 w-5" />
+                  </button>
+                </div>
+              ) : (
+                <div className="text-[11px] font-semibold text-slate-300">{profile.tutorial_summary_vi}</div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-end gap-1.5">
+                {showNumericBar &&
+                  [0, 1, 2].map((idx) => {
+                    const offer = offerChoices.find((o) => o.index === idx);
+                    return (
+                      <button
+                        key={`choice-${idx}`}
+                        type="button"
+                        data-testid={`v25-choice-btn-${idx}`}
+                        onClick={() => sendOfferChoice(idx)}
+                        className={`min-h-[44px] rounded-xl border px-3 py-1.5 text-xs font-extrabold transition active:scale-95 ${
+                          offer
+                            ? 'border-amber-400 bg-amber-500 text-slate-950 shadow-lg'
+                            : 'border-amber-500/40 bg-amber-950/50 text-amber-200 hover:bg-amber-900/60'
+                        }`}
+                      >
+                        {offer ? `${idx + 1}: ${offer.label.slice(0, 16)}` : `Chọn ${idx + 1}`}
+                      </button>
+                    );
+                  })}
+
+                {showTouchPad &&
+                  profile.touch_actions.map((btn) => (
+                    <button
+                      key={btn.id}
+                      type="button"
+                      onPointerDown={() => sendVirtualKey('down', btn.key, btn.code, btn.keyCode)}
+                      onPointerUp={() => sendVirtualKey('up', btn.key, btn.code, btn.keyCode)}
+                      onPointerCancel={() => sendVirtualKey('up', btn.key, btn.code, btn.keyCode)}
+                      className={`min-h-[44px] rounded-xl px-3 py-1.5 text-xs font-extrabold text-white shadow active:scale-95 ${btn.accentCls}`}
+                    >
+                      {btn.label}
+                    </button>
+                  ))}
               </div>
             </div>
           )}
@@ -509,7 +640,7 @@ export const GamePlayerHost: React.FC<GamePlayerHostProps> = ({
 
         {/* Non-blocking Optional English Integration Drawer */}
         {showEnglishDrawer && (
-          <aside className="flex w-full shrink-0 flex-col gap-3 border-t border-slate-800 bg-[#0d121d] p-4 lg:w-80 lg:border-l lg:border-t-0">
+          <aside className="flex max-h-[42dvh] w-full shrink-0 flex-col gap-3 overflow-y-auto border-t border-slate-800 bg-[#0d121d] p-4 lg:max-h-none lg:w-80 lg:border-l lg:border-t-0">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-emerald-400">
                 <Sparkles className="h-3.5 w-3.5" />
@@ -527,7 +658,7 @@ export const GamePlayerHost: React.FC<GamePlayerHostProps> = ({
               </div>
             )}
 
-            <div className="space-y-3 overflow-y-auto pr-1 lg:max-h-[68vh]">
+            <div className="space-y-3">
               {game.quests.map((q) => {
                 const done = completedQuests.includes(q.id);
                 const ready =
@@ -598,6 +729,25 @@ export const GamePlayerHost: React.FC<GamePlayerHostProps> = ({
           </aside>
         )}
       </div>
+
+      {/* ZopaQuest Real Gameplay-Triggered English Challenge Modal */}
+      <ZopaQuestModal
+        open={questModalOpen}
+        gameId={game.id}
+        sessionToken={sessionToken}
+        trigger={questTrigger}
+        learningMode={learningMode}
+        accent={accent}
+        playtimeSec={playtimeSec}
+        actionsCount={actionsCount}
+        canvasActive={canvasActive}
+        onCloseAndResume={closeQuestAndResume}
+        onRewardGranted={(newXp, _awarded, msg) => {
+          setXp(newXp);
+          setStatusNotice(msg);
+          onXpUpdated?.();
+        }}
+      />
     </div>
   );
 };

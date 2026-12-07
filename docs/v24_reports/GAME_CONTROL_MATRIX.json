@@ -1,0 +1,162 @@
+{
+  "schema": "zopalish-v25.3-control-matrix",
+  "generated_at_utc": "2026-12-07T07:57:16.460632+00:00",
+  "profiles": [
+    {
+      "game_id": "hellshard",
+      "genre": "Action Roguelite",
+      "touch_profile": "action_platformer",
+      "controls_hint": "A/D di chuyển • Space nhảy • J đánh thường • K đánh mạnh • L kỹ năng • Shift lướt",
+      "has_numeric_123_choices": true,
+      "supported_inputs": [
+        "keyboard",
+        "mouse",
+        "touch"
+      ],
+      "bridge_injected": true
+    },
+    {
+      "game_id": "infernal_ascent",
+      "genre": "Action RPG",
+      "touch_profile": "topdown_arpg",
+      "controls_hint": "WASD di chuyển • Chuột trái tấn công • Space lướt né • R tương tác NPC/Cổng • E túi đồ • L chỉ số",
+      "has_numeric_123_choices": false,
+      "supported_inputs": [
+        "keyboard",
+        "mouse",
+        "touch"
+      ],
+      "bridge_injected": true
+    },
+    {
+      "game_id": "embervale",
+      "genre": "Interactive Story",
+      "touch_profile": "zelda_adventure",
+      "controls_hint": "Mũi tên / WASD di chuyển • Z / Space chém kiếm & nói chuyện • X vật phẩm • Enter mở túi đồ",
+      "has_numeric_123_choices": false,
+      "supported_inputs": [
+        "keyboard",
+        "mouse",
+        "touch"
+      ],
+      "bridge_injected": true
+    },
+    {
+      "game_id": "stolen_sword",
+      "genre": "Platformer",
+      "touch_profile": "action_platformer",
+      "controls_hint": "Trái/Phải chạy • Lên/Xuống leo thang • Space nhảy",
+      "has_numeric_123_choices": false,
+      "supported_inputs": [
+        "keyboard",
+        "mouse",
+        "touch"
+      ],
+      "bridge_injected": true
+    },
+    {
+      "game_id": "canvas_td",
+      "genre": "Tower Defense",
+      "touch_profile": "pointer_grid",
+      "controls_hint": "Chạm bản đồ đặt tháp • Chạm nâng cấp",
+      "has_numeric_123_choices": false,
+      "supported_inputs": [
+        "keyboard",
+        "mouse",
+        "touch"
+      ],
+      "bridge_injected": true
+    },
+    {
+      "game_id": "out_run_racer",
+      "genre": "Racing",
+      "touch_profile": "racing_wheel",
+      "controls_hint": "Trái/Phải đánh lái • Lên tăng tốc • Xuống phanh",
+      "has_numeric_123_choices": false,
+      "supported_inputs": [
+        "keyboard",
+        "mouse",
+        "touch"
+      ],
+      "bridge_injected": true
+    },
+    {
+      "game_id": "black_hole_square",
+      "genre": "Puzzle & Hidden Objects",
+      "touch_profile": "pointer_grid",
+      "controls_hint": "Mũi tên / WASD di chuyển • Z hoàn tác • R làm lại",
+      "has_numeric_123_choices": false,
+      "supported_inputs": [
+        "keyboard",
+        "mouse",
+        "touch"
+      ],
+      "bridge_injected": true
+    },
+    {
+      "game_id": "last_spartan",
+      "genre": "Survival & Crafting",
+      "touch_profile": "topdown_arpg",
+      "controls_hint": "WASD / D-pad di chuyển • Space tấn công • Shift né",
+      "has_numeric_123_choices": false,
+      "supported_inputs": [
+        "keyboard",
+        "mouse",
+        "touch"
+      ],
+      "bridge_injected": true
+    },
+    {
+      "game_id": "farm_simulator",
+      "genre": "Farming Simulator",
+      "touch_profile": "pointer_grid",
+      "controls_hint": "Chạm ô đất để làm vườn & thu hoạch",
+      "has_numeric_123_choices": false,
+      "supported_inputs": [
+        "keyboard",
+        "mouse",
+        "touch"
+      ],
+      "bridge_injected": true
+    },
+    {
+      "game_id": "rapscallion",
+      "genre": "Card Battle",
+      "touch_profile": "card_tactics",
+      "controls_hint": "Chạm lá bài để chọn & ra đòn",
+      "has_numeric_123_choices": false,
+      "supported_inputs": [
+        "keyboard",
+        "mouse",
+        "touch"
+      ],
+      "bridge_injected": true
+    },
+    {
+      "game_id": "neon_noodle_stall",
+      "genre": "Cooking Simulator",
+      "touch_profile": "pointer_grid",
+      "controls_hint": "Chạm nguyên liệu & món theo đơn tiếng Anh",
+      "has_numeric_123_choices": false,
+      "supported_inputs": [
+        "keyboard",
+        "mouse",
+        "touch"
+      ],
+      "bridge_injected": true
+    },
+    {
+      "game_id": "finger_dancer",
+      "genre": "Rhythm & Music",
+      "touch_profile": "rhythm_lanes",
+      "controls_hint": "Phím D / F / J / K hoặc chạm 4 làn nốt",
+      "has_numeric_123_choices": false,
+      "supported_inputs": [
+        "keyboard",
+        "mouse",
+        "touch"
+      ],
+      "bridge_injected": true
+    }
+  ]
+}
