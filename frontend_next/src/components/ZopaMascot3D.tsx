@@ -2,13 +2,15 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import type { ZopaExpressionState, ZopaRoomThemeId } from '../lib/zopaBus';
 
-export type ZopaMascotModelId = 'robot' | 'fox';
+export type ZopaMascotModelId = 'aqua_chibi' | 'bubble_fish' | 'chibi_dragon' | 'chibi_cat';
 export type ZopaMascotClipAction = 'Idle' | 'Wave' | 'Dance' | 'Jump';
+export type ZopaMascotCameraAngle = 'three_quarter' | 'front' | 'side' | 'back';
 
 export interface ZopaMascot3DProps {
   modelId?: ZopaMascotModelId;
   action?: ZopaMascotClipAction;
   expression?: ZopaExpressionState | string;
+  cameraAngle?: ZopaMascotCameraAngle;
   roomTheme?: ZopaRoomThemeId;
   reducedMotion?: boolean;
   compact?: boolean;
@@ -21,8 +23,17 @@ export interface ZopaMascot3DProps {
 }
 
 const MODEL_PATHS: Record<ZopaMascotModelId, string> = {
-  robot: '/assets/mascot/RobotExpressive.glb',
-  fox: '/assets/mascot/Fox.glb',
+  aqua_chibi: '/assets/mascot/ZopaAquaChibi.gltf',
+  bubble_fish: '/assets/mascot/ZopaBubbleFish.gltf',
+  chibi_dragon: '/assets/mascot/ZopaChibiDragon.gltf',
+  chibi_cat: '/assets/mascot/ZopaChibiCat.gltf',
+};
+
+const ANGLE_RADIANS: Record<ZopaMascotCameraAngle, number> = {
+  front: 0,
+  three_quarter: -0.45,
+  side: Math.PI / 2,
+  back: Math.PI,
 };
 
 const STUDIO_BACKDROPS: Record<
@@ -70,41 +81,38 @@ function resolveDesiredClipName(
     return availableClips[0] || '';
   };
 
-  if (modelId === 'fox') {
-    if (action === 'Jump' || action === 'Dance') return pick(['Run', 'Walk', 'Survey']);
-    if (action === 'Wave') return pick(['Walk', 'Survey', 'Run']);
-    if (action === 'Idle') return pick(['Survey', 'Walk']);
+  if (modelId === 'aqua_chibi' || modelId === 'chibi_dragon') {
+    if (action === 'Wave') return pick(['Yes', 'Flying_Idle']);
+    if (action === 'Dance' || action === 'Jump') return pick(['Fast_Flying', 'Headbutt', 'Flying_Idle']);
+    if (action === 'Idle') return pick(['Flying_Idle', 'Yes']);
     const exp = String(expression || '').toLowerCase();
-    if (['celebrating', 'excited', 'playing', 'leveling_up', 'dancing'].includes(exp)) {
-      return pick(['Run', 'Walk', 'Survey']);
+    if (['celebrating', 'excited', 'playing', 'leveling_up', 'dancing', 'swimming'].includes(exp)) {
+      return pick(['Fast_Flying', 'Flying_Idle']);
     }
     if (['happy', 'greeting', 'encouraging', 'discovering', 'proud'].includes(exp)) {
-      return pick(['Walk', 'Survey']);
+      return pick(['Yes', 'Flying_Idle']);
     }
-    return pick(['Survey', 'Walk']);
+    return pick(['Flying_Idle', 'Idle']);
   }
 
-  // RobotExpressive clips: Idle, Walking, Running, Dance, Death, Sitting, Standing, Jump, Yes, No, Wave, Punch, ThumbsUp
-  if (action === 'Wave') return pick(['Wave', 'ThumbsUp', 'Idle']);
+  // Blob monsters (bubble_fish, chibi_cat): Idle, Walk, Jump, Dance, Yes, No, Bite_Front
+  if (action === 'Wave') return pick(['Yes', 'Walk', 'Idle']);
   if (action === 'Dance') return pick(['Dance', 'Jump', 'Idle']);
   if (action === 'Jump') return pick(['Jump', 'Dance', 'Idle']);
-  if (action === 'Idle') return pick(['Idle', 'Standing']);
+  if (action === 'Idle') return pick(['Idle', 'Walk']);
 
   const exp = String(expression || '').toLowerCase();
   if (['dancing', 'listening', 'music'].includes(exp)) return pick(['Dance', 'Idle']);
   if (['celebrating', 'excited', 'leveling_up', 'playing', 'proud'].includes(exp)) {
-    return pick(['Jump', 'ThumbsUp', 'Dance', 'Idle']);
+    return pick(['Jump', 'Dance', 'Idle']);
   }
   if (['greeting', 'waking_up', 'curious', 'happy', 'encouraging', 'speaking'].includes(exp)) {
-    return pick(['Wave', 'ThumbsUp', 'Yes', 'Idle']);
-  }
-  if (['sleeping', 'reading'].includes(exp)) {
-    return pick(['Sitting', 'Idle']);
+    return pick(['Yes', 'Walk', 'Idle']);
   }
   if (['swimming', 'discovering', 'following_cursor'].includes(exp)) {
-    return pick(['Walking', 'Idle']);
+    return pick(['Walk', 'Idle']);
   }
-  return pick(['Idle', 'Standing']);
+  return pick(['Idle', 'Flying_Idle']);
 }
 
 function isWebGLSupported(): boolean {
@@ -123,9 +131,10 @@ function isWebGLSupported(): boolean {
 }
 
 export const ZopaMascot3D: React.FC<ZopaMascot3DProps> = ({
-  modelId = 'robot',
+  modelId = 'aqua_chibi',
   action,
   expression = 'idle',
+  cameraAngle = 'three_quarter',
   roomTheme = 'aurora_lagoon',
   reducedMotion = false,
   compact = false,
@@ -267,7 +276,7 @@ export const ZopaMascot3D: React.FC<ZopaMascot3DProps> = ({
         box.getSize(size);
         box.getCenter(center);
         const maxDim = Math.max(size.x, size.y, size.z, 0.01);
-        const targetHeight = modelId === 'fox' ? 1.85 : 2.15;
+        const targetHeight = modelId === 'aqua_chibi' || modelId === 'chibi_dragon' ? 2.0 : 1.9;
         const scale = targetHeight / maxDim;
         modelRoot.scale.setScalar(scale);
 
@@ -281,7 +290,7 @@ export const ZopaMascot3D: React.FC<ZopaMascot3DProps> = ({
 
         const pivot = new THREE.Group();
         pivot.add(modelRoot);
-        pivot.rotation.y = modelId === 'fox' ? -0.45 : -0.22;
+        pivot.rotation.y = ANGLE_RADIANS[cameraAngle] ?? -0.45;
         scene.add(pivot);
 
         const mixer = new THREE.AnimationMixer(modelRoot);
@@ -404,8 +413,8 @@ export const ZopaMascot3D: React.FC<ZopaMascot3DProps> = ({
 
           if (!reducedMotionRef.current) {
             mixer.update(dt);
-            if (!dragging) {
-              targetRotY += dt * 0.16;
+            if (!dragging && cameraAngle === 'three_quarter') {
+              targetRotY += dt * 0.14;
             }
           } else {
             mixer.update(0);
@@ -455,7 +464,7 @@ export const ZopaMascot3D: React.FC<ZopaMascot3DProps> = ({
       }
       mixerApiRef.current = null;
     };
-  }, [modelId, roomTheme, compact, height, fallback2D, interactive]);
+  }, [modelId, cameraAngle, roomTheme, compact, height, fallback2D, interactive]);
 
   const theme = STUDIO_BACKDROPS[roomTheme] || STUDIO_BACKDROPS.aurora_lagoon;
 
@@ -467,9 +476,9 @@ export const ZopaMascot3D: React.FC<ZopaMascot3DProps> = ({
         data-zopa-mascot-mode="2d-fallback"
       >
         <img
-          src="/assets/brand/zopa-official-avatar.png"
+          src="/assets/brand/zopa-official-cutout.png"
           alt={`Linh vật ${nickname}`}
-          className={compact ? 'h-full w-full object-contain' : 'h-48 w-48 object-contain'}
+          className={compact ? 'h-full w-full object-contain drop-shadow-md' : 'h-52 w-52 object-contain drop-shadow-2xl'}
         />
       </div>
     );

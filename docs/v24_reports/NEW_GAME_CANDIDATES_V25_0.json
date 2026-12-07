@@ -1,0 +1,74 @@
+{
+  "schema": "zopalish-new-game-candidates-v25.0",
+  "generated_at_utc": "2026-12-07T05:36:00+00:00",
+  "owner_accepted": 0,
+  "candidates": [
+    {
+      "id": "hellshard",
+      "name": "HELLSHARD",
+      "genre": "Dark-Fantasy Pixel Action Roguelite",
+      "upstream_url": "https://github.com/JaynusHUB/hellshard",
+      "engine": "Three.js r187 + Vite + Vanilla ES Modules",
+      "code_license": "MIT",
+      "art_audio_license": "MIT (code/generated sprites) + CC0 Ansimuz Cemetery/Church packs; unverified demo .ogg tracks stripped in favor of built-in procedural WebAudio SFX",
+      "age_group": "Teen / Adult (12+)",
+      "verdict": "SELECTED",
+      "reason": "Crisp pixel art inspired by Dead Cells, 4 playable heroes, 2 biomes, 2 phased bosses, procedural upgrades, 46/46 Vitest unit tests, pure MIT/CC0 web bundle."
+    },
+    {
+      "id": "infernal_ascent",
+      "name": "Infernal Ascent",
+      "genre": "Top-Down Pixel Action RPG Dungeon Crawler",
+      "upstream_url": "https://github.com/JohnVonDrashek/dungeon-crawler-now",
+      "demo_url": "https://johnvondrashek.github.io/dungeon-crawler-now/",
+      "engine": "Phaser 3.80 + TypeScript + Vite",
+      "code_license": "MIT",
+      "art_audio_license": "MIT / Repo bundled",
+      "age_group": "Teen / Adult (12+)",
+      "verdict": "SELECTED",
+      "reason": "Full action RPG dungeon crawler with The Hub, Chronicler NPC, Healing Fountain, Shop, Inventory, 7 thematic dungeons, bosses, procedurally generated loot rarities, and save system."
+    },
+    {
+      "id": "embervale",
+      "name": "Embervale: A Fox Tale",
+      "genre": "Top-Down Pixel Village & Dungeon Adventure",
+      "upstream_url": "https://github.com/NicholasAryelFerreira/embervale",
+      "demo_url": "https://nicholasaryelferreira.github.io/embervale/",
+      "engine": "HTML5 Canvas + Procedural WebAudio (Zero external assets/CDNs)",
+      "code_license": "MIT",
+      "art_audio_license": "MIT (100% code-generated sprites, tilesets & chiptune soundtrack)",
+      "age_group": "All Ages (Primary / Teen / Adult)",
+      "verdict": "SELECTED",
+      "reason": "Bright kid-safe fox-hero adventure featuring Brookhollow village, Elder NPC, shopkeeper, multiple overworld meadows & ruins dungeon, chiptune music, zero third-party copyrighted art."
+    },
+    {
+      "id": "supertux",
+      "name": "SuperTux v0.6.3 WebAssembly",
+      "genre": "2D Platformer",
+      "upstream_url": "https://github.com/SuperTux/supertux",
+      "engine": "C++ / Emscripten WASM",
+      "code_license": "GPL-3.0",
+      "verdict": "REJECTED_TOO_HEAVY",
+      "reason": "Verified official WASM zip HEAD size = 174,430,118 B (~166 MiB), exceeding reasonable web/Android WebView bundle & Render bandwidth limits."
+    },
+    {
+      "id": "flare_empyrean",
+      "name": "Flare: Empyrean Campaign (v1.14 Web)",
+      "genre": "Action RPG",
+      "upstream_url": "https://github.com/flareteam/flare-engine",
+      "code_license": "GPL-3.0 + CC-BY-SA-3.0",
+      "verdict": "REJECTED_TOO_HEAVY",
+      "reason": "Official web build package is ~127 MB (heavy WASM data pack) and upstream download endpoint timed out / excessive size for mobile WebView."
+    },
+    {
+      "id": "one_last_adventure",
+      "name": "One Last Adventure",
+      "genre": "Action Adventure",
+      "upstream_url": "https://github.com/jani-nykanen/one-last-adventure",
+      "code_license": "MIT",
+      "art_audio_license": "CC BY-NC 4.0",
+      "verdict": "REJECTED_LICENSE_NC",
+      "reason": "Code is MIT but game art, levels, music and SFX are licensed CC BY-NC 4.0 (Non-Commercial restriction)."
+    }
+  ]
+}

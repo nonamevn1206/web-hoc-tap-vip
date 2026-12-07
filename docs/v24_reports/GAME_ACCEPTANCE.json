@@ -1,0 +1,51 @@
+{
+  "schema": "zopalish-game-acceptance-v25.0",
+  "generated_at_utc": "2026-12-07T06:06:57.484386+00:00",
+  "owner_accepted": 0,
+  "active_legacy_games": 0,
+  "launcher_verified": {
+    "hasLauncher": true,
+    "cards": [
+      true,
+      true,
+      true
+    ],
+    "hasNeverwell": false,
+    "hasGothicvania": false,
+    "hasLegacyHistoryBtn": false
+  },
+  "launcher_screenshot": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\v25_0_qa\\qa_v25_game_launcher.png",
+  "games": [
+    {
+      "id": "hellshard",
+      "telemetry": "13s · 10 thao tác",
+      "quest_claimed_via_real_play": true,
+      "screenshot": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\v25_0_qa\\qa_v25_game_hellshard.png",
+      "gameplay_webm": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\v25_0_qa\\qa_v25_hellshard_gameplay.webm",
+      "console_errors": [],
+      "http_404_500": [],
+      "status": "PASS"
+    },
+    {
+      "id": "infernal_ascent",
+      "telemetry": "14s · 8 thao tác",
+      "quest_claimed_via_real_play": true,
+      "screenshot": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\v25_0_qa\\qa_v25_game_infernal_ascent.png",
+      "gameplay_webm": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\v25_0_qa\\qa_v25_infernal_ascent_gameplay.webm",
+      "console_errors": [],
+      "http_404_500": [],
+      "status": "PASS"
+    },
+    {
+      "id": "embervale",
+      "telemetry": "11s · 8 thao tác",
+      "quest_claimed_via_real_play": true,
+      "screenshot": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\v25_0_qa\\qa_v25_game_embervale.png",
+      "gameplay_webm": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\v25_0_qa\\qa_v25_embervale_gameplay.webm",
+      "console_errors": [],
+      "http_404_500": [],
+      "status": "PASS"
+    }
+  ],
+  "notes": "Real Chrome CDP launch, keyboard/pointer combat & movement, English Inside Gameplay quest unlock, and console/network 404/500 verification. Extended 15-minute manual playtest and visual approval remain pending OWNER_ACCEPTED=0."
+}

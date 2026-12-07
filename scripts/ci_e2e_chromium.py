@@ -105,7 +105,7 @@ def verify_chromium(base: str) -> dict[str, Any]:
                     u = resp.url
                     if st >= 500:
                         http_failures.append(f"{st} {u}")
-                    elif st == 404 and ("/assets/pixel_games/" in u or "/assets/brand/" in u):
+                    elif st == 404 and ("/assets/brand/" in u or "/games/hellshard/" in u or "/games/embervale/" in u):
                         pixel_404s.append(f"404 {u}")
 
                 pg.on("response", _on_resp)
@@ -146,44 +146,21 @@ def verify_chromium(base: str) -> dict[str, Any]:
             assert exams_check["ok"], f"#exams check failed: {exams_check}"
             assert exams_check["overflow"] <= 0, exams_check
 
-            # 3. #games check: launch both Phaser games cleanly
+            # 3. #games check: launch V25.0 real open-source games cleanly inside GamePlayerHost
             launched_games: dict[str, dict[str, Any]] = {}
             page.goto(f"{base}/#games", wait_until="networkidle", timeout=30000)
-            page.wait_for_timeout(700)
+            page.wait_for_timeout(800)
 
-            # Lexicon: The Hollow is default spotlight
-            page.locator("main").get_by_role("button", name="CHƠI NGAY").first.click()
-            page.wait_for_selector("canvas", timeout=15000)
-            page.wait_for_timeout(1200)
-            lex_box = page.evaluate(
-                """() => {
-                  const c = document.querySelector('canvas');
-                  if (!c) return null;
-                  const r = c.getBoundingClientRect();
-                  return { w: Math.round(r.width), h: Math.round(r.height) };
-                }"""
-            )
-            assert lex_box and lex_box["w"] >= 200 and lex_box["h"] >= 200, f"Lexicon canvas failed: {lex_box}"
-            launched_games["lexicon_hollow"] = lex_box
-
-            # Back to library, select Aether Village Chronicles & launch
-            page.locator("main").get_by_role("button", name="Thư viện").first.click()
-            page.wait_for_timeout(500)
-            page.locator("main").get_by_text("Aether Village Chronicles").first.click()
-            page.wait_for_timeout(300)
-            page.locator("main").get_by_role("button", name="CHƠI NGAY").first.click()
-            page.wait_for_selector("canvas", timeout=15000)
-            page.wait_for_timeout(1200)
-            aether_box = page.evaluate(
-                """() => {
-                  const c = document.querySelector('canvas');
-                  if (!c) return null;
-                  const r = c.getBoundingClientRect();
-                  return { w: Math.round(r.width), h: Math.round(r.height) };
-                }"""
-            )
-            assert aether_box and aether_box["w"] >= 200 and aether_box["h"] >= 200, f"Aether canvas failed: {aether_box}"
-            launched_games["aether_village"] = aether_box
+            for gid in ("hellshard", "embervale"):
+                page.locator(f'[data-testid="v25-launch-{gid}"]').first.click()
+                frame_el = page.wait_for_selector("iframe", timeout=15000)
+                page.wait_for_timeout(1500)
+                fr = page.locator("iframe").first
+                fbox = fr.bounding_box()
+                assert fbox and fbox["width"] >= 280 and fbox["height"] >= 220, f"{gid} iframe failed: {fbox}"
+                launched_games[gid] = {"w": round(fbox["width"]), "h": round(fbox["height"])}
+                page.locator('[data-testid="v25-exit-game-btn"]').first.click()
+                page.wait_for_timeout(400)
             ctx.close()
 
             # 4. Mobile 390x844

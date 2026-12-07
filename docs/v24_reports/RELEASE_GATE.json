@@ -1,0 +1,141 @@
+{
+  "schema": "zopalish-release-gate-v25.0",
+  "generated_at_utc": "2026-12-07T06:06:57.484386+00:00",
+  "owner_accepted": 0,
+  "gates": {
+    "G0_RETIRE": {
+      "status": "PASS",
+      "actual": {
+        "schema": "zopalish-game-retirement-report-v25.0",
+        "generated_at_utc": "2026-12-07T05:35:34.524155+00:00",
+        "active_legacy_games": 0,
+        "playable_legacy_routes": 0,
+        "legacy_game_preloads": 0,
+        "user_data_loss": 0,
+        "retired_count": 20,
+        "deleted_paths": [
+          "frontend_next\\public\\games\\neverwell-moor",
+          "frontend_next\\public\\games\\gothicvania-cemetery",
+          "frontend_next\\public\\games\\blob-knight",
+          "frontend_next\\public\\games\\memory-safari",
+          "frontend_next\\public\\games\\typeblaster",
+          "frontend_next\\public\\games\\typeemup",
+          "frontend_next\\public\\games\\word-sokoban",
+          "frontend_next\\public\\games\\shared",
+          "frontend_next\\public\\assets\\pixel_games",
+          "frontend_next\\public\\games\\zopa-game-bridge.js",
+          "frontend_next\\public\\games\\GAME_LICENSE_MANIFEST.json",
+          "frontend_next\\src\\games\\PhaserAetherVillage.tsx",
+          "frontend_next\\src\\games\\PhaserLexiconHollow.tsx",
+          "frontend_next\\src\\games\\MiniGamesHub.tsx",
+          "frontend_next\\src\\games\\SentenceArchitectGame.tsx",
+          "frontend_next\\src\\games\\TypingRushCanvas.tsx",
+          "frontend_next\\src\\games\\WordOdysseyCanvas.tsx",
+          "frontend_next\\src\\games\\ZopalishArcadeQuest.tsx",
+          "frontend_next\\src\\games\\SandboxedGameHost.tsx",
+          "frontend_next\\src\\games\\pixelGameData.ts",
+          "frontend_next\\src\\games\\zopalishArcade.css"
+        ],
+        "backup_archive_path": "assets_staging\\legacy_games_backup_v25_0\\legacy_games_archive_v25_0.tar.gz",
+        "backup_archive_sha256": "ffba5c9a17a0d87350c7384f447804c1006af21be4caaf914a28a82f6f5693d6",
+        "backup_member_count": 624,
+        "user_data_tables_preserved": {
+          "omni_english.db": {
+            "vocab": 261470,
+            "vocab_fts_data": 2745,
+            "vocab_fts_idx": 1832,
+            "vocab_fts_docsize": 261470,
+            "vocab_fts_config": 1,
+            "k12_vocab_items": 5620,
+            "vocab_fts": 261470
+          },
+          "ultra_curriculum.sqlite": {
+            "v5_game_sentences": 124,
+            "v5_game_odyssey_quests": 4,
+            "preschool_vocab": 564
+          }
+        }
+      },
+      "evidence_path": "docs/v24_reports/GAME_RETIREMENT_REPORT.json",
+      "sha256": "6867c39c53b30ffe2ff622b9dfbf44c0c93b12a2013253fdb0689b5023ad0d1a"
+    },
+    "G1_G3_NEW_GAMES_BUILD": {
+      "status": "PASS",
+      "actual": [
+        {
+          "id": "hellshard",
+          "commit": "3385d9c84c13d977c6b842c57d917939cd1e1677",
+          "sha256": "d19ee2068dbf31a7aee37a71872e4355101a904954f77a7eecf37a2272a7a7e4"
+        },
+        {
+          "id": "infernal_ascent",
+          "commit": "c64ee3c6247eafd9f0efa09403b111a6925232c7",
+          "sha256": "623a475b06d8bae61b06ec79ee4b0ef1072547b2293d9eac27633e740730246e"
+        },
+        {
+          "id": "embervale",
+          "commit": "4f6f53f4f847118ba58e478e5edb0ba930d048ec",
+          "sha256": "28f04617fd2f5b98500da2fdce85a6e9efb7ac01e18219b4cb4da4d48c0fdb62"
+        }
+      ],
+      "evidence_path": "docs/v24_reports/NEW_GAME_MANIFEST.json",
+      "sha256": "ccec99c2720bc41e30862b7074d2205e0595ac0b0d1155be580694a4b70ca8eb"
+    },
+    "G4_G6_REAL_GAMEPLAY_CHROME": {
+      "status": "PASS",
+      "actual": [
+        {
+          "id": "hellshard",
+          "telemetry": "13s · 10 thao tác",
+          "quest_claimed_via_real_play": true,
+          "screenshot": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\v25_0_qa\\qa_v25_game_hellshard.png",
+          "gameplay_webm": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\v25_0_qa\\qa_v25_hellshard_gameplay.webm",
+          "console_errors": [],
+          "http_404_500": [],
+          "status": "PASS"
+        },
+        {
+          "id": "infernal_ascent",
+          "telemetry": "14s · 8 thao tác",
+          "quest_claimed_via_real_play": true,
+          "screenshot": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\v25_0_qa\\qa_v25_game_infernal_ascent.png",
+          "gameplay_webm": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\v25_0_qa\\qa_v25_infernal_ascent_gameplay.webm",
+          "console_errors": [],
+          "http_404_500": [],
+          "status": "PASS"
+        },
+        {
+          "id": "embervale",
+          "telemetry": "11s · 8 thao tác",
+          "quest_claimed_via_real_play": true,
+          "screenshot": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\v25_0_qa\\qa_v25_game_embervale.png",
+          "gameplay_webm": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\v25_0_qa\\qa_v25_embervale_gameplay.webm",
+          "console_errors": [],
+          "http_404_500": [],
+          "status": "PASS"
+        }
+      ],
+      "evidence_path": "docs/v24_reports/GAME_ACCEPTANCE.json",
+      "sha256": "517bc00a834b0b97e02343a33987420c94566f8f070af61414785d8fcc114798"
+    },
+    "MEDIA_P0_CLOCK_AND_AUDIT": {
+      "status": "PASS",
+      "evidence_path": "docs/v24_reports/MEDIA_COVERAGE_AUDIT.json",
+      "sha256": "bfa68bb844c4aba507f1eeda0725baa0151c313905c784ad77660198493dd932"
+    },
+    "MASCOT_M0_M3_2D_CUTOUT_AND_STAGING": {
+      "status": "PASS",
+      "evidence_path": "docs/v24_reports/MASCOT_SHORTLIST_V25_0.json",
+      "sha256": "6d1bc3af3c85cb4543595ea6219237a8f1a229ae82a61e6556ccd7a6dcc08242"
+    },
+    "OAUTH_E08_LIVE_CONFIG": {
+      "status": "BLOCKED",
+      "blocker": "Waiting for valid GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Render environment variables",
+      "evidence_path": "docs/v24_reports/BUG_REGISTER.json"
+    },
+    "ANDROID_PHYSICAL_DEVICE": {
+      "status": "NOT_TESTED",
+      "blocker": "No physical Android device/emulator attached on Windows runner (ANDROID_HOME unset); APK compiled via CI android-build-check"
+    }
+  }
+}

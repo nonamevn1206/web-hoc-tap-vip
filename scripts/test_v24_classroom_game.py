@@ -50,33 +50,25 @@ def _make_zip_bomb_docx() -> bytes:
 
 
 def test_pixel_assets_and_manifest() -> dict[str, int]:
-    pub_dir = PROJECT_ROOT / "frontend_next" / "public" / "assets" / "pixel_games"
-    manifest_path = pub_dir / "ASSET_LICENSE_MANIFEST.json"
+    games_dir = PROJECT_ROOT / "frontend_next" / "public" / "games"
+    manifest_path = games_dir / "NEW_GAME_MANIFEST.json"
     assert manifest_path.exists(), f"Missing {manifest_path}"
+    assert not (PROJECT_ROOT / "frontend_next" / "public" / "assets" / "pixel_games").exists(), "Legacy pixel_games must remain retired"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    assets = manifest.get("assets") or []
-    assert len(assets) >= 300, f"Expected >= 300 verified CC0 assets, got {len(assets)}"
+    games = manifest.get("games") or []
+    assert len(games) >= 2 and manifest.get("active_legacy_games") == 0, manifest
 
-    for entry in assets:
-        for req in ("file", "author", "license", "source_url", "sha256", "width", "height"):
-            assert entry.get(req), f"Manifest entry missing {req}: {entry}"
-        assert "CC0" in str(entry["license"]), f"Expected CC0 license, got {entry['license']}"
-        fpath = pub_dir / entry["file"]
-        assert fpath.exists(), f"Missing asset file: {fpath}"
-        raw = fpath.read_bytes()
-        assert raw[:8] == b"\x89PNG\r\n\x1a\n", f"Invalid PNG magic in {fpath}"
-        digest = hashlib.sha256(raw).hexdigest()
-        assert digest == entry["sha256"], f"SHA-256 mismatch for {entry['file']}"
-
-    pkg = json.loads((PROJECT_ROOT / "frontend_next" / "package.json").read_text(encoding="utf-8"))
-    assert "phaser" in (pkg.get("dependencies") or {}), "phaser must be installed in frontend_next/package.json"
+    for g in games:
+        idx = games_dir / g["slug"] / "index.html"
+        assert idx.is_file(), f"Missing index.html for {g['slug']}"
+        assert hashlib.sha256(idx.read_bytes()).hexdigest() == g["index_sha256"]
 
     for ui_name in ("SmartClassroomPage.tsx", "GameWorldPage.tsx"):
         txt = (PROJECT_ROOT / "frontend_next" / "src" / "pages" / ui_name).read_text(encoding="utf-8")
         for forbidden in ("Turso", "turso", "V17", "V24"):
             assert forbidden not in txt, f"Forbidden technical string '{forbidden}' found in {ui_name}"
 
-    return {"manifest_files": len(assets)}
+    return {"new_games_count": len(games)}
 
 
 def main() -> int:

@@ -1,0 +1,208 @@
+{
+  "schema": "zopalish-old-game-inventory-v25.0",
+  "generated_at_utc": "2026-12-07T05:35:34.335878+00:00",
+  "retired_games": [
+    {
+      "id": "neverwell_moor",
+      "slug": "neverwell-moor",
+      "upstream": "https://github.com/blipjoy/nm-prototype",
+      "commit": "99e23cd262d252d7a97b1a52e11c9207ca2bccaf"
+    },
+    {
+      "id": "gothicvania_cemetery",
+      "slug": "gothicvania-cemetery",
+      "upstream": "https://github.com/humancto/legacy-games",
+      "commit": "ff95c98fdbb262d24804dd6e647582d978e98d89d"
+    },
+    {
+      "id": "blob_knight",
+      "slug": "blob-knight",
+      "upstream": "https://github.com/zixygit/blob-knight",
+      "commit": "afeb859970d8b339ae6134483b4e4877a076def3"
+    },
+    {
+      "id": "memory_safari",
+      "slug": "memory-safari",
+      "upstream": "https://github.com/mmenavas/memory-game",
+      "commit": "7da33da0286588f5a4770a8f6ddab7ea20f28090"
+    },
+    {
+      "id": "typeblaster",
+      "slug": "typeblaster",
+      "upstream": "https://github.com/lijoraj-p-r/TypeBlaster",
+      "commit": "aee1e70d818715000464ae47d8c47ec42b7c0a39"
+    },
+    {
+      "id": "typeemup",
+      "slug": "typeemup",
+      "upstream": "https://github.com/RednibCoding/TypeEmUp",
+      "commit": "fea8cd5cbb2dd8faafd53c1279d683ede9f64cab"
+    },
+    {
+      "id": "word_sokoban",
+      "slug": "word-sokoban",
+      "upstream": "https://github.com/taniarascia/sokoban",
+      "commit": "23ee71c46566506d85445130c78dfae2b6347792"
+    },
+    {
+      "id": "lexicon_hollow",
+      "slug": "lexicon-hollow",
+      "upstream": "internal_phaser_cc0",
+      "commit": "internal"
+    },
+    {
+      "id": "aether_village",
+      "slug": "aether-village",
+      "upstream": "internal_phaser_cc0",
+      "commit": "internal"
+    },
+    {
+      "id": "arcade_memory",
+      "slug": "arcade-memory",
+      "upstream": "internal_arcade",
+      "commit": "internal"
+    },
+    {
+      "id": "arcade_sentence",
+      "slug": "arcade-sentence",
+      "upstream": "internal_arcade",
+      "commit": "internal"
+    },
+    {
+      "id": "arcade_spelling",
+      "slug": "arcade-spelling",
+      "upstream": "internal_arcade",
+      "commit": "internal"
+    },
+    {
+      "id": "arcade_listening",
+      "slug": "arcade-listening",
+      "upstream": "internal_arcade",
+      "commit": "internal"
+    },
+    {
+      "id": "odyssey",
+      "slug": "word-odyssey",
+      "upstream": "internal_canvas",
+      "commit": "internal"
+    },
+    {
+      "id": "typing_rush",
+      "slug": "typing-rush",
+      "upstream": "internal_canvas",
+      "commit": "internal"
+    },
+    {
+      "id": "sentence_builder",
+      "slug": "sentence-builder",
+      "upstream": "internal_canvas",
+      "commit": "internal"
+    },
+    {
+      "id": "spelling_kingdom",
+      "slug": "spelling-kingdom",
+      "upstream": "internal_minigame",
+      "commit": "internal"
+    },
+    {
+      "id": "english_life",
+      "slug": "english-life",
+      "upstream": "internal_minigame",
+      "commit": "internal"
+    },
+    {
+      "id": "listening_adventure",
+      "slug": "listening-adventure",
+      "upstream": "internal_canvas",
+      "commit": "internal"
+    },
+    {
+      "id": "little_explorers",
+      "slug": "little-explorers",
+      "upstream": "internal_minigame",
+      "commit": "internal"
+    }
+  ],
+  "legacy_manifest_snapshot": {
+    "schema": "zopalish-gamehub-license-manifest-1.0",
+    "generated_at_utc": "2026-12-07T02:45:00Z",
+    "games": [
+      {
+        "id": "neverwell_moor",
+        "title": "Neverwell Moor",
+        "genre": "Pixel RPG World",
+        "repo_url": "https://github.com/blipjoy/nm-prototype",
+        "commit_sha": "99e23cd262d252d7a97b1a52e11c9207ca2bccaf",
+        "author": "Jason Oster (blipjoy) & Liberated Pixel Cup 2012 Contributors",
+        "code_license": "MIT (Expat) / GPL-3.0 dual-licensed — used under MIT (COPYING.txt)",
+        "asset_license": "CC-BY-SA-3.0 (cc-by-sa-3.0.txt; see AUTHORS.txt)",
+        "entrypoint": "/games/neverwell-moor/index.html",
+        "files_count": 123
+      },
+      {
+        "id": "gothicvania_cemetery",
+        "title": "Gothicvania Cemetery",
+        "genre": "Pixel Action Platformer",
+        "repo_url": "https://github.com/humancto/legacy-games",
+        "commit_sha": "ff95c98fdbb262d24804dd6e647582d978e98d89d",
+        "author": "humancto (code MIT) & Ansimuz (GothicVania Cemetery pixel art CC0)",
+        "code_license": "MIT (LICENSE)",
+        "asset_license": "CC0 / Public Domain (Ansimuz GothicVania Cemetery)",
+        "entrypoint": "/games/gothicvania-cemetery/index.html",
+        "files_count": 28
+      }
+    ]
+  },
+  "retired_directories": [
+    "frontend_next\\public\\games\\neverwell-moor",
+    "frontend_next\\public\\games\\gothicvania-cemetery",
+    "frontend_next\\public\\games\\blob-knight",
+    "frontend_next\\public\\games\\memory-safari",
+    "frontend_next\\public\\games\\typeblaster",
+    "frontend_next\\public\\games\\typeemup",
+    "frontend_next\\public\\games\\word-sokoban",
+    "frontend_next\\public\\games\\shared",
+    "frontend_next\\public\\assets\\pixel_games"
+  ],
+  "retired_files": [
+    "frontend_next\\public\\games\\zopa-game-bridge.js",
+    "frontend_next\\public\\games\\GAME_LICENSE_MANIFEST.json",
+    "frontend_next\\src\\games\\PhaserAetherVillage.tsx",
+    "frontend_next\\src\\games\\PhaserLexiconHollow.tsx",
+    "frontend_next\\src\\games\\MiniGamesHub.tsx",
+    "frontend_next\\src\\games\\SentenceArchitectGame.tsx",
+    "frontend_next\\src\\games\\TypingRushCanvas.tsx",
+    "frontend_next\\src\\games\\WordOdysseyCanvas.tsx",
+    "frontend_next\\src\\games\\ZopalishArcadeQuest.tsx",
+    "frontend_next\\src\\games\\SandboxedGameHost.tsx",
+    "frontend_next\\src\\games\\pixelGameData.ts",
+    "frontend_next\\src\\games\\zopalishArcade.css"
+  ],
+  "retired_routes": [
+    "/games/neverwell-moor/*",
+    "/games/gothicvania-cemetery/*",
+    "/games/blob-knight/*",
+    "/games/memory-safari/*",
+    "/games/typeblaster/*",
+    "/games/typeemup/*",
+    "/games/word-sokoban/*",
+    "/games/shared/*",
+    "/assets/pixel_games/*"
+  ],
+  "user_data_tables_preserved": {
+    "omni_english.db": {
+      "vocab": 261470,
+      "vocab_fts_data": 2745,
+      "vocab_fts_idx": 1832,
+      "vocab_fts_docsize": 261470,
+      "vocab_fts_config": 1,
+      "k12_vocab_items": 5620,
+      "vocab_fts": 261470
+    },
+    "ultra_curriculum.sqlite": {
+      "v5_game_sentences": 124,
+      "v5_game_odyssey_quests": 4,
+      "preschool_vocab": 564
+    }
+  }
+}

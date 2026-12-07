@@ -1,3 +1,23 @@
+# ZOPALISH V25.0 — REAL GAME EXECUTION LOCK & MASCOT POLISH (`17.0.0-master`)
+
+- **Release Tag:** `ZOPALISH-V25.0-20261207` (`build_id: "ZOPALISH-V25.0-20261207-real-game-lock"`)
+- **OWNER_ACCEPTED:** `0` (Owner extended 15-min manual playtest & 3D mascot approval pending; 2D `#companion` uses transparent cutout `/assets/brand/zopa-official-cutout.png`)
+- **Service URL:** `https://zopalish.id.vn/` | **GitHub:** `https://github.com/nonamevn1206/web-hoc-tap-vip`
+- **V25.0 Release Gate & Reports:** `docs/v24_reports/V25_0_RECOVERY_REPORT.md`, `docs/v24_reports/RELEASE_GATE.json`, `docs/v24_reports/GAME_RETIREMENT_REPORT.json`, `docs/v24_reports/NEW_GAME_MANIFEST.json`, `docs/v24_reports/GAME_ACCEPTANCE.json`, `docs/v24_reports/MASCOT_SHORTLIST_V25_0.json`, `docs/v24_reports/BUG_REGISTER.json`
+
+## V25.0 Summary
+
+- **Legacy Games Retired (`G0 PASS`):** Archived `624` legacy files + DB snapshots to `assets_staging/legacy_games_backup_v25_0/legacy_games_archive_v25_0.tar.gz` (`sha256: ffba5c9a17a0d87350c7384f447804c1006af21be4caaf914a28a82f6f5693d6`) and deleted `20` retired legacy games (`active_legacy_games=0`, `playable_legacy_routes=0`, `user_data_loss=0`). Legacy slugs return HTTP `410 Gone`; prior learner XP remains readable via `/api/v25/gamehub/legacy-history`.
+- **3 Verified Open-Source Games Built (`G1–G6 PASS`):**
+  1. `hellshard` (`JaynusHUB/hellshard` @ `3385d9c84c13d977c6b842c57d917939cd1e1677`, MIT + CC0) — `396` files, `9,831,677 B` (`13s · 10 thao tác` CDP verified).
+  2. `infernal_ascent` (`JohnVonDrashek/dungeon-crawler-now` @ `c64ee3c6247eafd9f0efa09403b111a6925232c7`, MIT) — `84` files, `3,640,512 B` (`14s · 8 thao tác` CDP verified in `The Hub`).
+  3. `embervale` (`NicholasAryelFerreira/embervale` @ `4f6f53f4f847118ba58e478e5edb0ba930d048ec`, MIT) — `9` files, `185,390 B` (`11s · 8 thao tác` CDP verified).
+  - Replaced old arcade UI with Steam/Xbox Game World launcher (`GameWorldPage.tsx`, `GamePlayerHost.tsx`), HMAC session/telemetry anti-cheat (`zopa-v25-bridge.js`, `/api/v25/gamehub/*`), and removed fake `WPM/Wave` HUD & `"Gửi Enter vào Game"`.
+- **Mascot Polish & Budget (`PASS`):** Removed `Dolphin.glb`, `RobotExpressive.glb`, `Fox.glb`; deployed transparent alpha cutout `/assets/brand/zopa-official-cutout.png`; staged 4 CC0 1.0 Quaternius 3D candidates (`AquaChibi`, `BubbleFish`, `ChibiDragon`, `ChibiCat`) with 4-angle WebGL preview renders (`OWNER_ACCEPTED=0`). Initial JS gzip `145,692 B <= 256,000 B`, `sw.js` `zopalish-root-v25-0`, Android `2.3.0` (`versionCode = 5`).
+- **Remaining Blockers:** `OAUTH_E08_LIVE_CONFIG = BLOCKED` (Render Google OAuth env vars); `ANDROID_PHYSICAL_DEVICE = NOT_TESTED`.
+
+---
+
 # ZOPALISH V24.9.1 — MEDIA CLOCK, TRANSCRIPT, OAUTH, ANDROID & MASCOT RECOVERY REPORT (`17.0.0-master`)
 
 - **Release Tag:** `ZOPALISH-V24.9.1-20261207` (`build_id: "ZOPALISH-V24.9.1-20261207-media-lock"`)

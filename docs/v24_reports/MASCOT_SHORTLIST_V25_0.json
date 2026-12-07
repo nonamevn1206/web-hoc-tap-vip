@@ -1,0 +1,51 @@
+{
+  "schema": "zopalish-mascot-shortlist-v25.0",
+  "generated_at_utc": "2026-12-07T06:06:57.484386+00:00",
+  "owner_accepted": 0,
+  "production_default": {
+    "mode": "2d_approved_cutout",
+    "file": "frontend_next/public/assets/brand/zopa-official-cutout.png",
+    "verified_loaded": true,
+    "screenshot": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\v25_0_qa\\qa_v25_mascot_2d_polished.png"
+  },
+  "rejected_removed": [
+    "Dolphin.glb",
+    "RobotExpressive.glb",
+    "Fox.glb"
+  ],
+  "staging_candidates": [
+    {
+      "id": "aqua_chibi",
+      "file": "frontend_next/public/assets/mascot/ZopaAquaChibi.gltf",
+      "license": "CC0 1.0 (Quaternius Ultimate Monsters - Glub Evolved)",
+      "renders": {
+        "front": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\v25_0_qa\\qa_v25_mascot_aqua_front.png",
+        "side": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\v25_0_qa\\qa_v25_mascot_aqua_side.png",
+        "back": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\v25_0_qa\\qa_v25_mascot_aqua_back.png",
+        "three_quarter": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\v25_0_qa\\qa_v25_mascot_aqua_three_quarter.png"
+      },
+      "status": "STAGING_AWAITING_OWNER_APPROVAL"
+    },
+    {
+      "id": "bubble_fish",
+      "file": "frontend_next/public/assets/mascot/ZopaBubbleFish.gltf",
+      "license": "CC0 1.0 (Quaternius Ultimate Monsters - Blob Fish)",
+      "render": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\v25_0_qa\\qa_v25_mascot_bubble_fish.png",
+      "status": "STAGING_AWAITING_OWNER_APPROVAL"
+    },
+    {
+      "id": "chibi_dragon",
+      "file": "frontend_next/public/assets/mascot/ZopaChibiDragon.gltf",
+      "license": "CC0 1.0 (Quaternius Ultimate Monsters - Flying Dragon)",
+      "render": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\v25_0_qa\\qa_v25_mascot_chibi_dragon.png",
+      "status": "STAGING_AWAITING_OWNER_APPROVAL"
+    },
+    {
+      "id": "chibi_cat",
+      "file": "frontend_next/public/assets/mascot/ZopaChibiCat.gltf",
+      "license": "CC0 1.0 (Quaternius Ultimate Monsters - Blob Cat)",
+      "render": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\v25_0_qa\\qa_v25_mascot_chibi_cat.png",
+      "status": "STAGING_AWAITING_OWNER_APPROVAL"
+    }
+  ]
+}

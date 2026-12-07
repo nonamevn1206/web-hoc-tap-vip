@@ -1,0 +1,51 @@
+{
+  "schema": "zopalish-game-retirement-report-v25.0",
+  "generated_at_utc": "2026-12-07T05:35:34.524155+00:00",
+  "active_legacy_games": 0,
+  "playable_legacy_routes": 0,
+  "legacy_game_preloads": 0,
+  "user_data_loss": 0,
+  "retired_count": 20,
+  "deleted_paths": [
+    "frontend_next\\public\\games\\neverwell-moor",
+    "frontend_next\\public\\games\\gothicvania-cemetery",
+    "frontend_next\\public\\games\\blob-knight",
+    "frontend_next\\public\\games\\memory-safari",
+    "frontend_next\\public\\games\\typeblaster",
+    "frontend_next\\public\\games\\typeemup",
+    "frontend_next\\public\\games\\word-sokoban",
+    "frontend_next\\public\\games\\shared",
+    "frontend_next\\public\\assets\\pixel_games",
+    "frontend_next\\public\\games\\zopa-game-bridge.js",
+    "frontend_next\\public\\games\\GAME_LICENSE_MANIFEST.json",
+    "frontend_next\\src\\games\\PhaserAetherVillage.tsx",
+    "frontend_next\\src\\games\\PhaserLexiconHollow.tsx",
+    "frontend_next\\src\\games\\MiniGamesHub.tsx",
+    "frontend_next\\src\\games\\SentenceArchitectGame.tsx",
+    "frontend_next\\src\\games\\TypingRushCanvas.tsx",
+    "frontend_next\\src\\games\\WordOdysseyCanvas.tsx",
+    "frontend_next\\src\\games\\ZopalishArcadeQuest.tsx",
+    "frontend_next\\src\\games\\SandboxedGameHost.tsx",
+    "frontend_next\\src\\games\\pixelGameData.ts",
+    "frontend_next\\src\\games\\zopalishArcade.css"
+  ],
+  "backup_archive_path": "assets_staging\\legacy_games_backup_v25_0\\legacy_games_archive_v25_0.tar.gz",
+  "backup_archive_sha256": "ffba5c9a17a0d87350c7384f447804c1006af21be4caaf914a28a82f6f5693d6",
+  "backup_member_count": 624,
+  "user_data_tables_preserved": {
+    "omni_english.db": {
+      "vocab": 261470,
+      "vocab_fts_data": 2745,
+      "vocab_fts_idx": 1832,
+      "vocab_fts_docsize": 261470,
+      "vocab_fts_config": 1,
+      "k12_vocab_items": 5620,
+      "vocab_fts": 261470
+    },
+    "ultra_curriculum.sqlite": {
+      "v5_game_sentences": 124,
+      "v5_game_odyssey_quests": 4,
+      "preschool_vocab": 564
+    }
+  }
+}
