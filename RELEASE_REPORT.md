@@ -3,7 +3,11 @@
 - **Release Tag:** `ZOPALISH-V24.9.1-20261207` (`build_id: "ZOPALISH-V24.9.1-20261207-media-lock"`)
 - **OWNER_ACCEPTED:** `0` (Pending owner review; legacy Dolphin removed (`404` live), `#companion` defaults to approved 2D `/assets/brand/zopa-official-avatar.png` with 3D behind staging toggle per `MASCOT_SHORTLIST_V24_9.json`)
 - **Service URL:** `https://zopalish.id.vn/`
-- **Health Check (`200 OK` target):** `status: "ok"`, `version: "17.0.0-master"`, `release_tag: "ZOPALISH-V24.9.1-20261207"`, `build_id: "ZOPALISH-V24.9.1-20261207-media-lock"`, `cloud_backend: "turso"`, `monetization_enabled: false`
+- **Health Check (`200 OK` live):** `status: "ok"`, `version: "17.0.0-master"`, `release_tag: "ZOPALISH-V24.9.1-20261207"`, `build_id: "ZOPALISH-V24.9.1-20261207-media-lock"`, `cloud_backend: "turso"`, `monetization_enabled: false`
+- **V24.9.1 Verified Commits & CI Runs:**
+  - `release/soft-aurora-zopa`: `de8ce64f487fefe581c9ef2a8ee0797700644948` (CI Run `47750996599`: `completed successfully`)
+  - `main`: `eaa4461b66b2d1b1bdba00c7b8e1d95de9ea7766` (CI Run `47751020332`: `completed successfully`; Post-Deploy Guard Run `47751412240`: `completed successfully`)
+  - Live CDP on `https://zopalish.id.vn/`: Baby Bear (`chxQb4YRC2U`) `badge: "✓ Đồng bộ chuẩn (54%)"`, `14` cues, `idleIdx: -1`, `playing_17s: {ms: 16614, idx: 1, state: "PLAYING"}`; `#companion` `has2dStage: true, hasCanvas3d: false`; `390x844` `overflowPx: 0`, `zopaOverlay: false`; `/api/auth/oauth/health` `invalid_google_client_id_format`; `Dolphin.glb` `404`.
 - **GitHub Repository:** `https://github.com/nonamevn1206/web-hoc-tap-vip`
 - **Prior V24.6 Verified Release Commits:**
   - `release/soft-aurora-zopa`: `67f9b1f90f301d391fd68467005fa13d9f340282` (CI Run `47743091780`: `6/6 completed/success`)
