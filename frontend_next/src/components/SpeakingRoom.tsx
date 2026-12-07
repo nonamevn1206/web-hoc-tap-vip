@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { apiPost } from '../lib/api';
 import { zopaAudio } from '../lib/audio';
+import { unifiedPlaybackCoordinator } from '../lib/mediaController';
 import { zopaBus } from '../lib/zopaBus';
 import { sanitizeExamText } from './ReadingWritingRoom';
 import type { ExamDetail, ExamQuestion, SpeakingPhase } from '../types';
@@ -432,8 +433,12 @@ export const SpeakingRoom: React.FC<SpeakingRoomProps> = ({ exam, onExit, onSubm
   };
 
   const handlePlayPromptAudio = async () => {
-    const audioUrl = String(currentQ?.audio || currentQ?.audio_url || '');
-    const promptTxt = String(currentQ?.question || currentQ?.prompt || '');
+    const partIdx = Number(currentQ?.part || currentQ?.task || qIdx + 1);
+    const fallbackUrl = exam?.id ? `/api/exams/speaking-audio/${exam.id}?part=${partIdx}` : '';
+    const audioUrl = String(currentQ?.audio || currentQ?.audio_url || fallbackUrl || '').trim();
+    const promptTxt = sanitizeExamText(String(currentQ?.question || currentQ?.prompt || ''));
+    unifiedPlaybackCoordinator.acquire('speaking-room');
+    zopaAudio.stopAll();
     setIsPlayingPrompt(true);
     if (audioUrl) {
       await zopaAudio.playUrl(audioUrl, {

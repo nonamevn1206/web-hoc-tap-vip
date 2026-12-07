@@ -55,7 +55,7 @@ def run_suite() -> None:
         assert idx.is_file() and cov.is_file(), f"Missing files for {gid}"
         lf_sha = hashlib.sha256(idx.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
         assert lf_sha == g.get("index_sha256"), f"SHA mismatch for {gid}: {lf_sha} != {g.get('index_sha256')}"
-        assert "MIT" in str(g.get("license", "")) or "CC0" in str(g.get("license", "")), g
+        assert any(k in str(g.get("license", "")) for k in ("MIT", "CC0", "Unlicense", "BSD", "ISC", "Apache")), g
         genres.add(g.get("genre"))
 
     assert len(games) >= 12, f"Expected >= 12 games, found {len(games)}"

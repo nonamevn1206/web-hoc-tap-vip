@@ -74,7 +74,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from backend import ai_engine, audio_engine, auto_janitor, auto_subtitle_ai, db_registry, exam_publishing_gate, music_stream, personalized_roadmap, phonics, placement_4skill, placement_adaptive, promo_engine, self_healing, video_exam_normalizer  # noqa: E402
+from backend import ai_engine, audio_engine, auto_janitor, auto_subtitle_ai, db_registry, exam_audio_engine, exam_publishing_gate, music_stream, personalized_roadmap, phonics, placement_4skill, placement_adaptive, promo_engine, self_healing, video_exam_normalizer  # noqa: E402
 from backend.cloud_user_db import cloud_db  # noqa: E402
 
 try:
@@ -117,8 +117,8 @@ except ImportError:
     except ImportError:
         _zopagamehub_routes = None
 
-ZOPALISH_BUILD_ID = os.environ.get("ZOPALISH_BUILD_ID", "ZOPALISH-V25.4-20261207-games12-liquid-mobile")
-ZOPALISH_RELEASE_TAG = os.environ.get("ZOPALISH_RELEASE_TAG", "ZOPALISH-V25.4-20261207")
+ZOPALISH_BUILD_ID = os.environ.get("ZOPALISH_BUILD_ID", "ZOPALISH-V25.6-20261207-audio-zopa3d-games")
+ZOPALISH_RELEASE_TAG = os.environ.get("ZOPALISH_RELEASE_TAG", "ZOPALISH-V25.6-20261207")
 BUILD_ID = ZOPALISH_BUILD_ID
 CEFR_LEVELS = ("PRE-A1", "A1", "A2", "B1", "B2", "C1", "C2")
 MONETIZATION_ENABLED = os.environ.get("MONETIZATION_ENABLED", "false").lower() == "true"
@@ -6164,6 +6164,19 @@ def _normalize_exam_listening_media(item: dict[str, Any]) -> dict[str, Any]:
 
     skill_l = str(item.get("skill") or "").lower()
     renderer = str(content.get("renderer") or "").lower()
+    exam_id_val = item.get("id")
+    is_speaking = "speak" in skill_l or "speaking" in renderer
+    if is_speaking and not (
+        "listen" in skill_l or "mix" in skill_l or "listening" in renderer or "audio_drill" in renderer
+    ):
+        if exam_id_val and not str(content.get("audio_url") or "").strip():
+            content["audio_url"] = f"/api/exams/speaking-audio/{exam_id_val}"
+        for idx, q in enumerate(questions):
+            if isinstance(q, dict) and exam_id_val and not str(q.get("audio_url") or q.get("audio") or "").strip():
+                q_part = q.get("part") or q.get("task") or (idx + 1)
+                q["audio_url"] = f"/api/exams/speaking-audio/{exam_id_val}?part={q_part}"
+        return item
+
     is_listening = (
         "listen" in skill_l
         or "mix" in skill_l
@@ -6182,7 +6195,10 @@ def _normalize_exam_listening_media(item: dict[str, Any]) -> dict[str, Any]:
                 return max(1, int(m.group(1)))
         return default
 
-    def _tts_fallback_url(text: str, accent: str = "UK") -> str:
+    def _tts_fallback_url(text: str, accent: str = "UK", part_num: int = 1) -> str:
+        if exam_id_val:
+            acc = "US" if str(accent or "").strip().upper() in ("US", "EN-US") else "UK"
+            return f"/api/exams/listening-audio/{exam_id_val}?part={max(1, int(part_num))}&accent={acc}"
         clean = re.sub(r"\s+", " ", (text or "")).strip()
         if not clean:
             return ""
@@ -6224,7 +6240,7 @@ def _normalize_exam_listening_media(item: dict[str, Any]) -> dict[str, Any]:
             spk = str(rec.get("speaker") or f"Part {num_val}")
             url = str(rec.get("url") or rec.get("audio_url") or default_audio_url or "").strip()
             if not url and txt:
-                url = _tts_fallback_url(txt, str(rec.get("accent") or exam_accent))
+                url = _tts_fallback_url(txt, str(rec.get("accent") or exam_accent), t_num)
             r_norm = dict(rec)
             r_norm.update({
                 "id": str(rec.get("id") or f"rec-{idx + 1}"),
@@ -6364,7 +6380,7 @@ def _normalize_exam_listening_media(item: dict[str, Any]) -> dict[str, Any]:
             ).strip()
             fallback_text = str((recordings[0]["text"] if recordings else "") or q_rep.get("audio_prompt") or "")
             if not fallback_url and fallback_text:
-                fallback_url = _tts_fallback_url(fallback_text, exam_accent)
+                fallback_url = _tts_fallback_url(fallback_text, exam_accent, t_num)
             recordings.append({
                 "id": f"rec-task-{t_num}",
                 "task": t_num,
@@ -6402,24 +6418,48 @@ def _normalize_exam_listening_media(item: dict[str, Any]) -> dict[str, Any]:
 
 
 def _extract_exam_transcript_for_part(content: dict[str, Any], questions: list[Any], part: int | None = None) -> str:
-    """Extract clean transcript text from an exam set (filtered to a specific part if given)."""
+    """Extract clean multi-speaker transcript text from an exam set (filtered to a specific part if given)."""
     chunks: list[str] = []
-    recs = content.get("recordings")
-    if isinstance(recs, list) and recs:
-        for r in recs:
-            if not isinstance(r, dict):
+    raw_tr = content.get("transcript") or content.get("audio_script") or content.get("segments") or content.get("listening_script")
+    # Prefer structured multi-speaker transcript segments when available so dialogue voices stay distinct
+    if isinstance(raw_tr, list) and any(isinstance(seg, dict) and seg.get("speaker") for seg in raw_tr):
+        for seg in raw_tr:
+            if not isinstance(seg, dict):
                 continue
-            r_part = r.get("part") or r.get("task") or r.get("number")
-            if part is not None and r_part is not None:
-                m = re.search(r"(\d+)", str(r_part))
+            s_part = seg.get("part") or seg.get("task") or seg.get("number")
+            if s_part is None and seg.get("speaker"):
+                mp = re.search(r"(?:part|section|track|task)\s*(\d+)", str(seg.get("speaker")), re.I)
+                if mp:
+                    s_part = mp.group(1)
+            if part is not None and s_part is not None:
+                m = re.search(r"(\d+)", str(s_part))
                 if m and int(m.group(1)) != part:
                     continue
-            t = str(r.get("transcript") or r.get("text") or "").strip()
-            if t:
-                chunks.append(t)
+            spk = str(seg.get("speaker") or "").strip()
+            txt = str(seg.get("text") or "").strip()
+            if txt:
+                spk_clean = re.sub(r"\s*\((?:part|section|track|task)\s*\d+\)", "", spk, flags=re.I).strip()
+                if spk_clean and not re.match(r"^(?:part|section|track|task)\s*\d+$", spk_clean, re.I):
+                    chunks.append(f"{spk_clean}: {txt}")
+                else:
+                    chunks.append(txt)
 
     if not chunks:
-        raw_tr = content.get("transcript") or content.get("audio_script") or content.get("segments") or content.get("listening_script")
+        recs = content.get("recordings")
+        if isinstance(recs, list) and recs:
+            for r in recs:
+                if not isinstance(r, dict):
+                    continue
+                r_part = r.get("part") or r.get("task") or r.get("number")
+                if part is not None and r_part is not None:
+                    m = re.search(r"(\d+)", str(r_part))
+                    if m and int(m.group(1)) != part:
+                        continue
+                t = str(r.get("transcript") or r.get("text") or "").strip()
+                if t:
+                    chunks.append(t)
+
+    if not chunks:
         if isinstance(raw_tr, list):
             for seg in raw_tr:
                 if isinstance(seg, dict):
@@ -6457,7 +6497,7 @@ def _extract_exam_transcript_for_part(content: dict[str, Any], questions: list[A
                 if ap:
                     chunks.append(ap)
 
-    joined = re.sub(r"\s+", " ", " ".join(chunks)).strip()
+    joined = re.sub(r"[ \t]+", " ", "\n".join(chunks)).strip()
     return joined
 
 
@@ -6484,6 +6524,7 @@ def _split_tts_chunks(text: str, chunk_limit: int = 700, max_chunks: int = 3) ->
 
 @app.get("/api/exams/listening-audio/{exam_id}")
 async def get_exam_listening_audio(
+    request: Request,
     exam_id: int,
     part: int | None = Query(None, ge=1, le=20),
     accent: str = Query("", max_length=16),
@@ -6515,58 +6556,133 @@ async def get_exam_listening_audio(
     if not transcript:
         raise HTTPException(status_code=404, detail="Transcript unavailable for exam audio synthesis")
 
-    resolved_acc = accent.strip().upper() if accent.strip() else str(content.get("accent") or ("US" if "TOEIC" in str(row.get("exam_type") or "").upper() else "UK")).upper()
-    resolved_acc = "US" if resolved_acc in ("US", "EN-US") else "UK"
-    chunks = _split_tts_chunks(transcript, chunk_limit=280, max_chunks=2)
-    cache_key = hashlib.sha256(f"v19.2b|{exam_id}|{part or 0}|{resolved_acc}|{'|'.join(chunks)}".encode("utf-8")).hexdigest()[:24]
-    cache_dir = PROJECT_ROOT / "data" / "tmp" / "exam_tts_cache"
-    cache_dir.mkdir(parents=True, exist_ok=True)
-    mp3_cache = cache_dir / f"{cache_key}.mp3"
-    wav_cache = cache_dir / f"{cache_key}.wav"
+    exam_type = str(row.get("exam_type") or "")
+    resolved_acc = accent.strip().upper() if accent.strip() else str(content.get("accent") or ("US" if "TOEIC" in exam_type.upper() else "UK")).upper()
+    try:
+        audio_bytes, out_mime, meta_headers = await exam_audio_engine.synthesize_full_exam_audio(
+            transcript,
+            exam_type=exam_type,
+            accent=resolved_acc,
+            cache_tag=f"exam_{exam_id}_p{part or 0}",
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Unable to synthesize exam audio: {exc}")
 
-    audio_bytes: bytes = b""
-    out_mime = "audio/mpeg"
-    if mp3_cache.is_file() and mp3_cache.stat().st_size > 256:
-        audio_bytes = mp3_cache.read_bytes()
-    elif wav_cache.is_file() and wav_cache.stat().st_size > 256:
-        audio_bytes = wav_cache.read_bytes()
-        out_mime = "audio/wav"
-    else:
-        parts_bytes: list[bytes] = []
-        parts_mimes: list[str] = []
-        last_tts_err: Exception | None = None
-        for ch_text in chunks:
-            try:
-                meta_res = await audio_engine.synthesize_tts_with_meta(text=ch_text, accent=resolved_acc)
-            except Exception as exc:
-                last_tts_err = exc
-                break
-            b = bytes(meta_res.get("bytes") or b"")
-            m = str(meta_res.get("mime_type") or "audio/mpeg")
-            if b:
-                parts_bytes.append(b)
-                parts_mimes.append(m)
-            # Never raw-concatenate RIFF/WAV headers if local SAPI fallback triggered
-            if m != "audio/mpeg":
-                break
-        if not parts_bytes:
-            raise HTTPException(status_code=503, detail=f"Unable to synthesize exam audio: {last_tts_err or 'empty'}")
-        out_mime = parts_mimes[0]
-        audio_bytes = b"".join(parts_bytes) if out_mime == "audio/mpeg" else parts_bytes[0]
-        try:
-            (wav_cache if out_mime == "audio/wav" else mp3_cache).write_bytes(audio_bytes)
-        except Exception:
-            pass
+    return exam_audio_engine.serve_audio_with_range(audio_bytes, out_mime, request=request, extra_headers=meta_headers)
 
-    return Response(
-        content=audio_bytes,
-        media_type=out_mime,
-        headers={
-            "Cache-Control": "public, max-age=86400",
-            "X-Exam-Audio-Matched": "transcript",
-            "X-Accent-Resolved": resolved_acc,
-        },
-    )
+
+@app.get("/api/exams/speaking-audio/{exam_id}")
+async def get_exam_speaking_audio(
+    request: Request,
+    exam_id: int,
+    part: int | None = Query(None, ge=1, le=20),
+    accent: str = Query("", max_length=16),
+) -> Response:
+    def _load(conn: sqlite3.Connection) -> dict[str, Any] | None:
+        row = conn.execute("SELECT id, exam_type, skill, title, content_json, questions_json FROM exam_sets WHERE id = ?", (exam_id,)).fetchone()
+        if not row and _ro_has_schema(conn, "ultrabank"):
+            row = conn.execute("SELECT id, exam_type, skill, title, content_json, questions_json FROM ultrabank.exam_sets WHERE id = ?", (exam_id,)).fetchone()
+        return dict(row) if row else None
+
+    row = await run_ro_db(_load, exam_catalog=True)
+    if not row:
+        raise HTTPException(status_code=404, detail="Speaking exam set not found")
+
+    try:
+        content = json.loads(row.get("content_json") or "{}")
+    except Exception:
+        content = {}
+    try:
+        questions = json.loads(row.get("questions_json") or "[]")
+    except Exception:
+        questions = []
+    if not isinstance(content, dict):
+        content = {}
+    if not isinstance(questions, list):
+        questions = []
+
+    prompts_list: list[str] = []
+    if part is not None and 1 <= part <= len(questions):
+        q = questions[part - 1]
+        if isinstance(q, dict):
+            ptxt = str(q.get("question") or q.get("prompt") or "").strip()
+            if ptxt:
+                prompts_list.append(ptxt)
+    if not prompts_list:
+        for k in ("prompt", "topic_en"):
+            v = str(content.get(k) or "").strip()
+            if v:
+                prompts_list.append(v)
+        for pkey in ("prompts", "cues", "tasks"):
+            arr = content.get(pkey)
+            if isinstance(arr, list):
+                for entry in arr[:4]:
+                    if isinstance(entry, dict):
+                        etx = str(entry.get("prompt") or entry.get("text") or entry.get("question") or "").strip()
+                        if etx:
+                            prompts_list.append(etx)
+                    elif isinstance(entry, str) and entry.strip():
+                        prompts_list.append(entry.strip())
+        if not prompts_list:
+            for q in questions[:5]:
+                if isinstance(q, dict):
+                    qtx = str(q.get("question") or q.get("prompt") or "").strip()
+                    if qtx:
+                        prompts_list.append(qtx)
+
+    full_prompt = re.sub(r"<[^>]+>", " ", " ".join(prompts_list))
+    full_prompt = re.sub(r"\s+", " ", full_prompt).strip()
+    if len(full_prompt) < 10:
+        raise HTTPException(status_code=404, detail="Speaking prompt unavailable for audio synthesis")
+
+    exam_type = str(row.get("exam_type") or "")
+    resolved_acc = accent.strip().upper() if accent.strip() else ("US" if "TOEIC" in exam_type.upper() else "UK")
+    try:
+        audio_bytes, out_mime, meta_headers = await exam_audio_engine.synthesize_full_exam_audio(
+            f"Examiner: {full_prompt}",
+            exam_type=exam_type,
+            accent=resolved_acc,
+            cache_tag=f"speaking_{exam_id}_p{part or 0}",
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Unable to synthesize speaking audio: {exc}")
+
+    return exam_audio_engine.serve_audio_with_range(audio_bytes, out_mime, request=request, extra_headers=meta_headers)
+
+
+@app.get("/api/placement/listening-audio")
+async def get_placement_listening_audio(
+    request: Request,
+    item_id: str = Query("", max_length=120),
+    text: str = Query("", max_length=2500),
+    accent: str = Query("US", max_length=16),
+) -> Response:
+    resolved_text = (text or "").strip()
+    resolved_acc = (accent or "US").strip().upper()
+    if item_id:
+        for lp in placement_4skill.LISTENING_PARTS:
+            if str(lp.get("id")) == item_id:
+                resolved_text = str(lp.get("script") or resolved_text).strip()
+                resolved_acc = str(lp.get("accent") or resolved_acc).upper()
+                break
+        if not resolved_text:
+            for aq in getattr(placement_adaptive, "ADAPTIVE_QUESTION_BANK", []):
+                if isinstance(aq, dict) and str(aq.get("id")) == item_id and aq.get("script"):
+                    resolved_text = str(aq.get("script")).strip()
+                    resolved_acc = str(aq.get("accent") or resolved_acc).upper()
+                    break
+    if not resolved_text:
+        raise HTTPException(status_code=404, detail="Placement listening item not found")
+    try:
+        audio_bytes, out_mime, meta_headers = await exam_audio_engine.synthesize_full_exam_audio(
+            resolved_text,
+            exam_type="PLACEMENT",
+            accent=resolved_acc,
+            cache_tag=f"place_{item_id or 'inline'}",
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Unable to synthesize placement audio: {exc}")
+    return exam_audio_engine.serve_audio_with_range(audio_bytes, out_mime, request=request, extra_headers=meta_headers)
 
 
 @app.get("/api/exams/{exam_id}")

@@ -475,7 +475,8 @@ def get_public_placement_4skills() -> dict[str, Any]:
                 "title": part["title"],
                 "cefr": part["cefr"],
                 "accent": part["accent"],
-                "script": part["script"],  # Used solely to synthesize Neural Audio via /api/audio/tts
+                "audio_url": f"/api/placement/listening-audio?item_id={part['id']}",
+                "script": part["script"],  # Used solely to synthesize Neural Audio via /api/placement/listening-audio
                 "questions": [{k: v for k, v in q.items() if k != "answer_index"} for q in part["questions"]],
             }
         )

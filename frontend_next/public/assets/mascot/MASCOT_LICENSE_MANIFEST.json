@@ -1,52 +1,30 @@
 {
-  "schema": "zopalish-mascot-license-manifest-v25.0",
+  "schema": "zopalish-v25.6-mascot-license-manifest",
   "owner_accepted": 0,
-  "active_production_stage": {
-    "type": "2d_approved_cutout",
-    "file": "frontend_next/public/assets/brand/zopa-official-cutout.png",
-    "source": "Derived from approved 2D concept zopa-official-avatar.png (transparent alpha cutout, no harsh white box)"
-  },
-  "rejected_and_removed": [
-    "Dolphin.glb (legacy rejected V19/V24 model — deleted, 404 live)",
-    "RobotExpressive.glb (rejected V24.2/V24.9 blocky robot — deleted)",
-    "Fox.glb (rejected V24.2/V24.9 blocky low-poly fox — deleted)"
+  "official_character_identity": "Zopa Chibi 3D Dolphin (Concept-Locked)",
+  "concept_sheet": "/assets/brand/zopa-official-concept.jpg",
+  "removed_legacy_and_monster_assets": [
+    "ZopaAquaChibi.gltf",
+    "ZopaBubbleFish.gltf",
+    "ZopaChibiCat.gltf",
+    "ZopaChibiDragon.gltf",
+    "Atlas_Monsters.png",
+    "Dolphin.glb",
+    "RobotExpressive.glb",
+    "Fox.glb"
   ],
-  "staging_candidates": [
-    {
-      "id": "aqua_chibi",
-      "name": "Zopa Aqua Chibi (Glub Evolved)",
-      "file": "/assets/mascot/ZopaAquaChibi.gltf",
-      "upstream_source": "Quaternius Ultimate Animated Monsters Pack (Flying/glTF/Glub_Evolved.gltf)",
-      "license": "CC0 1.0 Universal (Public Domain)",
-      "animations": ["Flying_Idle", "Fast_Flying", "Headbutt", "HitReact", "Yes", "No", "Punch"],
-      "status": "STAGING_AWAITING_OWNER_APPROVAL"
-    },
-    {
-      "id": "bubble_fish",
-      "name": "Zopa Bubble Fish",
-      "file": "/assets/mascot/ZopaBubbleFish.gltf",
-      "upstream_source": "Quaternius Ultimate Animated Monsters Pack (Blob/glTF/Fish.gltf)",
-      "license": "CC0 1.0 Universal (Public Domain)",
-      "animations": ["Idle", "Walk", "Jump", "Dance", "Yes", "No"],
-      "status": "STAGING_AWAITING_OWNER_APPROVAL"
-    },
-    {
-      "id": "chibi_dragon",
-      "name": "Zopa Chibi Dragon",
-      "file": "/assets/mascot/ZopaChibiDragon.gltf",
-      "upstream_source": "Quaternius Ultimate Animated Monsters Pack (Flying/glTF/Dragon.gltf)",
-      "license": "CC0 1.0 Universal (Public Domain)",
-      "animations": ["Flying_Idle", "Fast_Flying", "Headbutt", "Yes", "No", "Punch"],
-      "status": "STAGING_AWAITING_OWNER_APPROVAL"
-    },
-    {
-      "id": "chibi_cat",
-      "name": "Zopa Chibi Cat",
-      "file": "/assets/mascot/ZopaChibiCat.gltf",
-      "upstream_source": "Quaternius Ultimate Animated Monsters Pack (Blob/glTF/Cat.gltf)",
-      "license": "CC0 1.0 Universal (Public Domain)",
-      "animations": ["Idle", "Walk", "Jump", "Dance", "Yes", "No"],
-      "status": "STAGING_AWAITING_OWNER_APPROVAL"
-    }
-  ]
+  "active_character_poses": [
+    "/assets/zopa/v25_6/zopa_idle_wave.png",
+    "/assets/zopa/v25_6/zopa_front.png",
+    "/assets/zopa/v25_6/zopa_back.png",
+    "/assets/zopa/v25_6/zopa_encouraging.png",
+    "/assets/zopa/v25_6/zopa_thinking.png",
+    "/assets/zopa/v25_6/zopa_celebrating.png",
+    "/assets/zopa/v25_6/zopa_listening.png",
+    "/assets/zopa/v25_6/zopa_speaking.png",
+    "/assets/zopa/v25_6/zopa_comforting.png",
+    "/assets/zopa/v25_6/zopa_sleepy.png"
+  ],
+  "environment_props_license": "CC0 1.0 Public Domain (Quaternius Aquatic Environment & Cozy Props — NO Monster Characters)",
+  "rights_status": "Project-owned concept art & custom renders + CC0 1.0 aquatic environment props"
 }

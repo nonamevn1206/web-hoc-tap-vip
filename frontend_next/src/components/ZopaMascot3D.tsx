@@ -1,118 +1,145 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Sparkles } from 'lucide-react';
-import type { ZopaExpressionState, ZopaRoomThemeId } from '../lib/zopaBus';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import type { ZopaAccessoryId, ZopaExpressionState, ZopaRoomThemeId } from '../lib/zopaBus';
+import {
+  sharedZopaController,
+  ZOPA_POSE_ASSETS,
+  type ZopaPoseAssetKey,
+} from '../lib/zopaAnimationController';
 
-export type ZopaMascotModelId = 'aqua_chibi' | 'bubble_fish' | 'chibi_dragon' | 'chibi_cat';
-export type ZopaMascotClipAction = 'Idle' | 'Wave' | 'Dance' | 'Jump';
+export type ZopaMascotClipAction = 'Idle' | 'Wave' | 'Dance' | 'Jump' | 'PlayBall' | 'Read' | 'Sleep';
 export type ZopaMascotCameraAngle = 'three_quarter' | 'front' | 'side' | 'back';
 
 export interface ZopaMascot3DProps {
-  modelId?: ZopaMascotModelId;
   action?: ZopaMascotClipAction;
   expression?: ZopaExpressionState | string;
   cameraAngle?: ZopaMascotCameraAngle;
   roomTheme?: ZopaRoomThemeId;
+  accessory?: ZopaAccessoryId | string;
   reducedMotion?: boolean;
   compact?: boolean;
   height?: number;
   nickname?: string;
   className?: string;
   interactive?: boolean;
-  onModelLoaded?: (clips: string[]) => void;
-  onInteract?: () => void;
+  onModelLoaded?: (states: string[]) => void;
+  onInteract?: (kind?: string) => void;
 }
-
-const MODEL_PATHS: Record<ZopaMascotModelId, string> = {
-  aqua_chibi: '/assets/mascot/ZopaAquaChibi.gltf',
-  bubble_fish: '/assets/mascot/ZopaBubbleFish.gltf',
-  chibi_dragon: '/assets/mascot/ZopaChibiDragon.gltf',
-  chibi_cat: '/assets/mascot/ZopaChibiCat.gltf',
-};
 
 const ANGLE_RADIANS: Record<ZopaMascotCameraAngle, number> = {
   front: 0,
-  three_quarter: -0.45,
-  side: Math.PI / 2,
+  three_quarter: -0.35,
+  side: 0.72,
   back: Math.PI,
 };
 
-const STUDIO_BACKDROPS: Record<
-  ZopaRoomThemeId,
-  { bg: string; keyHex: number; rimHex: number; hemiSky: number; hemiGround: number; ringHex: number }
-> = {
+interface ZoneConfig {
+  label_vi: string;
+  bgGradient: string;
+  keyHex: number;
+  rimHex: number;
+  hemiSky: number;
+  hemiGround: number;
+  ringHex: number;
+  props: Array<{ glb: string; pos: [number, number, number]; scale: number; rotY?: number }>;
+  swimmers: string[];
+}
+
+const ZONE_CONFIGS: Record<ZopaRoomThemeId, ZoneConfig> = {
   aurora_lagoon: {
-    bg: 'from-slate-900 via-indigo-950 to-slate-900',
+    label_vi: 'Đại dương Cực Quang',
+    bgGradient: 'linear-gradient(155deg, #072038 0%, #0e3a5c 48%, #1e1b4b 100%)',
     keyHex: 0xfff8ef,
     rimHex: 0x38bdf8,
     hemiSky: 0xe0f2fe,
-    hemiGround: 0x1e293b,
+    hemiGround: 0x0f172a,
     ringHex: 0x2dd4bf,
+    props: [
+      { glb: '/assets/zopa/glb/Plant_1.glb', pos: [-2.1, -0.85, -1.2], scale: 0.9 },
+      { glb: '/assets/zopa/glb/Crystal1.glb', pos: [1.9, -0.85, -1.0], scale: 1.1 },
+      { glb: '/assets/zopa/glb/Rock_1.glb', pos: [-1.5, -0.95, -1.7], scale: 0.9 },
+      { glb: '/assets/zopa/glb/Star.glb', pos: [1.3, -0.82, 0.7], scale: 0.7 },
+    ],
+    swimmers: ['/assets/zopa/glb/BlueTang.glb', '/assets/zopa/glb/Clownfish.glb'],
+  },
+  study_room: {
+    label_vi: 'Phòng học Chibi',
+    bgGradient: 'linear-gradient(155deg, #172554 0%, #1e293b 55%, #0f172a 100%)',
+    keyHex: 0xfff5e4,
+    rimHex: 0x60a5fa,
+    hemiSky: 0xdbeafe,
+    hemiGround: 0x1e293b,
+    ringHex: 0x38bdf8,
+    props: [
+      { glb: '/assets/zopa/glb/Bookshelf.glb', pos: [-2.1, -0.9, -1.6], scale: 0.9, rotY: 0.4 },
+      { glb: '/assets/zopa/glb/Book_Open.glb', pos: [1.45, -0.6, 0.4], scale: 1.1, rotY: -0.35 },
+      { glb: '/assets/zopa/glb/Book2.glb', pos: [-1.3, -0.78, 0.5], scale: 1.0 },
+    ],
+    swimmers: ['/assets/zopa/glb/RoyalGramma.glb'],
   },
   coral_library: {
-    bg: 'from-stone-900 via-slate-900 to-amber-950/80',
+    label_vi: 'Thư viện San Hô',
+    bgGradient: 'linear-gradient(155deg, #1e293b 0%, #312e81 52%, #78350f 100%)',
     keyHex: 0xfff3e0,
     rimHex: 0xf59e0b,
     hemiSky: 0xfef3c7,
     hemiGround: 0x292524,
     ringHex: 0xfbbf24,
+    props: [
+      { glb: '/assets/zopa/glb/Bookshelf.glb', pos: [2.0, -0.9, -1.6], scale: 0.95, rotY: -0.45 },
+      { glb: '/assets/zopa/glb/Book_Open.glb', pos: [-1.4, -0.62, 0.5], scale: 1.15, rotY: 0.4 },
+      { glb: '/assets/zopa/glb/Plant_2.glb', pos: [-2.2, -0.88, -1.3], scale: 0.85 },
+    ],
+    swimmers: ['/assets/zopa/glb/ButterflyFish.glb'],
+  },
+  play_reef: {
+    label_vi: 'Khu vui chơi Rạn Ngọc',
+    bgGradient: 'linear-gradient(155deg, #064e3b 0%, #0f766e 50%, #1d4ed8 100%)',
+    keyHex: 0xffffff,
+    rimHex: 0x34d399,
+    hemiSky: 0xccfbf1,
+    hemiGround: 0x064e3b,
+    ringHex: 0x5eead4,
+    props: [
+      { glb: '/assets/zopa/glb/Chest_gold.glb', pos: [-1.8, -0.88, -0.9], scale: 0.95, rotY: 0.4 },
+      { glb: '/assets/zopa/glb/Star.glb', pos: [1.65, -0.78, 0.4], scale: 0.95 },
+      { glb: '/assets/zopa/glb/Plant_3.glb', pos: [2.1, -0.88, -1.2], scale: 0.9 },
+    ],
+    swimmers: ['/assets/zopa/glb/Clownfish.glb', '/assets/zopa/glb/YellowTang.glb'],
   },
   starlight_cove: {
-    bg: 'from-slate-950 via-violet-950 to-indigo-950',
-    keyHex: 0xf8fafc,
+    label_vi: 'Khu nghỉ ngơi Đêm Sao',
+    bgGradient: 'linear-gradient(155deg, #090d1a 0%, #1e1b4b 54%, #3b0764 100%)',
+    keyHex: 0xe0e7ff,
     rimHex: 0xa78bfa,
     hemiSky: 0xeedeff,
     hemiGround: 0x0f172a,
     ringHex: 0x818cf8,
+    props: [
+      { glb: '/assets/zopa/glb/Crystal2.glb', pos: [-1.9, -0.88, -1.1], scale: 1.1 },
+      { glb: '/assets/zopa/glb/Crystal3.glb', pos: [1.85, -0.88, -1.0], scale: 1.15 },
+      { glb: '/assets/zopa/glb/Rock_2.glb', pos: [0.0, -0.98, -1.8], scale: 1.0 },
+    ],
+    swimmers: ['/assets/zopa/glb/Manta_ray.glb'],
   },
 };
 
-function resolveDesiredClipName(
-  modelId: ZopaMascotModelId,
-  action: ZopaMascotClipAction | undefined,
-  expression: string | undefined,
-  availableClips: string[]
-): string {
-  const byLower = new Map(availableClips.map((c) => [c.toLowerCase(), c]));
-  const pick = (candidates: string[]) => {
-    for (const c of candidates) {
-      const found = byLower.get(c.toLowerCase());
-      if (found) return found;
-    }
-    return availableClips[0] || '';
-  };
-
-  if (modelId === 'aqua_chibi' || modelId === 'chibi_dragon') {
-    if (action === 'Wave') return pick(['Yes', 'Flying_Idle']);
-    if (action === 'Dance' || action === 'Jump') return pick(['Fast_Flying', 'Headbutt', 'Flying_Idle']);
-    if (action === 'Idle') return pick(['Flying_Idle', 'Yes']);
-    const exp = String(expression || '').toLowerCase();
-    if (['celebrating', 'excited', 'playing', 'leveling_up', 'dancing', 'swimming'].includes(exp)) {
-      return pick(['Fast_Flying', 'Flying_Idle']);
-    }
-    if (['happy', 'greeting', 'encouraging', 'discovering', 'proud'].includes(exp)) {
-      return pick(['Yes', 'Flying_Idle']);
-    }
-    return pick(['Flying_Idle', 'Idle']);
+function resolvePoseAsset(
+  action?: ZopaMascotClipAction,
+  expression?: string,
+  cameraAngle?: ZopaMascotCameraAngle
+): ZopaPoseAssetKey {
+  if (cameraAngle === 'back') return 'back';
+  if (action === 'Sleep' || expression === 'sleeping') return 'sleepy';
+  if (action === 'Read' || expression === 'reading' || expression === 'thinking') return 'thinking';
+  if (action === 'Wave' || expression === 'greeting') return 'idle_wave';
+  if (action === 'Jump' || action === 'Dance' || expression === 'celebrating' || expression === 'leveling_up') {
+    return 'celebrating';
   }
-
-  // Blob monsters (bubble_fish, chibi_cat): Idle, Walk, Jump, Dance, Yes, No, Bite_Front
-  if (action === 'Wave') return pick(['Yes', 'Walk', 'Idle']);
-  if (action === 'Dance') return pick(['Dance', 'Jump', 'Idle']);
-  if (action === 'Jump') return pick(['Jump', 'Dance', 'Idle']);
-  if (action === 'Idle') return pick(['Idle', 'Walk']);
-
-  const exp = String(expression || '').toLowerCase();
-  if (['dancing', 'listening', 'music'].includes(exp)) return pick(['Dance', 'Idle']);
-  if (['celebrating', 'excited', 'leveling_up', 'playing', 'proud'].includes(exp)) {
-    return pick(['Jump', 'Dance', 'Idle']);
-  }
-  if (['greeting', 'waking_up', 'curious', 'happy', 'encouraging', 'speaking'].includes(exp)) {
-    return pick(['Yes', 'Walk', 'Idle']);
-  }
-  if (['swimming', 'discovering', 'following_cursor'].includes(exp)) {
-    return pick(['Walk', 'Idle']);
-  }
-  return pick(['Idle', 'Flying_Idle']);
+  if (expression === 'listening') return 'listening';
+  if (expression === 'happy' || expression === 'encouraging' || expression === 'proud') return 'encouraging';
+  if (expression === 'confused' || expression === 'sad') return 'comforting';
+  if (expression === 'speaking') return 'speaking';
+  return 'front';
 }
 
 function isWebGLSupported(): boolean {
@@ -131,14 +158,13 @@ function isWebGLSupported(): boolean {
 }
 
 export const ZopaMascot3D: React.FC<ZopaMascot3DProps> = ({
-  modelId = 'aqua_chibi',
-  action,
+  action = 'Idle',
   expression = 'idle',
   cameraAngle = 'three_quarter',
   roomTheme = 'aurora_lagoon',
   reducedMotion = false,
   compact = false,
-  height = 380,
+  height = 390,
   nickname = 'Zopa',
   className = '',
   interactive = true,
@@ -147,62 +173,51 @@ export const ZopaMascot3D: React.FC<ZopaMascot3DProps> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [fallback2D, setFallback2D] = useState<boolean>(() => !isWebGLSupported());
-  const [loadingModel, setLoadingModel] = useState<boolean>(true);
-  const [availableClips, setAvailableClips] = useState<string[]>([]);
-
-  const desiredClipRef = useRef<{
-    modelId: ZopaMascotModelId;
-    action?: ZopaMascotClipAction;
-    expression?: string;
-  }>({ modelId, action, expression });
-  desiredClipRef.current = { modelId, action, expression };
+  const [loadingWorld, setLoadingWorld] = useState<boolean>(true);
+  const [ballImpulse, setBallImpulse] = useState<number>(0);
 
   const reducedMotionRef = useRef(reducedMotion);
   reducedMotionRef.current = reducedMotion;
 
+  const angleRef = useRef<ZopaMascotCameraAngle>(cameraAngle);
+  angleRef.current = cameraAngle;
+
+  const actionRef = useRef<ZopaMascotClipAction>(action);
+  actionRef.current = action;
+
+  const expressionRef = useRef<string>(String(expression || 'idle'));
+  expressionRef.current = String(expression || 'idle');
+
   const onLoadedRef = useRef(onModelLoaded);
-  useEffect(() => {
-    onLoadedRef.current = onModelLoaded;
-  }, [onModelLoaded]);
+  onLoadedRef.current = onModelLoaded;
 
   const onInteractRef = useRef(onInteract);
-  useEffect(() => {
-    onInteractRef.current = onInteract;
-  }, [onInteract]);
+  onInteractRef.current = onInteract;
 
-  const mixerApiRef = useRef<{
-    playClip: (clipName: string, once?: boolean) => void;
-    clips: string[];
-  } | null>(null);
-
-  useEffect(() => {
-    const api = mixerApiRef.current;
-    if (!api || api.clips.length === 0) return;
-    const clipName = resolveDesiredClipName(modelId, action, expression, api.clips);
-    if (clipName) {
-      api.playClip(clipName, false);
-    }
-  }, [modelId, action, expression]);
+  const poseAssetKey = useMemo(
+    () => resolvePoseAsset(action, String(expression || ''), cameraAngle),
+    [action, expression, cameraAngle]
+  );
+  const poseUrl = ZOPA_POSE_ASSETS[poseAssetKey] || ZOPA_POSE_ASSETS.front;
 
   useEffect(() => {
+    if (fallback2D) return;
     const host = containerRef.current;
-    if (!host || fallback2D) return;
+    if (!host) return;
 
     let disposed = false;
     let rafId = 0;
     let isVisible = true;
     let isTabVisible = typeof document === 'undefined' ? true : document.visibilityState !== 'hidden';
-    let resizeObserver: ResizeObserver | null = null;
-    let intersectionObserver: IntersectionObserver | null = null;
     let rendererRef: import('three').WebGLRenderer | null = null;
     let sceneRef: import('three').Scene | null = null;
-    let mixerRef: import('three').AnimationMixer | null = null;
+    let resizeObserver: ResizeObserver | null = null;
+    let intersectionObserver: IntersectionObserver | null = null;
     let pointerCleanup: (() => void) | null = null;
     let visibilityCleanup: (() => void) | null = null;
+    let zopaSpriteTex: import('three').Texture | null = null;
 
-    setLoadingModel(true);
-    setAvailableClips([]);
-    mixerApiRef.current = null;
+    setLoadingWorld(true);
 
     const boot = async () => {
       try {
@@ -212,12 +227,12 @@ export const ZopaMascot3D: React.FC<ZopaMascot3DProps> = ({
         ]);
         if (disposed || !containerRef.current) return;
 
-        const theme = STUDIO_BACKDROPS[roomTheme] || STUDIO_BACKDROPS.aurora_lagoon;
-        const w = Math.max(120, host.clientWidth || (compact ? 110 : 480));
-        const h = Math.max(100, host.clientHeight || height);
+        const zone = ZONE_CONFIGS[roomTheme] || ZONE_CONFIGS.aurora_lagoon;
+        const w = Math.max(160, host.clientWidth || (compact ? 140 : 520));
+        const h = Math.max(140, host.clientHeight || height);
 
         const renderer = new THREE.WebGLRenderer({
-          antialias: !compact,
+          antialias: true,
           alpha: true,
           powerPreference: 'high-performance',
         });
@@ -225,11 +240,12 @@ export const ZopaMascot3D: React.FC<ZopaMascot3DProps> = ({
         renderer.setSize(w, h, false);
         renderer.outputColorSpace = THREE.SRGBColorSpace;
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        renderer.toneMappingExposure = 1.1;
+        renderer.toneMappingExposure = 1.08;
         renderer.domElement.style.width = '100%';
         renderer.domElement.style.height = '100%';
         renderer.domElement.style.display = 'block';
-        renderer.domElement.setAttribute('data-zopa-mascot-canvas', modelId);
+        renderer.domElement.setAttribute('data-zopa-mascot-canvas', 'zopa_official_chibi_3d');
+        renderer.domElement.setAttribute('data-zopa-zone', roomTheme);
         host.innerHTML = '';
         host.appendChild(renderer.domElement);
         rendererRef = renderer;
@@ -237,196 +253,240 @@ export const ZopaMascot3D: React.FC<ZopaMascot3DProps> = ({
         const scene = new THREE.Scene();
         sceneRef = scene;
 
-        const camera = new THREE.PerspectiveCamera(compact ? 36 : 38, w / h, 0.1, 100);
-        camera.position.set(0, 1.35, compact ? 4.4 : 4.9);
-        camera.lookAt(0, 0.9, 0);
+        const camera = new THREE.PerspectiveCamera(38, w / h, 0.1, 80);
+        camera.position.set(0, 0.85, compact ? 4.3 : 4.8);
+        camera.lookAt(0, 0.15, 0);
 
-        // Studio three-point lighting
-        const hemi = new THREE.HemisphereLight(theme.hemiSky, theme.hemiGround, 1.35);
-        const keyLight = new THREE.DirectionalLight(theme.keyHex, 2.1);
-        keyLight.position.set(2.8, 4.6, 3.8);
-        const fillLight = new THREE.DirectionalLight(0xe2e8f0, 0.75);
-        fillLight.position.set(-3.2, 2.2, 2.4);
-        const rimLight = new THREE.DirectionalLight(theme.rimHex, 1.45);
-        rimLight.position.set(-2.4, 2.8, -3.4);
+        const hemi = new THREE.HemisphereLight(zone.hemiSky, zone.hemiGround, 1.55);
+        const keyLight = new THREE.DirectionalLight(zone.keyHex, 2.0);
+        keyLight.position.set(3.2, 4.5, 4.0);
+        const fillLight = new THREE.DirectionalLight(0xe0f2fe, 0.95);
+        fillLight.position.set(0, 1.4, 4.5);
+        const rimLight = new THREE.DirectionalLight(zone.rimHex, 1.4);
+        rimLight.position.set(-2.8, 2.2, -3.5);
         scene.add(hemi, keyLight, fillLight, rimLight);
 
-        // Subtle studio pedestal disc
-        const pedestalGeo = new THREE.RingGeometry(0.95, 1.06, 48);
+        // Luminous water stage pedestal ring
+        const pedestalGeo = new THREE.RingGeometry(0.95, 1.12, 48);
         const pedestalMat = new THREE.MeshBasicMaterial({
-          color: theme.ringHex,
+          color: zone.ringHex,
           transparent: true,
           opacity: 0.45,
           side: THREE.DoubleSide,
         });
         const pedestal = new THREE.Mesh(pedestalGeo, pedestalMat);
         pedestal.rotation.x = -Math.PI / 2;
-        pedestal.position.y = 0.01;
+        pedestal.position.y = -0.98;
         scene.add(pedestal);
 
-        const loader = new GLTFLoader();
-        const gltf = await loader.loadAsync(MODEL_PATHS[modelId]);
-        if (disposed) return;
+        // Concept-locked official Pixar-3D Zopa Chibi Dolphin Centerpiece inside the 3D scene
+        const texLoader = new THREE.TextureLoader();
+        zopaSpriteTex = await texLoader.loadAsync(poseUrl);
+        zopaSpriteTex.colorSpace = THREE.SRGBColorSpace;
+        const zopaMat = new THREE.MeshBasicMaterial({
+          map: zopaSpriteTex,
+          transparent: true,
+          alphaTest: 0.04,
+          side: THREE.DoubleSide,
+        });
+        const zopaPlane = new THREE.Mesh(new THREE.PlaneGeometry(2.15, 2.15), zopaMat);
+        zopaPlane.position.set(0, 0.18, 0.28);
+        const zopaGroup = new THREE.Group();
+        zopaGroup.add(zopaPlane);
+        scene.add(zopaGroup);
 
-        const modelRoot = gltf.scene;
-        // Normalize bounding box to consistent studio framing
-        const box = new THREE.Box3().setFromObject(modelRoot);
-        const size = new THREE.Vector3();
-        const center = new THREE.Vector3();
-        box.getSize(size);
-        box.getCenter(center);
-        const maxDim = Math.max(size.x, size.y, size.z, 0.01);
-        const targetHeight = modelId === 'aqua_chibi' || modelId === 'chibi_dragon' ? 2.0 : 1.9;
-        const scale = targetHeight / maxDim;
-        modelRoot.scale.setScalar(scale);
+        // Interactive Bouncy Pearl Play-Ball inside the 3D scene
+        const ballGeo = new THREE.SphereGeometry(0.24, 24, 24);
+        const ballMat = new THREE.MeshStandardMaterial({
+          color: 0xfef08a,
+          emissive: 0xf59e0b,
+          emissiveIntensity: 0.25,
+          roughness: 0.2,
+          metalness: 0.35,
+        });
+        const playBall = new THREE.Mesh(ballGeo, ballMat);
+        playBall.position.set(1.15, -0.72, 0.65);
+        scene.add(playBall);
 
-        modelRoot.updateMatrixWorld(true);
-        const scaledBox = new THREE.Box3().setFromObject(modelRoot);
-        const scaledCenter = new THREE.Vector3();
-        scaledBox.getCenter(scaledCenter);
-        modelRoot.position.x -= scaledCenter.x;
-        modelRoot.position.z -= scaledCenter.z;
-        modelRoot.position.y -= scaledBox.min.y;
-
-        const pivot = new THREE.Group();
-        pivot.add(modelRoot);
-        pivot.rotation.y = ANGLE_RADIANS[cameraAngle] ?? -0.45;
-        scene.add(pivot);
-
-        const mixer = new THREE.AnimationMixer(modelRoot);
-        mixerRef = mixer;
-
-        const clips = (gltf.animations || []).map((c) => c.name).filter(Boolean);
-        const actionsByName = new Map<string, import('three').AnimationAction>();
-        for (const clip of gltf.animations || []) {
-          if (clip.name) {
-            actionsByName.set(clip.name, mixer.clipAction(clip));
-          }
+        // Floating ambient bubbles inside Three.js scene
+        const bubbleGroup = new THREE.Group();
+        const bGeo = new THREE.SphereGeometry(0.055, 12, 12);
+        const bMat = new THREE.MeshStandardMaterial({
+          color: 0xe0f2fe,
+          transparent: true,
+          opacity: 0.52,
+          roughness: 0.1,
+        });
+        const bubbles: Array<{ mesh: import('three').Mesh; speed: number; phase: number }> = [];
+        for (let i = 0; i < 12; i++) {
+          const m = new THREE.Mesh(bGeo, bMat);
+          m.position.set((Math.random() - 0.5) * 4.2, -1 + Math.random() * 2.6, (Math.random() - 0.5) * 2.2);
+          bubbleGroup.add(m);
+          bubbles.push({ mesh: m, speed: 0.3 + Math.random() * 0.45, phase: Math.random() * Math.PI * 2 });
         }
+        scene.add(bubbleGroup);
 
-        let activeAction: import('three').AnimationAction | null = null;
-        const playClip = (clipName: string, once = false) => {
-          const next = actionsByName.get(clipName);
-          if (!next) return;
-          if (activeAction === next && !once) return;
-          const prev = activeAction;
-          activeAction = next;
-          next.reset();
-          if (once) {
-            next.setLoop(THREE.LoopOnce, 1);
-            next.clampWhenFinished = true;
-          } else {
-            next.setLoop(THREE.LoopRepeat, Infinity);
-            next.clampWhenFinished = false;
+        // Load real CC0 3D aquatic environment props & swimming companion fish (strictly zero monster characters)
+        const gltfLoader = new GLTFLoader();
+        const propLoadPromises = zone.props.map(async (p) => {
+          try {
+            const g = await gltfLoader.loadAsync(p.glb);
+            const root = g.scene;
+            root.scale.setScalar(p.scale);
+            root.position.set(...p.pos);
+            if (p.rotY) root.rotation.y = p.rotY;
+            scene.add(root);
+          } catch {
+            // Optional backdrop prop resilience
           }
-          next.fadeIn(0.28).play();
-          if (prev && prev !== next) {
-            prev.fadeOut(0.28);
+        });
+        const swimmerMeshes: Array<{ obj: import('three').Object3D; radius: number; speed: number; yBase: number }> = [];
+        const swimmerPromises = zone.swimmers.map(async (glbUrl, idx) => {
+          try {
+            const g = await gltfLoader.loadAsync(glbUrl);
+            const root = g.scene;
+            root.scale.setScalar(0.11);
+            root.position.set((idx === 0 ? -1 : 1) * 1.65, 0.48 + idx * 0.35, -1.35);
+            scene.add(root);
+            swimmerMeshes.push({
+              obj: root,
+              radius: 1.75 + idx * 0.35,
+              speed: 0.42 + idx * 0.18,
+              yBase: 0.45 + idx * 0.4,
+            });
+          } catch {
+            // Optional swimmer resilience
           }
-        };
+        });
+        void Promise.all([...propLoadPromises, ...swimmerPromises]);
 
-        mixerApiRef.current = { playClip, clips };
-        setAvailableClips(clips);
-        onLoadedRef.current?.(clips);
+        if (disposed) {
+          renderer.dispose();
+          return;
+        }
+        setLoadingWorld(false);
+        onLoadedRef.current?.(sharedZopaController.getAllStates().map((st) => st.key));
 
-        const initialClip = resolveDesiredClipName(
-          desiredClipRef.current.modelId,
-          desiredClipRef.current.action,
-          desiredClipRef.current.expression,
-          clips
-        );
-        if (initialClip) playClip(initialClip, false);
-
-        // Pointer drag-to-orbit & tap reaction
+        // Interactive orbit drag & touch/ball bounce
+        let userOrbitOffset = 0;
+        let dragStartX = 0;
         let dragging = false;
-        let moved = false;
-        let lastX = 0;
-        let targetRotY = pivot.rotation.y;
+        let movedDrag = false;
+        let ballBounceTimer = 0;
 
-        const onPointerDown = (e: PointerEvent) => {
+        const onDown = (e: PointerEvent) => {
           if (!interactive) return;
           dragging = true;
-          moved = false;
-          lastX = e.clientX;
+          movedDrag = false;
+          dragStartX = e.clientX;
         };
-        const onPointerMove = (e: PointerEvent) => {
+        const onMove = (e: PointerEvent) => {
           if (!dragging) return;
-          const dx = e.clientX - lastX;
-          if (Math.abs(dx) > 2) moved = true;
-          lastX = e.clientX;
-          targetRotY += dx * 0.012;
+          const dx = e.clientX - dragStartX;
+          if (Math.abs(dx) > 4) movedDrag = true;
+          userOrbitOffset = Math.max(-0.85, Math.min(0.85, userOrbitOffset + dx * 0.008));
+          dragStartX = e.clientX;
         };
-        const onPointerUp = () => {
+        const onUp = () => {
           if (!dragging) return;
           dragging = false;
-          if (!moved && interactive) {
-            const tapClip = resolveDesiredClipName(modelId, 'Wave', 'happy', clips);
-            if (tapClip) playClip(tapClip, false);
-            onInteractRef.current?.();
+          if (!movedDrag) {
+            ballBounceTimer = 1.0;
+            setBallImpulse((n) => n + 1);
+            onInteractRef.current?.('pet');
           }
         };
-
-        const domEl = renderer.domElement;
-        domEl.addEventListener('pointerdown', onPointerDown);
-        window.addEventListener('pointermove', onPointerMove);
-        window.addEventListener('pointerup', onPointerUp);
+        renderer.domElement.addEventListener('pointerdown', onDown);
+        window.addEventListener('pointermove', onMove, { passive: true });
+        window.addEventListener('pointerup', onUp);
         pointerCleanup = () => {
-          domEl.removeEventListener('pointerdown', onPointerDown);
-          window.removeEventListener('pointermove', onPointerMove);
-          window.removeEventListener('pointerup', onPointerUp);
+          renderer.domElement.removeEventListener('pointerdown', onDown);
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
         };
 
-        resizeObserver = new ResizeObserver(() => {
-          if (disposed || !rendererRef || !host) return;
-          const nw = Math.max(100, host.clientWidth || w);
-          const nh = Math.max(90, host.clientHeight || h);
-          camera.aspect = nw / nh;
+        resizeObserver = new ResizeObserver((entries) => {
+          const rect = entries[0]?.contentRect;
+          if (!rect || rect.width < 40 || rect.height < 40 || !rendererRef) return;
+          camera.aspect = rect.width / rect.height;
           camera.updateProjectionMatrix();
-          rendererRef.setSize(nw, nh, false);
+          rendererRef.setSize(rect.width, rect.height, false);
         });
         resizeObserver.observe(host);
 
-        if (typeof IntersectionObserver !== 'undefined') {
-          intersectionObserver = new IntersectionObserver(
-            (entries) => {
-              isVisible = Boolean(entries[0]?.isIntersecting);
-            },
-            { threshold: 0.05 }
-          );
-          intersectionObserver.observe(host);
-        }
+        intersectionObserver = new IntersectionObserver(
+          (entries) => {
+            isVisible = Boolean(entries[0]?.isIntersecting);
+          },
+          { threshold: 0.05 }
+        );
+        intersectionObserver.observe(host);
 
-        const onVisChange = () => {
+        const onVis = () => {
           isTabVisible = document.visibilityState !== 'hidden';
         };
-        document.addEventListener('visibilitychange', onVisChange);
-        visibilityCleanup = () => document.removeEventListener('visibilitychange', onVisChange);
+        document.addEventListener('visibilitychange', onVis);
+        visibilityCleanup = () => document.removeEventListener('visibilitychange', onVis);
 
-        setLoadingModel(false);
-        const clock = new THREE.Clock();
+        let lastTime = performance.now();
+        let tAccum = 0;
 
-        const animate = () => {
+        const animate = (now: number) => {
           if (disposed) return;
-          rafId = window.requestAnimationFrame(animate);
-          const dt = Math.min(clock.getDelta(), 0.08);
-          if (!isVisible || !isTabVisible) return;
+          rafId = requestAnimationFrame(animate);
+          if (!isVisible || !isTabVisible) {
+            lastTime = now;
+            return;
+          }
+          const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+          lastTime = now;
+          tAccum += dt;
+
+          const baseYaw = ANGLE_RADIANS[angleRef.current] ?? -0.35;
+          scene.rotation.y = (baseYaw === Math.PI ? 0 : baseYaw) * 0.35 + userOrbitOffset;
 
           if (!reducedMotionRef.current) {
-            mixer.update(dt);
-            if (!dragging && cameraAngle === 'three_quarter') {
-              targetRotY += dt * 0.14;
+            // Living squash & stretch + gentle buoyant hover
+            const act = actionRef.current;
+            const ampY = act === 'Jump' || act === 'PlayBall' ? 0.24 : act === 'Dance' ? 0.14 : 0.075;
+            const speed = act === 'Jump' || act === 'PlayBall' ? 4.4 : act === 'Dance' ? 5.2 : 2.1;
+            const sinWave = Math.sin(tAccum * speed);
+            zopaGroup.position.y = sinWave * ampY + (ballBounceTimer > 0 ? Math.sin(ballBounceTimer * Math.PI) * 0.28 : 0);
+            zopaGroup.rotation.z = act === 'Dance' ? Math.sin(tAccum * 4.5) * 0.11 : Math.sin(tAccum * 1.4) * 0.035;
+            const stretch = 1 + sinWave * (act === 'Jump' ? 0.075 : 0.025);
+            zopaGroup.scale.set(2 - stretch, stretch, 1);
+
+            if (ballBounceTimer > 0) {
+              ballBounceTimer = Math.max(0, ballBounceTimer - dt * 1.4);
             }
-          } else {
-            mixer.update(0);
+            const ballArc = Math.abs(Math.sin(tAccum * 2.2 + ballBounceTimer * 3)) * (0.28 + ballBounceTimer * 0.55);
+            playBall.position.y = -0.72 + ballArc;
+            playBall.position.x = 1.15 - Math.sin(tAccum * 1.1) * 0.22;
+            playBall.rotation.y += dt * 1.8;
+
+            for (const sw of swimmerMeshes) {
+              const ang = tAccum * sw.speed;
+              // Keep companion fish strictly behind Zopa centerpiece (z <= -1.2) so Zopa stays 100% unobstructed
+              sw.obj.position.set(
+                Math.cos(ang) * sw.radius,
+                sw.yBase + Math.sin(ang * 2) * 0.12,
+                -1.2 - Math.abs(Math.sin(ang)) * 0.75
+              );
+              sw.obj.rotation.y = Math.sin(ang) >= 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+            }
+            for (const bb of bubbles) {
+              bb.mesh.position.y += dt * bb.speed;
+              bb.mesh.position.x += Math.sin(tAccum * 1.6 + bb.phase) * 0.002;
+              if (bb.mesh.position.y > 1.75) bb.mesh.position.y = -1.05;
+            }
           }
-          pivot.rotation.y += (targetRotY - pivot.rotation.y) * Math.min(1, dt * 8);
           renderer.render(scene, camera);
         };
-        animate();
+        rafId = requestAnimationFrame(animate);
       } catch {
         if (!disposed) {
           setFallback2D(true);
-          setLoadingModel(false);
+          setLoadingWorld(false);
         }
       }
     };
@@ -435,78 +495,63 @@ export const ZopaMascot3D: React.FC<ZopaMascot3DProps> = ({
 
     return () => {
       disposed = true;
-      if (rafId) window.cancelAnimationFrame(rafId);
+      if (rafId) cancelAnimationFrame(rafId);
       pointerCleanup?.();
       visibilityCleanup?.();
       resizeObserver?.disconnect();
       intersectionObserver?.disconnect();
-      if (mixerRef) {
-        mixerRef.stopAllAction();
-      }
+      zopaSpriteTex?.dispose();
       if (sceneRef) {
-        sceneRef.traverse((obj) => {
+        sceneRef.traverse((obj: import('three').Object3D) => {
           const mesh = obj as import('three').Mesh;
           if (mesh.geometry) mesh.geometry.dispose();
-          const mats = Array.isArray(mesh.material) ? mesh.material : mesh.material ? [mesh.material] : [];
-          for (const m of mats) {
-            for (const val of Object.values(m)) {
-              if (val && typeof (val as { dispose?: () => void }).dispose === 'function') {
-                (val as { dispose: () => void }).dispose();
-              }
-            }
-            m.dispose();
+          if (mesh.material) {
+            const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+            for (const m of mats) m.dispose();
           }
         });
       }
-      if (rendererRef) {
-        rendererRef.dispose();
-        rendererRef.domElement.remove();
-      }
-      mixerApiRef.current = null;
+      rendererRef?.dispose();
     };
-  }, [modelId, cameraAngle, roomTheme, compact, height, fallback2D, interactive]);
+  }, [roomTheme, poseUrl, compact, height, interactive, fallback2D]);
 
-  const theme = STUDIO_BACKDROPS[roomTheme] || STUDIO_BACKDROPS.aurora_lagoon;
+  const zoneCfg = ZONE_CONFIGS[roomTheme] || ZONE_CONFIGS.aurora_lagoon;
 
   if (fallback2D) {
     return (
       <div
-        className={`relative flex items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br ${theme.bg} p-3 ${className}`}
-        style={compact ? undefined : { height }}
-        data-zopa-mascot-mode="2d-fallback"
+        data-testid="zopa-3d-fallback-stage"
+        onClick={() => onInteract?.('pet')}
+        style={{ height: `${height}px`, background: zoneCfg.bgGradient }}
+        className={`relative flex cursor-pointer flex-col items-center justify-center overflow-hidden rounded-2xl p-6 text-white ${className}`}
       >
         <img
-          src="/assets/brand/zopa-official-cutout.png"
+          src={poseUrl}
           alt={`Linh vật ${nickname}`}
-          className={compact ? 'h-full w-full object-contain drop-shadow-md' : 'h-52 w-52 object-contain drop-shadow-2xl'}
+          className="h-56 w-56 object-contain drop-shadow-[0_18px_28px_rgba(56,189,248,0.45)]"
         />
+        <p className="mt-2 text-sm font-black">{nickname} · {zoneCfg.label_vi}</p>
       </div>
     );
   }
 
   return (
     <div
-      className={`relative overflow-hidden rounded-2xl bg-gradient-to-br ${theme.bg} ${className}`}
-      style={compact ? undefined : { height }}
-      data-zopa-mascot-mode="3d-glb"
-      data-zopa-mascot-model={modelId}
+      data-testid="zopa-3d-pet-room"
+      data-zopa-zone={roomTheme}
+      data-ball-bounces={ballImpulse}
+      style={{ height: `${height}px`, background: zoneCfg.bgGradient }}
+      className={`relative overflow-hidden rounded-2xl border border-white/15 shadow-inner ${className}`}
     >
-      <div
-        ref={containerRef}
-        className="h-full w-full cursor-grab active:cursor-grabbing"
-        aria-label={`Mô hình 3D ${nickname} (${modelId})`}
-      />
-      {loadingModel && (
-        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 bg-slate-950/40 text-xs font-bold text-slate-200">
-          <Sparkles className="h-5 w-5 animate-spin text-teal-300" />
-          {!compact && <span>Đang tải studio 3D {nickname}...</span>}
+      <div ref={containerRef} className="h-full w-full cursor-grab active:cursor-grabbing" />
+      {loadingWorld && (
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-slate-950/35">
+          <img src={poseUrl} alt={nickname} className="h-40 w-40 object-contain opacity-85" />
         </div>
       )}
-      {!compact && !loadingModel && availableClips.length > 0 && (
-        <span className="pointer-events-none absolute bottom-3 left-3 rounded-full border border-white/15 bg-slate-950/60 px-2.5 py-1 font-mono text-[10px] font-semibold text-slate-200">
-          CC0 3D · Kéo xoay hoặc chạm tương tác
-        </span>
-      )}
+      <div className="pointer-events-none absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-slate-950/60 px-3 py-1 text-[11px] font-bold text-sky-100 backdrop-blur-xs">
+        <span>Chạm để chơi bóng / vuốt ve {nickname} · Kéo để xoay {zoneCfg.label_vi}</span>
+      </div>
     </div>
   );
 };

@@ -12,6 +12,9 @@ import {
   type ZopaExpressionState,
   type ZopaRoomThemeId,
 } from '../lib/zopaBus';
+import { ZopaLivingCharacter } from './ZopaLivingCharacter';
+import { sharedZopaController } from '../lib/zopaAnimationController';
+import { buildZopaPersonalityLine } from '../lib/zopaPersonality';
 import { useLearnerPreferences } from './Layout';
 
 const TOP_SAFE = 76;
@@ -332,6 +335,8 @@ export const ZopaCompanion: React.FC = () => {
   const [transientMood, setTransientMood] = useState<ZopaExpressionState | null>(null);
   const [speechText, setSpeechText] = useState<string | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
+  const [animSpec, setAnimSpec] = useState(() => sharedZopaController.getState());
+  const [animPhase, setAnimPhase] = useState(() => sharedZopaController.getState().phases[0]);
   const [bubbles, setBubbles] = useState<FloatingBubbleItem[]>([]);
   const [hearts, setHearts] = useState<FloatingHeartItem[]>([]);
   const [isDragging, setIsDragging] = useState(false);
@@ -793,7 +798,47 @@ export const ZopaCompanion: React.FC = () => {
   }, []);
 
   const route = busSnap.moduleContext;
-  const contextSuggestion = useMemo(() => getContextSuggestion(route), [route]);
+  // Subscribe ZopaAnimationController 40-state FSM & link real zopaBus events
+  useEffect(() => {
+    return sharedZopaController.subscribe((st, ph) => {
+      setAnimSpec(st);
+      setAnimPhase(ph);
+    });
+  }, []);
+
+  useEffect(() => {
+    sharedZopaController.setReducedMotion(effectiveReducedMotion || busSnap.settings.reducedMotion);
+  }, [effectiveReducedMotion, busSnap.settings.reducedMotion]);
+
+  useEffect(() => {
+    if (busSnap.strictExam) {
+      sharedZopaController.transitionTo('learn_wait_answer');
+      return;
+    }
+    if (busSnap.aiState === 'thinking') {
+      sharedZopaController.transitionTo('AI_THINKING');
+    } else if (busSnap.aiState === 'speaking') {
+      sharedZopaController.transitionTo('AI_SPEAKING');
+    } else if (busSnap.aiState === 'listening') {
+      sharedZopaController.transitionTo('SPEAKING_START');
+    } else if (busSnap.audioPlaying) {
+      sharedZopaController.transitionTo('LISTENING_START');
+    } else if (busSnap.lastEvent) {
+      sharedZopaController.transitionTo(busSnap.lastEvent.type, busSnap.lastEvent.detail);
+    }
+  }, [busSnap.strictExam, busSnap.aiState, busSnap.audioPlaying, busSnap.lastEvent]);
+
+  const contextSuggestion = useMemo(
+    () => ({
+      ...getContextSuggestion(route),
+      tip: buildZopaPersonalityLine({
+        route,
+        level: profile.level,
+        strictExam: busSnap.strictExam,
+      }),
+    }),
+    [route, profile.level, busSnap.strictExam]
+  );
 
   const speechLayout = useMemo(
     () =>
@@ -1114,10 +1159,12 @@ export const ZopaCompanion: React.FC = () => {
               : 'cursor-pointer hover:shadow-lg'
           }`}
         >
-          <img
-            src="/assets/brand/zopa-official-avatar.png"
-            alt={`Trợ lý ${profile.nickname}`}
-            className="h-24 w-24 rounded-2xl object-contain"
+          <ZopaLivingCharacter
+            stateSpec={animSpec}
+            phase={animPhase}
+            accessory={profile.equipped_accessory}
+            sizePx={104}
+            reducedMotion={reducedMotion}
           />
 
           {/* Quick minimize button (top-right corner on hover/focus) */}

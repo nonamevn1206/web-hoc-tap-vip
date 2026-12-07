@@ -25,8 +25,11 @@ import { useLearnerPreferences } from '../components/Layout';
 import type {
   ZopaMascotCameraAngle,
   ZopaMascotClipAction,
-  ZopaMascotModelId,
 } from '../components/ZopaMascot3D';
+import {
+  sharedZopaController,
+  ZOPA_40_ANIMATION_STATES,
+} from '../lib/zopaAnimationController';
 import { apiGet, apiPost, apiPut } from '../lib/api';
 import { ZOPA_MOTION_TOKENS } from '../lib/motion';
 import {
@@ -192,9 +195,11 @@ const EXPRESSION_META: Record<
 };
 
 const STUDIO_THEMES: Array<{ id: ZopaRoomThemeId; label: string }> = [
-  { id: 'aurora_lagoon', label: 'Studio Cực Quang' },
-  { id: 'coral_library', label: 'Thư Viện Ấm Áp' },
-  { id: 'starlight_cove', label: 'Studio Đêm Sao' },
+  { id: 'aurora_lagoon', label: 'Đại dương' },
+  { id: 'study_room', label: 'Phòng học' },
+  { id: 'coral_library', label: 'Thư viện' },
+  { id: 'play_reef', label: 'Khu vui chơi' },
+  { id: 'starlight_cove', label: 'Nghỉ ngơi' },
 ];
 
 const FRIENDSHIP_MILESTONES = [
@@ -240,13 +245,6 @@ const DEFAULT_ROOM_STATE: CompanionRoomState = {
   settings: { ...DEFAULT_ZOPA_DISPLAY_SETTINGS },
 };
 
-const MASCOT_MODEL_STORAGE_KEY = 'zopa_mascot_model_v25_0';
-const STAGING_MODELS: Array<{ id: ZopaMascotModelId; label: string; file: string; activeCls: string }> = [
-  { id: 'aqua_chibi', label: 'Aqua Chibi', file: 'ZopaAquaChibi.gltf', activeCls: 'bg-sky-600 text-white shadow-xs' },
-  { id: 'bubble_fish', label: 'Bubble Fish', file: 'ZopaBubbleFish.gltf', activeCls: 'bg-teal-600 text-white shadow-xs' },
-  { id: 'chibi_dragon', label: 'Chibi Dragon', file: 'ZopaChibiDragon.gltf', activeCls: 'bg-indigo-600 text-white shadow-xs' },
-  { id: 'chibi_cat', label: 'Chibi Cat', file: 'ZopaChibiCat.gltf', activeCls: 'bg-amber-600 text-white shadow-xs' },
-];
 const CAMERA_ANGLES: Array<{ id: ZopaMascotCameraAngle; label: string }> = [
   { id: 'three_quarter', label: 'Góc 3/4' },
   { id: 'front', label: 'Chính diện' },
@@ -289,18 +287,9 @@ export const ZopaRoomPage: React.FC = () => {
   const { effectiveReducedMotion } = useLearnerPreferences();
   const [state, setState] = useState<CompanionRoomState>(DEFAULT_ROOM_STATE);
   const [previewMood, setPreviewMood] = useState<ZopaExpressionState>('floating');
-  const [modelId, setModelId] = useState<ZopaMascotModelId>(() => {
-    try {
-      const saved = localStorage.getItem(MASCOT_MODEL_STORAGE_KEY) as ZopaMascotModelId | null;
-      if (saved && ['aqua_chibi', 'bubble_fish', 'chibi_dragon', 'chibi_cat'].includes(saved)) return saved;
-    } catch {
-      // ignore storage errors
-    }
-    return 'aqua_chibi';
-  });
   const [cameraAngle, setCameraAngle] = useState<ZopaMascotCameraAngle>('three_quarter');
-  const [staging3dOpen, setStaging3dOpen] = useState(false);
   const [clipAction, setClipAction] = useState<ZopaMascotClipAction>('Idle');
+  const [activeAnimKey, setActiveAnimKey] = useState<string>('idle_breathe');
   const [loadedClips, setLoadedClips] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -315,17 +304,6 @@ export const ZopaRoomPage: React.FC = () => {
 
   const notifyFloatingSync = () => {
     window.dispatchEvent(new CustomEvent('zopa:companion-state-updated'));
-  };
-
-  const handleSelectModel = (nextModel: ZopaMascotModelId) => {
-    setModelId(nextModel);
-    try {
-      localStorage.setItem(MASCOT_MODEL_STORAGE_KEY, nextModel);
-    } catch {
-      // ignore
-    }
-    const spec = STAGING_MODELS.find((m) => m.id === nextModel);
-    setStatusNote(`Đang xem trước model CC0 ${spec?.label || nextModel} (Staging — OWNER_ACCEPTED=0).`);
   };
 
   const fetchState = useCallback(() => {
@@ -582,157 +560,81 @@ export const ZopaRoomPage: React.FC = () => {
               )}
             </div>
 
-            {/* Gate M0–M3: Staging 3D Toggle (default 2D Avatar until OWNER_ACCEPTED=1) */}
+            {/* Official Zopa Chibi 3D Turnaround Camera Controls */}
             <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setStaging3dOpen((prev) => !prev);
-                  setStatusNote(
-                    !staging3dOpen
-                      ? 'Đang mở chế độ Xem trước 3D Staging (OWNER_ACCEPTED=0 — chờ chủ sở hữu duyệt).'
-                      : 'Đã quay về linh vật 2D Zopa chính thức đã duyệt.'
-                  );
-                }}
-                className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
-                  staging3dOpen
-                    ? 'border-indigo-500 bg-indigo-600 text-white'
-                    : 'border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
-                }`}
-              >
-                {staging3dOpen ? '← Quay về Avatar 2D chính thức' : 'Xem trước 3D (Staging — chờ duyệt)'}
-              </button>
-
-              {staging3dOpen && (
-                <>
-                  <div className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-slate-100 p-0.5 text-xs font-bold dark:border-slate-700 dark:bg-slate-800">
-                    {STAGING_MODELS.map((m) => (
-                      <button
-                        key={m.id}
-                        type="button"
-                        onClick={() => handleSelectModel(m.id)}
-                        className={`rounded-lg px-2.5 py-1 transition ${
-                          modelId === m.id
-                            ? m.activeCls
-                            : 'text-slate-700 hover:text-slate-950 dark:text-slate-300'
-                        }`}
-                      >
-                        {m.label}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-slate-100 p-0.5 text-[11px] font-bold dark:border-slate-700 dark:bg-slate-800">
-                    {CAMERA_ANGLES.map((ang) => (
-                      <button
-                        key={ang.id}
-                        type="button"
-                        onClick={() => setCameraAngle(ang.id)}
-                        className={`rounded-lg px-2 py-1 transition ${
-                          cameraAngle === ang.id
-                            ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
-                            : 'text-slate-600 dark:text-slate-300'
-                        }`}
-                      >
-                        {ang.label}
-                      </button>
-                    ))}
-                  </div>
-                </>
-              )}
+              <span className="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-[11px] font-bold text-sky-800 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-200">
+                Zopa Cá Heo Chibi 3D ({ZOPA_40_ANIMATION_STATES.length} trạng thái · OWNER_ACCEPTED=0)
+              </span>
+              <div className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-slate-100 p-0.5 text-[11px] font-bold dark:border-slate-700 dark:bg-slate-800">
+                {CAMERA_ANGLES.map((ang) => (
+                  <button
+                    key={ang.id}
+                    type="button"
+                    onClick={() => setCameraAngle(ang.id)}
+                    className={`rounded-lg px-2 py-1 transition ${
+                      cameraAngle === ang.id
+                        ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                        : 'text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    {ang.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
-          {!staging3dOpen ? (
-            <div
-              data-testid="zopa-approved-2d-stage"
-              onClick={() => {
+          <Suspense
+            fallback={
+              <div className="flex h-[390px] items-center justify-center rounded-2xl bg-slate-900">
+                <img
+                  src="/assets/brand/zopa-official-cutout.png"
+                  alt={`Linh vật ${state.nickname}`}
+                  className="h-44 w-44 object-contain drop-shadow-xl"
+                />
+              </div>
+            }
+          >
+            <ZopaMascot3D
+              action={clipAction}
+              expression={previewMood}
+              cameraAngle={cameraAngle}
+              roomTheme={state.room_theme}
+              accessory={state.equipped_accessory}
+              reducedMotion={reducedMotion}
+              height={390}
+              nickname={state.nickname}
+              onModelLoaded={setLoadedClips}
+              onInteract={() => {
                 void handleRoomEvent(
                   'pet',
                   'happy',
                   'Wave',
-                  `${state.nickname} rất vui khi được bạn đồng hành! (+2 XP)`
+                  `${state.nickname} rất vui khi chơi cùng bạn! (+2 XP)`
                 );
               }}
-              className={`relative flex h-[390px] cursor-pointer flex-col items-center justify-center overflow-hidden rounded-2xl p-6 text-center text-white select-none ${
-                state.room_theme === 'coral_library'
-                  ? 'bg-gradient-to-br from-[#1f2937] via-[#312e81]/60 to-[#78350f]/55'
-                  : state.room_theme === 'starlight_cove'
-                    ? 'bg-gradient-to-br from-[#0b1020] via-[#1e1b4b] to-[#311042]'
-                    : 'bg-gradient-to-br from-[#082f49] via-[#164e63] to-[#1e1b4b]'
-              }`}
-            >
-              <div className="pointer-events-none absolute -top-16 h-64 w-64 rounded-full bg-sky-400/20 blur-3xl" />
-              <div className="pointer-events-none absolute bottom-6 h-12 w-56 rounded-full bg-cyan-300/20 blur-xl" />
-              <span className="relative z-10 mb-3 inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-3 py-1 text-[11px] font-bold text-emerald-200 backdrop-blur-xs">
-                Avatar 2D Zopa chính thức · 3D đang chờ chủ sở hữu duyệt (OWNER_ACCEPTED=0)
-              </span>
-              <div
-                className={`relative z-10 flex h-56 w-56 items-center justify-center transition-transform duration-500 ${
-                  clipAction === 'Jump'
-                    ? '-translate-y-4 scale-105'
-                    : clipAction === 'Dance'
-                      ? 'rotate-3 scale-105'
-                      : clipAction === 'Wave'
-                        ? '-rotate-3 scale-105'
-                        : 'hover:scale-105'
-                }`}
-              >
-                <img
-                  src="/assets/brand/zopa-official-cutout.png"
-                  alt={`Linh vật ${state.nickname}`}
-                  className="h-52 w-52 object-contain drop-shadow-[0_18px_28px_rgba(56,189,248,0.45)]"
-                />
-              </div>
-              <p className="relative z-10 mt-2 text-base font-black tracking-tight">{state.nickname} · {expressionLabel}</p>
-              <p className="relative z-10 mt-0.5 text-xs text-sky-200/85">Chạm vào Zopa để vuốt ve (+2 XP)</p>
-            </div>
-          ) : (
-            <Suspense
-              fallback={
-                <div className="flex h-[390px] items-center justify-center rounded-2xl bg-slate-900">
-                  <img
-                    src="/assets/brand/zopa-official-cutout.png"
-                    alt={`Linh vật ${state.nickname}`}
-                    className="h-44 w-44 object-contain drop-shadow-xl"
-                  />
-                </div>
-              }
-            >
-              <ZopaMascot3D
-                modelId={modelId}
-                action={clipAction}
-                expression={previewMood}
-                cameraAngle={cameraAngle}
-                roomTheme={state.room_theme}
-                reducedMotion={reducedMotion}
-                height={390}
-                nickname={state.nickname}
-                onModelLoaded={setLoadedClips}
-                onInteract={() => {
-                  void handleRoomEvent(
-                    'pet',
-                    'happy',
-                    'Wave',
-                    `${state.nickname} đang vẫy tay chào bạn! (+2 XP)`
-                  );
-                }}
-              />
-            </Suspense>
-          )}
+            />
+          </Suspense>
 
-          {/* Real Animation Action Bar + Studio Backdrop */}
+          {/* Interactive Activity + 5-Zone Backdrop Selector */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                Động tác:
+                Hoạt động:
               </span>
-              {(['Idle', 'Wave', 'Dance', 'Jump'] as ZopaMascotClipAction[]).map((act) => (
+              {(['Idle', 'Wave', 'Dance', 'Jump', 'PlayBall', 'Read', 'Sleep'] as ZopaMascotClipAction[]).map((act) => (
                 <button
                   key={act}
                   type="button"
                   onClick={() => {
                     setClipAction(act);
-                    setStatusNote(`Đang phát động tác "${act}" (${modelId}).`);
+                    if (act === 'PlayBall') setPreviewMood('playing');
+                    else if (act === 'Read') setPreviewMood('reading');
+                    else if (act === 'Sleep') setPreviewMood('sleeping');
+                    else if (act === 'Jump' || act === 'Dance') setPreviewMood('celebrating');
+                    else if (act === 'Wave') setPreviewMood('greeting');
+                    else setPreviewMood('idle');
+                    setStatusNote(`Zopa đang thực hiện "${act}".`);
                   }}
                   className={`rounded-lg border px-2.5 py-1 text-xs font-bold transition ${
                     clipAction === act
@@ -766,14 +668,49 @@ export const ZopaRoomPage: React.FC = () => {
 
           {(statusNote || loadedClips.length > 0) && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-300">
-              <span>{statusNote || `Studio 3D sẵn sàng · Biểu cảm: ${expressionLabel}`}</span>
+              <span>{statusNote || `Thế giới 3D Chibi sẵn sàng · Biểu cảm: ${expressionLabel}`}</span>
               {loadedClips.length > 0 && (
                 <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
-                  {loadedClips.length} animations (CC0 1.0)
+                  {loadedClips.length} trạng thái (State Machine V25.6)
                 </span>
               )}
             </div>
           )}
+
+          {/* Quick Explorer for all 40 ZopaAnimationController states */}
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar" data-testid="zopa-40-state-strip">
+            <select
+              aria-label="Thử nhanh 40 trạng thái Zopa"
+              value={activeAnimKey}
+              onChange={(e) => {
+                const k = e.target.value;
+                setActiveAnimKey(k);
+                const spec = ZOPA_40_ANIMATION_STATES.find((st) => st.key === k);
+                sharedZopaController.transitionTo(k);
+                if (spec) {
+                  setPreviewMood(
+                    spec.poseAsset === 'sleepy'
+                      ? 'sleeping'
+                      : spec.poseAsset === 'celebrating'
+                        ? 'celebrating'
+                        : spec.poseAsset === 'listening'
+                          ? 'listening'
+                          : spec.poseAsset === 'thinking'
+                            ? 'thinking'
+                            : 'happy'
+                  );
+                  setStatusNote(`[#${spec.id} ${spec.category}] ${spec.label_vi}`);
+                }
+              }}
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            >
+              {ZOPA_40_ANIMATION_STATES.map((st) => (
+                <option key={st.key} value={st.key}>
+                  #{st.id} [{st.category}] {st.label_vi}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
         {/* RIGHT (~42% / lg:col-span-5): Companion Control Panel */}

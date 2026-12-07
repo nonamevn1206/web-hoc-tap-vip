@@ -1,0 +1,391 @@
+{
+  "schema": "zopalish-v25.5-exam-audio-integrity-report",
+  "generated_at_utc": "2026-12-07T09:07:39.795164+00:00",
+  "totals": {
+    "total_exams": 1378,
+    "published_total": 530,
+    "needs_audio": 213,
+    "missing_audio_before_fix": 0,
+    "repaired": 0,
+    "playable_audio": 213,
+    "content_matched": 213,
+    "remaining_errors": 0,
+    "quarantined": 848
+  },
+  "by_certificate": {
+    "IELTS": {
+      "total": 333,
+      "published": 161,
+      "needs_audio": 72,
+      "missing_before": 0,
+      "repaired": 0,
+      "playable": 72,
+      "content_matched": 72,
+      "remaining_errors": 0,
+      "quarantined": 172
+    },
+    "TOEIC": {
+      "total": 344,
+      "published": 99,
+      "needs_audio": 53,
+      "missing_before": 0,
+      "repaired": 0,
+      "playable": 53,
+      "content_matched": 53,
+      "remaining_errors": 0,
+      "quarantined": 245
+    },
+    "APTIS": {
+      "total": 461,
+      "published": 146,
+      "needs_audio": 39,
+      "missing_before": 0,
+      "repaired": 0,
+      "playable": 39,
+      "content_matched": 39,
+      "remaining_errors": 0,
+      "quarantined": 315
+    },
+    "SCHOOL": {
+      "total": 108,
+      "published": 63,
+      "needs_audio": 0,
+      "missing_before": 0,
+      "repaired": 0,
+      "playable": 0,
+      "content_matched": 0,
+      "remaining_errors": 0,
+      "quarantined": 45
+    },
+    "CAMBRIDGE": {
+      "total": 132,
+      "published": 61,
+      "needs_audio": 49,
+      "missing_before": 0,
+      "repaired": 0,
+      "playable": 49,
+      "content_matched": 49,
+      "remaining_errors": 0,
+      "quarantined": 71
+    }
+  },
+  "by_database": {
+    "data/omni_english.db": {
+      "totals": {
+        "total_exams": 314,
+        "published_total": 195,
+        "needs_audio": 50,
+        "missing_audio_before_fix": 0,
+        "repaired": 0,
+        "playable_audio": 50,
+        "content_matched": 50,
+        "remaining_errors": 0,
+        "quarantined": 119,
+        "unresolved_reasons": []
+      },
+      "by_certificate": {
+        "IELTS": {
+          "total": 113,
+          "published": 93,
+          "needs_audio": 35,
+          "missing_before": 0,
+          "repaired": 0,
+          "playable": 35,
+          "content_matched": 35,
+          "remaining_errors": 0,
+          "quarantined": 20
+        },
+        "TOEIC": {
+          "total": 53,
+          "published": 21,
+          "needs_audio": 9,
+          "missing_before": 0,
+          "repaired": 0,
+          "playable": 9,
+          "content_matched": 9,
+          "remaining_errors": 0,
+          "quarantined": 32
+        },
+        "APTIS": {
+          "total": 40,
+          "published": 18,
+          "needs_audio": 6,
+          "missing_before": 0,
+          "repaired": 0,
+          "playable": 6,
+          "content_matched": 6,
+          "remaining_errors": 0,
+          "quarantined": 22
+        },
+        "SCHOOL": {
+          "total": 108,
+          "published": 63,
+          "needs_audio": 0,
+          "missing_before": 0,
+          "repaired": 0,
+          "playable": 0,
+          "content_matched": 0,
+          "remaining_errors": 0,
+          "quarantined": 45
+        }
+      }
+    },
+    "data/ultra_exam_bank.sqlite": {
+      "totals": {
+        "total_exams": 1032,
+        "published_total": 303,
+        "needs_audio": 155,
+        "missing_audio_before_fix": 0,
+        "repaired": 0,
+        "playable_audio": 155,
+        "content_matched": 155,
+        "remaining_errors": 0,
+        "quarantined": 729,
+        "unresolved_reasons": []
+      },
+      "by_certificate": {
+        "CAMBRIDGE": {
+          "total": 129,
+          "published": 58,
+          "needs_audio": 48,
+          "missing_before": 0,
+          "repaired": 0,
+          "playable": 48,
+          "content_matched": 48,
+          "remaining_errors": 0,
+          "quarantined": 71
+        },
+        "IELTS": {
+          "total": 202,
+          "published": 50,
+          "needs_audio": 35,
+          "missing_before": 0,
+          "repaired": 0,
+          "playable": 35,
+          "content_matched": 35,
+          "remaining_errors": 0,
+          "quarantined": 152
+        },
+        "TOEIC": {
+          "total": 286,
+          "published": 73,
+          "needs_audio": 42,
+          "missing_before": 0,
+          "repaired": 0,
+          "playable": 42,
+          "content_matched": 42,
+          "remaining_errors": 0,
+          "quarantined": 213
+        },
+        "APTIS": {
+          "total": 415,
+          "published": 122,
+          "needs_audio": 30,
+          "missing_before": 0,
+          "repaired": 0,
+          "playable": 30,
+          "content_matched": 30,
+          "remaining_errors": 0,
+          "quarantined": 293
+        }
+      }
+    },
+    "data/aptis_practice.sqlite": {
+      "totals": {
+        "total_exams": 32,
+        "published_total": 32,
+        "needs_audio": 8,
+        "missing_audio_before_fix": 0,
+        "repaired": 0,
+        "playable_audio": 8,
+        "content_matched": 8,
+        "remaining_errors": 0,
+        "quarantined": 0,
+        "unresolved_reasons": []
+      },
+      "by_certificate": {
+        "APTIS": {
+          "total": 6,
+          "published": 6,
+          "needs_audio": 3,
+          "missing_before": 0,
+          "repaired": 0,
+          "playable": 3,
+          "content_matched": 3,
+          "remaining_errors": 0,
+          "quarantined": 0
+        },
+        "IELTS": {
+          "total": 18,
+          "published": 18,
+          "needs_audio": 2,
+          "missing_before": 0,
+          "repaired": 0,
+          "playable": 2,
+          "content_matched": 2,
+          "remaining_errors": 0,
+          "quarantined": 0
+        },
+        "TOEIC": {
+          "total": 5,
+          "published": 5,
+          "needs_audio": 2,
+          "missing_before": 0,
+          "repaired": 0,
+          "playable": 2,
+          "content_matched": 2,
+          "remaining_errors": 0,
+          "quarantined": 0
+        },
+        "CAMBRIDGE": {
+          "total": 3,
+          "published": 3,
+          "needs_audio": 1,
+          "missing_before": 0,
+          "repaired": 0,
+          "playable": 1,
+          "content_matched": 1,
+          "remaining_errors": 0,
+          "quarantined": 0
+        }
+      }
+    }
+  },
+  "supplementary_banks": {
+    "placement_4skill_listening_parts": {
+      "count": 4,
+      "all_have_audio_and_script": true
+    },
+    "placement_adaptive_listening_items": {
+      "count": 7,
+      "all_have_script_and_url": true
+    },
+    "k12_questions_listening": {
+      "count": 1188,
+      "questions_with_audio_word": 4308
+    },
+    "preschool_exercises_with_audio_text": {
+      "total": 1122,
+      "with_audio_text": 1122
+    },
+    "preschool_songs": 52,
+    "podcasts_with_transcript": {
+      "total": 83,
+      "with_transcript": 83
+    },
+    "ipa_phonemes": 44
+  },
+  "decoded_streaming_probes": [
+    {
+      "label": "IELTS Listening Part 1",
+      "url": "/api/exams/listening-audio/12?part=1",
+      "status": 200,
+      "mime": "audio/mpeg",
+      "bytes": 48672,
+      "decoded_valid": true,
+      "range_206_ok": true,
+      "full_flag": "true",
+      "speaker_count": 3,
+      "accent": "UK"
+    },
+    {
+      "label": "IELTS Full Listening Sec 1",
+      "url": "/api/exams/listening-audio/22?part=1",
+      "status": 200,
+      "mime": "audio/wav",
+      "bytes": 2521900,
+      "decoded_valid": true,
+      "range_206_ok": true,
+      "full_flag": "true",
+      "speaker_count": 1,
+      "accent": "UK"
+    },
+    {
+      "label": "TOEIC Listening Part 1&2",
+      "url": "/api/exams/listening-audio/15?part=1",
+      "status": 200,
+      "mime": "audio/mpeg",
+      "bytes": 437904,
+      "decoded_valid": true,
+      "range_206_ok": true,
+      "full_flag": "true",
+      "speaker_count": 4,
+      "accent": "US"
+    },
+    {
+      "label": "TOEIC Multi-Speaker P3&4",
+      "url": "/api/exams/listening-audio/16?part=3",
+      "status": 200,
+      "mime": "audio/mpeg",
+      "bytes": 299808,
+      "decoded_valid": true,
+      "range_206_ok": true,
+      "full_flag": "true",
+      "speaker_count": 5,
+      "accent": "US"
+    },
+    {
+      "label": "Aptis Listening Authentic",
+      "url": "/api/exams/listening-audio/200001?part=1",
+      "status": 200,
+      "mime": "audio/wav",
+      "bytes": 715858,
+      "decoded_valid": true,
+      "range_206_ok": true,
+      "full_flag": "true",
+      "speaker_count": 1,
+      "accent": "UK"
+    },
+    {
+      "label": "Cambridge Mixed Listening",
+      "url": "/api/exams/listening-audio/200041?part=1",
+      "status": 200,
+      "mime": "audio/mpeg",
+      "bytes": 41328,
+      "decoded_valid": true,
+      "range_206_ok": true,
+      "full_flag": "true",
+      "speaker_count": 1,
+      "accent": "UK"
+    },
+    {
+      "label": "IELTS Speaking Examiner",
+      "url": "/api/exams/speaking-audio/1",
+      "status": 200,
+      "mime": "audio/wav",
+      "bytes": 1830034,
+      "decoded_valid": true,
+      "range_206_ok": true,
+      "full_flag": "true",
+      "speaker_count": 1,
+      "accent": "UK"
+    },
+    {
+      "label": "Placement 4-Skill Part 1",
+      "url": "/api/placement/listening-audio?item_id=lp1",
+      "status": 200,
+      "mime": "audio/mpeg",
+      "bytes": 139824,
+      "decoded_valid": true,
+      "range_206_ok": true,
+      "full_flag": "true",
+      "speaker_count": 1,
+      "accent": "UK"
+    },
+    {
+      "label": "Placement Adaptive Q1",
+      "url": "/api/placement/listening-audio?item_id=adp_pre_l1",
+      "status": 200,
+      "mime": "audio/mpeg",
+      "bytes": 40896,
+      "decoded_valid": true,
+      "range_206_ok": true,
+      "full_flag": "true",
+      "speaker_count": 1,
+      "accent": "UK"
+    }
+  ],
+  "remaining_exam_errors": [],
+  "probe_failures": [],
+  "published_100pct_audio_verified": true
+}

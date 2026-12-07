@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { CheckCircle2, HelpCircle, Sparkles, Volume2, X, XCircle } from 'lucide-react';
 import { apiGet, apiPost } from '../lib/api';
 import { zopaAudio } from '../lib/audio';
+import { zopaBus } from '../lib/zopaBus';
 import type { PreferredAccent } from '../types';
 import type { ZopaLearningMode } from './zopaGameInput';
 
@@ -117,6 +118,10 @@ export const ZopaQuestModal: React.FC<ZopaQuestModalProps> = ({
         explanation_vi: res.explanation_vi || '',
         correct_index: Number(res.correct_index ?? 0),
         xp_awarded: Number(res.xp_awarded ?? 0),
+      });
+      zopaBus.emitEvent(res.correct ? 'answer_correct' : 'answer_incorrect', {
+        source: 'zopa_quest',
+        gameId,
       });
       if (res.correct && Number(res.xp_awarded || 0) > 0) {
         onRewardGranted(

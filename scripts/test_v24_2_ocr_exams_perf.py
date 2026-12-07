@@ -426,10 +426,12 @@ def main() -> None:
         assert sub533.json()["assessment_status"] == "rubric_graded"
         results["writing_repair_and_rubric_grading"] = "PASS"
 
-        # 9. /assets/mascot mount + Zopa studio themes
+        # 9. /assets/mascot + V25.6 Zopa poses + monster purge verification
         m_man = client.get("/assets/mascot/MASCOT_LICENSE_MANIFEST.json")
-        m_glb = client.get("/assets/mascot/ZopaAquaChibi.gltf")
-        assert m_man.status_code == 200 and m_glb.status_code == 200
+        m_zopa = client.get("/assets/zopa/v25_6/zopa_idle_wave.png")
+        m_purged = client.get("/assets/mascot/ZopaAquaChibi.gltf")
+        assert m_man.status_code == 200 and m_zopa.status_code == 200
+        assert m_purged.status_code in (404, 410), f"Purged mascot still served: {m_purged.status_code}"
         comp = client.get("/api/companion/state", headers=student_hdr)
         assert comp.status_code == 200, comp.text
         cj_comp = comp.json()

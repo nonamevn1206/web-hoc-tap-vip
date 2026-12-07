@@ -43,7 +43,8 @@ def verify_http_contracts(base: str) -> dict[str, Any]:
             "/games/hellshard/cover.png",
             "/games/infernal-ascent/index.html",
             "/games/embervale/index.html",
-            "/assets/mascot/ZopaAquaChibi.gltf",
+            "/assets/zopa/v25_6/zopa_idle_wave.png",
+            "/assets/zopa/v25_6/zopa_celebrating.png",
             "/assets/mascot/MASCOT_LICENSE_MANIFEST.json",
         ):
             r = client.get(asset_path)
@@ -54,6 +55,10 @@ def verify_http_contracts(base: str) -> dict[str, Any]:
             "/assets/zopa/glb/Dolphin.glb",
             "/assets/mascot/RobotExpressive.glb",
             "/assets/mascot/Fox.glb",
+            "/assets/mascot/ZopaAquaChibi.gltf",
+            "/assets/mascot/ZopaBubbleFish.gltf",
+            "/assets/mascot/ZopaChibiCat.gltf",
+            "/assets/mascot/ZopaChibiDragon.gltf",
             "/assets/pixel_games/ASSET_LICENSE_MANIFEST.json",
             "/games/neverwell-moor/index.html",
             "/games/gothicvania-cemetery/index.html",
