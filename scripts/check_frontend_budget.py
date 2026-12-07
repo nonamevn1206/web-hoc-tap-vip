@@ -15,18 +15,35 @@ MAX_INITIAL_JS_GZIP_BYTES = 250 * 1024  # 256,000 B (strict 250 KiB cap)
 FORBIDDEN_INITIAL_PRELOADS = ("vendor-three", "vendor-phaser", "vendor-ocr")
 REQUIRED_BUILT_ASSETS = (
     DIST_DIR / "assets" / "brand" / "zopa-official-avatar.png",
+    DIST_DIR / "assets" / "brand" / "zopa-official-cutout.png",
     DIST_DIR / "assets" / "brand" / "favicon.ico",
-    DIST_DIR / "assets" / "pixel_games" / "ASSET_LICENSE_MANIFEST.json",
-    DIST_DIR / "assets" / "pixel_games" / "hollow" / "hero" / "hero-idle.png",
-    DIST_DIR / "assets" / "pixel_games" / "village" / "tiny_town" / "tile_0000.png",
-    DIST_DIR / "assets" / "pixel_games" / "village" / "aether_village_cover.png",
-    DIST_DIR / "assets" / "mascot" / "RobotExpressive.glb",
-    DIST_DIR / "assets" / "mascot" / "Fox.glb",
+    DIST_DIR / "games" / "NEW_GAME_MANIFEST.json",
+    DIST_DIR / "games" / "zopa-v25-bridge.js",
+    DIST_DIR / "games" / "hellshard" / "index.html",
+    DIST_DIR / "games" / "hellshard" / "cover.png",
+    DIST_DIR / "games" / "infernal-ascent" / "index.html",
+    DIST_DIR / "games" / "infernal-ascent" / "cover.png",
+    DIST_DIR / "games" / "embervale" / "index.html",
+    DIST_DIR / "games" / "embervale" / "cover.png",
+    DIST_DIR / "assets" / "mascot" / "ZopaAquaChibi.gltf",
+    DIST_DIR / "assets" / "mascot" / "ZopaBubbleFish.gltf",
+    DIST_DIR / "assets" / "mascot" / "Atlas_Monsters.png",
     DIST_DIR / "assets" / "mascot" / "MASCOT_LICENSE_MANIFEST.json",
     DIST_DIR / "assets" / "music_vocals" / "schumann_heink_danny_boy_1917.ogg",
 )
 FORBIDDEN_BUILT_ASSETS = (
     DIST_DIR / "assets" / "zopa" / "glb" / "Dolphin.glb",
+    DIST_DIR / "assets" / "mascot" / "RobotExpressive.glb",
+    DIST_DIR / "assets" / "mascot" / "Fox.glb",
+    DIST_DIR / "assets" / "pixel_games",
+    DIST_DIR / "games" / "neverwell-moor",
+    DIST_DIR / "games" / "gothicvania-cemetery",
+    DIST_DIR / "games" / "blob-knight",
+    DIST_DIR / "games" / "memory-safari",
+    DIST_DIR / "games" / "typeblaster",
+    DIST_DIR / "games" / "typeemup",
+    DIST_DIR / "games" / "word-sokoban",
+    DIST_DIR / "games" / "GAME_LICENSE_MANIFEST.json",
 )
 
 

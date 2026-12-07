@@ -1,47 +1,52 @@
 {
-  "version": "24.2",
-  "generated_at": "2026-12-06",
-  "notes": "Verified CC0 1.0 3D mascot models replacing legacy procedural/GLB dolphin.",
-  "models": [
+  "schema": "zopalish-mascot-license-manifest-v25.0",
+  "owner_accepted": 0,
+  "active_production_stage": {
+    "type": "2d_approved_cutout",
+    "file": "frontend_next/public/assets/brand/zopa-official-cutout.png",
+    "source": "Derived from approved 2D concept zopa-official-avatar.png (transparent alpha cutout, no harsh white box)"
+  },
+  "rejected_and_removed": [
+    "Dolphin.glb (legacy rejected V19/V24 model — deleted, 404 live)",
+    "RobotExpressive.glb (rejected V24.2/V24.9 blocky robot — deleted)",
+    "Fox.glb (rejected V24.2/V24.9 blocky low-poly fox — deleted)"
+  ],
+  "staging_candidates": [
     {
-      "id": "robot_expressive",
-      "filename": "RobotExpressive.glb",
-      "public_path": "/assets/mascot/RobotExpressive.glb",
-      "name": "Robot Expressive",
-      "author": "Tomás Laulhé (three.js examples)",
-      "license": "CC0 1.0 Universal (CC0 1.0)",
-      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-      "source_url": "https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/RobotExpressive/RobotExpressive.glb",
-      "bytes": 463988,
-      "sha256": "047f5e5fb3bb6d378bd1df16ca6137f2a596c99b3a1b5690b4020c05aaf6f319",
-      "animations_expected": [
-        "Idle",
-        "Wave",
-        "Dance",
-        "Jump",
-        "Walking",
-        "Running",
-        "Yes",
-        "No",
-        "ThumbsUp"
-      ]
+      "id": "aqua_chibi",
+      "name": "Zopa Aqua Chibi (Glub Evolved)",
+      "file": "/assets/mascot/ZopaAquaChibi.gltf",
+      "upstream_source": "Quaternius Ultimate Animated Monsters Pack (Flying/glTF/Glub_Evolved.gltf)",
+      "license": "CC0 1.0 Universal (Public Domain)",
+      "animations": ["Flying_Idle", "Fast_Flying", "Headbutt", "HitReact", "Yes", "No", "Punch"],
+      "status": "STAGING_AWAITING_OWNER_APPROVAL"
     },
     {
-      "id": "fox",
-      "filename": "Fox.glb",
-      "public_path": "/assets/mascot/Fox.glb",
-      "name": "Low-Poly Fox",
-      "author": "KhronosGroup glTF-Sample-Assets (pixelmannen)",
-      "license": "CC0 1.0 Universal (CC0 1.0)",
-      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-      "source_url": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Fox/glTF-Binary/Fox.glb",
-      "bytes": 162852,
-      "sha256": "d97044e701822bac5a62696459b27d7b375aada5de8574ed4362edbba94771f7",
-      "animations_expected": [
-        "Survey",
-        "Walk",
-        "Run"
-      ]
+      "id": "bubble_fish",
+      "name": "Zopa Bubble Fish",
+      "file": "/assets/mascot/ZopaBubbleFish.gltf",
+      "upstream_source": "Quaternius Ultimate Animated Monsters Pack (Blob/glTF/Fish.gltf)",
+      "license": "CC0 1.0 Universal (Public Domain)",
+      "animations": ["Idle", "Walk", "Jump", "Dance", "Yes", "No"],
+      "status": "STAGING_AWAITING_OWNER_APPROVAL"
+    },
+    {
+      "id": "chibi_dragon",
+      "name": "Zopa Chibi Dragon",
+      "file": "/assets/mascot/ZopaChibiDragon.gltf",
+      "upstream_source": "Quaternius Ultimate Animated Monsters Pack (Flying/glTF/Dragon.gltf)",
+      "license": "CC0 1.0 Universal (Public Domain)",
+      "animations": ["Flying_Idle", "Fast_Flying", "Headbutt", "Yes", "No", "Punch"],
+      "status": "STAGING_AWAITING_OWNER_APPROVAL"
+    },
+    {
+      "id": "chibi_cat",
+      "name": "Zopa Chibi Cat",
+      "file": "/assets/mascot/ZopaChibiCat.gltf",
+      "upstream_source": "Quaternius Ultimate Animated Monsters Pack (Blob/glTF/Cat.gltf)",
+      "license": "CC0 1.0 Universal (Public Domain)",
+      "animations": ["Idle", "Walk", "Jump", "Dance", "Yes", "No"],
+      "status": "STAGING_AWAITING_OWNER_APPROVAL"
     }
   ]
 }

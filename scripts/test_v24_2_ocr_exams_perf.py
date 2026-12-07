@@ -428,7 +428,7 @@ def main() -> None:
 
         # 9. /assets/mascot mount + Zopa studio themes
         m_man = client.get("/assets/mascot/MASCOT_LICENSE_MANIFEST.json")
-        m_glb = client.get("/assets/mascot/Fox.glb")
+        m_glb = client.get("/assets/mascot/ZopaAquaChibi.gltf")
         assert m_man.status_code == 200 and m_glb.status_code == 200
         comp = client.get("/api/companion/state", headers=student_hdr)
         assert comp.status_code == 200, comp.text

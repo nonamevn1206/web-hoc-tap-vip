@@ -52,13 +52,20 @@ def verify_prod(base_url: str, expected_tag: str | None, retries: int, interval:
 
                 for path in (
                     "/assets/brand/zopa-official-avatar.png",
-                    "/assets/pixel_games/ASSET_LICENSE_MANIFEST.json",
+                    "/assets/brand/zopa-official-cutout.png",
+                    "/games/NEW_GAME_MANIFEST.json",
+                    "/games/hellshard/index.html",
+                    "/api/v25/gamehub/catalog",
                     "/api/v17/cefr/matrix",
                     "/api/media/animal-sounds/audit",
                     "/api/v24/animal-sounds/audit",
                 ):
                     r = client.get(path)
                     assert r.status_code == 200, f"GET {path} -> {r.status_code}"
+
+                for retired in ("/games/neverwell-moor/index.html", "/games/gothicvania-cemetery/index.html"):
+                    r_ret = client.get(retired)
+                    assert r_ret.status_code in (404, 410), f"Legacy game still active {retired}: {r_ret.status_code}"
 
                 rng = client.get(
                     "/assets/music_vocals/schumann_heink_danny_boy_1917.ogg",

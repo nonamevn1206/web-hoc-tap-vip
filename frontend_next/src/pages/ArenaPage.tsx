@@ -28,7 +28,7 @@ import { apiGet, apiPost, getAuthToken } from '../lib/api';
 import { zopaAudio } from '../lib/audio';
 import { zopaBus } from '../lib/zopaBus';
 import type { PreferredAccent } from '../types';
-import { playGameSfx } from '../games/WordOdysseyCanvas';
+import { playGameSfx } from '../lib/sfx';
 
 interface ArenaQuestion {
   index?: number;

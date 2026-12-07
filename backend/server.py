@@ -117,8 +117,8 @@ except ImportError:
     except ImportError:
         _zopagamehub_routes = None
 
-ZOPALISH_BUILD_ID = os.environ.get("ZOPALISH_BUILD_ID", "ZOPALISH-V24.9.1-20261207-media-lock")
-ZOPALISH_RELEASE_TAG = os.environ.get("ZOPALISH_RELEASE_TAG", "ZOPALISH-V24.9.1-20261207")
+ZOPALISH_BUILD_ID = os.environ.get("ZOPALISH_BUILD_ID", "ZOPALISH-V25.0-20261207-real-game-lock")
+ZOPALISH_RELEASE_TAG = os.environ.get("ZOPALISH_RELEASE_TAG", "ZOPALISH-V25.0-20261207")
 BUILD_ID = ZOPALISH_BUILD_ID
 CEFR_LEVELS = ("PRE-A1", "A1", "A2", "B1", "B2", "C1", "C2")
 MONETIZATION_ENABLED = os.environ.get("MONETIZATION_ENABLED", "false").lower() == "true"
@@ -10915,6 +10915,8 @@ if _zopaspeech_engine is not None and getattr(_zopaspeech_engine, "router", None
 if _zopagamehub_routes is not None and getattr(_zopagamehub_routes, "router", None) is not None:
     _zopagamehub_routes.init_zopagamehub_routes(cloud_db, resolve_user_id)
     app.include_router(_zopagamehub_routes.router)
+    if getattr(_zopagamehub_routes, "router_v25", None) is not None:
+        app.include_router(_zopagamehub_routes.router_v25)
 
 try:
     from backend import real_media_routes as _real_media_routes
@@ -11103,7 +11105,57 @@ if (NEXT_DIST_DIR / "index.html").is_file():
     if app_assets_dir.is_dir():
         app.mount("/app-assets", RangeCachedStaticFiles(directory=str(app_assets_dir)), name="zopalish_app_assets")
 
+    _RETIRED_GAME_SLUGS = (
+        "neverwell-moor",
+        "gothicvania-cemetery",
+        "blob-knight",
+        "memory-safari",
+        "typeblaster",
+        "typeemup",
+        "word-sokoban",
+        "shared",
+    )
+
+    @app.api_route("/games/GAME_LICENSE_MANIFEST.json", methods=["GET", "HEAD"])
+    @app.api_route("/games/zopa-game-bridge.js", methods=["GET", "HEAD"])
+    @app.api_route("/assets/pixel_games/{rest:path}", methods=["GET", "HEAD"])
+    def retired_legacy_game_manifest_gone(rest: str = "") -> JSONResponse:
+        return JSONResponse(
+            status_code=410,
+            content={"detail": "Legacy game retired in Zopalish V25.0", "status": "RETIRED"},
+            headers=NO_CACHE_HEADERS,
+        )
+
+    @app.api_route("/games/{game_slug}", methods=["GET", "HEAD"])
+    @app.api_route("/games/{game_slug}/{rest:path}", methods=["GET", "HEAD"])
+    def retired_legacy_game_guard(game_slug: str, rest: str = "") -> Any:
+        if game_slug in _RETIRED_GAME_SLUGS:
+            return JSONResponse(
+                status_code=410,
+                content={"detail": f"Legacy game '{game_slug}' retired in Zopalish V25.0", "status": "RETIRED"},
+                headers=NO_CACHE_HEADERS,
+            )
+        base_games_dir = NEXT_DIST_DIR / "games"
+        if not base_games_dir.is_dir():
+            base_games_dir = PROJECT_ROOT / "frontend_next" / "public" / "games"
+        root_resolved = base_games_dir.resolve()
+        if not rest:
+            direct_file = (base_games_dir / game_slug).resolve()
+            if str(direct_file).startswith(str(root_resolved)) and direct_file.is_file():
+                return FileResponse(str(direct_file))
+        rel = rest.lstrip("/") or "index.html"
+        target = (base_games_dir / game_slug / rel).resolve()
+        if not str(target).startswith(str(root_resolved)):
+            raise HTTPException(status_code=403, detail="Forbidden")
+        if target.is_dir():
+            target = target / "index.html"
+        if target.is_file():
+            return FileResponse(str(target))
+        raise HTTPException(status_code=404, detail="Game asset not found")
+
     next_games_dir = NEXT_DIST_DIR / "games"
+    if not next_games_dir.is_dir():
+        next_games_dir = PROJECT_ROOT / "frontend_next" / "public" / "games"
     if next_games_dir.is_dir():
         app.mount("/games", StaticFiles(directory=str(next_games_dir), html=True), name="zopalish_next_games")
 
@@ -11134,7 +11186,6 @@ def _mount_multi_dir_asset(
 
 
 _mount_multi_dir_asset("/assets/music_vocals", "music_vocals", "zopalish_pd_vocals", cache_control="public, max-age=31536000, immutable")
-_mount_multi_dir_asset("/assets/pixel_games", "pixel_games", "zopalish_pixel_games", cache_control="public, max-age=604800")
 _mount_multi_dir_asset("/assets/brand", "brand", "zopalish_brand_assets", cache_control="public, max-age=86400")
 _mount_multi_dir_asset("/assets/mascot", "mascot", "zopalish_mascot_assets", cache_control="public, max-age=86400")
 _mount_multi_dir_asset("/assets/arcade", "arcade", "zopalish_dist_arcade", cache_control="public, max-age=86400")

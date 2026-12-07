@@ -828,8 +828,8 @@ export const PreschoolWorldPage: React.FC = () => {
   const [videoKindFilter, setVideoKindFilter] = useState<'all' | 'youtube' | 'interactive'>('all');
   const [videoStageView, setVideoStageView] = useState<'youtube' | 'slides'>('youtube');
 
-  // Playground (22 activities + Memory Safari + Sound Hunt + Xylophone)
-  const [activePlaygroundMode, setActivePlaygroundMode] = useState<'memory_safari' | 'sound_hunt' | 'xylophone' | 'catalog'>('memory_safari');
+  // Playground (22 activities + Phonics Cards + Sound Hunt + Xylophone)
+  const [activePlaygroundMode, setActivePlaygroundMode] = useState<'phonics_cards' | 'sound_hunt' | 'xylophone' | 'catalog'>('phonics_cards');
   const [memoryCards, setMemoryCards] = useState<Array<{ uid: string; word: string; svg: string; matched: boolean }>>([]);
   const [flippedIndices, setFlippedIndices] = useState<number[]>([]);
   const [memoryMoves, setMemoryMoves] = useState(0);
@@ -1250,12 +1250,12 @@ export const PreschoolWorldPage: React.FC = () => {
         );
         setMemoryCards(updated);
         setFlippedIndices([]);
-        zopaBus.emitEvent('answer_correct', { game: 'memory_safari', word: card.word });
+        zopaBus.emitEvent('answer_correct', { game: 'preschool_phonics_cards', word: card.word });
         if (updated.every((c) => c.matched)) {
-          zopaBus.emitEvent('lesson_complete', { game: 'memory_safari' });
+          zopaBus.emitEvent('lesson_complete', { game: 'preschool_phonics_cards' });
         }
       } else {
-        zopaBus.emitEvent('answer_incorrect', { game: 'memory_safari' });
+        zopaBus.emitEvent('answer_incorrect', { game: 'preschool_phonics_cards' });
         window.setTimeout(() => setFlippedIndices([]), 780);
       }
     }
@@ -3210,7 +3210,7 @@ export const PreschoolWorldPage: React.FC = () => {
             <div className="inline-flex flex-wrap gap-1.5 rounded-2xl border border-white/60 bg-white/55 p-1.5 backdrop-blur-sm dark:border-slate-700/60 dark:bg-slate-900/55">
               {(
                 [
-                  { id: 'memory_safari', label: '1. Lật thẻ Memory Safari' },
+                  { id: 'phonics_cards', label: '1. Lật thẻ Phonics & Hình' },
                   { id: 'sound_hunt', label: '2. Nghe & Chạm hình' },
                   { id: 'xylophone', label: '3. Đàn gỗ Xylophone 8 nốt' },
                   { id: 'catalog', label: `4. Tất cả ${activitiesList.length || 22} Hoạt động` },
@@ -3245,7 +3245,7 @@ export const PreschoolWorldPage: React.FC = () => {
             </span>
           </section>
 
-          {activePlaygroundMode === 'memory_safari' && (
+          {activePlaygroundMode === 'phonics_cards' && (
             <section className="surface-paper mx-auto max-w-4xl space-y-5 rounded-3xl p-6 shadow-sm">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
@@ -3431,7 +3431,7 @@ export const PreschoolWorldPage: React.FC = () => {
                           setActiveTab('cvc_drills');
                           setDrillSubTab(act.activity_type === 'counting_stars' ? 'counting' : 'cvc');
                         } else if (act.activity_type === 'memory_safari') {
-                          setActivePlaygroundMode('memory_safari');
+                          setActivePlaygroundMode('phonics_cards');
                         } else if (act.activity_type === 'rhythm_xylophone') {
                           setActivePlaygroundMode('xylophone');
                         } else {

@@ -28,7 +28,6 @@ import { zopaAudio } from '../lib/audio';
 import { zopaBus } from '../lib/zopaBus';
 import type { PlacementRecord, PlacementSkillEstimate } from '../types';
 import { LiquidGlassCard, LiquidSegmentedControl, MagneticGlassButton } from './LiquidGlassControls';
-const ZopaMascot3D = React.lazy(() => import('./ZopaMascot3D'));
 
 interface AdaptiveQuestion {
   id: string;
@@ -1112,24 +1111,12 @@ export const PlacementTestStudio: React.FC<PlacementTestStudioProps> = ({
         >
           <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
             <div className="flex items-center gap-4">
-              <div className="flex h-[84px] w-[94px] shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-teal-500/20 to-indigo-500/20 ring-1 ring-white/70">
-                <React.Suspense
-                  fallback={
-                    <img
-                      src="/assets/brand/zopa-official-avatar.png"
-                      alt="Linh vật Zopa"
-                      className="h-16 w-16 object-contain"
-                    />
-                  }
-                >
-                  <ZopaMascot3D
-                    modelId="robot"
-                    action="Wave"
-                    expression="celebrating"
-                    compact
-                    className="h-full w-full"
-                  />
-                </React.Suspense>
+              <div className="flex h-[84px] w-[94px] shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-teal-500/25 to-indigo-500/25 ring-1 ring-white/70">
+                <img
+                  src="/assets/brand/zopa-official-cutout.png"
+                  alt="Linh vật Zopa"
+                  className="h-16 w-16 object-contain drop-shadow-md"
+                />
               </div>
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">

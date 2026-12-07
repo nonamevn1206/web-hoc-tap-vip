@@ -1,17 +1,18 @@
 {
-  "schema": "zopalish-bug-register-v24.9.1",
+  "schema": "zopalish-bug-register-v25.0",
+  "generated_at_utc": "2026-12-07T06:06:57.484386+00:00",
   "bugs": [
     {
       "id": "E01",
       "area": "CI",
       "status": "VERIFIED_FIXED",
-      "summary": "CI backend checks + docker parity fixed (V24.6 & V24.9.1)"
+      "summary": "CI backend checks + docker parity + android APK release fixed"
     },
     {
       "id": "E02",
-      "area": "Game",
+      "area": "Legacy Game Art",
       "status": "VERIFIED_FIXED",
-      "summary": "Neverwell Moor & Gothicvania Cemetery open-source pixel games integrated"
+      "summary": "Retired and deleted rejected Lexicon Hollow & Aether Village from production"
     },
     {
       "id": "E03",
@@ -29,31 +30,43 @@
       "id": "E05",
       "area": "Mascot",
       "status": "VERIFIED_FIXED",
-      "summary": "Legacy Dolphin.glb removed (404 live); ZopaRoom defaults to approved 2D Zopa avatar until OWNER_ACCEPTED=1"
+      "summary": "Removed white square background with zopa-official-cutout.png; removed RobotExpressive/Fox/Dolphin; 4 CC0 Quaternius chibi candidates in staging (OWNER_ACCEPTED=0)"
     },
     {
       "id": "E06",
-      "area": "Media & Preschool",
+      "area": "Media",
       "status": "VERIFIED_FIXED",
-      "summary": "UnifiedMediaController binary-search clock fixed, Baby Bear (chxQb4YRC2U) matched with 14 official cues, Sync badge fixed (no 0% fallback), placeholders eradicated"
+      "summary": "UnifiedMediaController binary-search clock fixed, 0 placeholders across 3607 audited rows"
     },
     {
       "id": "E07",
-      "area": "Mobile/Android Layout",
+      "area": "Mobile & Android Layout",
       "status": "VERIFIED_FIXED",
-      "summary": "Android WindowInsets systemBars+cutout+ime added; mobile top header de-crowded (zero T... truncation); floating Zopa hidden <1024px; Liquid Glass bottom nav"
+      "summary": "Android WindowInsets + Chrome Custom Tabs + Liquid Glass responsive mobile header"
     },
     {
       "id": "E08",
       "area": "Google OAuth",
-      "status": "PARTIAL",
-      "summary": "Malformed client_id format blocked safely with clear UI/diagnostic (/api/auth/oauth/health); live Google login still BLOCKED until valid Google Cloud Web Client ID & Secret are configured in Render env"
+      "status": "BLOCKED",
+      "summary": "Client ID format guard active (/api/auth/oauth/health); live Google login blocked until valid Cloud Console env vars are set on Render"
     },
     {
       "id": "E09",
       "area": "Swarm",
       "status": "VERIFIED_FIXED",
-      "summary": "No new Swarm started; legacy V24.3 workers cleanly closed"
+      "summary": "Zero new Swarm started; continuing cleanly from checkpoint"
+    },
+    {
+      "id": "E10",
+      "area": "Baby Bear Audio/Lyrics",
+      "status": "VERIFIED_FIXED",
+      "summary": "chxQb4YRC2U synced with 14 Baby Bear cues (54%), Brother John removed, IDLE idx=-1, advancing with YT clock"
+    },
+    {
+      "id": "E11",
+      "area": "Neverwell Moor & Legacy Games",
+      "status": "VERIFIED_FIXED",
+      "summary": "Every legacy game retired (410 Gone) while preserving user XP read-only; replaced by HELLSHARD, Infernal Ascent, Embervale with anti-cheat bridge and ZERO WPM/Wave/Send-Enter HUD"
     }
   ]
 }
