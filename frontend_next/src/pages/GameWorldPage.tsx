@@ -47,7 +47,7 @@ const GENRE_FILTERS: Array<{ id: string; label: string }> = [
   { id: 'Neon Space Shooter', label: 'Space Shooter' },
   { id: 'Board Strategy', label: 'Chess AI' },
   { id: 'Tile Strategy', label: '2048 Logic' },
-  { id: 'Endless Flyer', label: 'Endless Flyer' },
+  { id: 'Word-Gate Flyer', label: 'Word-Gate Flyer' },
 ];
 
 const FAV_KEY = 'zopa_v25_fav_games';

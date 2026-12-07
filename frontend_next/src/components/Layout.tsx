@@ -2231,7 +2231,7 @@ export const Layout: React.FC<LayoutProps> = ({
             )}
 
             {/* Main Viewport */}
-            <main className="mx-auto w-full max-w-[1440px] min-w-0 flex-1 px-3.5 pb-24 pt-4 sm:px-5 lg:px-6 lg:pb-20 lg:pt-5">
+            <main className="mx-auto w-full max-w-[1440px] min-w-0 flex-1 px-3.5 pb-28 pt-4 sm:px-5 lg:px-6 lg:pb-24 lg:pt-5">
               <RouteTransitionWrapper routeKey={activeRoute}>{children}</RouteTransitionWrapper>
             </main>
           </div>

@@ -1,0 +1,866 @@
+[
+  {
+    "id": "office_meeting",
+    "filename": "office_meeting.jpg",
+    "url": "/assets/v43-photos/office_meeting.jpg",
+    "credit": "Press Information Department",
+    "license": "Public domain",
+    "provider": "Wikimedia Commons",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Meeting_Dhaka_Ministry_Conference_Room_Post_Office_Land_Mirpur_60_Feet_Road_Expansion_2025-08-27_(PID-0000112).jpg",
+    "sha256": "953ab1fec03f27d588b11ea9e84d0887849ee583ca4357791d02d1928945adc0",
+    "size_bytes": 126698,
+    "scene_desc": "Colleagues gathered around a bright office conference table during a planning meeting.",
+    "toeic_p1_correct": "Colleagues are seated around a table inside a meeting room.",
+    "toeic_p1_distractors": [
+      "Passengers are waiting on an outdoor train platform.",
+      "A chef is slicing fresh bread behind a bakery counter.",
+      "Bicycles are parked neatly outside a brick library."
+    ],
+    "keywords": [
+      "meeting",
+      "table",
+      "office"
+    ],
+    "acquired_at": "2026-12-04T08:11:23.348378+00:00"
+  },
+  {
+    "id": "train_platform",
+    "filename": "train_platform.jpg",
+    "url": "/assets/v43-photos/train_platform.jpg",
+    "credit": "John Robert McPherson",
+    "license": "CC BY-SA 4.0",
+    "provider": "Wikimedia Commons",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Commuter_reflections_in_Sunlander_carriage_window_Platform_10_Roma_Street_Station_Brisbane_P1420495.jpg",
+    "sha256": "2f426a9390dcd7d01fc6ae18a8e35e2f3cbc16854cfc756818c55d13eec0ad59",
+    "size_bytes": 110745,
+    "scene_desc": "A passenger train stopped beside a station platform under overhead canopies.",
+    "toeic_p1_correct": "A passenger train is positioned alongside a station platform.",
+    "toeic_p1_distractors": [
+      "Cargo containers are stacked on an open harbour pier.",
+      "Students are reading silently in a sunlit library.",
+      "Workers are paving an asphalt road near a bridge."
+    ],
+    "keywords": [
+      "train",
+      "platform",
+      "station"
+    ],
+    "acquired_at": "2026-12-04T08:14:23.440206+00:00"
+  },
+  {
+    "id": "library_reading",
+    "filename": "library_reading.jpg",
+    "url": "/assets/v43-photos/library_reading.jpg",
+    "credit": "Umimmak",
+    "license": "CC BY-SA 4.0",
+    "provider": "Wikimedia Commons",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Catullus_Books_NYPL_Rose_Main_Reading_Room.jpg",
+    "sha256": "df94048b6002f6b814e59c7c0d8d6bc2b334c66472284cd03c0fcd9963180f48",
+    "size_bytes": 301123,
+    "scene_desc": "Rows of bookshelves and reading tables inside a quiet public library.",
+    "toeic_p1_correct": "Bookshelves and study tables are arranged inside a library hall.",
+    "toeic_p1_distractors": [
+      "Shoppers are pushing carts down a supermarket aisle.",
+      "Engineers are calibrating solar panels on a hillside.",
+      "Waiters are clearing dishes from an outdoor cafe."
+    ],
+    "keywords": [
+      "library",
+      "books",
+      "reading"
+    ],
+    "acquired_at": "2026-12-04T08:11:49.854357+00:00"
+  },
+  {
+    "id": "science_lab",
+    "filename": "science_lab.jpg",
+    "url": "/assets/v43-photos/science_lab.jpg",
+    "credit": "Belikov Maxim",
+    "license": "CC BY 4.0",
+    "provider": "Wikimedia Commons",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Laboratory_equipment_of_modern_chemistry_classroom.jpg",
+    "sha256": "726b1ec3a38c51cfc32c718b4e0e604fea272892945bd72d38a558be807af9ce",
+    "size_bytes": 103879,
+    "scene_desc": "Glass flasks and laboratory equipment arranged on a bench in a research lab.",
+    "toeic_p1_correct": "Scientific glassware and instruments are set out on a lab bench.",
+    "toeic_p1_distractors": [
+      "A violinist is rehearsing alone on a theatre stage.",
+      "Tourists are boarding a ferry at sunset.",
+      "Children are painting posters at wooden school desks."
+    ],
+    "keywords": [
+      "laboratory",
+      "glassware",
+      "science"
+    ],
+    "acquired_at": "2026-12-04T08:11:51.859063+00:00"
+  },
+  {
+    "id": "airport_terminal",
+    "filename": "airport_terminal.jpg",
+    "url": "/assets/v43-photos/airport_terminal.jpg",
+    "credit": "Windmemories",
+    "license": "CC BY-SA 4.0",
+    "provider": "Wikimedia Commons",
+    "source_url": "https://commons.wikimedia.org/wiki/File:20230720_Departure_Concourse_of_Terminal_2_of_Shanghai_Pudong_International_Airport_01.jpg",
+    "sha256": "f7dc30abc18f06a58c1fa3d8569a8e788d174060cabc11d39d64b856e7f65000",
+    "size_bytes": 246507,
+    "scene_desc": "Travellers moving across an airport terminal hall below flight information boards.",
+    "toeic_p1_correct": "Travellers are walking through an airport terminal building.",
+    "toeic_p1_distractors": [
+      "Gardeners are trimming hedges along a brick pathway.",
+      "Two mechanics are inspecting a bus engine indoors.",
+      "Boats are anchored calmly inside a small fishing cove."
+    ],
+    "keywords": [
+      "airport",
+      "terminal",
+      "travellers"
+    ],
+    "acquired_at": "2026-12-04T08:11:55.073399+00:00"
+  },
+  {
+    "id": "bakery_counter",
+    "filename": "bakery_counter.jpg",
+    "url": "/assets/v43-photos/bakery_counter.jpg",
+    "credit": "Mmangan333",
+    "license": "CC BY-SA 4.0",
+    "provider": "Wikimedia Commons",
+    "source_url": "https://commons.wikimedia.org/wiki/File:A_display_of_Scali_bread_at_the_Winter_Hill_Bakery.jpg",
+    "sha256": "d38dd75032d8e05a60cc605a42087c6731e2e3acbd8502e5ca6dd70f98ed9014",
+    "size_bytes": 120817,
+    "scene_desc": "Fresh loaves of artisan bread and pastries arranged behind a wooden bakery counter.",
+    "toeic_p1_correct": "Baked loaves and pastries are displayed along a shop counter.",
+    "toeic_p1_distractors": [
+      "Office workers are typing at desktop monitors.",
+      "Cars are lined up before a motorway toll plaza.",
+      "Nurses are organizing charts behind a clinic desk."
+    ],
+    "keywords": [
+      "bakery",
+      "bread",
+      "counter"
+    ],
+    "acquired_at": "2026-12-04T08:14:25.634856+00:00"
+  },
+  {
+    "id": "farmers_market",
+    "filename": "farmers_market.jpg",
+    "url": "/assets/v43-photos/farmers_market.jpg",
+    "credit": "USDAgov",
+    "license": "Public domain",
+    "provider": "Wikimedia Commons",
+    "source_url": "https://commons.wikimedia.org/wiki/File:2016_USDA_Farmers_Market_(20160923-AMS-LSC-0069).jpg",
+    "sha256": "88ca4a959105d6b758eeee7d928c7cbf7b09a2544cc5c831cb5390f8b0e6e583",
+    "size_bytes": 148244,
+    "scene_desc": "Crates of colourful fresh vegetables arranged at an open-air market stall.",
+    "toeic_p1_correct": "Produce crates are arranged side by side at an outdoor market.",
+    "toeic_p1_distractors": [
+      "Snow covers the steep roof of a mountain lodge.",
+      "Swimmers are practising laps in an indoor pool.",
+      "Forklifts are unloading pallets inside a dark warehouse."
+    ],
+    "keywords": [
+      "market",
+      "vegetables",
+      "crates"
+    ],
+    "acquired_at": "2026-12-04T08:12:00.869678+00:00"
+  },
+  {
+    "id": "bicycle_lane",
+    "filename": "bicycle_lane.jpg",
+    "url": "/assets/v43-photos/bicycle_lane.jpg",
+    "credit": "Jim.henderson",
+    "license": "CC0",
+    "provider": "Wikimedia Commons",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Jay_Sands_rush_hour_jeh.jpg",
+    "sha256": "03294b23aac2596f8fc53ec8a03d82aa9ded4042866faedacee2bb6520c66d4c",
+    "size_bytes": 231560,
+    "scene_desc": "Cyclists riding bicycles along a marked urban bike lane beside street trees.",
+    "toeic_p1_correct": "People are riding bicycles along a marked street lane.",
+    "toeic_p1_distractors": [
+      "Passengers are fastening seatbelts inside an airliner.",
+      "A technician is repairing ceiling lights from a ladder.",
+      "Shelves of pottery fill a quiet craft workshop."
+    ],
+    "keywords": [
+      "bicycle",
+      "lane",
+      "street"
+    ],
+    "acquired_at": "2026-12-04T08:12:04.857724+00:00"
+  },
+  {
+    "id": "lecture_hall",
+    "filename": "lecture_hall.jpg",
+    "url": "/assets/v43-photos/lecture_hall.jpg",
+    "credit": "Webster &amp; Stevens",
+    "license": "Public domain",
+    "provider": "Wikimedia Commons",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Denny_Hall_auditorium,_University_of_Washington,_Seattle,_ca_1905_(MOHAI_1507).jpg",
+    "sha256": "91515cb5cbf3e6ee99520d09d752be764710a646475101bcd76fc0c065afcdc6",
+    "size_bytes": 70024,
+    "scene_desc": "Tiered seating facing a whiteboard and podium inside a university lecture hall.",
+    "toeic_p1_correct": "Rows of tiered seats face the front board of a lecture hall.",
+    "toeic_p1_distractors": [
+      "Cooks are grilling vegetables in a restaurant kitchen.",
+      "Hikers are crossing a wooden footbridge over a stream.",
+      "Delivery vans are parked near loading dock gates."
+    ],
+    "keywords": [
+      "lecture",
+      "seats",
+      "hall"
+    ],
+    "acquired_at": "2026-12-04T08:12:07.223996+00:00"
+  },
+  {
+    "id": "hospital_clinic",
+    "filename": "hospital_clinic.jpg",
+    "url": "/assets/v43-photos/hospital_clinic.jpg",
+    "credit": "Rich Tea",
+    "license": "CC BY-SA 2.0",
+    "provider": "Wikimedia Commons",
+    "source_url": "https://commons.wikimedia.org/wiki/File:A_long_corridor_in_Seacroft_Hospital_-_geograph.org.uk_-_6837541.jpg",
+    "sha256": "c2429a7779f9827558a47c4275eb2d0a4168cdfe8058a48c097e1c153fe81356",
+    "size_bytes": 185089,
+    "scene_desc": "Bright clinic reception area with directional signage and seating.",
+    "toeic_p1_correct": "A clean medical clinic corridor leads toward a reception desk.",
+    "toeic_p1_distractors": [
+      "Musicians are tuning instruments in an acoustic studio.",
+      "Farmers are harvesting wheat across a wide field.",
+      "Ships are passing underneath a steel suspension bridge."
+    ],
+    "keywords": [
+      "clinic",
+      "corridor",
+      "reception"
+    ],
+    "acquired_at": "2026-12-04T08:14:30.820787+00:00"
+  },
+  {
+    "id": "construction_site",
+    "filename": "construction_site.jpg",
+    "url": "/assets/v43-photos/construction_site.jpg",
+    "credit": "Acabashi",
+    "license": "CC BY-SA 4.0",
+    "provider": "Wikimedia Commons",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Building_construction_Moira_Close_Broadwater_Farm_Haringey_2025_39.jpg",
+    "sha256": "1f718ab816320d624f7d19e0491922ff1676358440218cd38bc0ede68d6d01da",
+    "size_bytes": 242380,
+    "scene_desc": "A tall crane rising above steel framing and scaffolding on a construction site.",
+    "toeic_p1_correct": "A construction crane stands above scaffolding on a building site.",
+    "toeic_p1_distractors": [
+      "Ducks are swimming across a calm park pond.",
+      "Customers are browsing jackets inside a clothing store.",
+      "Two students are sharing headphones at a library desk."
+    ],
+    "keywords": [
+      "crane",
+      "construction",
+      "building"
+    ],
+    "acquired_at": "2026-12-04T08:12:13.526626+00:00"
+  },
+  {
+    "id": "commercial_kitchen",
+    "filename": "commercial_kitchen.jpg",
+    "url": "/assets/v43-photos/commercial_kitchen.jpg",
+    "credit": "Harrison Keely",
+    "license": "CC BY 4.0",
+    "provider": "Wikimedia Commons",
+    "source_url": "https://commons.wikimedia.org/wiki/File:A_Seasons_52_restaurant_at_The_Summit_in_Birmingham,_Alabama_02.jpg",
+    "sha256": "420299d61fc4d99119b9196362be8d128d0d01127c7bd7c617b94b39a8af85c8",
+    "size_bytes": 252884,
+    "scene_desc": "Stainless-steel countertops, hanging utensils, and cooking pans in a kitchen.",
+    "toeic_p1_correct": "Stainless-steel counters and cookware fill a busy kitchen.",
+    "toeic_p1_distractors": [
+      "Books are stacked in tall piles beside an armchair.",
+      "An empty commuter bus is parked at a curb.",
+      "Sailboats are racing across open coastal water."
+    ],
+    "keywords": [
+      "kitchen",
+      "counters",
+      "cookware"
+    ],
+    "acquired_at": "2026-12-04T08:14:34.060182+00:00"
+  },
+  {
+    "id": "greenhouse_plants",
+    "filename": "greenhouse_plants.jpg",
+    "url": "/assets/v43-photos/greenhouse_plants.jpg",
+    "credit": "Sean Glossop",
+    "license": "CC BY-SA 4.0",
+    "provider": "Wikimedia Commons",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Conservatory_Welsh_Botanical_Gardens.jpg",
+    "sha256": "6d936e7b54453550d08dd4dddc2c3d41abf3740e02d7279b03fd998e2fb596a3",
+    "size_bytes": 342278,
+    "scene_desc": "Lush green tropical foliage growing inside a sunlit glass botanical conservatory.",
+    "toeic_p1_correct": "Dense green plants grow inside a glass-roofed greenhouse.",
+    "toeic_p1_distractors": [
+      "Commuters are descending escalators toward a subway train.",
+      "Mechanics are changing tires inside a service garage.",
+      "A presenter is pointing at graphs on a glass board."
+    ],
+    "keywords": [
+      "greenhouse",
+      "plants",
+      "glass"
+    ],
+    "acquired_at": "2026-12-04T08:12:19.285059+00:00"
+  },
+  {
+    "id": "cargo_harbor",
+    "filename": "cargo_harbor.jpg",
+    "url": "/assets/v43-photos/cargo_harbor.jpg",
+    "credit": "Eric Kilby",
+    "license": "CC BY-SA 2.0",
+    "provider": "Wikimedia Commons",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Container_Ship_at_Conley_Terminal.jpg",
+    "sha256": "da96a103963facd59be422c3e8b0550c563fb7807ad273f6584d4fe4008a625b",
+    "size_bytes": 221218,
+    "scene_desc": "Shipping containers stacked along a dock beside tall gantry cranes and a cargo vessel.",
+    "toeic_p1_correct": "Tall dockside cranes rise beside stacked cargo containers.",
+    "toeic_p1_distractors": [
+      "Students are writing notes in a quiet exam room.",
+      "Waitresses are pouring coffee at a corner bistro.",
+      "Pedestrians are crossing a tree-lined stone bridge."
+    ],
+    "keywords": [
+      "containers",
+      "crane",
+      "harbor"
+    ],
+    "acquired_at": "2026-12-04T08:12:22.312631+00:00"
+  },
+  {
+    "id": "museum_gallery",
+    "filename": "museum_gallery.jpg",
+    "url": "/assets/v43-photos/museum_gallery.jpg",
+    "credit": "Ford Madox Brown",
+    "license": "Public domain",
+    "provider": "Wikimedia Commons",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Ford_Madox_Brown_-_The_Last_of_England_-_Google_Art_Project.jpg",
+    "sha256": "7b1e322cbaf9102098fd2f5a0d3aeef8be8d6d0791ae0c37c3deb2651b793f46",
+    "size_bytes": 378294,
+    "scene_desc": "Framed paintings hung along white walls in a spacious art gallery corridor.",
+    "toeic_p1_correct": "Framed artworks hang along the walls of an exhibition hall.",
+    "toeic_p1_distractors": [
+      "Workers are assembling electronic boards on a conveyor.",
+      "A dog is resting beside a wooden garden fence.",
+      "Vegetables are boiling inside a large steel pot."
+    ],
+    "keywords": [
+      "gallery",
+      "artworks",
+      "walls"
+    ],
+    "acquired_at": "2026-12-04T08:12:25.644566+00:00"
+  },
+  {
+    "id": "post_office",
+    "filename": "post_office.jpg",
+    "url": "/assets/v43-photos/post_office.jpg",
+    "credit": "Queensland State Archives",
+    "license": "PDM-owner",
+    "provider": "Wikimedia Commons",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Rockhampton_Post_Office,_c_1961.jpg",
+    "sha256": "5ac3c55398f7e41d854a6471c0d287dee527e0780118d38f03789b24ca254832",
+    "size_bytes": 145541,
+    "scene_desc": "Sorted envelopes and cardboard parcels stacked on a postal sorting bench.",
+    "toeic_p1_correct": "Packages and mail trays are arranged for sorting indoors.",
+    "toeic_p1_distractors": [
+      "Kayaks are pulled up onto a sandy riverbank.",
+      "A barista is wiping down an espresso machine.",
+      "Runners are stretching before a city marathon."
+    ],
+    "keywords": [
+      "parcels",
+      "sorting",
+      "mail"
+    ],
+    "acquired_at": "2026-12-04T08:12:28.435060+00:00"
+  },
+  {
+    "id": "park_bench",
+    "filename": "park_bench.jpg",
+    "url": "/assets/v43-photos/park_bench.jpg",
+    "credit": "NPS",
+    "license": "Public domain",
+    "provider": "Wikimedia Commons",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Bathhouse_Row._Arlington_Lawn_is_bordered_by_a_row_of_Southern_Magnolias,_which_continues_along_Central_Avenue._The_trees_divide_(0f85436d-e72d-8b0a-ea6d-c62dc819cf59).jpg",
+    "sha256": "e74df7752d0f2e76c358861a1a7b47d1ecf8ff5d5343ac0f1da858d1c51fbd2b",
+    "size_bytes": 164102,
+    "scene_desc": "An empty wooden bench resting beside a paved footpath shaded by park trees.",
+    "toeic_p1_correct": "A wooden bench sits along a tree-lined park pathway.",
+    "toeic_p1_distractors": [
+      "Office employees are carrying folders up a staircase.",
+      "Shelves of medicine bottles stand behind a pharmacy window.",
+      "Airplanes are parked along an airport boarding gate."
+    ],
+    "keywords": [
+      "bench",
+      "trees",
+      "pathway"
+    ],
+    "acquired_at": "2026-12-04T08:12:30.143241+00:00"
+  },
+  {
+    "id": "bookstore_aisle",
+    "filename": "bookstore_aisle.jpg",
+    "url": "/assets/v43-photos/bookstore_aisle.jpg",
+    "credit": "spurekar",
+    "license": "CC BY 2.0",
+    "provider": "Wikimedia Commons",
+    "source_url": "https://commons.wikimedia.org/wiki/File:15._Bookstore_(12623840823).jpg",
+    "sha256": "0692207428f2eea94227c0d798bc442be18169ee69ae8f0d5c5e5d52d80f7c80",
+    "size_bytes": 279855,
+    "scene_desc": "Warm wooden bookcases stacked closely with paperbacks and hardcovers.",
+    "toeic_p1_correct": "Wooden shelves packed with books line a narrow shop aisle.",
+    "toeic_p1_distractors": [
+      "Cyclists are stopping at a red traffic signal.",
+      "Scientists are examining rock samples outdoors.",
+      "A ferry is approaching a misty timber dock."
+    ],
+    "keywords": [
+      "bookstore",
+      "shelves",
+      "books"
+    ],
+    "acquired_at": "2026-12-04T08:14:36.734174+00:00"
+  },
+  {
+    "id": "cafe_dining",
+    "filename": "cafe_dining.jpg",
+    "url": "/assets/v43-photos/cafe_dining.jpg",
+    "credit": "PattayaPatrol",
+    "license": "CC BY-SA 4.0",
+    "provider": "Wikimedia Commons",
+    "source_url": "https://commons.wikimedia.org/wiki/File:DSCF1086_A_quiet_covered_wooden_walkway_lined_with_cozy_seating_and_warm_hanging_lights_opening_onto_a_lush_garden_courtyard.jpg",
+    "sha256": "9045b1044713495e6f0a210f25570eb5224b0fc4411c879bd7c53029a72e03fe",
+    "size_bytes": 196259,
+    "scene_desc": "Small wooden dining tables set with glassware inside a daylight bistro.",
+    "toeic_p1_correct": "Neatly set tables and chairs fill a bright cafe dining area.",
+    "toeic_p1_distractors": [
+      "Heavy trucks are loading gravel at a quarry.",
+      "An auditorium stage is illuminated by blue spotlights.",
+      "Boxes of shoes are stacked outside a boutique."
+    ],
+    "keywords": [
+      "tables",
+      "chairs",
+      "cafe"
+    ],
+    "acquired_at": "2026-12-04T08:12:35.899131+00:00"
+  },
+  {
+    "id": "hotel_lobby",
+    "filename": "hotel_lobby.jpg",
+    "url": "/assets/v43-photos/hotel_lobby.jpg",
+    "credit": "Max Beckmann",
+    "license": "Public domain",
+    "provider": "Wikimedia Commons",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Beckmann_-_Tiedemann,_0807.jpg",
+    "sha256": "957ff73472a8631c5aa054ae5296710ff794e5d9c7182aca50b781a44205313e",
+    "size_bytes": 926053,
+    "scene_desc": "A modern reception lobby featuring armchairs, low tables, and warm lighting.",
+    "toeic_p1_correct": "Comfortable seating is arranged inside a spacious hotel lobby.",
+    "toeic_p1_distractors": [
+      "Firefighters are checking hoses beside a red truck.",
+      "Tractors are parked along a rural dirt lane.",
+      "Children are flying kites on a grassy hillside."
+    ],
+    "keywords": [
+      "lobby",
+      "seating",
+      "interior"
+    ],
+    "acquired_at": "2026-12-04T08:14:40.456996+00:00"
+  },
+  {
+    "id": "solar_panels",
+    "filename": "solar_panels.jpg",
+    "url": "/assets/v43-photos/solar_panels.jpg",
+    "credit": ", CSIRO",
+    "license": "CC BY 3.0",
+    "provider": "Wikimedia Commons",
+    "source_url": "https://commons.wikimedia.org/wiki/File:CSIRO_ScienceImage_2141_Solar_Array_at_the_CSIRO_Energy_Centre.jpg",
+    "sha256": "2df8c13ff15c529fbe7cf9352cd330695ac6ea0a2a1d10e140af20a51bfd6208",
+    "size_bytes": 179363,
+    "scene_desc": "Rows of dark photovoltaic solar panels angled toward clear daylight skies.",
+    "toeic_p1_correct": "Arrays of solar panels are mounted in neat parallel rows.",
+    "toeic_p1_distractors": [
+      "Shoppers are paying at a supermarket checkout counter.",
+      "Painters are brushing white paint onto a wooden door.",
+      "Subway passengers are reading newspapers while standing."
+    ],
+    "keywords": [
+      "solar",
+      "panels",
+      "rows"
+    ],
+    "acquired_at": "2026-12-04T08:12:42.532318+00:00"
+  },
+  {
+    "id": "factory_floor",
+    "filename": "factory_floor.png",
+    "url": "/assets/v43-photos/factory_floor.png",
+    "credit": "Gabeincal",
+    "license": "CC BY 3.0",
+    "provider": "Wikimedia Commons",
+    "source_url": "https://commons.wikimedia.org/wiki/File:20200922-giga-press-idra-ol6100cs-tesla-fremont-dcm1-robot-megacasting-crop.png",
+    "sha256": "381d4c1a8b4d1dffcb0b145f89e89d2f970d5b6ed7d0f104f7eb54e1abb7d034",
+    "size_bytes": 244891,
+    "scene_desc": "Precision machinery and metal workbenches inside an organized industrial workshop.",
+    "toeic_p1_correct": "Industrial machines are positioned along a clean workshop floor.",
+    "toeic_p1_distractors": [
+      "Swimmers are sitting on the edge of an outdoor pool.",
+      "A gardener is watering potted flowers on a balcony.",
+      "Tourists are photographing an ancient stone arch."
+    ],
+    "keywords": [
+      "machinery",
+      "workshop",
+      "floor"
+    ],
+    "acquired_at": "2026-12-04T08:14:42.926216+00:00"
+  },
+  {
+    "id": "supermarket_aisle",
+    "filename": "supermarket_aisle.jpg",
+    "url": "/assets/v43-photos/supermarket_aisle.jpg",
+    "credit": "MatthewHoobin",
+    "license": "CC0",
+    "provider": "Wikimedia Commons",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Parsley_for_99_cents,_and_other_vegetables,_in_supermarket_in_Clearwater,_Florida,_US_on_25_September_2020.jpg",
+    "sha256": "dfa56aaef8244a2a22fc313c843934513f6dc22cb0a27ff8beb7d0bfe9455458",
+    "size_bytes": 206922,
+    "scene_desc": "Long illuminated grocery shelves stocked cleanly along a supermarket aisle.",
+    "toeic_p1_correct": "Stocked shelves line both sides of a wide supermarket aisle.",
+    "toeic_p1_distractors": [
+      "Musicians are setting up microphones on a stage.",
+      "Sailors are coiling thick ropes on a wooden deck.",
+      "Students are lining up outside a school bus."
+    ],
+    "keywords": [
+      "shelves",
+      "aisle",
+      "supermarket"
+    ],
+    "acquired_at": "2026-12-04T08:12:48.524612+00:00"
+  },
+  {
+    "id": "pharmacy_counter",
+    "filename": "pharmacy_counter.jpg",
+    "url": "/assets/v43-photos/pharmacy_counter.jpg",
+    "credit": "U.S. Air Force photo by Senior Airman Jessica Sanchez-Chen",
+    "license": "Public domain",
+    "provider": "Wikimedia Commons",
+    "source_url": "https://commons.wikimedia.org/wiki/File:52nd_MDG_Pharmacy_(7580222).jpg",
+    "sha256": "aee4cfe8b9e3a62c31517a3cdd5dc8e57f963f256ba8ce0e0abee0efae46add1",
+    "size_bytes": 85310,
+    "scene_desc": "Well-lit shelves of health products and prescription counters inside a pharmacy.",
+    "toeic_p1_correct": "Medical supplies are organized along shelves behind a counter.",
+    "toeic_p1_distractors": [
+      "Pedestrians are carrying umbrellas in a rainy plaza.",
+      "Engineers are testing water depth from a small boat.",
+      "Two carpenters are measuring long timber boards."
+    ],
+    "keywords": [
+      "pharmacy",
+      "shelves",
+      "counter"
+    ],
+    "acquired_at": "2026-12-04T08:14:45.036911+00:00"
+  },
+  {
+    "id": "city_bus",
+    "filename": "city_bus.jpg",
+    "url": "/assets/v43-photos/city_bus.jpg",
+    "credit": "Scoresby13",
+    "license": "CC BY-SA 4.0",
+    "provider": "Wikimedia Commons",
+    "source_url": "https://commons.wikimedia.org/wiki/File:City_bus_stop.jpg",
+    "sha256": "d5288fec513b4da30c6327f17635e178a44cb0bd9b01b20b4bb359c245ae2a22",
+    "size_bytes": 224465,
+    "scene_desc": "A modern transit bus picking up passengers beside a downtown street curb.",
+    "toeic_p1_correct": "A passenger bus is stopped beside a paved city street.",
+    "toeic_p1_distractors": [
+      "Rows of grape vines stretch across sunny hills.",
+      "A violin rests inside an open velvet case.",
+      "Chefs are plating salads on white ceramic dishes."
+    ],
+    "keywords": [
+      "bus",
+      "street",
+      "city"
+    ],
+    "acquired_at": "2026-12-04T08:12:54.319195+00:00"
+  },
+  {
+    "id": "subway_station",
+    "filename": "subway_station.jpg",
+    "url": "/assets/v43-photos/subway_station.jpg",
+    "credit": "Elliott Brown from Birmingham, United Kingdom",
+    "license": "CC BY-SA 2.0",
+    "provider": "Wikimedia Commons",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Bellecour_-_Lyon_Metro_-_escalators_(35179796881).jpg",
+    "sha256": "c86eed671faca7930e0149df693e81f95eae8a64fa1da79df412822e1b7189f2",
+    "size_bytes": 134358,
+    "scene_desc": "Commuters walking beside illuminated signs inside an underground metro station.",
+    "toeic_p1_correct": "Passengers are walking through an underground transit station.",
+    "toeic_p1_distractors": [
+      "Boats are tied beside wooden posts on a lake.",
+      "A librarian is stamping returned books at a desk.",
+      "Workers are inspecting steel pipes along a trench."
+    ],
+    "keywords": [
+      "station",
+      "underground",
+      "transit"
+    ],
+    "acquired_at": "2026-12-04T08:12:57.332391+00:00"
+  },
+  {
+    "id": "bridge_traffic",
+    "filename": "bridge_traffic.jpg",
+    "url": "/assets/v43-photos/bridge_traffic.jpg",
+    "credit": "mattbuck (category)",
+    "license": "CC BY-SA 3.0",
+    "provider": "Wikimedia Commons",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Bristol_MMB_%C2%ABC0_Clifton_Suspension_Bridge.jpg",
+    "sha256": "d3187c5183db098a388f63d7ffce93b76b1abae55654b46232aa83e52efaa0e7",
+    "size_bytes": 253547,
+    "scene_desc": "Steel bridge cables spanning above calm river water against city buildings.",
+    "toeic_p1_correct": "A steel bridge crosses a wide river near urban buildings.",
+    "toeic_p1_distractors": [
+      "Shopkeepers are lowering metal shutters at dusk.",
+      "Two cooks are chopping onions in a hotel kitchen.",
+      "Books lie open beside a brass reading lamp."
+    ],
+    "keywords": [
+      "bridge",
+      "river",
+      "cables"
+    ],
+    "acquired_at": "2026-12-04T08:14:48.540474+00:00"
+  },
+  {
+    "id": "recording_studio",
+    "filename": "recording_studio.jpg",
+    "url": "/assets/v43-photos/recording_studio.jpg",
+    "credit": "DonaldXLRobertson",
+    "license": "CC BY 4.0",
+    "provider": "Wikimedia Commons",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Donald_XL_Robertson_in_recording_studio_during_Only_God_Can_Judge_Me_album_sessions.jpg",
+    "sha256": "9645520c47a7bcf7bc7cedeac3c74e93f60edbee6d7daf112244609f8d7f9f03",
+    "size_bytes": 100810,
+    "scene_desc": "An audio mixing desk with illuminated faders and studio monitor speakers.",
+    "toeic_p1_correct": "An audio mixing console sits in front of studio monitors.",
+    "toeic_p1_distractors": [
+      "Waiters are stacking clean glasses onto a tray.",
+      "Farmers are repairing a wooden barn gate.",
+      "Visitors are admiring sculptures in a courtyard."
+    ],
+    "keywords": [
+      "console",
+      "studio",
+      "audio"
+    ],
+    "acquired_at": "2026-12-04T08:13:03.991206+00:00"
+  },
+  {
+    "id": "woodworking_shop",
+    "filename": "woodworking_shop.jpg",
+    "url": "/assets/v43-photos/woodworking_shop.jpg",
+    "credit": "Georges Jansoone (User:JoJan)",
+    "license": "CC BY 3.0",
+    "provider": "Wikimedia Commons",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Spisska_Lubovna_045.jpg",
+    "sha256": "8f87d79fdb9d6eb3c555fc75f04b5d7c2387e5f9640f5c83c155ff60bfcbd21b",
+    "size_bytes": 187447,
+    "scene_desc": "Hand planes, chisels, and stacked timber arranged on a carpenter's workbench.",
+    "toeic_p1_correct": "Woodworking tools and timber rest on a sturdy workbench.",
+    "toeic_p1_distractors": [
+      "Passengers are checking luggage onto an airport belt.",
+      "A teacher is pointing at a world map in class.",
+      "Waves are breaking against coastal granite cliffs."
+    ],
+    "keywords": [
+      "workbench",
+      "tools",
+      "wood"
+    ],
+    "acquired_at": "2026-12-04T08:13:06.980020+00:00"
+  },
+  {
+    "id": "lighthouse_coast",
+    "filename": "lighthouse_coast.jpg",
+    "url": "/assets/v43-photos/lighthouse_coast.jpg",
+    "credit": "blmcalifornia",
+    "license": "Public domain",
+    "provider": "Wikimedia Commons",
+    "source_url": "https://commons.wikimedia.org/wiki/File:California_Coastal_National_Monument_at_Trinidad_Head_(35754656954).jpg",
+    "sha256": "fb37ba880ae3de636d8d20ca6bbc3d2f1c6472473058d9a86300a7bb400b9703",
+    "size_bytes": 76187,
+    "scene_desc": "A white stone lighthouse standing cleanly above coastal rocks beside sea water.",
+    "toeic_p1_correct": "A lighthouse tower overlooks rocky cliffs beside the ocean.",
+    "toeic_p1_distractors": [
+      "Office printers are stacked near a supply closet.",
+      "Two friends are jogging around a stadium track.",
+      "Market vendors are weighing oranges on a scale."
+    ],
+    "keywords": [
+      "lighthouse",
+      "ocean",
+      "cliffs"
+    ],
+    "acquired_at": "2026-12-04T08:13:09.708173+00:00"
+  },
+  {
+    "id": "school_classroom",
+    "filename": "school_classroom.png",
+    "url": "/assets/v43-photos/school_classroom.png",
+    "credit": "Frances Benjamin Johnston (1864-1952), photographer",
+    "license": "Public domain",
+    "provider": "Wikimedia Commons",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Business_High_School_classroom_Washington_DC_1899.png",
+    "sha256": "1192c905c547a999c55a7e7242eaa91413f0c8ede3f34507b2398f8960b949e7",
+    "size_bytes": 149071,
+    "scene_desc": "Wooden student desks arranged facing a clean classroom board by sunny windows.",
+    "toeic_p1_correct": "Empty desks are arranged in neat rows facing a classroom board.",
+    "toeic_p1_distractors": [
+      "Mechanics are welding a steel frame outdoors.",
+      "Customers are tasting pastries at a cafe patio.",
+      "Ships are unloading timber beside a dock."
+    ],
+    "keywords": [
+      "desks",
+      "classroom",
+      "board"
+    ],
+    "acquired_at": "2026-12-04T08:14:50.885035+00:00"
+  },
+  {
+    "id": "art_studio",
+    "filename": "art_studio.jpg",
+    "url": "/assets/v43-photos/art_studio.jpg",
+    "credit": "Raimundo de Madrazo y Garreta",
+    "license": "Public domain",
+    "provider": "Wikimedia Commons",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Raimundo_Madrazo_-_Travesuras_de_la_modelo.jpg",
+    "sha256": "c79be2e7cf70340626bb6086f50117a78bd092a1046dc6a1ef5f5ab54c29285f",
+    "size_bytes": 347937,
+    "scene_desc": "Brushes, colour palettes, and canvases leaned near tall studio windows.",
+    "toeic_p1_correct": "Paintbrushes and canvases are arranged inside an artist's studio.",
+    "toeic_p1_distractors": [
+      "Commuters are scanning tickets at a railway barrier.",
+      "Nurses are checking blood pressure monitors.",
+      "Fruit trees are blooming beside a stone wall."
+    ],
+    "keywords": [
+      "brushes",
+      "canvases",
+      "studio"
+    ],
+    "acquired_at": "2026-12-04T08:13:15.972212+00:00"
+  },
+  {
+    "id": "pedestrian_bridge",
+    "filename": "pedestrian_bridge.jpg",
+    "url": "/assets/v43-photos/pedestrian_bridge.jpg",
+    "credit": "Andrew Hill",
+    "license": "CC BY-SA 2.0",
+    "provider": "Wikimedia Commons",
+    "source_url": "https://commons.wikimedia.org/wiki/File:A61_slip_road_and_pedestrian_footbridge_-_geograph.org.uk_-_2626187.jpg",
+    "sha256": "64c76730781b472389d7823b3a1666e84023d9fb34d65ba489d06c5171e08bfb",
+    "size_bytes": 178580,
+    "scene_desc": "A clean pedestrian walkway crossing above green grass and park trees.",
+    "toeic_p1_correct": "A pedestrian footbridge spans across green park trees.",
+    "toeic_p1_distractors": [
+      "Box trucks are idling beside a concrete warehouse.",
+      "Baristas are steaming milk in steel pitchers.",
+      "Clerks are filing folders inside metal cabinets."
+    ],
+    "keywords": [
+      "footbridge",
+      "walkway",
+      "trees"
+    ],
+    "acquired_at": "2026-12-04T08:14:55.909013+00:00"
+  },
+  {
+    "id": "garden_picnic",
+    "filename": "garden_picnic.jpg",
+    "url": "/assets/v43-photos/garden_picnic.jpg",
+    "credit": "Acabashi",
+    "license": "CC BY-SA 4.0",
+    "provider": "Wikimedia Commons",
+    "source_url": "https://commons.wikimedia.org/wiki/File:A_garden_path_and_lawn_Gibberd_Garden_Essex_England.JPG",
+    "sha256": "fd661b1c0fc5cd0388ce94823f031248342913e8a6c94a116c8a67c887863c6b",
+    "size_bytes": 364220,
+    "scene_desc": "A shaded grassy lawn dotted with park trees on a calm afternoon.",
+    "toeic_p1_correct": "Green lawns and shaded trees extend across a public park.",
+    "toeic_p1_distractors": [
+      "Engineers are tightening bolts inside a turbine hall.",
+      "Air traffic controllers watch glowing radar screens.",
+      "Customers are queuing at an indoor bank window."
+    ],
+    "keywords": [
+      "lawn",
+      "park",
+      "trees"
+    ],
+    "acquired_at": "2026-12-04T08:14:58.832357+00:00"
+  },
+  {
+    "id": "dental_clinic",
+    "filename": "dental_clinic.jpg",
+    "url": "/assets/v43-photos/dental_clinic.jpg",
+    "credit": "Mali Maeder",
+    "license": "CC0 1.0",
+    "provider": "Openverse",
+    "source_url": "https://stocksnap.io/photo/clinic-doctor-6C4YTOELUE",
+    "sha256": "1bad0d610e0e417d31dcf51aa98ae4abff7d7bac80f654e64ef7b437880cca46",
+    "size_bytes": 32243,
+    "scene_desc": "Clean examination lighting and equipment inside a bright healthcare room.",
+    "toeic_p1_correct": "Clean clinical lighting illuminates an examination room.",
+    "toeic_p1_distractors": [
+      "Cargoes of grain fill wide railway wagons.",
+      "Musicians are bowing cellos in an orchestra pit.",
+      "Pedestrians walk past flower stalls on a brick square."
+    ],
+    "keywords": [
+      "clinic",
+      "lighting",
+      "room"
+    ],
+    "acquired_at": "2026-12-04T08:13:26.003686+00:00"
+  },
+  {
+    "id": "architect_desk",
+    "filename": "architect_desk.jpg",
+    "url": "/assets/v43-photos/architect_desk.jpg",
+    "credit": "Metropolitan Transportation Authority of the State of New York",
+    "license": "CC BY 2.0",
+    "provider": "Wikimedia Commons",
+    "source_url": "https://commons.wikimedia.org/wiki/File:96thStreet-_Sarah_Sze,_Blueprint_for_a_Landscape_(30905258114).jpg",
+    "sha256": "ca8835e9aa95c9048dd4cc3c4df6c6d2d6a799d9d19f5a42b0e360a223f4f548",
+    "size_bytes": 118840,
+    "scene_desc": "Rolled architectural plans and drafting rulers spread across a studio desk.",
+    "toeic_p1_correct": "Technical drawings and rulers are spread across a studio desk.",
+    "toeic_p1_distractors": [
+      "Buses are parked in rows inside a depot yard.",
+      "Fruit baskets hang beneath a wooden market awning.",
+      "Hikers are resting near a mountain signpost."
+    ],
+    "keywords": [
+      "drawings",
+      "desk",
+      "plans"
+    ],
+    "acquired_at": "2026-12-04T08:15:02.000531+00:00"
+  }
+]

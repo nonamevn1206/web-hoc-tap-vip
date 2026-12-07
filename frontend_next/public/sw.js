@@ -5,7 +5,7 @@
    Prunes obsolete zopalish-root-v2 / zopalish-next-v* / zopalish-aurora-v*
    and any cached Dolphin.glb entries immediately on activate.
    ========================================================================== */
-const CACHE_NAME = 'zopalish-root-v25-6';
+const CACHE_NAME = 'zopalish-root-v25-8b';
 const ACTIVE_CACHES = new Set([CACHE_NAME]);
 const PROTECTED_PREFIXES = ['zopa-offline-', 'zopa-saved-media-', 'zopa-offline-ocr-'];
 
@@ -81,6 +81,42 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Stale-While-Revalidate for root navigation shell ONLY (never hijack /games/* or /assets/* iframe navigations)
+  if ((req.mode === 'navigate' && !url.pathname.startsWith('/games/') && !url.pathname.startsWith('/assets/')) || url.pathname === '/') {
+    event.respondWith(
+      caches.open(CACHE_NAME).then(async (cache) => {
+        const cachedShell = await cache.match('/');
+        const networkPromise = fetch(req)
+          .then(async (res) => {
+            if (res && res.status === 200 && res.type === 'basic') {
+              try {
+                const txt = await res.clone().text();
+                if (txt.includes('id="root"') && !/Application loading|Your service is starting/i.test(txt)) {
+                  await cache.put('/', new Response(txt, {
+                    status: 200,
+                    statusText: 'OK',
+                    headers: { 'Content-Type': 'text/html; charset=utf-8' },
+                  }));
+                }
+              } catch {
+                // ignore validation errors
+              }
+            }
+            return res;
+          })
+          .catch(() => null);
+
+        if (cachedShell) {
+          void networkPromise;
+          return cachedShell;
+        }
+        const netRes = await networkPromise;
+        return netRes || Response.error();
+      })
+    );
+    return;
+  }
+
   event.respondWith(
     fetch(req)
       .then((res) => {
@@ -88,7 +124,7 @@ self.addEventListener('fetch', (event) => {
           res &&
           res.status === 200 &&
           res.type === 'basic' &&
-          (url.pathname === '/' || url.pathname.startsWith('/app-assets/'))
+          url.pathname.startsWith('/app-assets/')
         ) {
           const clone = res.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => {});

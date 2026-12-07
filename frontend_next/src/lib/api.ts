@@ -1,9 +1,39 @@
 const TOKEN_KEY = 'omni_jwt_token';
+const REFRESH_KEY = 'omni_refresh_token';
 const USER_KEY = 'omni_auth_user';
 const REMEMBER_KEY = 'omni_auth_remember';
 
+type AndroidAuthBridge = {
+  saveAuthSession?: (json: string) => void;
+  loadAuthSession?: () => string;
+  clearAuthSession?: () => void;
+};
+
+function getAndroidBridge(): AndroidAuthBridge | null {
+  if (typeof window === 'undefined') return null;
+  return (window as unknown as { OmniAndroidBridge?: AndroidAuthBridge }).OmniAndroidBridge || null;
+}
+
+function hydrateFromAndroidBridge(): void {
+  try {
+    if (typeof window === 'undefined' || localStorage.getItem(TOKEN_KEY)) return;
+    const raw = getAndroidBridge()?.loadAuthSession?.();
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as { token?: string; refreshToken?: string; user?: unknown };
+    if (parsed?.token) localStorage.setItem(TOKEN_KEY, parsed.token);
+    if (parsed?.refreshToken) localStorage.setItem(REFRESH_KEY, parsed.refreshToken);
+    if (parsed?.user) localStorage.setItem(USER_KEY, JSON.stringify(parsed.user));
+    if (parsed?.token || parsed?.refreshToken) localStorage.setItem(REMEMBER_KEY, '1');
+  } catch {
+    // ignore invalid native payload
+  }
+}
+
+hydrateFromAndroidBridge();
+
 let sessionEpoch = 1;
 const unauthorizedListeners = new Set<() => void>();
+let inflightRefresh: Promise<boolean> | null = null;
 
 export function getSessionEpoch(): number {
   return sessionEpoch;
@@ -21,6 +51,7 @@ export function subscribeUnauthorized(cb: () => void): () => void {
 }
 
 export function getAuthToken(): string {
+  hydrateFromAndroidBridge();
   try {
     return localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY) || '';
   } catch {
@@ -28,19 +59,47 @@ export function getAuthToken(): string {
   }
 }
 
-export function setAuthSession(token: string, user?: unknown, remember = true): void {
+export function getRefreshToken(): string {
+  hydrateFromAndroidBridge();
   try {
+    return localStorage.getItem(REFRESH_KEY) || sessionStorage.getItem(REFRESH_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function getCachedAuthUser<T = unknown>(): T | null {
+  hydrateFromAndroidBridge();
+  try {
+    const raw = localStorage.getItem(USER_KEY) || sessionStorage.getItem(USER_KEY);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setAuthSession(token: string, user?: unknown, remember = true, refreshToken?: string): void {
+  try {
+    const existingRefresh = refreshToken ?? (localStorage.getItem(REFRESH_KEY) || sessionStorage.getItem(REFRESH_KEY) || '');
     localStorage.removeItem(TOKEN_KEY);
     sessionStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
     sessionStorage.removeItem(USER_KEY);
+    localStorage.removeItem(REFRESH_KEY);
+    sessionStorage.removeItem(REFRESH_KEY);
     if (token) {
       const store = remember ? localStorage : sessionStorage;
       store.setItem(TOKEN_KEY, token);
+      if (existingRefresh) {
+        store.setItem(REFRESH_KEY, existingRefresh);
+      }
       localStorage.setItem(REMEMBER_KEY, remember ? '1' : '0');
       if (user) {
         store.setItem(USER_KEY, JSON.stringify(user));
       }
+      getAndroidBridge()?.saveAuthSession?.(
+        JSON.stringify({ token, refreshToken: existingRefresh || '', user: user ?? getCachedAuthUser() })
+      );
     } else if (user) {
       sessionStorage.setItem(USER_KEY, JSON.stringify(user));
     }
@@ -54,13 +113,60 @@ export function clearAuthSession(): void {
   try {
     localStorage.removeItem(TOKEN_KEY);
     sessionStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(REFRESH_KEY);
+    sessionStorage.removeItem(REFRESH_KEY);
     localStorage.removeItem(USER_KEY);
     sessionStorage.removeItem(USER_KEY);
     localStorage.removeItem(REMEMBER_KEY);
+    getAndroidBridge()?.clearAuthSession?.();
   } catch {
     // ignore
   }
   bumpSessionEpoch();
+}
+
+export async function tryRefreshSession(): Promise<boolean> {
+  if (inflightRefresh) return inflightRefresh;
+  inflightRefresh = (async () => {
+    const refTok = getRefreshToken();
+    try {
+      const resp = await fetch('/api/auth/refresh', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(refTok ? { refresh_token: refTok } : {}),
+      });
+      if (resp.ok) {
+        const data = (await resp.json()) as {
+          ok?: boolean;
+          token?: string;
+          refresh_token?: string;
+          user?: unknown;
+        };
+        if (data?.token) {
+          const remember = localStorage.getItem(REMEMBER_KEY) !== '0';
+          setAuthSession(data.token, data.user, remember, data.refresh_token || refTok);
+          return true;
+        }
+      }
+      if (resp.status === 401 || resp.status === 403) {
+        clearAuthSession();
+        unauthorizedListeners.forEach((cb) => {
+          try {
+            cb();
+          } catch {
+            // ignore listener failure
+          }
+        });
+      }
+      return false;
+    } catch {
+      return false;
+    } finally {
+      inflightRefresh = null;
+    }
+  })();
+  return inflightRefresh;
 }
 
 function buildHeaders(hasBody: boolean, extra?: HeadersInit): Headers {
@@ -245,15 +351,24 @@ async function request<T>(
     }
   }
 
-  if (res.status === 401 && getAuthToken() && !path.startsWith('/api/auth/login') && !path.startsWith('/api/auth/change-password')) {
-    clearAuthSession();
-    unauthorizedListeners.forEach((cb) => {
-      try {
-        cb();
-      } catch {
-        // ignore listener failure
-      }
-    });
+  if (
+    res.status === 401 &&
+    !path.startsWith('/api/auth/login') &&
+    !path.startsWith('/api/auth/refresh') &&
+    !path.startsWith('/api/auth/change-password') &&
+    (getAuthToken() || getRefreshToken())
+  ) {
+    const refreshed = await tryRefreshSession();
+    if (refreshed) {
+      res = await fetch(path, {
+        ...init,
+        headers: buildHeaders(hasJsonBody),
+      });
+    } else if (res.status === 401) {
+      // Only wipe local state if server explicitly rejected both access + refresh
+      const msg = await parseErrorMessage(res);
+      throw new Error(msg);
+    }
   }
 
   if (!res.ok) {

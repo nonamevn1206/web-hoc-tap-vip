@@ -8,3 +8,12 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     <App />
   </React.StrictMode>
 );
+
+if (typeof window !== 'undefined') {
+  const win = window as unknown as {
+    __ZOPA_APP_READY__?: boolean;
+    OmniAndroidBridge?: { onAppReady?: () => void };
+  };
+  win.__ZOPA_APP_READY__ = true;
+  win.OmniAndroidBridge?.onAppReady?.();
+}

@@ -48,7 +48,7 @@ export interface OtaManifestResponse {
 
 const PREFS_KEY = 'zopa_ota_prefs_v1';
 const STATE_KEY = 'zopa_ota_state_v1';
-const BUNDLE_VERSION = 'ZOPALISH-V25.6-20261207';
+const BUNDLE_VERSION = 'ZOPALISH-V25.8-20261207';
 const OTA_EVENT = 'zopa:ota-status';
 
 const busyReasons = new Set<string>();

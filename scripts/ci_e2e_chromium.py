@@ -45,6 +45,7 @@ def verify_http_contracts(base: str) -> dict[str, Any]:
             "/games/embervale/index.html",
             "/assets/zopa/v25_6/zopa_idle_wave.png",
             "/assets/zopa/v25_6/zopa_celebrating.png",
+            "/assets/zopa/zopa_dolphin_3d.glb",
             "/assets/mascot/MASCOT_LICENSE_MANIFEST.json",
         ):
             r = client.get(asset_path)

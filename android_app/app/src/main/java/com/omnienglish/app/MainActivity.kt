@@ -65,11 +65,15 @@ class MainActivity : AppCompatActivity() {
     private lateinit var offlineErrorDetail: TextView
     private lateinit var debugServerPanel: LinearLayout
     private lateinit var serverUrlInput: EditText
+    private lateinit var zopaBootOverlay: LinearLayout
+    private lateinit var zopaBootSubtitle: TextView
     private lateinit var fullscreenContainer: FrameLayout
     private lateinit var audioManager: AudioManager
     internal lateinit var storageCareManager: StorageCareManager
     internal lateinit var zopaUpdateManager: ZopaUpdateManager
     private val otaHealthHandler = Handler(Looper.getMainLooper())
+    private val bootRetryHandler = Handler(Looper.getMainLooper())
+    private var bootRetryAttempts = 0
     private val otaHealthRunnable = Runnable {
         if (::zopaUpdateManager.isInitialized && zopaUpdateManager.shouldTriggerHealthRollback()) {
             val rolledBack = zopaUpdateManager.rollbackToLastKnownGood("health_watchdog_10s")
@@ -188,6 +192,8 @@ class MainActivity : AppCompatActivity() {
         offlineErrorDetail = findViewById(R.id.offlineErrorDetail)
         debugServerPanel = findViewById(R.id.debugServerPanel)
         serverUrlInput = findViewById(R.id.serverUrlInput)
+        zopaBootOverlay = findViewById(R.id.zopaBootOverlay)
+        zopaBootSubtitle = findViewById(R.id.zopaBootSubtitle)
         fullscreenContainer = findViewById(R.id.fullscreenContainer)
 
         registerServiceStateReceiver()
@@ -364,6 +370,34 @@ class MainActivity : AppCompatActivity() {
                     offlineOverlay.visibility = View.GONE
                     webView.visibility = View.VISIBLE
                     notifyWebBackgroundAudioState(backgroundAudioEnabled)
+                    // Inspect DOM so Render's "Application loading" splash never leaks through mobile shell
+                    webView.evaluateJavascript(
+                        "(function(){var txt=(document.body&&document.body.innerText)||'';var isRenderBoot=/Application loading|Your service is starting|Warming up/i.test(txt)&&!document.getElementById('root')?.childElementCount;var ready=Boolean(window.__ZOPA_APP_READY__||(document.getElementById('root')&&document.getElementById('root').childElementCount>0));return isRenderBoot?'RENDER_BOOT':(ready?'READY':'WAIT');})()"
+                    ) { res ->
+                        val cleaned = res?.trim('"') ?: ""
+                        if (cleaned == "RENDER_BOOT") {
+                            if (bootRetryAttempts < 14) {
+                                bootRetryAttempts += 1
+                                zopaBootOverlay.visibility = View.VISIBLE
+                                zopaBootSubtitle.text = "Đang đánh thức máy chủ học tập (${bootRetryAttempts}/14)..."
+                                bootRetryHandler.postDelayed({
+                                    if (!isFinishing && !isDestroyed) {
+                                        webView.loadUrl(pendingTargetUrl ?: getServerUrl())
+                                    }
+                                }, 2500L)
+                            } else {
+                                hideBootOverlay()
+                            }
+                        } else if (cleaned == "READY") {
+                            bootRetryAttempts = 0
+                            hideBootOverlay()
+                        } else {
+                            // Short grace fallback if non-SPA page or delayed mount
+                            bootRetryHandler.postDelayed({ hideBootOverlay() }, 1400L)
+                        }
+                    }
+                } else {
+                    hideBootOverlay()
                 }
             }
 
@@ -781,10 +815,19 @@ class MainActivity : AppCompatActivity() {
 
     private fun showOfflineOverlay(detail: String) {
         runOnUiThread {
+            zopaBootOverlay.visibility = View.GONE
             offlineErrorDetail.text = detail
             serverUrlInput.setText(getServerUrl())
             offlineOverlay.visibility = View.VISIBLE
             webView.visibility = View.GONE
+        }
+    }
+
+    fun hideBootOverlay() {
+        runOnUiThread {
+            if (::zopaBootOverlay.isInitialized) {
+                zopaBootOverlay.visibility = View.GONE
+            }
         }
     }
 
@@ -1098,6 +1141,7 @@ class MainActivity : AppCompatActivity() {
         stopMediaPlaybackService()
         abandonAudioFocus()
         otaHealthHandler.removeCallbacksAndMessages(null)
+        bootRetryHandler.removeCallbacksAndMessages(null)
         if (::zopaUpdateManager.isInitialized) {
             zopaUpdateManager.shutdown()
         }
@@ -1114,6 +1158,7 @@ class MainActivity : AppCompatActivity() {
         internal const val PREFS_NAME = "omni_english_prefs"
         internal const val KEY_BACKGROUND_AUDIO = "background_audio_enabled"
         internal const val KEY_PENDING_SYNC_COUNT = "pending_sync_count"
+        internal const val KEY_AUTH_SESSION_JSON = "persistent_auth_session_json"
         private const val KEY_DEBUG_SERVER_URL = "debug_custom_server_url"
 
         private const val CHROME_MOBILE_UA =
@@ -1230,5 +1275,35 @@ class OmniAndroidBridge(private val activity: MainActivity) {
     @JavascriptInterface
     fun setOtaBusyState(busy: Boolean) {
         activity.zopaUpdateManager.isBusyInLearnerFlow = busy
+    }
+
+    @JavascriptInterface
+    fun onAppReady() {
+        activity.hideBootOverlay()
+    }
+
+    @JavascriptInterface
+    fun saveAuthSession(sessionJson: String?) {
+        val clean = sessionJson?.trim() ?: ""
+        activity.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(MainActivity.KEY_AUTH_SESSION_JSON, clean)
+            .apply()
+        CookieManager.getInstance().flush()
+    }
+
+    @JavascriptInterface
+    fun loadAuthSession(): String {
+        return activity.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(MainActivity.KEY_AUTH_SESSION_JSON, "") ?: ""
+    }
+
+    @JavascriptInterface
+    fun clearAuthSession() {
+        activity.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .remove(MainActivity.KEY_AUTH_SESSION_JSON)
+            .apply()
+        CookieManager.getInstance().flush()
     }
 }

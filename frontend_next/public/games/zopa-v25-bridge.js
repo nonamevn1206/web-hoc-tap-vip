@@ -15,6 +15,9 @@
   var paused = false;
   var pressedKeys = {};
   var lastOfferSignature = '';
+  var readySent = false;
+  var nextAutoCheckpointMs = 38000;
+  var autoCheckpointCount = 0;
 
   function detectCanvasActive() {
     try {
@@ -211,6 +214,27 @@
     }
     lastTick = now;
     inspectUiState();
+    var activeCanvas = detectCanvasActive();
+    if (activeCanvas && !readySent) {
+      readySent = true;
+      postToHost({ type: 'zopa_v25_ready', canvasActive: true, title: document.title || gameId });
+    }
+    if (
+      activeCanvas &&
+      !paused &&
+      activeMs >= nextAutoCheckpointMs &&
+      keyActions + pointerActions >= 6 &&
+      autoCheckpointCount < 4
+    ) {
+      autoCheckpointCount += 1;
+      nextAutoCheckpointMs = activeMs + 48000;
+      postToHost({
+        type: 'zopa_v25_quest_trigger',
+        trigger: 'gameplay_english_checkpoint',
+        context: gameId,
+        playtimeSec: Math.round((activeMs / 1000) * 10) / 10,
+      });
+    }
     postToHost({
       type: type || 'zopa_v25_telemetry',
       playtimeSec: Math.round((activeMs / 1000) * 10) / 10,
@@ -218,11 +242,20 @@
       actionsCount: keyActions + pointerActions,
       keyActions: keyActions,
       pointerActions: pointerActions,
-      canvasActive: detectCanvasActive(),
+      canvasActive: activeCanvas,
       paused: paused,
       title: document.title || gameId,
     });
   }
+
+  window.addEventListener('DOMContentLoaded', function () {
+    setTimeout(function () {
+      if (!readySent && detectCanvasActive()) {
+        readySent = true;
+        emitTelemetry('zopa_v25_ready');
+      }
+    }, 90);
+  });
 
   window.addEventListener('load', function () {
     emitTelemetry('zopa_v25_ready');

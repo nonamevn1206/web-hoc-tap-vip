@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>Zopa Sky Voyage · Word-Gate Flyer</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: #071b33;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #f8fafc; touch-action: manipulation;
+    }
+    #stage { position: relative; width: 100%; height: 100%; overflow: hidden; }
+    canvas { display: block; width: 100%; height: 100%; cursor: pointer; }
+    .hud-top {
+      position: absolute; top: 12px; left: 12px; right: 12px; pointer-events: none;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+      z-index: 10;
+    }
+    .glass-pill {
+      pointer-events: auto;
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 8px 14px; border-radius: 999px;
+      background: rgba(15, 23, 42, 0.56);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 8px 24px rgba(2, 6, 23, 0.35), inset 0 1px 0 rgba(255,255,255,0.28);
+      font-size: 13px; font-weight: 700;
+    }
+    .prompt-banner {
+      flex: 1 1 280px; justify-content: center; text-align: center;
+      background: linear-gradient(135deg, rgba(14, 116, 144, 0.72), rgba(30, 58, 138, 0.72));
+      border: 1px solid rgba(125, 211, 252, 0.45);
+      color: #ffffff; font-size: 14px;
+    }
+    .btn-speak {
+      border: 1px solid rgba(255,255,255,0.28); background: rgba(56,189,248,0.25);
+      color: #e0f2fe; border-radius: 999px; padding: 4px 10px; font-size: 12px;
+      font-weight: 700; cursor: pointer;
+    }
+    .btn-speak:active { transform: scale(0.95); }
+    .overlay-cta {
+      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+      pointer-events: auto; z-index: 20; background: rgba(7, 20, 38, 0.36);
+      backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+    }
+    .card {
+      max-width: 420px; width: 90%; padding: 24px; border-radius: 24px; text-align: center;
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(125, 211, 252, 0.35);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255,255,255,0.25);
+    }
+    .card h1 { margin: 0 0 8px; font-size: 22px; font-weight: 900; color: #38bdf8; }
+    .card p { margin: 0 0 16px; font-size: 14px; color: #cbd5e1; line-height: 1.5; }
+    .start-btn {
+      border: 0; border-radius: 16px; padding: 12px 24px; font-size: 15px; font-weight: 800;
+      color: #082f49; background: linear-gradient(135deg, #38bdf8, #fde047);
+      cursor: pointer; box-shadow: 0 10px 24px rgba(56, 189, 248, 0.4);
+    }
+  </style>
+</head>
+<body>
+  <div id="stage" data-zopa-game-stage="zopa_sky_voyage">
+    <canvas id="gameCanvas"></canvas>
+    <div class="hud-top">
+      <div class="glass-pill">
+        <span>⭐ <strong id="scoreVal">0</strong></span>
+        <span style="color:#7dd3fc">|</span>
+        <span>🔥 <strong id="comboVal">x1</strong></span>
+        <span style="color:#7dd3fc">|</span>
+        <span>❤️ <strong id="livesVal">3</strong></span>
+      </div>
+      <div class="glass-pill prompt-banner">
+        <span id="gatePrompt">Ready! Fly through the matching English Word Gate.</span>
+        <button type="button" id="speakBtn" class="btn-speak" title="Listen word">🔊 Listen</button>
+      </div>
+    </div>
+    <div id="startOverlay" class="overlay-cta">
+      <div class="card">
+        <h1 id="overlayTitle">Zopa Sky Voyage</h1>
+        <p id="overlayDesc">Tap, Click, or press <strong>Space / ↑</strong> to glide Zopa through the sky. Pick the <strong>correct English Word Gate</strong> to build combo shields &amp; earn XP!</p>
+        <button type="button" id="startBtn" class="start-btn">Bay ngay · Take Off!</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (function () {
+    'use strict';
+    var WORD_GATES = [
+      { prompt: 'Synonym of "QUICK"', speak: 'rapid', good: 'RAPID', bad: 'SLOTH', vi: 'nhanh chóng' },
+      { prompt: 'Opposite of "ANCIENT"', speak: 'modern', good: 'MODERN', bad: 'RUSTY', vi: 'hiện đại' },
+      { prompt: 'Word meaning "ĐỘ CAO"', speak: 'altitude', good: 'ALTITUDE', bad: 'ANCHOR', vi: 'độ cao' },
+      { prompt: 'If I ___ wings, I could fly.', speak: 'had', good: 'HAD', bad: 'HAVE', vi: 'câu điều kiện loại 2' },
+      { prompt: 'Keep a ___ rhythm!', speak: 'steady', good: 'STEADY', bad: 'CLUMSY', vi: 'ổn định' },
+      { prompt: 'Word meaning "KIÊN CƯỜNG"', speak: 'resilient', good: 'RESILIENT', bad: 'FRAGILE', vi: 'kiên cường' },
+      { prompt: 'She excels ___ English.', speak: 'at', good: 'AT', bad: 'ON', vi: 'excel at' },
+      { prompt: 'Bright glowing sky light', speak: 'aurora', good: 'AURORA', bad: 'TUNNEL', vi: 'cực quang' },
+      { prompt: 'Voyage across the ocean', speak: 'voyage', good: 'VOYAGE', bad: 'DELAY', vi: 'hành trình' },
+      { prompt: 'Choose past participle of "FLY"', speak: 'flown', good: 'FLOWN', bad: 'FLEW', vi: 'phân từ II' },
+      { prompt: 'Synonym of "BRAVE"', speak: 'courageous', good: 'COURAGEOUS', bad: 'TIMID', vi: 'dũng cảm' },
+      { prompt: 'Look ___ a new word', speak: 'up', good: 'UP', bad: 'OUT', vi: 'tra cứu từ' },
+      { prompt: 'Calm peaceful breeze', speak: 'breeze', good: 'BREEZE', bad: 'STORM', vi: 'làn gió nhẹ' },
+      { prompt: 'Listen: fly through matching word', speak: 'horizon', good: 'HORIZON', bad: 'CABIN', vi: 'chân trời' },
+      { prompt: 'Achieve your goal = ___', speak: 'accomplish', good: 'ACCOMPLISH', bad: 'FORSAKE', vi: 'hoàn thành' },
+      { prompt: 'A fluent speaker sounds ___', speak: 'natural', good: 'NATURAL', bad: 'ROBOTIC', vi: 'tự nhiên' }
+    ];
+
+    var canvas = document.getElementById('gameCanvas');
+    var ctx = canvas.getContext('2d');
+    var scoreEl = document.getElementById('scoreVal');
+    var comboEl = document.getElementById('comboVal');
+    var livesEl = document.getElementById('livesVal');
+    var promptEl = document.getElementById('gatePrompt');
+    var speakBtn = document.getElementById('speakBtn');
+    var overlay = document.getElementById('startOverlay');
+    var overlayTitle = document.getElementById('overlayTitle');
+    var overlayDesc = document.getElementById('overlayDesc');
+    var startBtn = document.getElementById('startBtn');
+
+    var W = 960, H = 540, DPR = Math.min(window.devicePixelRatio || 1, 2);
+    function resize() {
+      var rect = document.getElementById('stage').getBoundingClientRect();
+      W = Math.max(360, Math.round(rect.width));
+      H = Math.max(260, Math.round(rect.height));
+      DPR = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(W * DPR);
+      canvas.height = Math.round(H * DPR);
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    var state = 'ready'; // ready | playing | gameover
+    var paused = false;
+    var muted = false;
+    var score = 0;
+    var combo = 1;
+    var lives = 3;
+    var gatesCleared = 0;
+    var deckIdx = 0;
+    var player = { x: 180, y: 240, vy: 0, rot: 0, shield: 0 };
+    var clouds = [];
+    var particles = [];
+    var gates = [];
+    var bannerMsg = '';
+    var bannerTimer = 0;
+    var timeAcc = 0;
+
+    for (var c = 0; c < 10; c++) {
+      clouds.push({ x: (c / 10) * 1100, y: 40 + (c * 73) % 240, r: 28 + (c % 3) * 14, sp: 18 + (c % 4) * 9 });
+    }
+
+    var audioCtx = null;
+    function playTone(freq, dur, type) {
+      if (muted) return;
+      try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        var osc = audioCtx.createOscillator();
+        var g = audioCtx.createGain();
+        osc.type = type || 'sine';
+        osc.frequency.value = freq;
+        g.gain.setValueAtTime(0.11, audioCtx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+        osc.connect(g); g.connect(audioCtx.destination);
+        osc.start(); osc.stop(audioCtx.currentTime + dur);
+      } catch (_) {}
+    }
+
+    function speakWord(word) {
+      if (muted || !word || typeof window.speechSynthesis === 'undefined') return;
+      try {
+        window.speechSynthesis.cancel();
+        var u = new SpeechSynthesisUtterance(word);
+        u.lang = 'en-US'; u.rate = 0.96;
+        window.speechSynthesis.speak(u);
+      } catch (_) {}
+    }
+
+    function currentCard() {
+      return WORD_GATES[deckIdx % WORD_GATES.length];
+    }
+
+    function updateHud() {
+      scoreEl.textContent = String(score);
+      comboEl.textContent = 'x' + combo;
+      livesEl.textContent = String(lives);
+      var activeGate = null;
+      for (var i = 0; i < gates.length; i++) {
+        if (!gates[i].passed && gates[i].x + 90 >= player.x) { activeGate = gates[i]; break; }
+      }
+      var card = activeGate ? activeGate.card : currentCard();
+      promptEl.textContent = card.prompt + '  (' + card.vi + ')';
+    }
+
+    function spawnGate(xPos) {
+      var card = WORD_GATES[deckIdx % WORD_GATES.length];
+      deckIdx += 1;
+      var topIsGood = ((deckIdx + Math.floor(Math.random() * 2)) % 2) === 0;
+      gates.push({
+        x: xPos,
+        card: card,
+        topLabel: topIsGood ? card.good : card.bad,
+        botLabel: topIsGood ? card.bad : card.good,
+        topIsGood: topIsGood,
+        topY: Math.round(H * 0.30),
+        botY: Math.round(H * 0.68),
+        passed: false
+      });
+    }
+
+    function spawnParticles(x, y, col, count) {
+      for (var i = 0; i < count; i++) {
+        particles.push({
+          x: x, y: y,
+          vx: (Math.random() - 0.5) * 220,
+          vy: (Math.random() - 0.5) * 220,
+          r: 3 + Math.random() * 4,
+          life: 0.75,
+          col: col
+        });
+      }
+    }
+
+    function startGame() {
+      score = 0; combo = 1; lives = 3; gatesCleared = 0; deckIdx = 0;
+      player = { x: Math.min(200, Math.round(W * 0.24)), y: Math.round(H * 0.48), vy: -140, rot: 0, shield: 0.8 };
+      gates = []; particles = [];
+      spawnGate(W + 80);
+      spawnGate(W + Math.max(460, W * 0.58));
+      state = 'playing';
+      overlay.style.display = 'none';
+      updateHud();
+      playTone(523.25, 0.14, 'triangle');
+      if (gates[0]) speakWord(gates[0].card.speak);
+    }
+
+    function flap(force) {
+      if (paused) return;
+      if (state !== 'playing') { startGame(); return; }
+      player.vy = force || -305;
+      playTone(440, 0.08, 'sine');
+      spawnParticles(player.x - 18, player.y + 8, '#7dd3fc', 4);
+    }
+
+    canvas.addEventListener('pointerdown', function (e) { e.preventDefault(); flap(); });
+    startBtn.addEventListener('click', startGame);
+    speakBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var g = gates.find(function (gt) { return !gt.passed; });
+      speakWord(g ? g.card.speak : currentCard().speak);
+    });
+
+    window.addEventListener('keydown', function (ev) {
+      if (ev.code === 'Space' || ev.code === 'ArrowUp' || ev.code === 'KeyW') {
+        ev.preventDefault(); flap();
+      } else if (ev.code === 'ArrowDown' || ev.code === 'KeyS') {
+        ev.preventDefault();
+        if (state === 'playing' && !paused) player.vy += 170;
+      } else if (ev.code === 'Digit1' && state === 'playing') {
+        player.y = Math.round(H * 0.30); player.vy = -40;
+      } else if (ev.code === 'Digit2' && state === 'playing') {
+        player.y = Math.round(H * 0.68); player.vy = -40;
+      } else if (ev.code === 'KeyM') {
+        muted = !muted;
+      }
+    });
+
+    window.addEventListener('zopa:host-pause', function (e) { paused = Boolean(e.detail && e.detail.paused); });
+    window.addEventListener('zopa:host-mute', function (e) { muted = Boolean(e.detail && e.detail.muted); });
+
+    function drawZopaMascot(x, y, rot, hasShield) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      if (hasShield) {
+        ctx.beginPath();
+        ctx.arc(0, 0, 34, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.78)';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
+      // Tail fluke
+      ctx.fillStyle = '#0284c7';
+      ctx.beginPath();
+      ctx.moveTo(-22, 4); ctx.lineTo(-35, -8); ctx.lineTo(-30, 5); ctx.lineTo(-35, 16); ctx.closePath(); ctx.fill();
+      // Dolphin chubby body
+      var grad = ctx.createRadialGradient(-4, -8, 4, 0, 0, 28);
+      grad.addColorStop(0, '#7dd3fc');
+      grad.addColorStop(1, '#0ea5e9');
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.ellipse(0, 0, 26, 21, 0, 0, Math.PI * 2); ctx.fill();
+      // Pearl belly
+      ctx.fillStyle = '#fff7ed';
+      ctx.beginPath(); ctx.ellipse(4, 9, 17, 9, 0.1, 0, Math.PI * 2); ctx.fill();
+      // Snout
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath(); ctx.ellipse(24, 2, 10, 6, 0.15, 0, Math.PI * 2); ctx.fill();
+      // Graduation Cap
+      ctx.fillStyle = '#1e3a8a';
+      ctx.beginPath(); ctx.ellipse(-2, -19, 13, 6, -0.1, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#2563eb';
+      ctx.save(); ctx.translate(-2, -23); ctx.rotate(-0.1); ctx.fillRect(-16, -3, 32, 5); ctx.restore();
+      ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(11, -21); ctx.lineTo(13, -11); ctx.stroke();
+      // Eye + blush
+      ctx.fillStyle = '#071326'; ctx.beginPath(); ctx.arc(9, -5, 5.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#2563eb'; ctx.beginPath(); ctx.arc(9, -4, 3.6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(10.5, -6.5, 2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fda4af'; ctx.beginPath(); ctx.ellipse(4, 3, 4.5, 2.8, 0, 0, Math.PI * 2); ctx.fill();
+      // Flipper
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath(); ctx.ellipse(-3, 7, 9, 5, 0.5 + Math.sin(timeAcc * 14) * 0.25, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    function drawGate(g) {
+      var x = g.x, w = 134, h = 68;
+      var drawBox = function (cy, label) {
+        var top = cy - h / 2, left = x - w / 2;
+        ctx.save();
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+        ctx.strokeStyle = 'rgba(125, 211, 252, 0.75)';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(left, top, w, h, 18);
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '800 17px system-ui, sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(label, x, cy);
+        ctx.restore();
+      };
+      // Center divider buoy so players aim clearly above (top gate) or below (bot gate)
+      var midY = (g.topY + g.botY) * 0.5;
+      ctx.fillStyle = 'rgba(244, 63, 94, 0.75)';
+      ctx.beginPath(); ctx.roundRect(x - 16, midY - 22, 32, 44, 12); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = '800 11px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('OR', x, midY + 4);
+      drawBox(g.topY, g.topLabel);
+      drawBox(g.botY, g.botLabel);
+    }
+
+    var lastFrame = performance.now();
+    function tick(now) {
+      requestAnimationFrame(tick);
+      var dt = Math.min(0.05, (now - lastFrame) / 1000);
+      lastFrame = now;
+      if (!paused) timeAcc += dt;
+
+      // Sky gradient + aurora + ocean waves
+      var sky = ctx.createLinearGradient(0, 0, 0, H);
+      sky.addColorStop(0, '#091b34');
+      sky.addColorStop(0.55, '#0e4c75');
+      sky.addColorStop(1, '#1d4ed8');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, W, H);
+
+      // Soft clouds
+      ctx.fillStyle = 'rgba(224, 242, 254, 0.16)';
+      for (var c = 0; c < clouds.length; c++) {
+        var cl = clouds[c];
+        if (state === 'playing' && !paused) cl.x -= cl.sp * dt;
+        if (cl.x < -80) cl.x = W + 80;
+        ctx.beginPath();
+        ctx.arc(cl.x, cl.y, cl.r, 0, Math.PI * 2);
+        ctx.arc(cl.x + cl.r * 0.75, cl.y + 6, cl.r * 0.72, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Ocean floor wave ribbon
+      ctx.fillStyle = 'rgba(14, 165, 233, 0.35)';
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      for (var wx = 0; wx <= W; wx += 30) {
+        ctx.lineTo(wx, H - 36 + Math.sin(wx * 0.02 + timeAcc * 2.5) * 9);
+      }
+      ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+
+      if (state === 'playing' && !paused) {
+        player.vy += 760 * dt;
+        player.y += player.vy * dt;
+        player.rot = Math.max(-0.45, Math.min(0.55, player.vy * 0.0014));
+        if (player.shield > 0) player.shield = Math.max(0, player.shield - dt);
+
+        if (player.y < 64) { player.y = 64; player.vy = 20; }
+        if (player.y > H - 46) { player.y = H - 46; player.vy = -210; }
+
+        var speedX = Math.min(340, 210 + gatesCleared * 6);
+        for (var i = 0; i < gates.length; i++) {
+          var g = gates[i];
+          g.x -= speedX * dt;
+          if (!g.passed && g.x <= player.x + 12) {
+            g.passed = true;
+            var pickedTop = Math.abs(player.y - g.topY) <= Math.abs(player.y - g.botY);
+            var hitCenter = Math.abs(player.y - (g.topY + g.botY) * 0.5) < 26;
+            var correct = !hitCenter && (pickedTop === g.topIsGood);
+            if (correct) {
+              gatesCleared += 1;
+              var gain = 100 * combo;
+              score += gain;
+              combo = Math.min(8, combo + 1);
+              player.shield = 0.9;
+              bannerMsg = '✓ ' + g.card.good + ' (+' + gain + ')';
+              bannerTimer = 1.25;
+              playTone(659.25, 0.14, 'triangle');
+              spawnParticles(player.x, player.y, '#fde047', 16);
+              if (gatesCleared % 4 === 0 && typeof window.__ZOPA_TRIGGER_QUEST__ === 'function') {
+                window.__ZOPA_TRIGGER_QUEST__({ trigger: 'word_gate_milestone', score: score, context: g.card.good });
+              }
+            } else {
+              lives -= 1;
+              combo = 1;
+              bannerMsg = '✕ Correct: ' + g.card.good + ' (' + g.card.vi + ')';
+              bannerTimer = 1.6;
+              playTone(220, 0.22, 'sawtooth');
+              spawnParticles(player.x, player.y, '#fb7185', 14);
+              if (lives <= 0) {
+                state = 'gameover';
+                overlayTitle.textContent = 'Voyage Complete · ⭐ ' + score;
+                overlayDesc.textContent = 'You cleared ' + gatesCleared + ' English Word Gates! Ready to beat your high score?';
+                startBtn.textContent = 'Chơi lại · Fly Again';
+                overlay.style.display = 'flex';
+              }
+            }
+            updateHud();
+            var nextG = gates.find(function (ng) { return !ng.passed; });
+            if (nextG && state === 'playing') speakWord(nextG.card.speak);
+          }
+        }
+        if (gates.length && gates[0].x < -160) {
+          gates.shift();
+          spawnGate(gates[gates.length - 1].x + Math.max(430, W * 0.52));
+        }
+      }
+
+      for (var gi = 0; gi < gates.length; gi++) drawGate(gates[gi]);
+
+      for (var pi = particles.length - 1; pi >= 0; pi--) {
+        var pt = particles[pi];
+        pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.life -= dt;
+        if (pt.life <= 0) { particles.splice(pi, 1); continue; }
+        ctx.globalAlpha = Math.max(0, pt.life);
+        ctx.fillStyle = pt.col;
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+
+      if (state === 'ready') {
+        player.y = Math.round(H * 0.48 + Math.sin(timeAcc * 2.8) * 14);
+      }
+      drawZopaMascot(player.x, player.y, player.rot, player.shield > 0);
+
+      if (bannerTimer > 0) {
+        bannerTimer -= dt;
+        ctx.save();
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+        ctx.beginPath(); ctx.roundRect(W / 2 - 140, H - 92, 280, 38, 18); ctx.fill();
+        ctx.fillStyle = '#fde047'; ctx.font = '800 15px system-ui, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(bannerMsg, W / 2, H - 68);
+        ctx.restore();
+      }
+    }
+    requestAnimationFrame(tick);
+  })();
+  </script>
+  <script src="/games/zopa-v25-bridge.js" data-game-id="zopa_sky_voyage"></script>
+</body>
+</html>

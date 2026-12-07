@@ -1,8 +1,9 @@
 {
-  "schema": "zopalish-v25.6-mascot-license-manifest",
+  "schema": "zopalish-v25.8-mascot-license-manifest",
   "owner_accepted": 0,
-  "official_character_identity": "Zopa Chibi 3D Dolphin (Concept-Locked)",
+  "official_character_identity": "Zopa Chibi 3D Dolphin (Concept-Locked Volumetric GLB + Official Poses)",
   "concept_sheet": "/assets/brand/zopa-official-concept.jpg",
+  "volumetric_3d_glb": "/assets/zopa/zopa_dolphin_3d.glb",
   "removed_legacy_and_monster_assets": [
     "ZopaAquaChibi.gltf",
     "ZopaBubbleFish.gltf",

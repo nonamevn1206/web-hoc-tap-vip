@@ -1,3 +1,31 @@
+# ZOPALISH V25.8+ — PERSISTENT AUTH, EXAM INTEGRITY LOCK, TRUE VOLUMETRIC 3D ZOPA GLB, WORD-GATE FLYER & ZERO-STALL KARAOKE (`17.0.0-master`)
+
+- **Release Tag:** `ZOPALISH-V25.8-20261207` (`build_id: "ZOPALISH-V25.8-20261207-master-ui-exam-game-3d"`)
+- **OWNER_ACCEPTED:** `0` | **ANDROID_PHYSICAL_DEVICE:** `NOT_TESTED` | **G08_15MIN_REAL_ANDROID:** `BLOCKED` | **OAUTH_E08:** `BLOCKED`
+- **OTA Sync Compatibility:** `bundle_seq: 250800`, `min_native_version_code: 5`, `recommended_native_version_code: 7` (`sw.js`: `zopalish-root-v25-8b`, Android `v2.5.0` `versionCode = 7`)
+- **Primary Evidence & Reports:** `docs/v24_reports/EXAM_INTEGRITY_V25_8_REPORT.json`, `docs/v24_reports/NEW_GAME_MANIFEST.json`, `docs/v24_reports/GAME_LICENSE_MANIFEST.json`, `docs/v24_reports/GAME_CONTROL_MATRIX.json`, `docs/v24_reports/OTA_UPDATE_E2E.json`
+
+## V25.8+ Verified Summary
+
+- **Persistent Login & Zero Render Boot Screen (`cloud_user_db.py`, `server.py`, `api.ts`, `App.tsx`, `AuthModal.tsx`, `main.tsx`, `sw.js`, `MainActivity.kt`, `activity_main.xml`):**
+  - Persisted `jwt_signing_secret` inside Turso/Cloud `system_settings` so server restarts never invalidate active sessions; added 90-day DB-backed `POST /api/auth/refresh`, refresh-token rotation/revocation on `/api/auth/logout`, OAuth refresh cookies, Android `SharedPreferences` session bridge (`OmniAndroidBridge`), and native `#0B1220` `@+id/zopaBootOverlay` hiding Render cold-start screens cleanly until `window.__ZOPA_APP_READY__`.
+  - Fixed critical Service Worker (`sw.js`) navigation capture bug where `/games/*` iframe navigations could receive the cached `/` SPA shell instead of the game HTML.
+- **Exam Integrity Lock (`audit_and_fix_exams_v25_8.py`, `server.py`, `SpeakingRoom.tsx`, `ListeningRoom.tsx`):**
+  - Audited `3` SQLite exam DBs (`verified_total = 515`, `updated_aptis = 61`, `quarantined_stubs = 15`, `aptis_failures = 0`, `non_aptis_failures = 0`, `broken_assets = 0`).
+  - Enforced Aptis official structure (`50` Grammar & Vocab Qs, Listening `max_plays = 2` + 4 part-grouped recordings, Reading/Writing explicit `Part 1..Part 4`, Speaking `Part 2` photo + `Part 3` 2 contrasting CC0 photos), fixed `422` on `?part=Part%201` across exam audio endpoints, and mirrored `120` verified CC0 photo files (`11.73 MB`) into `frontend_next/public/assets/`.
+- **True Volumetric 3D Zopa GLB (`build_zopa_3d_glb.py`, `ZopaMascot3D.tsx`, `MASCOT_LICENSE_MANIFEST.json`):**
+  - Sculpted procedural high-poly binary glTF 2.0 `frontend_next/public/assets/zopa/zopa_dolphin_3d.glb` (`875.2 KiB`, `14,870` vertices, glossy vertex-shaded Pixar chibi dolphin + graduation cap & tassel + royal scarf + golden star `Z` badge + animated `EyelidL`/`EyelidR`, `JawGroup`, `FinL`/`FinR`, `TailGroup`, `BeachBall`, `BookProp`).
+  - Removed the flat `PlaneGeometry` sprite in `ZopaMascot3D.tsx` cleanly, wired `GLTFLoader` with 360° pointer orbit drag, and visually inspected 6 Chrome WebGL turntable renders + live `#companion` render (`data-zopa-mascot-canvas="zopa_volumetric_glb_3d"`).
+- **Replace Slow `melonJS` (`clumsy-bird`) & Deepen In-World English (`zopa-sky-voyage`, `zopa-v25-bridge.js`, `GamePlayerHost.tsx`, `zopaGameInput.ts`, `zopagamehub_routes.py`, `GameWorldPage.tsx`):**
+  - Permanently retired `clumsy-bird` (`HTTP 410 Gone`) and replaced it with original instant-boot HTML5 Canvas **`Zopa Sky Voyage: Word-Gate Flyer`** (`81,392 B`, LF `index_sha256: 7884570a40acf81a0b496d259915dd0f70bcfbfacd83675b00a1392dbc2f1586`) with built-in synonym, grammar, and TTS listening Word Gates.
+  - Added Liquid Glass boot veil (`GamePlayerHost.tsx`) + automatic `gameplay_english_checkpoint` milestone triggers (`zopa-v25-bridge.js`).
+- **Zero-Stall Karaoke Clock & Liquid Glass Consistency (`mediaController.ts`, `SharedMusicVideoStudio.tsx`, `index.css`, `Layout.tsx`):**
+  - Fixed WebView/YouTube `getCurrentTime()` stall regression where stalled `0ms` polls overwrote active lyrics back to cue `0`; preserved `<= 250ms` normal sub-frame smoothing with monotonic stall recovery (`> 900ms`) and added `pb-28` mobile dock clearance + frosted karaoke highlight cards while keeping `0` `#exams <main>` blur.
+- **Verification Summary:**
+  - `tsc -b && vite build` clean (`initial_js_gzip_bytes = 156,678 B <= 256,000 B`, `22` required built assets); Chrome CDP `qa_v25_8_master_brief.py` (`console_errors_count = 0`, `overflowPx = 0` on `393x851`, `minTabHeight = 48`); ALL `25` backend/security/AI/exam/game/OTA/storage/budget checks PASS (`test_v25_2_ota.py` `12/12`, `test_v25_5_exam_audio.py`, `validate_v25_release_gate.py`, `test_unified_master_e2e.py`).
+
+---
+
 # ZOPALISH V25.5 & V25.6 — EXAM AUDIO RECOVERY, ZOPA LIVING 3D MASCOT & 8 STANDOUT OSS GAMES (`17.0.0-master`)
 
 - **Release Tag:** `ZOPALISH-V25.6-20261207` (`build_id: "ZOPALISH-V25.6-20261207-audio-zopa3d-games"`)

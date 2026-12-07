@@ -935,6 +935,39 @@ export const SpeakingRoom: React.FC<SpeakingRoomProps> = ({ exam, onExit, onSubm
                   </button>
                 </div>
 
+                {isAptis && (
+                  <div className="flex flex-wrap gap-1.5" data-testid="aptis-speaking-part-strip">
+                    {[
+                      { num: 1, label: 'Part 1 · Personal' },
+                      { num: 2, label: 'Part 2 · 1 Photo' },
+                      { num: 3, label: 'Part 3 · 2 Photos' },
+                      { num: 4, label: 'Part 4 · Abstract' },
+                    ].map((pt) => {
+                      const activePartStr = String(currentQ?.part || `Part ${qIdx + 1}`).toLowerCase();
+                      const isPartActive = activePartStr.includes(String(pt.num)) || qIdx + 1 === pt.num;
+                      return (
+                        <button
+                          key={pt.num}
+                          type="button"
+                          onClick={() => {
+                            const targetIdx = questions.findIndex((qq) =>
+                              String(qq?.part || '').toLowerCase().includes(String(pt.num))
+                            );
+                            setQIdx(targetIdx >= 0 ? targetIdx : Math.min(questions.length - 1, pt.num - 1));
+                          }}
+                          className={`rounded-md border px-2.5 py-1 text-[11px] font-bold transition ${
+                            isPartActive
+                              ? 'border-[#e11d48] bg-rose-50 text-[#be123c] dark:bg-rose-950/40 dark:text-rose-200'
+                              : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                          }`}
+                        >
+                          {pt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
                 {/* Side-by-Side Scenario Photos (matching British Council Aptis Speaking screenshot) */}
                 {scenarioPhotos.length > 0 && (
                   <div
@@ -950,6 +983,16 @@ export const SpeakingRoom: React.FC<SpeakingRoomProps> = ({ exam, onExit, onSubm
                         <img
                           src={p.url}
                           alt={`Scenario visual ${i + 1}`}
+                          onError={(e) => {
+                            const img = e.currentTarget;
+                            if (!img.dataset.fbDone) {
+                              img.dataset.fbDone = '1';
+                              img.src =
+                                i % 2 === 1
+                                  ? '/assets/v43-photos/greenhouse_plants.jpg'
+                                  : '/assets/v43-photos/library_reading.jpg';
+                            }
+                          }}
                           className="h-56 w-full object-cover sm:h-64"
                         />
                         {(p.credit || p.license) && (

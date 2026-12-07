@@ -1,0 +1,92 @@
+[
+  {
+    "id": "coffee",
+    "url": "/assets/v05/photos/coffee.png",
+    "credit": "Rachel Michetti / Pikolo Espresso Bar",
+    "license": "CC0-1.0",
+    "scene_desc": "A ceramic cup of freshly poured espresso coffee with latte art sitting on a dark counter.",
+    "toeic_p1_correct": "A cup of coffee with foam art has been placed on a dark surface.",
+    "toeic_p1_distractors": [
+      "Several customers are standing in line beside an outdoor kiosk.",
+      "Empty cardboard boxes are stacked next to a delivery van.",
+      "Two waiters are wiping down glass tables near a sunlit window."
+    ],
+    "keywords": [
+      "coffee",
+      "cup",
+      "counter"
+    ]
+  },
+  {
+    "id": "chelsea_cat",
+    "url": "/assets/v05/photos/chelsea.png",
+    "credit": "Stefan van der Walt",
+    "license": "CC0-1.0",
+    "scene_desc": "Close-up portrait of a striped cat with bright green eyes looking toward the camera.",
+    "toeic_p1_correct": "A striped cat is looking attentively toward the camera.",
+    "toeic_p1_distractors": [
+      "A dog is running across a sandy beach carrying a stick.",
+      "Shoppers are browsing bookshelves inside a quiet library.",
+      "Bicycles are parked neatly along an iron railing."
+    ],
+    "keywords": [
+      "cat",
+      "eyes",
+      "look"
+    ]
+  },
+  {
+    "id": "brick_wall",
+    "url": "/assets/v05/photos/brick.png",
+    "credit": "CC0Textures (Bricks25)",
+    "license": "CC0-1.0",
+    "scene_desc": "Detailed texture of weathered red-brown masonry bricks laid in overlapping rows.",
+    "toeic_p1_correct": "Rows of textured masonry bricks have been laid in an overlapping pattern.",
+    "toeic_p1_distractors": [
+      "A glass skyscraper reflects heavy clouds above a highway.",
+      "Construction workers are assembling wooden scaffolding near an entrance.",
+      "Trees overhang a wooden footbridge across a narrow stream."
+    ],
+    "keywords": [
+      "brick",
+      "wall",
+      "pattern"
+    ]
+  },
+  {
+    "id": "grass_lawn",
+    "url": "/assets/v05/photos/grass.png",
+    "credit": "linolafett / Grass-01",
+    "license": "CC0-1.0",
+    "scene_desc": "Natural green grass blades and clover scattered across a landscaped lawn.",
+    "toeic_p1_correct": "Green blades of grass cover a natural outdoor lawn.",
+    "toeic_p1_distractors": [
+      "Freshly harvested vegetables are arranged in wooden market crates.",
+      "Pedestrians are crossing a wide intersection under traffic signals.",
+      "Passengers are boarding a commuter train on platform four."
+    ],
+    "keywords": [
+      "grass",
+      "green",
+      "ground"
+    ]
+  },
+  {
+    "id": "astronaut",
+    "url": "/assets/master-practice/astronaut.png",
+    "credit": "NASA / scikit-image",
+    "license": "Public Domain (NASA)",
+    "scene_desc": "Portrait of a NASA space shuttle astronaut in a bright orange flight suit holding a white helmet.",
+    "toeic_p1_correct": "An astronaut wearing a bright orange flight suit is holding a helmet.",
+    "toeic_p1_distractors": [
+      "Mechanics are inspecting aircraft landing gear inside a hangar.",
+      "A presenter is pointing at a whiteboard during a quarterly meeting.",
+      "Tourists are photographing historic monuments along a promenade."
+    ],
+    "keywords": [
+      "astronaut",
+      "suit",
+      "helmet"
+    ]
+  }
+]

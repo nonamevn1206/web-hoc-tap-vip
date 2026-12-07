@@ -1,6 +1,6 @@
 {
   "schema": "zopalish-v25.2-ota-acceptance",
-  "generated_at_utc": "2026-12-07T09:49:59.120717+00:00",
+  "generated_at_utc": "2026-12-07T12:45:24.931729+00:00",
   "total_cases": 12,
   "passed_cases": 12,
   "failed_cases": 0,
@@ -8,7 +8,7 @@
     {
       "name": "01_signed_manifest_generation",
       "passed": true,
-      "detail": "bundle_version=ZOPALISH-V25.6-20261207, files=35"
+      "detail": "bundle_version=ZOPALISH-V25.8-20261207, files=35"
     },
     {
       "name": "02_verify_authentic_manifest",
@@ -38,7 +38,7 @@
     {
       "name": "07_native_version_compatibility_gate",
       "passed": true,
-      "detail": "v4->required, v5->recommended, v6->ok"
+      "detail": "v4->required, v6->recommended, v7->ok"
     },
     {
       "name": "08_kotlin_anti_rollback_and_no_binary_ota",
@@ -53,7 +53,7 @@
     {
       "name": "10_android_watchdog_bridge_and_version",
       "passed": true,
-      "detail": "versionCode=6 / 2.4.0 + 10s rollback watchdog + shouldInterceptRequest wired"
+      "detail": "versionCode=7 / 2.5.0 + 10s rollback watchdog + shouldInterceptRequest wired"
     },
     {
       "name": "11_sw_and_settings_ota_panel",
