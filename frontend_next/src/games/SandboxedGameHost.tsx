@@ -20,6 +20,8 @@ import { zopaBus } from '../lib/zopaBus';
 import type { PreferredAccent } from '../types';
 
 export type OssGameId =
+  | 'neverwell_moor'
+  | 'gothicvania_cemetery'
   | 'typeemup'
   | 'word_sokoban'
   | 'memory_safari'
@@ -35,14 +37,55 @@ export interface OssGameSpec {
   repoUrl: string;
   commitSha: string;
   author: string;
-  licenseType: 'MIT';
+  licenseType: string;
   licenseYear: string;
+  sameOriginAssets?: boolean;
   excludedAssets: string[];
   adaptedFeatures: string[];
   controlsHint: string;
 }
 
 export const OSS_GAME_SPECS: Record<OssGameId, OssGameSpec> = {
+  neverwell_moor: {
+    id: 'neverwell_moor',
+    title: 'Neverwell Moor (Open-Source Pixel RPG)',
+    subtitle: 'Liberated Pixel Cup Top-Down Action RPG • Village, Cave & Quests',
+    iframeSrc: '/games/neverwell-moor/index.html',
+    coverSrc: '/games/neverwell-moor/resources/img/logo.png',
+    repoUrl: 'https://github.com/blipjoy/nm-prototype',
+    commitSha: '99e23cd262d252d7a97b1a52e11c9207ca2bccaf',
+    author: 'Jason Oster & LPC Contributors',
+    licenseType: 'MIT + CC-BY-SA-3.0',
+    licenseYear: '2012',
+    sameOriginAssets: true,
+    excludedAssets: ['None — full original Tiled .tmx maps, LPC sprites & OGG audio preserved under COPYING.txt + AUTHORS.txt'],
+    adaptedFeatures: [
+      'Game Action RPG nguyên bản (melonJS + Chipmunk physics): làng, sông cầu gỗ, rương kho báu, quái vật, hang động & NPC',
+      'Nhiệm vụ tiếng Anh tích hợp theo bối cảnh (English Inside Gameplay), tra từ nhanh IPA/TTS & lưu SRS',
+      'Đồng bộ XP, Relic và tiến độ nhiệm vụ về tài khoản Zopalish qua cầu nối origin-checked',
+    ],
+    controlsHint: 'Enter / Space bắt đầu • Mũi tên / WASD di chuyển • Z / X tương tác & tấn công',
+  },
+  gothicvania_cemetery: {
+    id: 'gothicvania_cemetery',
+    title: 'Gothicvania Cemetery (Pixel Action)',
+    subtitle: 'Authentic Ansimuz 2D Pixel Action Platformer • 3 Stages & Combat',
+    iframeSrc: '/games/gothicvania-cemetery/index.html',
+    coverSrc: '/assets/pixel_games/hollow/biomes/cemetery/graveyard.png',
+    repoUrl: 'https://github.com/humancto/legacy-games',
+    commitSha: 'ff95c98fdbb262d24804dd6e647582d978e98d89d',
+    author: 'humancto & Ansimuz',
+    licenseType: 'MIT + CC0 Art',
+    licenseYear: '2025',
+    sameOriginAssets: true,
+    excludedAssets: ['None — full original HTML5 Canvas action engine, parallax clouds, WebAudio SFX & Ansimuz sprites intact'],
+    adaptedFeatures: [
+      'Hành động đi cảnh pixel nguyên bản: chạy, nhảy, tấn công cận chiến, quái vật & 3 màn chơi',
+      'Thử thách từ vựng & nhiệm vụ chiến đấu tiếng Anh CEFR A1–C2 đi kèm theo tiến trình',
+      'Đồng bộ XP, thành tựu & tiến độ qua cầu nối ZopaGameHub an toàn (không lộ token)',
+    ],
+    controlsHint: 'Mũi tên trái/phải chạy • Space/Up nhảy • Z/J chém kiếm • Enter qua màn',
+  },
   typeemup: {
     id: 'typeemup',
     title: 'TypeEmUp: Space Typing Shooter',
@@ -157,6 +200,30 @@ export const OSS_GAME_SPECS: Record<OssGameId, OssGameSpec> = {
 const MIT_LICENSE_TEMPLATE = (year: string, author: string) =>
   `MIT License\n\nCopyright (c) ${year} ${author}\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.`;
 
+interface GameHubQuestVocab {
+  word: string;
+  ipa: string;
+  vi: string;
+}
+
+interface GameHubQuest {
+  id: string;
+  cefr: string;
+  title_en: string;
+  objective_en: string;
+  objective_vi: string;
+  vocab: GameHubQuestVocab[];
+  reward_xp: number;
+}
+
+interface GameHubCloudState {
+  xp: number;
+  completed_quests: string[];
+  inventory: string[];
+  srs_words: string[];
+  quests: GameHubQuest[];
+}
+
 interface VocabRoundItem {
   word?: string;
   answer?: string;
@@ -227,6 +294,9 @@ export const SandboxedGameHost: React.FC<SandboxedGameHostProps> = ({
   const [ready, setReady] = useState<boolean>(false);
   const [saveBadge, setSaveBadge] = useState<string>('');
   const [lastWord, setLastWord] = useState<WordToast | null>(null);
+  const [showQuestVi, setShowQuestVi] = useState<boolean>(false);
+  const [gameHubState, setGameHubState] = useState<GameHubCloudState | null>(null);
+  const isRealNativeGame = gameId === 'neverwell_moor' || gameId === 'gothicvania_cemetery';
   const [telemetry, setTelemetry] = useState<TelemetryState>({
     score: 0,
     bestScore: 0,
@@ -239,9 +309,65 @@ export const SandboxedGameHost: React.FC<SandboxedGameHostProps> = ({
   const postToSandbox = useCallback((msg: Record<string, unknown>) => {
     const win = iframeRef.current?.contentWindow;
     if (!win) return;
-    // Target is '*' because <iframe sandbox="allow-scripts"> has an opaque origin.
-    win.postMessage(msg, '*');
-  }, []);
+    win.postMessage(msg, spec.sameOriginAssets ? window.location.origin : '*');
+  }, [spec.sameOriginAssets]);
+
+  const loadGameHubState = useCallback(async () => {
+    if (!isRealNativeGame) return;
+    try {
+      const res = await apiGet<{ ok: boolean } & GameHubCloudState>(
+        `/api/v24/gamehub/state?game_id=${encodeURIComponent(gameId)}`
+      );
+      if (res?.ok) {
+        setGameHubState({
+          xp: Number(res.xp || 0),
+          completed_quests: Array.isArray(res.completed_quests) ? res.completed_quests : [],
+          inventory: Array.isArray(res.inventory) ? res.inventory : ['Traveler Map'],
+          srs_words: Array.isArray(res.srs_words) ? res.srs_words : [],
+          quests: Array.isArray(res.quests) ? res.quests : [],
+        });
+        setTelemetry((prev) => ({ ...prev, bestScore: Math.max(prev.bestScore, Number(res.xp || 0)) }));
+      }
+    } catch {
+      // non-fatal
+    }
+  }, [gameId, isRealNativeGame]);
+
+  useEffect(() => {
+    void loadGameHubState();
+  }, [loadGameHubState]);
+
+  const recordGameHubEvent = useCallback(
+    async (payload: {
+      event_type: string;
+      xp_delta?: number;
+      quest_id?: string;
+      vocab_word?: string;
+      save_snapshot?: Record<string, unknown>;
+    }) => {
+      try {
+        const res = await apiPost<{ ok: boolean } & GameHubCloudState>('/api/v24/gamehub/event', {
+          game_id: gameId,
+          cefr,
+          ...payload,
+        });
+        if (res?.ok) {
+          setGameHubState((prev) => ({
+            xp: Number(res.xp || 0),
+            completed_quests: res.completed_quests || [],
+            inventory: res.inventory || ['Traveler Map'],
+            srs_words: res.srs_words || [],
+            quests: prev?.quests || [],
+          }));
+          setSaveBadge('Đã lưu Cloud Bridge');
+          onStatsUpdated();
+        }
+      } catch {
+        // non-fatal
+      }
+    },
+    [cefr, gameId, onStatsUpdated]
+  );
 
   const fetchPackAndInit = useCallback(
     async (targetCefr: string) => {
@@ -321,12 +447,35 @@ export const SandboxedGameHost: React.FC<SandboxedGameHostProps> = ({
         return;
       }
       const data = event.data;
+      if (!data || typeof data !== 'object' || typeof data.type !== 'string') {
+        return;
+      }
+      if (data.source === 'zopa-gamehub' && data.gameId === gameId) {
+        if (event.origin !== window.location.origin) {
+          return;
+        }
+        if (data.type === 'ZOPA_GAME_READY') {
+          setReady(true);
+          void recordGameHubEvent({ event_type: 'ready', save_snapshot: { last_ready: new Date().toISOString() } });
+        } else if (data.type === 'ZOPA_GAME_HEARTBEAT') {
+          const acts = Number(data.actionCount || 0);
+          setTelemetry((prev) => ({
+            ...prev,
+            wordsCompleted: acts,
+            score: Math.max(prev.score, acts * 5),
+            bestScore: Math.max(prev.bestScore, acts * 5),
+          }));
+          void recordGameHubEvent({
+            event_type: 'heartbeat',
+            xp_delta: 5,
+            save_snapshot: { actions: acts, elapsed_sec: Number(data.elapsedSec || 0) },
+          });
+        }
+        return;
+      }
       if (
-        !data ||
-        typeof data !== 'object' ||
         data.source !== 'zopalish-game' ||
-        data.gameId !== gameId ||
-        typeof data.type !== 'string'
+        data.gameId !== gameId
       ) {
         return;
       }
@@ -454,7 +603,7 @@ export const SandboxedGameHost: React.FC<SandboxedGameHostProps> = ({
 
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [accent, cefr, fetchPackAndInit, gameId, muted, onStatsUpdated]);
+  }, [accent, cefr, fetchPackAndInit, gameId, muted, onStatsUpdated, recordGameHubEvent]);
 
   // Track fullscreen changes
   useEffect(() => {
@@ -669,18 +818,120 @@ export const SandboxedGameHost: React.FC<SandboxedGameHostProps> = ({
         </div>
       </div>
 
-      {/* Sandboxed Iframe (Opaque Origin: allow-scripts ONLY, no allow-same-origin) */}
-      <div className="relative w-full overflow-hidden rounded-xl border border-slate-800 bg-black">
-        <iframe
-          key={`${gameId}-${iframeKey}`}
-          ref={iframeRef}
-          src={spec.iframeSrc}
-          title={spec.title}
-          sandbox="allow-scripts"
-          allow="fullscreen"
-          className="w-full block border-0"
-          style={{ height: isFullscreen ? 'calc(100vh - 140px)' : 'min(74vh, 660px)', minHeight: '460px' }}
-        />
+      {/* Sandboxed Iframe + Optional English Inside Gameplay Companion */}
+      <div className={isRealNativeGame && gameHubState ? 'grid grid-cols-1 xl:grid-cols-12 gap-3' : ''}>
+        <div className={`relative w-full overflow-hidden rounded-xl border border-slate-800 bg-black ${isRealNativeGame && gameHubState ? 'xl:col-span-8' : ''}`}>
+          <iframe
+            key={`${gameId}-${iframeKey}`}
+            ref={iframeRef}
+            src={spec.iframeSrc}
+            title={spec.title}
+            sandbox={spec.sameOriginAssets ? 'allow-scripts allow-same-origin' : 'allow-scripts'}
+            allow="fullscreen"
+            className="w-full block border-0"
+            style={{ height: isFullscreen ? 'calc(100vh - 140px)' : 'min(72vh, 620px)', minHeight: '440px' }}
+          />
+        </div>
+
+        {isRealNativeGame && gameHubState && (
+          <aside className="xl:col-span-4 rounded-xl border border-slate-800 bg-slate-900/90 p-3.5 space-y-3 flex flex-col justify-between">
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
+                    English Inside Gameplay · {cefr === 'ALL' ? 'A1–C2' : cefr}
+                  </div>
+                  <div className="text-xs text-slate-300 font-mono">
+                    XP: <strong className="text-amber-300">{gameHubState.xp}</strong> · Relics: {gameHubState.completed_quests.length}/{gameHubState.quests.length}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowQuestVi((v) => !v)}
+                  className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-sky-300"
+                >
+                  {showQuestVi ? 'Ẩn dịch VI' : 'Dịch VI'}
+                </button>
+              </div>
+
+              <div className="space-y-2 max-h-[380px] overflow-y-auto pr-1">
+                {gameHubState.quests.map((q) => {
+                  const done = gameHubState.completed_quests.includes(q.id);
+                  return (
+                    <div
+                      key={q.id}
+                      className={`p-2.5 rounded-xl border space-y-2 ${
+                        done ? 'border-emerald-500/40 bg-emerald-950/25' : 'border-slate-800 bg-slate-950/80'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-extrabold text-white">{q.title_en}</span>
+                        <span className="px-1.5 py-0.5 rounded bg-indigo-500/20 text-[10px] font-mono text-indigo-300">
+                          {q.cefr} · +{q.reward_xp} XP
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-300 leading-relaxed">{q.objective_en}</p>
+                      {showQuestVi && (
+                        <p className="text-[11px] text-sky-300/90 italic">{q.objective_vi}</p>
+                      )}
+                      <div className="flex flex-wrap gap-1.5">
+                        {q.vocab.map((v) => {
+                          const saved = gameHubState.srs_words.includes(v.word);
+                          return (
+                            <button
+                              key={v.word}
+                              type="button"
+                              onClick={() => {
+                                if (!muted) {
+                                  void zopaAudio.playWord(v.word, accent, 0.95);
+                                }
+                                if (!saved) {
+                                  void recordGameHubEvent({ event_type: 'vocab_srs', vocab_word: v.word, xp_delta: 5 });
+                                }
+                              }}
+                              className={`px-2 py-1 rounded-lg text-[10px] border transition text-left ${
+                                saved
+                                  ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200'
+                                  : 'bg-slate-800/90 border-slate-700 text-slate-200 hover:border-sky-400'
+                              }`}
+                              title="Nghe phát âm & lưu thẻ SRS"
+                            >
+                              <strong>{v.word}</strong> <span className="font-mono text-slate-400">{v.ipa}</span>
+                              {showQuestVi && <span className="text-sky-300"> · {v.vi}</span>}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <button
+                        type="button"
+                        disabled={done}
+                        onClick={() => void recordGameHubEvent({ event_type: 'quest_complete', quest_id: q.id, xp_delta: q.reward_xp })}
+                        className={`w-full py-1.5 rounded-lg text-[11px] font-bold transition ${
+                          done
+                            ? 'bg-emerald-600/25 text-emerald-300 cursor-default'
+                            : 'bg-indigo-600 hover:bg-indigo-500 text-white'
+                        }`}
+                      >
+                        {done ? '✓ Đã hoàn thành nhiệm vụ' : `Hoàn thành mục tiêu (+${q.reward_xp} XP)`}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-slate-800 flex flex-wrap gap-1.5 items-center justify-between text-[11px] text-slate-400">
+              <span>Túi đồ: {gameHubState.inventory.slice(0, 4).join(', ')}</span>
+              <button
+                type="button"
+                onClick={() => postToSandbox({ type: 'ZOPA_HOST_CONTROL', action: 'pressKey', key: 'Enter', code: 'Enter' })}
+                className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold"
+              >
+                Gửi Enter vào Game
+              </button>
+            </div>
+          </aside>
+        )}
       </div>
 
       {/* License & Attribution Modal */}

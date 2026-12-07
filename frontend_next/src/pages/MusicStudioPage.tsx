@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Loader2, Plus, Search } from 'lucide-react';
 import {
   formatMmSs,
@@ -31,6 +31,7 @@ export const MusicStudioPage: React.FC = () => {
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [importUrl, setImportUrl] = useState('');
   const [importing, setImporting] = useState(false);
+  const initialTrackLoadedRef = useRef(false);
 
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -122,7 +123,8 @@ export const MusicStudioPage: React.FC = () => {
         return a.id - b.id;
       });
       setTracks(sorted);
-      if (sorted.length > 0 && !activeTrack) {
+      if (sorted.length > 0 && !initialTrackLoadedRef.current) {
+        initialTrackLoadedRef.current = true;
         const detail = await fetchTrackDetail(sorted[0].id);
         setActiveTrack(detail);
       }
@@ -131,7 +133,7 @@ export const MusicStudioPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [genre, cefr, query, activeTrack, fetchTrackDetail, showToast]);
+  }, [genre, cefr, query, fetchTrackDetail, showToast]);
 
   useEffect(() => {
     const t = window.setTimeout(() => void loadTracks(), 150);
@@ -161,15 +163,23 @@ export const MusicStudioPage: React.FC = () => {
     if (!importUrl.trim()) return;
     setImporting(true);
     try {
-      const res = await apiPost<{ track: MusicTrackSummary & { lyrics: Array<Partial<LyricLine>> } }>('/api/music/import', {
+      const res = await apiPost<{
+        transcript_status?: string;
+        timing_status?: string;
+        notice_vi?: string;
+        track: MusicTrackSummary & { lyrics: Array<Partial<LyricLine>> };
+      }>('/api/music/import', {
         url: importUrl.trim(),
       });
       const tr = res.track;
+      const rawLyrics = tr.lyrics || [];
+      const rawStatus = res.transcript_status || (rawLyrics.length ? 'READY' : 'UNAVAILABLE_PLAY_ONLY');
       const detail: MusicTrackDetail = {
         ...tr,
         global_offset_ms: 0,
-        timing_source: 'lrc_imported_end_normalized',
-        review_state: 'auto_normalized_needs_review',
+        timing_source: rawLyrics.length ? 'lrc_imported_end_normalized' : 'none',
+        timing_status: rawLyrics.length ? (res.timing_status === 'UNTIMED_TEXT' ? 'UNTIMED' : 'PARTIAL') : 'UNTIMED',
+        review_state: rawLyrics.length ? 'auto_normalized_needs_review' : 'unverified_no_lyrics',
         recording_identity: {
           provider: 'youtube',
           provider_id: tr.youtube_id,
@@ -177,12 +187,16 @@ export const MusicStudioPage: React.FC = () => {
           edition: 'official_audio_sync',
         },
         instrumental_gaps: [],
-        lyrics: normalizeRawLines(tr.lyrics || [], tr.duration_sec),
+        lyrics: rawLyrics.length ? normalizeRawLines(rawLyrics, tr.duration_sec) : [],
       };
       zopaAudio.stopAll();
       setActiveTrack(detail);
       setImportUrl('');
-      showToast(`Đã nhập bài hát "${detail.title}"!`);
+      if (!rawLyrics.length || rawStatus === 'UNAVAILABLE_PLAY_ONLY') {
+        showToast(res.notice_vi || `Đã mở "${detail.title}" ở chế độ phát trực tiếp (chưa có phụ đề đồng bộ).`);
+      } else {
+        showToast(`Đã nhập "${detail.title}" (${rawLyrics.length} câu phụ đề thật).`);
+      }
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Lỗi nhập link YouTube.');
     } finally {

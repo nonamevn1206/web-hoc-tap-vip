@@ -89,6 +89,8 @@ async def run_all_tests() -> None:
     admin_console_routes.cloud_db = test_db
     auto_storage_care.cloud_db = test_db
     visit_ai_engine.cloud_db = test_db
+    if getattr(server, "_zopacrawl_integration", None) is not None and getattr(server._zopacrawl_integration, "default_store", None) is not None:
+        server._zopacrawl_integration.default_store.db = test_db
     visit_ai_engine.reset_schema_cache_for_tests()
     auto_storage_care._TOMBSTONE_SCHEMA_READY = False
     await visit_ai_engine.ensure_v24_ai_tables()
@@ -465,10 +467,13 @@ async def run_all_tests() -> None:
             )
     finally:
         await test_db.close()
+        await orig_cloud_db.close()
         server.cloud_db = orig_cloud_db
         admin_console_routes.cloud_db = orig_cloud_db
         auto_storage_care.cloud_db = orig_cloud_db
         visit_ai_engine.cloud_db = orig_cloud_db
+        if getattr(server, "_zopacrawl_integration", None) is not None and getattr(server._zopacrawl_integration, "default_store", None) is not None:
+            server._zopacrawl_integration.default_store.db = orig_cloud_db
         os.environ.pop("OMNI_USER_DB_PATH", None)
         shutil.rmtree(tmp_root, ignore_errors=True)
 

@@ -1,0 +1,25 @@
+test_bad_mime (test_crawler.CrawlerTests.test_bad_mime) ... ok
+test_dns_mixed_block (test_crawler.CrawlerTests.test_dns_mixed_block) ... ok
+test_dns_private_block (test_crawler.CrawlerTests.test_dns_private_block) ... ok
+test_dns_public (test_crawler.CrawlerTests.test_dns_public) ... ok
+test_metadata_only (test_crawler.CrawlerTests.test_metadata_only) ... ok
+test_redirect_offsite (test_crawler.CrawlerTests.test_redirect_offsite) ... ok
+test_reviewed_license (test_crawler.CrawlerTests.test_reviewed_license) ... ok
+test_robot_denies (test_crawler.CrawlerTests.test_robot_denies) ... ok
+test_size_limit (test_crawler.CrawlerTests.test_size_limit) ... ok
+test_source_registry (test_crawler.CrawlerTests.test_source_registry) ... ok
+test_unreviewed_not_retained (test_crawler.CrawlerTests.test_unreviewed_not_retained) ... ok
+test_url_restrictions (test_crawler.CrawlerTests.test_url_restrictions) ... ok
+test_budget (test_crawler.WorkerTests.test_budget) ... ok
+test_crash_recovery (test_crawler.WorkerTests.test_crash_recovery) ... ok
+test_dedup (test_crawler.WorkerTests.test_dedup) ... ok
+test_failure_retry (test_crawler.WorkerTests.test_failure_retry) ... ok
+test_idle_no_fetch (test_crawler.WorkerTests.test_idle_no_fetch) ... ok
+test_presence_and_export (test_crawler.WorkerTests.test_presence_and_export) ... ok
+test_resource_guard (test_crawler.WorkerTests.test_resource_guard) ... ok
+test_single_lease (test_crawler.WorkerTests.test_single_lease) ... ok
+
+----------------------------------------------------------------------
+Ran 20 tests in 0.171s
+
+OK

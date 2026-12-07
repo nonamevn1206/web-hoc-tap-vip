@@ -93,7 +93,33 @@ except ImportError:
     except ImportError:
         _visit_ai_engine = None
 
-BUILD_ID = os.environ.get("ZOPALISH_BUILD_ID", "ZOPALISH-V24.2-20261206-turbo")
+try:
+    from backend import zopacrawl_integration as _zopacrawl_integration  # noqa: E402
+except ImportError:
+    try:
+        import zopacrawl_integration as _zopacrawl_integration  # type: ignore
+    except ImportError:
+        _zopacrawl_integration = None
+
+try:
+    from backend import zopaspeech_engine as _zopaspeech_engine  # noqa: E402
+except ImportError:
+    try:
+        import zopaspeech_engine as _zopaspeech_engine  # type: ignore
+    except ImportError:
+        _zopaspeech_engine = None
+
+try:
+    from backend import zopagamehub_routes as _zopagamehub_routes  # noqa: E402
+except ImportError:
+    try:
+        import zopagamehub_routes as _zopagamehub_routes  # type: ignore
+    except ImportError:
+        _zopagamehub_routes = None
+
+ZOPALISH_BUILD_ID = os.environ.get("ZOPALISH_BUILD_ID", "ZOPALISH-V24.6-20261207-unified")
+ZOPALISH_RELEASE_TAG = os.environ.get("ZOPALISH_RELEASE_TAG", "ZOPALISH-V24.6-20261207")
+BUILD_ID = ZOPALISH_BUILD_ID
 CEFR_LEVELS = ("PRE-A1", "A1", "A2", "B1", "B2", "C1", "C2")
 MONETIZATION_ENABLED = os.environ.get("MONETIZATION_ENABLED", "false").lower() == "true"
 DB_PATH = PROJECT_ROOT / "data" / "omni_english.db"
@@ -125,7 +151,7 @@ JWT_ALGO = "HS256"
 GUEST_COOKIE_NAME = "zopa_sid"
 AUTH_COOKIE_NAME = "zopa_auth"
 LOGGED_OUT_COOKIE_NAME = "zopa_logged_out"
-RELEASE_TAG = "ZOPALISH-V24.2-20261206"
+RELEASE_TAG = ZOPALISH_RELEASE_TAG
 
 _REVOKED_JTI_RAM: dict[str, int] = {}
 _LOGIN_FAIL_BUCKETS: dict[str, list[float]] = {}
@@ -473,6 +499,10 @@ async def ensure_hot_query_indexes_safely() -> dict[str, Any]:
                 "CREATE INDEX IF NOT EXISTS idx_prog_user_kind_item ON user_progress(user_id, kind, item_key)",
                 (),
             )
+            await cloud_db.execute(
+                "CREATE INDEX IF NOT EXISTS idx_exam_attempts_user ON exam_attempts(user_id, exam_id)",
+                (),
+            )
             results["cloud_db"] = "ok"
     except Exception as exc:
         results["cloud_db"] = f"skipped:{str(exc)[:80]}"
@@ -608,14 +638,22 @@ async def lifespan(app_instance: FastAPI):
     _storage_care_task = None
     if _auto_storage_care is not None and hasattr(_auto_storage_care, "run_startup_maintenance"):
         _storage_care_task = asyncio.create_task(_auto_storage_care.run_startup_maintenance())
+    _zopacrawl_start_task = None
+    if _zopacrawl_integration is not None and hasattr(_zopacrawl_integration, "start_zopacrawl_supervisor"):
+        _zopacrawl_start_task = asyncio.create_task(_zopacrawl_integration.start_zopacrawl_supervisor())
     if os.environ.get("GDRIVE_SERVICE_ACCOUNT_JSON", "").strip() and os.environ.get("GDRIVE_FOLDER_ID", "").strip():
         _drive_vault_task = asyncio.create_task(cloud_db.drive_vault_loop())
     try:
         yield
     finally:
-        for t in (_prewarm_task, _ai_warmup_task, _watchdog_task, _janitor_task, _storage_care_task, _drive_vault_task):
+        for t in (_prewarm_task, _ai_warmup_task, _watchdog_task, _janitor_task, _storage_care_task, _zopacrawl_start_task, _drive_vault_task):
             if t and not t.done():
                 t.cancel()
+        if _zopacrawl_integration is not None and hasattr(_zopacrawl_integration, "stop_zopacrawl_supervisor"):
+            try:
+                await _zopacrawl_integration.stop_zopacrawl_supervisor()
+            except Exception:
+                pass
         await audio_engine.close_audio_engine()
         await cloud_db.close()
 
@@ -733,9 +771,31 @@ async def zopa_identity_middleware(request: Request, call_next):
             content={"detail": "Phiên đăng nhập không hợp lệ hoặc đã đăng xuất."},
         )
 
+    is_foreground_priority = (
+        path.startswith("/api/ocr/")
+        or path.startswith("/api/audio/tts")
+        or path.startswith("/api/audio/stream")
+        or path.startswith("/api/tts")
+        or path.startswith("/api/exams/listening-audio/")
+        or (
+            path.startswith("/api/v17/classrooms/")
+            and ("/documents" in path or "/exams/generate" in path or "/upload" in path)
+        )
+    )
     t_req_start = time.perf_counter()
-    response = await call_next(request)
-    if _visit_ai_engine is not None and path.startswith("/api/") and path != "/api/v24/visit-signal":
+    if is_foreground_priority and _zopacrawl_integration is not None and hasattr(_zopacrawl_integration, "set_active_foreground_busy"):
+        _zopacrawl_integration.set_active_foreground_busy(1)
+    try:
+        response = await call_next(request)
+    finally:
+        if is_foreground_priority and _zopacrawl_integration is not None and hasattr(_zopacrawl_integration, "set_active_foreground_busy"):
+            _zopacrawl_integration.set_active_foreground_busy(-1)
+    if (
+        _visit_ai_engine is not None
+        and path.startswith("/api/")
+        and path != "/api/v24/visit-signal"
+        and not path.startswith("/api/v24/admin/zopacrawl")
+    ):
         _visit_ai_engine.record_foreground_latency_ms((time.perf_counter() - t_req_start) * 1000.0)
     if mint_cookie:
         response.set_cookie(
@@ -3163,6 +3223,7 @@ class TtsPostPayload(BaseModel):
 
 
 @app.get("/api/audio/tts")
+@app.get("/api/tts")
 async def audio_tts(
     text: str = Query(..., min_length=1, max_length=800),
     accent: str = Query("US", max_length=16),
@@ -4988,6 +5049,82 @@ def _extract_yt_id_music(raw: str) -> str:
     return m.group(1) if m else ""
 
 
+_MUSIC_TRACKS_CACHE_LOCK = threading.Lock()
+_MUSIC_TRACKS_CACHE: dict[str, Any] = {"sig": None, "tracks": []}
+
+
+def _get_cached_music_tracks(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+    try:
+        st = DB_PATH.stat()
+        sig = (st.st_mtime_ns, st.st_size)
+    except OSError:
+        sig = (0, 0)
+    with _MUSIC_TRACKS_CACHE_LOCK:
+        if _MUSIC_TRACKS_CACHE["sig"] == sig and _MUSIC_TRACKS_CACHE["tracks"]:
+            return _MUSIC_TRACKS_CACHE["tracks"]
+
+    has_tbl = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='music_tracks'"
+    ).fetchone()
+    if not has_tbl:
+        return []
+    rows = conn.execute(
+        """
+        SELECT id, slug, title, artist, genre, cefr, youtube_id, duration_sec, lyrics_json
+        FROM music_tracks
+        ORDER BY id ASC
+        """
+    ).fetchall()
+    try:
+        from backend.music_timing_routes import classify_music_timing
+    except ImportError:  # pragma: no cover
+        from music_timing_routes import classify_music_timing  # type: ignore
+
+    out: list[dict[str, Any]] = []
+    for r in rows:
+        d = dict(r)
+        try:
+            raw_lyr = json.loads(d.pop("lyrics_json", "[]") or "[]")
+            if isinstance(raw_lyr, dict):
+                lyr = raw_lyr.get("lines") or []
+                rev_state = str(raw_lyr.get("review_state") or "auto_normalized_needs_review")
+                t_src = str(raw_lyr.get("timing_source") or "lrc_imported_end_normalized")
+                lic_type = str(raw_lyr.get("license_type") or ("public_domain" if rev_state == "verified_pd_original" else "reference_excerpt_unverified"))
+            else:
+                lyr = raw_lyr if isinstance(raw_lyr, list) else []
+                rev_state = "auto_normalized_needs_review"
+                t_src = "lrc_imported_end_normalized"
+                lic_type = "reference_excerpt_unverified"
+            if not isinstance(lyr, list):
+                lyr = []
+        except Exception:
+            lyr = []
+            rev_state = "auto_normalized_needs_review"
+            t_src = "lrc_imported_end_normalized"
+            lic_type = "reference_excerpt_unverified"
+        meta_cls = classify_music_timing(
+            lyr,
+            dur_sec=int(d.get("duration_sec") or 0),
+            review_state=rev_state,
+            timing_source=t_src,
+            license_type=lic_type,
+        )
+        d["line_count"] = meta_cls["line_count"]
+        d["timing_status"] = meta_cls["timing_status"]
+        d["coverage_ratio"] = meta_cls["coverage_ratio"]
+        d["review_state"] = rev_state
+        d["timing_source"] = t_src
+        d["license_type"] = lic_type
+        d["local_audio_url"] = str(raw_lyr.get("local_audio_url") or "") if isinstance(raw_lyr, dict) else ""
+        d["preview_en"] = lyr[0].get("en", "") if lyr and isinstance(lyr[0], dict) else ""
+        out.append(d)
+
+    with _MUSIC_TRACKS_CACHE_LOCK:
+        _MUSIC_TRACKS_CACHE["sig"] = sig
+        _MUSIC_TRACKS_CACHE["tracks"] = out
+    return out
+
+
 @app.get("/api/music/tracks")
 async def list_music_tracks(
     genre: str = Query("", max_length=40),
@@ -4996,76 +5133,19 @@ async def list_music_tracks(
     q: str = Query("", max_length=80),
 ) -> dict[str, Any]:
     eff_cefr = (cefr or level).strip().upper()
+    req_genre = genre.strip().lower()
+    q_low = q.strip().lower()
 
     def _q(conn: sqlite3.Connection) -> list[dict[str, Any]]:
-        has_tbl = conn.execute(
-            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='music_tracks'"
-        ).fetchone()
-        if not has_tbl:
-            return []
-        where = ["1=1"]
-        params: list[Any] = []
-        if genre and genre.lower() != "all":
-            where.append("lower(genre) = lower(?)")
-            params.append(genre.strip())
-        if eff_cefr in CEFR_LEVELS:
-            where.append("upper(cefr) = ?")
-            params.append(eff_cefr)
-        if q.strip():
-            like = f"%{q.strip()}%"
-            where.append("(title LIKE ? OR artist LIKE ? OR genre LIKE ?)")
-            params.extend([like, like, like])
-        rows = conn.execute(
-            f"""
-            SELECT id, slug, title, artist, genre, cefr, youtube_id, duration_sec, lyrics_json
-            FROM music_tracks
-            WHERE {' AND '.join(where)}
-            ORDER BY id ASC
-            """,
-            params,
-        ).fetchall()
-        try:
-            from backend.music_timing_routes import classify_music_timing
-        except ImportError:  # pragma: no cover
-            from music_timing_routes import classify_music_timing  # type: ignore
-
-        out = []
-        for r in rows:
-            d = dict(r)
-            try:
-                raw_lyr = json.loads(d.pop("lyrics_json", "[]") or "[]")
-                if isinstance(raw_lyr, dict):
-                    lyr = raw_lyr.get("lines") or []
-                    rev_state = str(raw_lyr.get("review_state") or "auto_normalized_needs_review")
-                    t_src = str(raw_lyr.get("timing_source") or "lrc_imported_end_normalized")
-                    lic_type = str(raw_lyr.get("license_type") or ("public_domain" if rev_state == "verified_pd_original" else "reference_excerpt_unverified"))
-                else:
-                    lyr = raw_lyr if isinstance(raw_lyr, list) else []
-                    rev_state = "auto_normalized_needs_review"
-                    t_src = "lrc_imported_end_normalized"
-                    lic_type = "reference_excerpt_unverified"
-                if not isinstance(lyr, list):
-                    lyr = []
-            except Exception:
-                lyr = []
-                rev_state = "auto_normalized_needs_review"
-                t_src = "lrc_imported_end_normalized"
-                lic_type = "reference_excerpt_unverified"
-            meta_cls = classify_music_timing(
-                lyr,
-                dur_sec=int(d.get("duration_sec") or 0),
-                review_state=rev_state,
-                timing_source=t_src,
-                license_type=lic_type,
-            )
-            d["line_count"] = meta_cls["line_count"]
-            d["timing_status"] = meta_cls["timing_status"]
-            d["coverage_ratio"] = meta_cls["coverage_ratio"]
-            d["review_state"] = rev_state
-            d["timing_source"] = t_src
-            d["license_type"] = lic_type
-            d["local_audio_url"] = str(raw_lyr.get("local_audio_url") or "") if isinstance(raw_lyr, dict) else ""
-            d["preview_en"] = lyr[0].get("en", "") if lyr and isinstance(lyr[0], dict) else ""
+        all_tracks = _get_cached_music_tracks(conn)
+        out: list[dict[str, Any]] = []
+        for d in all_tracks:
+            if req_genre and req_genre != "all" and str(d.get("genre") or "").lower() != req_genre:
+                continue
+            if eff_cefr in CEFR_LEVELS and str(d.get("cefr") or "").upper() != eff_cefr:
+                continue
+            if q_low and q_low not in f"{d.get('title','')} {d.get('artist','')} {d.get('genre','')}".lower():
+                continue
             out.append(d)
         return out
 
@@ -5098,48 +5178,69 @@ async def get_music_track_detail(track_id: int) -> dict[str, Any]:
 async def import_custom_music_track(payload: dict[str, Any]) -> dict[str, Any]:
     raw_url = str(payload.get("url") or payload.get("youtube_url") or "").strip()
     custom_lyrics = str(payload.get("lyrics_text") or "").strip()
+    subtitle_filename = str(payload.get("subtitle_filename") or payload.get("filename") or "lyrics.txt").strip()
     yt_id = _extract_yt_id_music(raw_url)
     if not yt_id:
         raise HTTPException(status_code=400, detail="Link YouTube không hợp lệ. Vui lòng dán link youtu.be hoặc youtube.com/watch?v=...")
 
-    title = f"YouTube Song ({yt_id})"
-    artist = "US-UK Artist"
-    try:
-        async with httpx.AsyncClient(timeout=5.0) as client:
-            r = await client.get(f"https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v={yt_id}&format=json")
-            if r.status_code == 200:
-                meta = r.json()
-                title = str(meta.get("title") or title).strip()
-                artist = str(meta.get("author_name") or artist).strip()
-    except Exception:
-        pass
-
+    title = f"YouTube Video ({yt_id})"
+    artist = "YouTube Creator"
+    duration_sec = 0
     lines: list[dict[str, Any]] = []
-    if not custom_lyrics:
-        try:
-            from youtube_transcript_api import YouTubeTranscriptApi
+    transcript_status = "UNAVAILABLE_PLAY_ONLY"
+    timing_status = "UNAVAILABLE_PLAY_ONLY"
+    has_word_timestamps = False
+    notice_vi = ""
 
-            ytt = YouTubeTranscriptApi()
-            fetched = ytt.fetch(yt_id, languages=["en", "en-US", "en-GB"])
-            for idx, item in enumerate(list(fetched)[:40]):
-                txt = re.sub(r"\s+", " ", str(getattr(item, "text", item.get("text", "") if isinstance(item, dict) else ""))).strip()
-                if not txt or txt.startswith("["):
-                    continue
-                st = float(getattr(item, "start", item.get("start", idx * 8.0) if isinstance(item, dict) else idx * 8.0))
-                lines.append({"start": round(st, 1), "en": txt, "vi": "", "key_phrase": ""})
-        except Exception:
-            pass
+    if custom_lyrics:
+        if _zopaspeech_engine is not None:
+            parsed = _zopaspeech_engine.parse_subtitle_payload(custom_lyrics, subtitle_filename)
+            if parsed.status == "INVALID_PLACEHOLDER":
+                raise HTTPException(status_code=422, detail="Từ chối phụ đề giả hoặc placeholder.")
+            transcript_status = parsed.status
+            has_word_timestamps = parsed.has_word_timestamps
+            duration_sec = int(round(parsed.total_duration_sec))
+            notice_vi = parsed.notice
+            for seg in parsed.segments:
+                lines.append({
+                    "start": seg.get("start_sec"),
+                    "duration": seg.get("duration_sec"),
+                    "en": seg["text"],
+                    "vi": seg.get("vi") or "",
+                    "key_phrase": "",
+                    "words": seg.get("words"),
+                })
+            timing_status = "PARTIAL" if parsed.has_timestamps else "UNTIMED_TEXT"
+        else:
+            raw_split = [ln.strip() for ln in custom_lyrics.splitlines() if ln.strip()]
+            for ln in raw_split:
+                lines.append({"start": None, "duration": None, "en": ln, "vi": "", "key_phrase": ""})
+            transcript_status = "UNTIMED_TEXT" if lines else "EMPTY"
+            timing_status = "UNTIMED_TEXT"
+    elif _zopaspeech_engine is not None:
+        extracted = await asyncio.to_thread(_zopaspeech_engine.run_truthful_youtube_extraction_sync, yt_id)
+        title = extracted.get("title") or title
+        artist = extracted.get("channel_name") or artist
+        duration_sec = int(extracted.get("duration_sec") or 0)
+        transcript_status = extracted.get("transcript_status") or "UNAVAILABLE_PLAY_ONLY"
+        has_word_timestamps = bool(extracted.get("has_word_timestamps"))
+        notice_vi = extracted.get("notice_vi") or ""
+        for seg in extracted.get("segments") or []:
+            lines.append({
+                "start": seg.get("start_sec"),
+                "duration": seg.get("duration_sec"),
+                "en": seg["text"],
+                "vi": "",
+                "key_phrase": "",
+                "words": seg.get("words"),
+            })
+        timing_status = "PARTIAL" if (lines and transcript_status == "READY") else transcript_status
 
-    if custom_lyrics and not lines:
-        raw_split = [ln.strip() for ln in custom_lyrics.splitlines() if ln.strip()][:40]
-        for idx, ln in enumerate(raw_split):
-            lines.append({"start": float(idx * 10 + 4), "en": ln, "vi": "", "key_phrase": ""})
-
-    if lines:
-        # Enrich Vietnamese translations via Groq when key exists
+    if lines and all(it.get("start") is not None for it in lines) and not notice_vi:
+        # Enrich Vietnamese translations via Groq when key exists (never invents missing English lyrics)
         try:
             sample_en = "\n".join(f"{i+1}. {it['en']}" for i, it in enumerate(lines[:18]))
-            sys_p = "Translate numbered English song lyrics concisely into natural Vietnamese and extract 1 key phrase per line. Return JSON {items:[{idx, vi, key_phrase}]}."
+            sys_p = "Translate numbered English lyrics or speech lines concisely into natural Vietnamese and extract 1 key phrase per line. Return JSON {items:[{idx, vi, key_phrase}]}."
             raw_ai = await ai_engine._call_groq_json(sys_p, sample_en, json_mode=True, max_tokens=900)
             parsed = ai_engine._extract_json_block(raw_ai) or {}
             for row in parsed.get("items") or []:
@@ -5150,13 +5251,12 @@ async def import_custom_music_track(payload: dict[str, Any]) -> dict[str, Any]:
         except Exception:
             pass
 
-    if not lines:
-        lines = [
-            {"start": 6.0, "en": f"Listening to {title} — click words or paste lyrics to generate interactive fill-in blanks.", "vi": "Video nhạc YouTube đã sẵn sàng! Bạn có thể dán lời bài hát hoặc bật phụ đề tiếng Anh.", "key_phrase": "listening to"},
-        ]
-
     return {
         "ok": True,
+        "transcript_status": transcript_status,
+        "timing_status": timing_status,
+        "has_word_timestamps": has_word_timestamps,
+        "notice_vi": notice_vi,
         "track": {
             "id": -int(time.time()),
             "slug": f"custom-{yt_id}",
@@ -5165,7 +5265,11 @@ async def import_custom_music_track(payload: dict[str, Any]) -> dict[str, Any]:
             "genre": "Custom Import",
             "cefr": "B1",
             "youtube_id": yt_id,
-            "duration_sec": 240,
+            "duration_sec": duration_sec,
+            "transcript_status": transcript_status,
+            "timing_status": timing_status,
+            "has_word_timestamps": has_word_timestamps,
+            "notice_vi": notice_vi,
             "lyrics": lines,
         },
     }
@@ -10748,6 +10852,16 @@ if _auto_storage_care is not None and getattr(_auto_storage_care, "router", None
 
 if _visit_ai_engine is not None and getattr(_visit_ai_engine, "router", None) is not None:
     app.include_router(_visit_ai_engine.router)
+
+if _zopacrawl_integration is not None and getattr(_zopacrawl_integration, "router", None) is not None:
+    app.include_router(_zopacrawl_integration.router)
+
+if _zopaspeech_engine is not None and getattr(_zopaspeech_engine, "router", None) is not None:
+    app.include_router(_zopaspeech_engine.router)
+
+if _zopagamehub_routes is not None and getattr(_zopagamehub_routes, "router", None) is not None:
+    _zopagamehub_routes.init_zopagamehub_routes(cloud_db, resolve_user_id)
+    app.include_router(_zopagamehub_routes.router)
 
 try:
     from backend import real_media_routes as _real_media_routes

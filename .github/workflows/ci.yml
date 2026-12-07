@@ -40,8 +40,8 @@ jobs:
       - name: Decompress required runtime SQLite overlay (Render Dockerfile parity)
         run: gunzip -kf data/vocab_vi_overlay.sqlite.gz
 
-      - name: Compile all backend Python modules
-        run: python -m compileall -q -f backend
+      - name: Compile all backend & engine Python modules
+        run: python -m compileall -q -f backend ZopaCrawl/zopacrawl ZopaSpeech/zopaspeech
 
       - name: Verify SQLite database integrity (all 6 layers)
         run: |
@@ -65,8 +65,10 @@ jobs:
       - name: Security, PII, .gitignore & Rights Scan
         run: python scripts/scan_repo_secrets_and_rights.py
 
-      - name: Run Backend, AI, Storage Care, Classroom & Pixel Game API Suites
+      - name: Run Backend, AI, Storage Care, Classroom, ZopaCrawl, ZopaSpeech & GameHub Suites
         run: |
+          python -m unittest discover -s ZopaCrawl/tests -v
+          python -m unittest discover -s ZopaSpeech/tests -v
           python scripts/test_v16_music_sync.py
           python scripts/eval_ai_tutor_v16.py
           python scripts/test_v17_cefr_and_ai_v3.py
@@ -75,6 +77,10 @@ jobs:
           python scripts/test_v24_classroom_game.py
           python scripts/test_v24_2_ocr_exams_perf.py
           python scripts/test_v24_2_games.py
+          python scripts/test_v24_3_zopacrawl.py
+          python scripts/test_v24_3_exams_storage_classroom.py
+          python scripts/test_v24_6_zopaspeech.py
+          python scripts/test_v24_6_gamehub.py
           python scripts/test_storage_care_preservation.py
           python scripts/test_unified_master_e2e.py
 

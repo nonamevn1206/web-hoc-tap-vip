@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "zopacrawl"
+version = "0.2.0"
+description = "Bounded educational source crawler, semantic search, KG, SDK, and stdio MCP server for Zopalish"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+docs = ["pypdf>=4.0", "python-docx>=1.1", "defusedxml>=0.7"]
+js = ["playwright>=1.45"]
+
+[project.scripts]
+zopacrawl = "zopacrawl.__main__:main"
+zopacrawl-mcp = "zopacrawl.mcp_server:main"
+
+[tool.setuptools.packages.find]
+include = ["zopacrawl*"]

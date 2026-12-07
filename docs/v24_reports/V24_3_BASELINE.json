@@ -1,0 +1,48 @@
+{
+  "captured_at_utc": "2026-12-07T00:50:24Z",
+  "target": "https://zopalish.id.vn/",
+  "zopacrawl_starter": {
+    "zip_sha256": "18e05f527296dfa1f4df04df69119587afc488a759ebd5edcecf26742eedaa1d",
+    "crawler_tests": "12/12 ok",
+    "worker_tests_windows_teardown_note": "8/8 WinError 32 in tearDown due to unclosed sqlite3.Connection in Store.connect()"
+  },
+  "initial_js_gzip_bytes": 147010,
+  "live_api": {
+    "/health": {
+      "samples": 10,
+      "codes": [
+        200
+      ],
+      "payload_bytes": 198,
+      "p50_ms": 309.87,
+      "p95_ms": 746.42
+    },
+    "/api/exams?exam_type=IELTS&page=1&page_size=24": {
+      "samples": 10,
+      "codes": [
+        200
+      ],
+      "payload_bytes": 21131,
+      "p50_ms": 503.75,
+      "p95_ms": 580.75
+    },
+    "/api/v17/cefr/matrix": {
+      "samples": 10,
+      "codes": [
+        200
+      ],
+      "payload_bytes": 2869,
+      "p50_ms": 645.85,
+      "p95_ms": 923.39
+    },
+    "/api/music/tracks": {
+      "samples": 10,
+      "codes": [
+        200
+      ],
+      "payload_bytes": 40568,
+      "p50_ms": 328.31,
+      "p95_ms": 718.74
+    }
+  }
+}

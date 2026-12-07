@@ -150,6 +150,44 @@ const CATEGORIES: Array<{ id: LibraryCategory; label: string }> = [
 
 const GAME_CATALOG: GameCatalogItem[] = [
   {
+    id: 'neverwell_moor',
+    title: 'Neverwell Moor: Pixel RPG World',
+    subtitle: 'Original Liberated Pixel Cup Action RPG • Village, Bridge, Forest & Cave',
+    categories: ['RPG', 'ADVENTURE'],
+    categoryLabel: 'Real Open-Source RPG',
+    skills: ['Speaking', 'Vocabulary', 'Grammar'],
+    desc: 'Game nhập vai Pixel nguyên bản (MIT + CC-BY-SA-3.0): thế giới làng Neverwell, sông cầu gỗ, đồng cỏ, hang động, chiến đấu & nhiệm vụ tiếng Anh tương tác theo ngữ cảnh.',
+    art: '/games/neverwell-moor/resources/img/logo.png',
+    badgeSvg: '/assets/arcade/gem.svg',
+    cefrLevels: ['A1', 'A2', 'B1', 'B2'],
+    cefrLabel: 'A1–B2',
+    ageGroups: ['Primary', 'Teen', 'Adult'],
+    ageLabel: 'Primary – Adult',
+    ctaStyle: 'bg-emerald-600 hover:bg-emerald-500 text-white',
+    iconBg: 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-300',
+    icon: Compass,
+    sourceLabel: 'nm-prototype (MIT + CC-BY-SA)',
+  },
+  {
+    id: 'gothicvania_cemetery',
+    title: 'Gothicvania Cemetery',
+    subtitle: 'Original Ansimuz Pixel Action Platformer • Combat, Enemies & 3 Stages',
+    categories: ['RPG', 'ADVENTURE'],
+    categoryLabel: 'Real Open-Source Action',
+    skills: ['Vocabulary', 'Grammar'],
+    desc: 'Game hành động đi cảnh Pixel nguyên bản (MIT + Ansimuz CC0): nhân vật kiếm sĩ, mây trăng parallax, chiến đấu với quái vật, 3 màn chơi và nhiệm vụ từ vựng CEFR.',
+    art: '/assets/pixel_games/hollow/biomes/cemetery/graveyard.png',
+    badgeSvg: '/assets/arcade/star.svg',
+    cefrLevels: ['A2', 'B1', 'B2', 'C1'],
+    cefrLabel: 'A2–C1',
+    ageGroups: ['Primary', 'Teen', 'Adult'],
+    ageLabel: 'Primary – Adult',
+    ctaStyle: 'bg-rose-600 hover:bg-rose-500 text-white',
+    iconBg: 'bg-rose-500/20 text-rose-600 dark:text-rose-300',
+    icon: Swords,
+    sourceLabel: 'legacy-games (MIT + CC0)',
+  },
+  {
     id: 'lexicon_hollow',
     title: 'Lexicon: The Hollow',
     subtitle: 'Phaser 3 Pixel Action Roguelite • 3 Biomes & 2-Phase Boss',
@@ -876,6 +914,8 @@ export const GameWorldPage: React.FC = () => {
 
   /* ---- Active Sandboxed OSS Game Views ---- */
   if (
+    activeMode === 'neverwell_moor' ||
+    activeMode === 'gothicvania_cemetery' ||
     activeMode === 'typeemup' ||
     activeMode === 'word_sokoban' ||
     activeMode === 'memory_safari' ||

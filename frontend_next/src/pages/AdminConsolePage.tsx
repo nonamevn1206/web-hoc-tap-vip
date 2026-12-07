@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   Activity,
+  AlertTriangle,
   Archive,
   BarChart3,
   Bot,
@@ -12,6 +13,7 @@ import {
   FileCheck2,
   FolderTree,
   GitBranch,
+  Globe,
   HardDrive,
   History,
   Image as ImageIcon,
@@ -19,6 +21,8 @@ import {
   Layers,
   Loader2,
   Lock,
+  Pause,
+  Play,
   RefreshCw,
   Search,
   Server,
@@ -296,6 +300,151 @@ interface ExamBlueprintPreview {
   };
 }
 
+interface ZopaCrawlQueueStats {
+  pending?: number;
+  in_progress?: number;
+  retry?: number;
+  blocked?: number;
+  done?: number;
+}
+
+interface ZopaCrawlResourceGuard {
+  ok?: boolean;
+  allowed?: boolean;
+  active_users?: number;
+  presence_active?: boolean;
+  active_until?: number | string | null;
+  paused?: boolean;
+  pause_reason?: string | null;
+  reason?: string | null;
+  disk_free_mb?: number | null;
+  disk_low?: boolean;
+  rss_mb?: number | null;
+  rss_limit_mb?: number | null;
+  rss_watermark?: string | null;
+  foreground_busy?: number;
+  p95_latency_ms?: number | null;
+}
+
+interface ZopaCrawlErrorEntry {
+  ts?: string | number;
+  url?: string;
+  error?: string;
+  message?: string;
+  status?: number;
+}
+
+interface ZopaCrawlStatusResponse {
+  ok?: boolean;
+  enabled?: boolean;
+  feature_flag?: boolean;
+  running?: boolean;
+  supervisor_running?: boolean;
+  active_users?: number;
+  presence_active?: boolean;
+  active_until?: number | string | null;
+  queue?: ZopaCrawlQueueStats;
+  jobs?: ZopaCrawlQueueStats;
+  attempts?: number;
+  requests_total?: number;
+  success_count?: number;
+  success_total?: number;
+  error_total?: number;
+  pages?: number;
+  pages_count?: number;
+  http_statuses?: Record<string, number>;
+  robots_blocks?: number;
+  license_blocks?: number;
+  last_checkpoint?: number | string | null;
+  resource_guard?: ZopaCrawlResourceGuard;
+  pause_reason?: string | null;
+  budget_used?: number;
+  used?: number;
+  daily_budget?: number;
+  budget_limit?: number;
+  daily_budget_limit?: number;
+  imported_exam_count?: number;
+  imported_exams?: number;
+  kg?: { entities?: number; edges?: number; entities_count?: number; edges_count?: number };
+  kg_entities?: number;
+  kg_edges?: number;
+  recent_errors?: Array<string | ZopaCrawlErrorEntry>;
+  last_error?: string;
+}
+
+interface ZopaCrawlSourceItem {
+  id: string;
+  host: string;
+  category: string;
+  mode: string;
+  license_id?: string;
+  license_url?: string;
+  reuse_reviewed?: boolean;
+  attribution?: string;
+  version?: string;
+  allow_js?: boolean;
+  seeds_count?: number;
+}
+
+interface ZopaCrawlSearchItem {
+  url: string;
+  source_id?: string;
+  title?: string;
+  review_status?: string;
+  license_id?: string;
+  snippet?: string;
+  score?: number;
+  fetched_at?: number | string;
+}
+
+interface ZopaCrawlKgResponse {
+  ok?: boolean;
+  entities_count?: number;
+  edges_count?: number;
+  entities?: Array<{ id?: string; name?: string; entity_type?: string; source_id?: string; label?: string }>;
+  edges?: Array<{ src?: string; rel?: string; dst?: string; weight?: number; source?: string; target?: string; relation?: string }>;
+}
+
+interface ZopaCrawlGapAuditResponse {
+  ok?: boolean;
+  total_gaps?: number;
+  missing_listening_audio?: number;
+  deficits?: Array<{ category?: string; exam_type?: string; cefr?: string; current?: number; target?: number; deficit?: number; reason?: string }>;
+  gaps?: Array<{ category?: string; exam_type?: string; cefr?: string; current?: number; target?: number; deficit?: number; reason?: string }>;
+  summary?: string;
+  imported_count?: number;
+  quarantined_count?: number;
+  evaluated_count?: number;
+  status?: string;
+  message?: string;
+}
+
+function formatZopaCrawlTs(raw: number | string | null | undefined): string {
+  if (raw === null || raw === undefined || raw === '' || raw === 0) return 'Chưa có';
+  if (typeof raw === 'number' && Number.isFinite(raw)) {
+    const ms = raw < 1e12 ? raw * 1000 : raw;
+    return new Date(ms).toLocaleString('vi-VN');
+  }
+  const num = Number(raw);
+  if (Number.isFinite(num) && num > 0) {
+    const ms = num < 1e12 ? num * 1000 : num;
+    return new Date(ms).toLocaleString('vi-VN');
+  }
+  const d = new Date(String(raw));
+  return Number.isNaN(d.getTime()) ? String(raw) : d.toLocaleString('vi-VN');
+}
+
+function formatZopaCrawlErrorText(item: string | ZopaCrawlErrorEntry): string {
+  if (typeof item === 'string') return item;
+  const parts = [
+    item.ts ? formatZopaCrawlTs(item.ts) : '',
+    item.status ? `HTTP ${item.status}` : '',
+    item.url || '',
+    item.error || item.message || '',
+  ].filter(Boolean);
+  return parts.join(' · ') || 'Unknown error';
+}
+
 interface CloudFolderEntry {
   code: string;
   local_bucket: string;
@@ -522,7 +671,7 @@ const MODULE_TABS: Array<{
   {
     id: 'knowledge_engine',
     label: 'Kho Tri Thức AI (Knowledge Engine)',
-    keywords: 'knowledge engine inbox sync blueprint offline packs job recovery quarantine',
+    keywords: 'knowledge engine inbox sync blueprint offline packs job recovery quarantine zopacrawl crawler telemetry kg sources gap-audit',
     icon: Layers,
   },
   {
@@ -728,6 +877,20 @@ const AuthenticatedAdminConsole: React.FC<{ adminUser: UserProfile }> = ({ admin
   } | null>(null);
   const [v24AiBusy, setV24AiBusy] = useState(false);
   const [v24AiSchedKey, setV24AiSchedKey] = useState<'daily_ingest' | 'weekly_audit' | 'monthly_eval'>('daily_ingest');
+
+  // ZopaCrawl & AI Tự Học Telemetry & Control Panel
+  const [zcStatus, setZcStatus] = useState<ZopaCrawlStatusResponse | null>(null);
+  const [zcTelemetry, setZcTelemetry] = useState<ZopaCrawlStatusResponse | null>(null);
+  const [zcSources, setZcSources] = useState<ZopaCrawlSourceItem[]>([]);
+  const [zcKg, setZcKg] = useState<ZopaCrawlKgResponse | null>(null);
+  const [zcSearchQuery, setZcSearchQuery] = useState('');
+  const [zcSearchResults, setZcSearchResults] = useState<ZopaCrawlSearchItem[]>([]);
+  const [zcGapResult, setZcGapResult] = useState<ZopaCrawlGapAuditResponse | null>(null);
+  const [zcSubView, setZcSubView] = useState<'overview' | 'search' | 'sources' | 'kg'>('overview');
+  const [zcLoading, setZcLoading] = useState(false);
+  const [zcBusy, setZcBusy] = useState(false);
+  const [zcError, setZcError] = useState<string | null>(null);
+  const [zcActionNote, setZcActionNote] = useState<string | null>(null);
 
   const [v24StorageInv, setV24StorageInv] = useState<{
     eligible_count?: number;
@@ -1033,6 +1196,109 @@ const AuthenticatedAdminConsole: React.FC<{ adminUser: UserProfile }> = ({ admin
     }
   };
 
+  const loadZopaCrawl = useCallback(async () => {
+    setZcLoading(true);
+    setZcError(null);
+    try {
+      const [statusRes, telemetryRes, sourcesRes, kgRes] = await Promise.allSettled([
+        apiGet<ZopaCrawlStatusResponse>('/api/v24/admin/zopacrawl/status', { ttlMs: 0 }),
+        apiGet<ZopaCrawlStatusResponse>('/api/v24/admin/zopacrawl/telemetry', { ttlMs: 0 }),
+        apiGet<{ sources?: ZopaCrawlSourceItem[] } | ZopaCrawlSourceItem[]>(
+          '/api/v24/admin/zopacrawl/sources',
+          { ttlMs: 0 }
+        ),
+        apiGet<ZopaCrawlKgResponse>('/api/v24/admin/zopacrawl/kg', { ttlMs: 0 }),
+      ]);
+
+      let anyOk = false;
+      const errMsgs: string[] = [];
+
+      if (statusRes.status === 'fulfilled' && statusRes.value) {
+        anyOk = true;
+        setZcStatus(statusRes.value);
+      } else if (statusRes.status === 'rejected') {
+        errMsgs.push(statusRes.reason instanceof Error ? statusRes.reason.message : 'Status 503');
+      }
+
+      if (telemetryRes.status === 'fulfilled' && telemetryRes.value) {
+        anyOk = true;
+        setZcTelemetry(telemetryRes.value);
+      } else if (telemetryRes.status === 'rejected') {
+        errMsgs.push(telemetryRes.reason instanceof Error ? telemetryRes.reason.message : 'Telemetry 503');
+      }
+
+      if (sourcesRes.status === 'fulfilled' && sourcesRes.value) {
+        const sVal = sourcesRes.value;
+        setZcSources(Array.isArray(sVal) ? sVal : Array.isArray(sVal.sources) ? sVal.sources : []);
+      }
+
+      if (kgRes.status === 'fulfilled' && kgRes.value) {
+        setZcKg(kgRes.value);
+      }
+
+      if (!anyOk) {
+        setZcError(errMsgs[0] || 'ZopaCrawl API chưa khả dụng (401/503).');
+      }
+    } finally {
+      setZcLoading(false);
+    }
+  }, []);
+
+  const handleZopaCrawlAction = async (
+    action: 'toggle' | 'seed' | 'tick' | 'gap-audit' | 'run-gap-cycle'
+  ) => {
+    setZcBusy(true);
+    setZcError(null);
+    setZcActionNote(null);
+    try {
+      const res = await apiPost<ZopaCrawlGapAuditResponse & { enabled?: boolean; processed?: number; seeded?: number }>(
+        `/api/v24/admin/zopacrawl/${action}`,
+        {}
+      );
+      if (action === 'gap-audit' || action === 'run-gap-cycle') {
+        setZcGapResult(res);
+      }
+      const note =
+        action === 'toggle'
+          ? res.enabled
+            ? 'Đã kích hoạt ZopaCrawl.'
+            : 'Đã tạm dừng ZopaCrawl.'
+          : action === 'seed'
+            ? `Đã nạp seed URL hợp lệ (${res.seeded ?? 'ok'}).`
+            : action === 'tick'
+              ? `Đã chạy 1 lượt tick (xử lý: ${res.processed ?? 0}).`
+              : action === 'gap-audit'
+                ? `Gap Audit hoàn tất: ${res.total_gaps ?? res.deficits?.length ?? res.gaps?.length ?? 0} khoảng trống.`
+                : `Chu kỳ tự học Gap Cycle hoàn tất (${res.status || 'ok'}, nhập mới: ${res.imported_count ?? 0}).`;
+      setZcActionNote(note);
+      await loadZopaCrawl();
+    } catch (err) {
+      setZcError(err instanceof Error ? err.message : `Thao tác ZopaCrawl '${action}' thất bại.`);
+    } finally {
+      setZcBusy(false);
+    }
+  };
+
+  const handleZopaCrawlSearch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = zcSearchQuery.trim();
+    setZcBusy(true);
+    setZcError(null);
+    try {
+      const res = await apiGet<{ results?: ZopaCrawlSearchItem[]; items?: ZopaCrawlSearchItem[] } | ZopaCrawlSearchItem[]>(
+        `/api/v24/admin/zopacrawl/search?q=${encodeURIComponent(q)}&limit=20`,
+        { ttlMs: 0 }
+      );
+      const list = Array.isArray(res) ? res : Array.isArray(res?.results) ? res.results : Array.isArray(res?.items) ? res.items : [];
+      setZcSearchResults(list);
+      setZcSubView('search');
+    } catch (err) {
+      setZcError(err instanceof Error ? err.message : 'Tìm kiếm ZopaCrawl thất bại.');
+    } finally {
+      setZcBusy(false);
+    }
+  };
+
   const loadWorkflow = useCallback(async () => {
     setWorkflowLoading(true);
     try {
@@ -1250,6 +1516,7 @@ const AuthenticatedAdminConsole: React.FC<{ adminUser: UserProfile }> = ({ admin
     } else if (tab === 'knowledge_engine') {
       void loadKnowledgeEngine();
       void loadV24AiStatus();
+      void loadZopaCrawl();
     } else if (tab === 'cloud_drive') {
       void loadStorage();
       void loadDeploymentCenter();
@@ -1262,7 +1529,7 @@ const AuthenticatedAdminConsole: React.FC<{ adminUser: UserProfile }> = ({ admin
       void loadAiConfig();
       void loadAudit();
     }
-  }, [tab, loadAiConfig, loadAnalytics, loadAudit, loadDeploymentCenter, loadKnowledgeEngine, loadStorage, loadStorageCare, loadUsers, loadV24AiStatus, loadV24StorageInventory, loadWorkflow]);
+  }, [tab, loadAiConfig, loadAnalytics, loadAudit, loadDeploymentCenter, loadKnowledgeEngine, loadStorage, loadStorageCare, loadUsers, loadV24AiStatus, loadV24StorageInventory, loadWorkflow, loadZopaCrawl]);
 
   const handleUpdateUserRole = async (uid: string) => {
     const nextRole = pendingRoles[uid];
@@ -2330,6 +2597,532 @@ const AuthenticatedAdminConsole: React.FC<{ adminUser: UserProfile }> = ({ admin
               </div>
             )}
           </div>
+
+          {/* V24.3 ZopaCrawl & AI Tự Học Telemetry & Control Panel (Linear-styled, Admin-only) */}
+          {(() => {
+            const zc = { ...(zcStatus || {}), ...(zcTelemetry || {}) };
+            const qStats = zc.queue || zc.jobs || {};
+            const guard = zc.resource_guard || {};
+            const isEnabled = zc.enabled ?? zc.feature_flag ?? false;
+            const attempts = zc.attempts ?? zc.requests_total ?? 0;
+            const successCount = zc.success_count ?? zc.success_total ?? 0;
+            const robotsBlocks = zc.robots_blocks ?? 0;
+            const licenseBlocks = zc.license_blocks ?? 0;
+            const budgetUsed = zc.budget_used ?? zc.used ?? 0;
+            const budgetLimit = zc.daily_budget_limit ?? zc.budget_limit ?? zc.daily_budget ?? 30;
+            const budgetPct = budgetLimit > 0 ? Math.min(100, Math.round((budgetUsed / budgetLimit) * 100)) : 0;
+            const importedExams = zc.imported_exam_count ?? zc.imported_exams ?? 0;
+            const kgEntities = zc.kg?.entities ?? zc.kg?.entities_count ?? zc.kg_entities ?? zcKg?.entities_count ?? zcKg?.entities?.length ?? 0;
+            const kgEdges = zc.kg?.edges ?? zc.kg?.edges_count ?? zc.kg_edges ?? zcKg?.edges_count ?? zcKg?.edges?.length ?? 0;
+            const activeUsers = guard.active_users ?? zc.active_users ?? ((guard.presence_active ?? zc.presence_active) ? 1 : 0);
+            const pauseReason = guard.pause_reason ?? guard.reason ?? zc.pause_reason ?? null;
+            const httpStatuses = zc.http_statuses || {};
+            const recentErrors: Array<string | ZopaCrawlErrorEntry> = [
+              ...(Array.isArray(zc.recent_errors) ? zc.recent_errors : []),
+              ...(zc.last_error && (!zc.recent_errors || zc.recent_errors.length === 0) ? [zc.last_error] : []),
+            ];
+            const deficits = zcGapResult?.deficits || zcGapResult?.gaps || [];
+
+            return (
+              <div
+                data-section="admin-zopacrawl-panel"
+                className="rounded-2xl border border-slate-200/90 bg-white/95 p-5 shadow-xs dark:border-slate-800 dark:bg-slate-950/90 space-y-4"
+              >
+                {/* Top Linear Header + Primary Controls */}
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200/80 pb-4 dark:border-slate-800">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Globe className="h-4 w-4 text-indigo-600 dark:text-sky-400" />
+                      <h3 className="text-sm font-extrabold tracking-tight text-slate-900 dark:text-white">
+                        ZopaCrawl &amp; AI Tự Học
+                      </h3>
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold ${
+                          isEnabled
+                            ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                            : 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                        }`}
+                      >
+                        <span className={`h-1.5 w-1.5 rounded-full ${isEnabled ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+                        {isEnabled ? 'ENABLED' : 'PAUSED'}
+                      </span>
+                      {pauseReason && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+                          Guard: {pauseReason}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Allowlist HTTPS + Robots + License Guard · Presence-Gated Worker · Gap Audit → Crawl → Exam Gate → KG.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={zcLoading || zcBusy}
+                      onClick={() => void loadZopaCrawl()}
+                      className={`inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 ${FOCUS_RING}`}
+                    >
+                      <RefreshCw className={`h-3.5 w-3.5 ${zcLoading ? 'animate-spin' : ''}`} />
+                      <span>Tải lại</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={zcBusy}
+                      onClick={() => void handleZopaCrawlAction('toggle')}
+                      className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-bold disabled:opacity-50 ${
+                        isEnabled
+                          ? 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200'
+                          : 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200'
+                      } ${FOCUS_RING}`}
+                    >
+                      {isEnabled ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                      <span>{isEnabled ? 'Tạm dừng' : 'Kích hoạt'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={zcBusy}
+                      onClick={() => void handleZopaCrawlAction('seed')}
+                      className={`inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 ${FOCUS_RING}`}
+                    >
+                      <Database className="h-3.5 w-3.5" />
+                      <span>Seed</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={zcBusy}
+                      onClick={() => void handleZopaCrawlAction('tick')}
+                      className={`inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-bold text-indigo-700 hover:bg-indigo-100 disabled:opacity-50 dark:border-indigo-900 dark:bg-indigo-950/50 dark:text-indigo-300 ${FOCUS_RING}`}
+                    >
+                      <Activity className="h-3.5 w-3.5" />
+                      <span>Tick</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={zcBusy}
+                      onClick={() => void handleZopaCrawlAction('gap-audit')}
+                      className={`inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-bold text-sky-700 hover:bg-sky-100 disabled:opacity-50 dark:border-sky-900 dark:bg-sky-950/50 dark:text-sky-300 ${FOCUS_RING}`}
+                    >
+                      <ShieldCheck className="h-3.5 w-3.5" />
+                      <span>Gap Audit</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={zcBusy}
+                      onClick={() => void handleZopaCrawlAction('run-gap-cycle')}
+                      className={`inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-indigo-600 dark:hover:bg-indigo-500 ${FOCUS_RING}`}
+                    >
+                      {zcBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+                      <span>Run Gap Cycle</span>
+                    </button>
+                  </div>
+                </div>
+
+                {zcError && (
+                  <div className="flex items-center gap-2 rounded-xl border border-amber-300/70 bg-amber-50/80 px-3.5 py-2.5 text-xs font-semibold text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200">
+                    <AlertTriangle className="h-4 w-4 shrink-0" />
+                    <span>{zcError} (Không dùng dữ liệu giả — kiểm tra backend hoặc phiên admin 401/503.)</span>
+                  </div>
+                )}
+
+                {zcActionNote && (
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/80 px-3.5 py-2 text-xs font-bold text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
+                    {zcActionNote}
+                  </div>
+                )}
+
+                {/* Queue Stats Strip */}
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+                  {(
+                    [
+                      { key: 'pending', label: 'Pending', val: qStats.pending ?? 0, tone: 'text-slate-900 dark:text-white' },
+                      { key: 'in_progress', label: 'In Progress', val: qStats.in_progress ?? 0, tone: 'text-sky-600 dark:text-sky-400' },
+                      { key: 'retry', label: 'Retry', val: qStats.retry ?? 0, tone: 'text-amber-600 dark:text-amber-400' },
+                      { key: 'blocked', label: 'Blocked', val: qStats.blocked ?? 0, tone: 'text-rose-600 dark:text-rose-400' },
+                      { key: 'done', label: 'Done', val: qStats.done ?? 0, tone: 'text-emerald-600 dark:text-emerald-400' },
+                    ] as const
+                  ).map((item) => (
+                    <div
+                      key={item.key}
+                      className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-900/60"
+                    >
+                      <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        {item.label}
+                      </div>
+                      <div className={`mt-1 font-mono text-lg font-extrabold tabular-nums ${item.tone}`}>
+                        {zcStatus || zcTelemetry ? item.val : '—'}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Telemetry Grid: Crawl Metrics, Resource Guard, Budget, KG & Exams */}
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+                  {/* Crawl Attempts & Blocks */}
+                  <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5 text-xs dark:border-slate-800 dark:bg-slate-900/50 space-y-1.5">
+                    <div className="font-bold text-slate-700 dark:text-slate-200">Crawl Telemetry</div>
+                    <div className="flex justify-between font-mono text-[11px]">
+                      <span className="text-slate-500">Attempts / Success:</span>
+                      <span className="font-bold text-slate-900 dark:text-white">
+                        {attempts} / <span className="text-emerald-600 dark:text-emerald-400">{successCount}</span>
+                      </span>
+                    </div>
+                    <div className="flex justify-between font-mono text-[11px]">
+                      <span className="text-slate-500">Robots / License blocks:</span>
+                      <span className="font-bold text-amber-700 dark:text-amber-300">
+                        {robotsBlocks} / {licenseBlocks}
+                      </span>
+                    </div>
+                    <div className="flex justify-between font-mono text-[11px]">
+                      <span className="text-slate-500">Last Checkpoint:</span>
+                      <span className="truncate font-semibold text-slate-700 dark:text-slate-300">
+                        {formatZopaCrawlTs(zc.last_checkpoint)}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Resource Guard */}
+                  <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5 text-xs dark:border-slate-800 dark:bg-slate-900/50 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-slate-700 dark:text-slate-200">Resource Guard</span>
+                      <span
+                        className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-bold ${
+                          pauseReason || guard.paused
+                            ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                            : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                        }`}
+                      >
+                        {pauseReason || (guard.paused ? 'PAUSED' : 'READY')}
+                      </span>
+                    </div>
+                    <div className="flex justify-between font-mono text-[11px]">
+                      <span className="text-slate-500">Active Users (TTL 90s):</span>
+                      <span className="font-bold text-slate-900 dark:text-white">{activeUsers}</span>
+                    </div>
+                    <div className="flex justify-between font-mono text-[11px]">
+                      <span className="text-slate-500">Disk Free / RSS:</span>
+                      <span className="font-bold text-slate-900 dark:text-white">
+                        {guard.disk_free_mb != null ? `${Math.round(guard.disk_free_mb)} MB` : '—'} ·{' '}
+                        {guard.rss_mb != null ? `${Math.round(guard.rss_mb)} MB` : '—'}
+                        {guard.rss_watermark ? ` (${guard.rss_watermark})` : ''}
+                      </span>
+                    </div>
+                    <div className="flex justify-between font-mono text-[11px]">
+                      <span className="text-slate-500">Pause Reason:</span>
+                      <span className="truncate font-semibold text-slate-700 dark:text-slate-300">
+                        {pauseReason || 'none'}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Daily Budget */}
+                  <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5 text-xs dark:border-slate-800 dark:bg-slate-900/50 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-slate-700 dark:text-slate-200">Daily URL Budget</span>
+                      <span className="font-mono text-[11px] font-extrabold text-indigo-600 dark:text-sky-400">
+                        {budgetUsed} / {budgetLimit}
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                      <div
+                        className={`h-full rounded-full transition-all ${
+                          budgetPct >= 90 ? 'bg-rose-500' : 'bg-indigo-500'
+                        }`}
+                        style={{ width: `${budgetPct}%` }}
+                      />
+                    </div>
+                    <div className="flex flex-wrap gap-1 pt-0.5 font-mono text-[10px]">
+                      {Object.keys(httpStatuses).length === 0 ? (
+                        <span className="text-slate-400">HTTP status: chưa ghi nhận</span>
+                      ) : (
+                        Object.entries(httpStatuses).map(([code, cnt]) => (
+                          <span
+                            key={code}
+                            className="rounded border border-slate-200 bg-white px-1.5 py-0.5 font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                          >
+                            {code}:{cnt}
+                          </span>
+                        ))
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Imported Exams & KG */}
+                  <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5 text-xs dark:border-slate-800 dark:bg-slate-900/50 space-y-1.5">
+                    <div className="font-bold text-slate-700 dark:text-slate-200">Exams &amp; Knowledge Graph</div>
+                    <div className="flex justify-between font-mono text-[11px]">
+                      <span className="text-slate-500">Imported Exams:</span>
+                      <span className="font-extrabold text-emerald-600 dark:text-emerald-400">{importedExams}</span>
+                    </div>
+                    <div className="flex justify-between font-mono text-[11px]">
+                      <span className="text-slate-500">KG Entities / Edges:</span>
+                      <span className="font-extrabold text-indigo-600 dark:text-sky-400">
+                        {kgEntities} / {kgEdges}
+                      </span>
+                    </div>
+                    <div className="flex justify-between font-mono text-[11px]">
+                      <span className="text-slate-500">Crawled Pages:</span>
+                      <span className="font-bold text-slate-900 dark:text-white">
+                        {zc.pages ?? zc.pages_count ?? 0}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Sub-view Switcher + Search Bar */}
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/80 pt-3 dark:border-slate-800">
+                  <div className="inline-flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-slate-100/80 p-1 dark:border-slate-800 dark:bg-slate-900">
+                    {(
+                      [
+                        { id: 'overview', label: `Errors & Gap (${recentErrors.length})` },
+                        { id: 'search', label: `Search (${zcSearchResults.length})` },
+                        { id: 'sources', label: `Sources (${zcSources.length})` },
+                        { id: 'kg', label: `KG (${kgEntities}/${kgEdges})` },
+                      ] as const
+                    ).map((sv) => (
+                      <button
+                        key={sv.id}
+                        type="button"
+                        onClick={() => setZcSubView(sv.id)}
+                        className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                          zcSubView === sv.id
+                            ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-white'
+                            : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                        }`}
+                      >
+                        {sv.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <form onSubmit={handleZopaCrawlSearch} className="flex w-full gap-1.5 sm:w-80">
+                    <div className="relative flex-1">
+                      <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                      <input
+                        type="search"
+                        value={zcSearchQuery}
+                        onChange={(e) => setZcSearchQuery(e.target.value)}
+                        placeholder="Tìm trang đã crawl / semantic..."
+                        className={`w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-2.5 text-xs text-slate-900 dark:border-slate-800 dark:bg-slate-900 dark:text-white ${FOCUS_RING}`}
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={zcBusy}
+                      className={`rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-700 disabled:opacity-50 ${FOCUS_RING}`}
+                    >
+                      Tìm
+                    </button>
+                  </form>
+                </div>
+
+                {/* Sub-view Content */}
+                {zcSubView === 'overview' && (
+                  <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                    <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-3 text-xs dark:border-slate-800 dark:bg-slate-900/40 space-y-2">
+                      <div className="font-bold text-slate-700 dark:text-slate-200">
+                        Recent Errors ({recentErrors.length})
+                      </div>
+                      {recentErrors.length === 0 ? (
+                        <p className="text-[11px] text-slate-500">Không có lỗi gần đây.</p>
+                      ) : (
+                        <ul className="max-h-40 space-y-1 overflow-y-auto font-mono text-[11px] text-rose-700 dark:text-rose-300">
+                          {recentErrors.slice(0, 12).map((errItem, idx) => (
+                            <li
+                              key={idx}
+                              className="rounded-lg border border-rose-200/70 bg-rose-50/60 px-2.5 py-1.5 dark:border-rose-900/60 dark:bg-rose-950/30"
+                            >
+                              {formatZopaCrawlErrorText(errItem)}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+
+                    <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-3 text-xs dark:border-slate-800 dark:bg-slate-900/40 space-y-2">
+                      <div className="font-bold text-slate-700 dark:text-slate-200">
+                        Gap Audit &amp; Autonomous Cycle
+                      </div>
+                      {!zcGapResult ? (
+                        <p className="text-[11px] text-slate-500">
+                          Bấm <strong>Gap Audit</strong> để kiểm kê thiếu hụt đề thi/CEFR hoặc <strong>Run Gap Cycle</strong> để tự nạp &amp; kiểm định.
+                        </p>
+                      ) : (
+                        <div className="space-y-1.5 text-[11px]">
+                          <div className="font-mono text-slate-700 dark:text-slate-200">
+                            Gaps: {zcGapResult.total_gaps ?? deficits.length} · Missing Audio:{' '}
+                            {zcGapResult.missing_listening_audio ?? 0} · Imported: {zcGapResult.imported_count ?? 0} · Quarantined:{' '}
+                            {zcGapResult.quarantined_count ?? 0}
+                          </div>
+                          {zcGapResult.summary && (
+                            <p className="text-slate-600 dark:text-slate-300">{zcGapResult.summary}</p>
+                          )}
+                          {deficits.length > 0 && (
+                            <div className="max-h-32 space-y-1 overflow-y-auto">
+                              {deficits.slice(0, 10).map((d, di) => (
+                                <div
+                                  key={di}
+                                  className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-mono dark:border-slate-800 dark:bg-slate-950"
+                                >
+                                  <span>
+                                    {d.exam_type || d.category || 'deficit'} {d.cefr ? `(${d.cefr})` : ''}
+                                  </span>
+                                  <span className="font-bold text-amber-600 dark:text-amber-300">
+                                    {d.current ?? 0}/{d.target ?? 0} ({d.deficit ?? 0} thiếu)
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {zcSubView === 'search' && (
+                  <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-3 text-xs dark:border-slate-800 dark:bg-slate-900/40">
+                    {zcSearchResults.length === 0 ? (
+                      <p className="py-4 text-center text-slate-500">
+                        Nhập từ khóa và bấm Tìm để tra cứu kho trang ZopaCrawl.
+                      </p>
+                    ) : (
+                      <div className="max-h-64 space-y-2 overflow-y-auto">
+                        {zcSearchResults.map((item, idx) => (
+                          <div
+                            key={`${item.url}-${idx}`}
+                            className="rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-950"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="font-bold text-slate-900 dark:text-white">
+                                {item.title || item.url}
+                              </span>
+                              <div className="flex items-center gap-1.5 font-mono text-[10px]">
+                                {item.review_status && (
+                                  <span className="rounded bg-indigo-500/15 px-1.5 py-0.5 font-bold text-indigo-700 dark:text-indigo-300">
+                                    {item.review_status}
+                                  </span>
+                                )}
+                                {item.license_id && (
+                                  <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 font-bold text-emerald-700 dark:text-emerald-300">
+                                    {item.license_id}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                            <div className="mt-0.5 truncate font-mono text-[10px] text-slate-500">
+                              {item.source_id ? `[${item.source_id}] ` : ''}
+                              {item.url}
+                            </div>
+                            {item.snippet && (
+                              <p className="mt-1 line-clamp-2 text-[11px] text-slate-600 dark:text-slate-300">
+                                {item.snippet}
+                              </p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {zcSubView === 'sources' && (
+                  <div className="overflow-x-auto rounded-xl border border-slate-200/80 dark:border-slate-800">
+                    {zcSources.length === 0 ? (
+                      <p className="p-4 text-center text-xs text-slate-500">
+                        Chưa tải được danh sách nguồn allowlist ZopaCrawl.
+                      </p>
+                    ) : (
+                      <table className="w-full text-left text-xs">
+                        <thead>
+                          <tr className="border-b border-slate-200 bg-slate-50 text-[10px] uppercase text-slate-500 dark:border-slate-800 dark:bg-slate-900">
+                            <th className="px-3 py-2">Source ID</th>
+                            <th className="px-3 py-2">Host</th>
+                            <th className="px-3 py-2">Category</th>
+                            <th className="px-3 py-2">Mode</th>
+                            <th className="px-3 py-2">License</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                          {zcSources.map((src) => (
+                            <tr key={src.id}>
+                              <td className="px-3 py-2 font-mono font-bold text-slate-900 dark:text-white">{src.id}</td>
+                              <td className="px-3 py-2 font-mono text-[11px] text-slate-600 dark:text-slate-300">{src.host}</td>
+                              <td className="px-3 py-2">{src.category}</td>
+                              <td className="px-3 py-2">
+                                <span
+                                  className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-bold ${
+                                    src.mode === 'reuse_allowed'
+                                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                      : 'bg-slate-200/80 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                                  }`}
+                                >
+                                  {src.mode}
+                                </span>
+                              </td>
+                              <td className="px-3 py-2 font-mono text-[11px] text-slate-500">
+                                {src.license_id || 'metadata_only'}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    )}
+                  </div>
+                )}
+
+                {zcSubView === 'kg' && (
+                  <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                    <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-3 text-xs dark:border-slate-800 dark:bg-slate-900/40 space-y-1.5">
+                      <div className="font-bold text-slate-700 dark:text-slate-200">
+                        KG Entities ({kgEntities})
+                      </div>
+                      {!zcKg?.entities?.length ? (
+                        <p className="text-[11px] text-slate-500">Chưa có thực thể KG nào.</p>
+                      ) : (
+                        <div className="max-h-44 space-y-1 overflow-y-auto font-mono text-[11px]">
+                          {zcKg.entities.slice(0, 20).map((ent, idx) => (
+                            <div
+                              key={`${ent.id || ent.name || idx}`}
+                              className="flex justify-between rounded border border-slate-200 bg-white px-2 py-1 dark:border-slate-800 dark:bg-slate-950"
+                            >
+                              <span className="truncate font-bold text-slate-900 dark:text-white">
+                                {ent.name || ent.label || ent.id}
+                              </span>
+                              <span className="text-slate-500">{ent.entity_type || ent.source_id || ''}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-3 text-xs dark:border-slate-800 dark:bg-slate-900/40 space-y-1.5">
+                      <div className="font-bold text-slate-700 dark:text-slate-200">
+                        KG Edges ({kgEdges})
+                      </div>
+                      {!zcKg?.edges?.length ? (
+                        <p className="text-[11px] text-slate-500">Chưa có cạnh liên kết KG nào.</p>
+                      ) : (
+                        <div className="max-h-44 space-y-1 overflow-y-auto font-mono text-[11px]">
+                          {zcKg.edges.slice(0, 20).map((ed, idx) => (
+                            <div
+                              key={idx}
+                              className="truncate rounded border border-slate-200 bg-white px-2 py-1 dark:border-slate-800 dark:bg-slate-950"
+                            >
+                              <span className="font-bold">{ed.src || ed.source}</span>{' '}
+                              <span className="text-indigo-600 dark:text-sky-400">—[{ed.rel || ed.relation}]→</span>{' '}
+                              <span className="font-bold">{ed.dst || ed.target}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           {/* 4 Intelligence Summary Cards */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">

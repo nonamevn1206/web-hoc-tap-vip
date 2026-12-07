@@ -777,6 +777,8 @@ export const PreschoolWorldPage: React.FC = () => {
 
   // Stories (105)
   const [storyIdx, setStoryIdx] = useState(0);
+  const [storyLineIdx, setStoryLineIdx] = useState(-1);
+  const storyAudioRef = useRef<HTMLAudioElement | null>(null);
   const [qaPicked, setQaPicked] = useState<Record<number, number>>({});
   const [storiesRead, setStoriesRead] = useState<Record<string, boolean>>({});
 
@@ -975,25 +977,55 @@ export const PreschoolWorldPage: React.FC = () => {
 
   const activitiesList = useMemo(() => catalog?.activities || [], [catalog]);
 
-  // Video storyboard auto-advance
+  // Video storyboard auto-advance driven strictly by TTS completion (never cuts sentences prematurely)
   useEffect(() => {
     if (activeTab !== 'videos' || !videoAutoPlay || !activeVideo?.scenes?.length) return;
+    let cancelled = false;
+    let fallbackTimer: number | null = null;
     const scene = activeVideo.scenes[videoSceneIdx % activeVideo.scenes.length];
-    if (scene?.speak_text) {
-      void zopaAudio.playTts(scene.speak_text, accent, 0.78);
-    }
-    const timer = window.setTimeout(() => {
+    const totalScenes = activeVideo.scenes.length;
+
+    const advanceSlide = () => {
+      if (cancelled) return;
       setVideoSceneIdx((prev) => {
         const next = prev + 1;
-        if (next >= activeVideo.scenes.length) {
+        if (next >= totalScenes) {
           setVideoAutoPlay(false);
           zopaBus.emitEvent('lesson_complete', { video: activeVideo.slug });
           return 0;
         }
         return next;
       });
-    }, Math.max(3500, (scene?.duration_sec || 4) * 1000));
-    return () => window.clearTimeout(timer);
+    };
+
+    const cleanSpeak = String(scene?.speak_text || '').trim().slice(0, 780);
+    if (cleanSpeak) {
+      const rateParam = '-22%';
+      const ttsUrl = `/api/audio/tts?text=${encodeURIComponent(cleanSpeak)}&accent=${encodeURIComponent(accent)}&rate=${encodeURIComponent(rateParam)}`;
+      void zopaAudio.playUrl(ttsUrl, {
+        rate: 1.0,
+        mediaTitle: scene?.title || activeVideo.title_en,
+        mediaKind: 'video',
+        onEnd: () => {
+          if (!cancelled) {
+            fallbackTimer = window.setTimeout(advanceSlide, 350);
+          }
+        },
+        onError: () => {
+          if (!cancelled) {
+            fallbackTimer = window.setTimeout(advanceSlide, Math.max(3500, (scene?.duration_sec || 4) * 1000));
+          }
+        },
+      });
+    } else {
+      fallbackTimer = window.setTimeout(advanceSlide, Math.max(3500, (scene?.duration_sec || 4) * 1000));
+    }
+
+    return () => {
+      cancelled = true;
+      if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
+      zopaAudio.stopAll();
+    };
   }, [activeTab, videoAutoPlay, videoSceneIdx, activeVideo, accent]);
 
   // Tracing canvas setup
@@ -2469,6 +2501,7 @@ export const PreschoolWorldPage: React.FC = () => {
                   type="button"
                   onClick={() => {
                     setStoryIdx(idx);
+                    setStoryLineIdx(-1);
                     setQaPicked({});
                   }}
                   className={`flex w-full items-center gap-2.5 rounded-2xl border p-2.5 text-left text-xs font-bold transition-colors ${FOCUS_RING} ${
@@ -2514,8 +2547,51 @@ export const PreschoolWorldPage: React.FC = () => {
                     </div>
                     {hasRealStoryAudio ? (
                       <audio
+                        key={activeStory.slug}
+                        ref={storyAudioRef}
                         controls
                         src={activeStory.audio_url}
+                        onTimeUpdate={(e) => {
+                          const el = e.currentTarget;
+                          const dur = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : 0;
+                          const lines = activeStory.lines || [];
+                          if (dur <= 0 || !lines.length) return;
+                          const weights = lines.map((l) => Math.max(10, String(l.en || '').length));
+                          const total = weights.reduce((a, b) => a + b, 0) || 1;
+                          const ratio = (el.currentTime || 0) / dur;
+                          let acc = 0;
+                          let matched = 0;
+                          for (let i = 0; i < weights.length; i++) {
+                            acc += weights[i];
+                            if (ratio <= acc / total || i === weights.length - 1) {
+                              matched = i;
+                              break;
+                            }
+                          }
+                          setStoryLineIdx((prev) => (prev === matched ? prev : matched));
+                        }}
+                        onSeeked={(e) => {
+                          const el = e.currentTarget;
+                          const dur = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : 0;
+                          const lines = activeStory.lines || [];
+                          if (dur <= 0 || !lines.length) return;
+                          const weights = lines.map((l) => Math.max(10, String(l.en || '').length));
+                          const total = weights.reduce((a, b) => a + b, 0) || 1;
+                          const ratio = (el.currentTime || 0) / dur;
+                          let acc = 0;
+                          for (let i = 0; i < weights.length; i++) {
+                            acc += weights[i];
+                            if (ratio <= acc / total || i === weights.length - 1) {
+                              setStoryLineIdx(i);
+                              break;
+                            }
+                          }
+                        }}
+                        onEnded={() => {
+                          setStoryLineIdx(-1);
+                          setStoriesRead((prev) => ({ ...prev, [activeStory.slug]: true }));
+                          zopaBus.emitEvent('story_read', { story: activeStory.slug });
+                        }}
                         className="h-10 max-w-xs rounded-xl"
                       />
                     ) : (
@@ -2562,7 +2638,11 @@ export const PreschoolWorldPage: React.FC = () => {
               {activeStory.lines.map((ln, li) => (
                 <div
                   key={li}
-                  className="flex items-start justify-between gap-3 rounded-2xl bg-slate-50 p-3.5 text-sm dark:bg-slate-800/60"
+                  className={`flex items-start justify-between gap-3 rounded-2xl p-3.5 text-sm transition-colors ${
+                    li === storyLineIdx
+                      ? 'border border-teal-500 bg-teal-50/90 dark:bg-teal-950/40'
+                      : 'bg-slate-50 dark:bg-slate-800/60'
+                  }`}
                 >
                   <div>
                     <div className="font-bold text-slate-900 dark:text-white">{ln.en}</div>
@@ -2625,6 +2705,7 @@ export const PreschoolWorldPage: React.FC = () => {
                 type="button"
                 onClick={() => {
                   setStoryIdx((i) => (i - 1 + ageStories.length) % ageStories.length);
+                  setStoryLineIdx(-1);
                   setQaPicked({});
                 }}
                 className={`inline-flex items-center gap-1 rounded-xl bg-slate-100 px-4 py-2 text-xs font-extrabold dark:bg-slate-800 ${FOCUS_RING}`}
@@ -2636,6 +2717,7 @@ export const PreschoolWorldPage: React.FC = () => {
                 type="button"
                 onClick={() => {
                   setStoryIdx((i) => (i + 1) % ageStories.length);
+                  setStoryLineIdx(-1);
                   setQaPicked({});
                 }}
                 className={`inline-flex items-center gap-1 rounded-xl bg-teal-600 px-4 py-2 text-xs font-extrabold text-white ${FOCUS_RING}`}

@@ -54,6 +54,9 @@ CACHE_LOGS_DIR = PROJECT_ROOT / ".cache" / "logs"
 LOGS_DIR = PROJECT_ROOT / "logs"
 CACHE_QUARANTINE_DIR = PROJECT_ROOT / ".cache" / "quarantine"
 CACHE_STAGING_DIR = PROJECT_ROOT / ".cache" / "staging"
+CACHE_ZOPACRAWL_DIR = PROJECT_ROOT / ".cache" / "zopacrawl_tmp"
+CACHE_ZOPACRAWL_DL_DIR = PROJECT_ROOT / ".cache" / "zopacrawl_downloads"
+CACHE_FAILED_DL_DIR = PROJECT_ROOT / ".cache" / "failed_downloads"
 ROLLBACK_STASH_DIR = PROJECT_ROOT / ".cache" / "storage_rollback"
 TOMBSTONE_FALLBACK_PATH = PROJECT_ROOT / ".cache" / "storage_care_tombstones.json"
 STATE_FALLBACK_PATH = PROJECT_ROOT / ".cache" / "storage_care_state.json"
@@ -61,7 +64,16 @@ POLICY_FALLBACK_PATH = PROJECT_ROOT / ".cache" / "storage_care_policy.json"
 
 router = APIRouter(tags=["storage-care"])
 
-_MAINTENANCE_LOCK = asyncio.Lock()
+_MAINTENANCE_LOCKS: dict[int, asyncio.Lock] = {}
+
+
+def _get_maintenance_lock() -> asyncio.Lock:
+    loop_id = id(asyncio.get_running_loop())
+    lock = _MAINTENANCE_LOCKS.get(loop_id)
+    if lock is None:
+        lock = asyncio.Lock()
+        _MAINTENANCE_LOCKS[loop_id] = lock
+    return lock
 _LAST_CATCHUP_MONOTONIC: float = 0.0
 
 DISPOSABLE_TMP_PREFIXES: tuple[str, ...] = (
@@ -69,6 +81,8 @@ DISPOSABLE_TMP_PREFIXES: tuple[str, ...] = (
     "omni_tmp_",
     "zopa_conv_",
     "zopalish_conv_",
+    "zopacrawl_tmp_",
+    "zopacrawl_dl_",
 )
 
 CONVERSION_BUFFER_SUFFIXES: tuple[str, ...] = (
@@ -78,6 +92,8 @@ CONVERSION_BUFFER_SUFFIXES: tuple[str, ...] = (
     ".wav.tmp",
     ".mp3.tmp",
     ".ogg.tmp",
+    ".dl.tmp",
+    ".failed",
 )
 
 STORAGE_CATEGORIES_9: tuple[dict[str, str], ...] = (
@@ -111,13 +127,14 @@ TIER_3_CLASSIFICATION: dict[str, dict[str, Any]] = {
         "rules": {
             "tts_ocr_cache_ttl_days": 7,
             "temp_uploads_ttl_hours": 24,
+            "zopacrawl_cache_ttl_hours": 12,
             "redacted_logs_ttl_days": 30,
         },
-        "description": "Expired TTS/OCR cache >7d, processed temp uploads >24h, redacted old logs >30d",
+        "description": "Expired TTS/OCR cache >7d, ZopaCrawl temp cache >12h, processed temp uploads >24h, redacted old logs >30d",
     },
     "QUARANTINE": {
         "purgeable": True,
-        "description": "Invalid or duplicate staging artifacts isolated before removal",
+        "description": "Invalid, failed-download, or orphaned quarantine/staging artifacts isolated before removal",
     },
 }
 
@@ -602,7 +619,7 @@ async def run_safe_cleanup(
     include_media_scan: bool = False,
 ) -> dict[str, Any]:
     global _LAST_CATCHUP_MONOTONIC
-    if _MAINTENANCE_LOCK.locked() and trigger in ("startup", "activity_catchup"):
+    if _get_maintenance_lock().locked() and trigger in ("startup", "activity_catchup"):
         return {
             "ok": True,
             "skipped": True,
@@ -610,7 +627,7 @@ async def run_safe_cleanup(
             "trigger": trigger,
         }
 
-    async with _MAINTENANCE_LOCK:
+    async with _get_maintenance_lock():
         policy = await _load_policy()
         ttl = policy["temp_ttl_hours"] if temp_ttl_hours is None else temp_ttl_hours
         max_files = policy["max_files_per_run"]
@@ -717,7 +734,7 @@ async def maybe_run_activity_catchup() -> dict[str, Any] | None:
     interval_sec = policy["catchup_interval_minutes"] * 60.0
     if _LAST_CATCHUP_MONOTONIC > 0 and (time.monotonic() - _LAST_CATCHUP_MONOTONIC) < interval_sec:
         return None
-    if _MAINTENANCE_LOCK.locked():
+    if _get_maintenance_lock().locked():
         return None
     return await run_safe_cleanup(trigger="activity_catchup", include_media_scan=False)
 
@@ -736,7 +753,7 @@ async def get_storage_care_status() -> dict[str, Any]:
         "host_platform": os.environ.get("HOST_PLATFORM", "local").strip().lower() or "local",
         "scheduler_mode": "startup_and_low_frequency_catchup_no_paid_cron",
         "render_cron_required": False,
-        "lock_active": _MAINTENANCE_LOCK.locked(),
+        "lock_active": _get_maintenance_lock().locked(),
         "policy": policy,
         "state": state,
         "tmp_preview": {
@@ -868,6 +885,56 @@ def _capture_disk_and_rss_stats() -> dict[str, Any]:
     }
 
 
+def is_disk_low_for_ingestion(
+    min_free_mb: int = 250,
+    *,
+    max_cache_mb: int | None = None,
+) -> tuple[bool, dict[str, Any]]:
+    """
+    Check whether free disk space (or optional ZopaCrawl cache budget) is too low
+    for new ingestion. ZopaCrawl pauses ingestion automatically when low=True.
+    """
+    threshold_mb = max(1, int(min_free_mb))
+    usage = shutil.disk_usage(str(PROJECT_ROOT))
+    free_mb = round(usage.free / (1024.0 * 1024.0), 2)
+    total_mb = round(usage.total / (1024.0 * 1024.0), 2)
+    used_mb = round(usage.used / (1024.0 * 1024.0), 2)
+    rss_mb = _read_rss_mb_v24()
+
+    cache_bytes = 0
+    if max_cache_mb is not None and max_cache_mb > 0:
+        for cdir in (CACHE_ZOPACRAWL_DIR, CACHE_ZOPACRAWL_DL_DIR, CACHE_FAILED_DL_DIR, CACHE_QUARANTINE_DIR):
+            if cdir.is_dir():
+                for p in cdir.rglob("*"):
+                    if p.is_file():
+                        try:
+                            cache_bytes += p.stat().st_size
+                        except OSError:
+                            pass
+    cache_mb = round(cache_bytes / (1024.0 * 1024.0), 2)
+    cache_over_budget = bool(max_cache_mb is not None and max_cache_mb > 0 and cache_mb >= float(max_cache_mb))
+    disk_low = free_mb < float(threshold_mb)
+    is_low = disk_low or cache_over_budget
+    reason = "low_disk_free" if disk_low else ("cache_budget_exceeded" if cache_over_budget else "ok")
+    return is_low, {
+        "low": is_low,
+        "reason": reason,
+        "free_mb": free_mb,
+        "min_free_mb": threshold_mb,
+        "total_mb": total_mb,
+        "used_mb": used_mb,
+        "cache_mb": cache_mb,
+        "max_cache_mb": max_cache_mb,
+        "rss_mb": rss_mb,
+        "checked_at": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+def check_disk_budget_for_ingestion(min_free_mb: int = 250) -> tuple[bool, dict[str, Any]]:
+    """Alias for `is_disk_low_for_ingestion`."""
+    return is_disk_low_for_ingestion(min_free_mb=min_free_mb)
+
+
 def _has_active_lock_marker(path: Path) -> bool:
     name = path.name.lower()
     if name.endswith((".lock", ".lck")):
@@ -901,11 +968,15 @@ def classify_path_tier(path: Path) -> tuple[str, str]:
     if ".db" in low_name or ".sqlite" in low_name:
         return "PROTECTED", "database_file"
 
-    for q_root in (CACHE_QUARANTINE_DIR, CACHE_STAGING_DIR):
+    for q_root, q_subcat in (
+        (CACHE_QUARANTINE_DIR, "staging_or_quarantine_artifact"),
+        (CACHE_STAGING_DIR, "staging_or_quarantine_artifact"),
+        (CACHE_FAILED_DL_DIR, "failed_download"),
+    ):
         try:
             qr = q_root.resolve()
             if resolved == qr or qr in resolved.parents:
-                return "QUARANTINE", "staging_or_quarantine_artifact"
+                return "QUARANTINE", q_subcat
         except Exception:
             pass
 
@@ -914,6 +985,8 @@ def classify_path_tier(path: Path) -> tuple[str, str]:
         (CACHE_OCR_DIR, "ocr_cache"),
         (CACHE_UPLOADS_TMP_DIR, "temp_upload"),
         (CACHE_TMP_DIR, "temp_upload"),
+        (CACHE_ZOPACRAWL_DIR, "zopacrawl_cache"),
+        (CACHE_ZOPACRAWL_DL_DIR, "zopacrawl_cache"),
         (CACHE_LOGS_DIR, "old_log"),
         (LOGS_DIR, "old_log"),
     ):
@@ -924,10 +997,12 @@ def classify_path_tier(path: Path) -> tuple[str, str]:
         except Exception:
             pass
 
+    if low_name.startswith(("zopacrawl_tmp_", "zopacrawl_dl_")):
+        return "REGENERABLE", "zopacrawl_cache"
     if _is_allowlisted_disposable_name(resolved.name):
         return "REGENERABLE", "temp_upload"
-    if low_name.endswith((".part", ".partial", ".corrupt", ".quarantine")):
-        return "QUARANTINE", "invalid_staging_artifact"
+    if low_name.endswith((".part", ".partial", ".corrupt", ".quarantine", ".failed", ".dl.tmp")):
+        return "QUARANTINE", "failed_download_or_invalid_artifact"
     return "PROTECTED", "default_fail_safe_protected"
 
 
@@ -1002,7 +1077,14 @@ async def _record_tombstone_entry(entry: dict[str, Any]) -> None:
 def _ttl_seconds_for_item(tier: str, subcat: str, overrides: dict[str, int] | None = None) -> float:
     ov = overrides or {}
     if tier == "QUARANTINE":
-        return 0.0
+        hours = int(ov.get("quarantine_ttl_hours", 0))
+        return max(0, hours) * 3600.0
+    if subcat == "zopacrawl_cache":
+        if "zopacrawl_ttl_hours" in ov:
+            return max(0, int(ov["zopacrawl_ttl_hours"])) * 3600.0
+        if "temp_ttl_hours" in ov:
+            return max(0, int(ov["temp_ttl_hours"])) * 3600.0
+        return 12 * 3600.0
     if subcat in ("tts_cache", "ocr_cache"):
         days = int(ov.get("cache_ttl_days", 7))
         return max(0, days) * 86400.0
@@ -1075,6 +1157,9 @@ def build_storage_inventory_sync(
         CACHE_OCR_DIR,
         CACHE_UPLOADS_TMP_DIR,
         CACHE_TMP_DIR,
+        CACHE_ZOPACRAWL_DIR,
+        CACHE_ZOPACRAWL_DL_DIR,
+        CACHE_FAILED_DL_DIR,
         CACHE_LOGS_DIR,
         LOGS_DIR,
         CACHE_QUARANTINE_DIR,
@@ -1213,7 +1298,7 @@ async def run_storage_care_v24_cleanup(
             "inventory": inv,
         }
 
-    async with _MAINTENANCE_LOCK:
+    async with _get_maintenance_lock():
         tombstones: list[dict[str, Any]] = []
         deleted_items: list[dict[str, Any]] = []
         skipped_items: list[dict[str, Any]] = []
@@ -1293,10 +1378,21 @@ async def run_storage_care_v24_cleanup(
 async def rollback_storage_tombstone(tombstone_id: str) -> dict[str, Any]:
     """Restore a quarantined file from rollback stash using its tombstone_id."""
     await _ensure_tombstone_table()
-    row = await cloud_db.query_one(
-        "SELECT * FROM v24_storage_tombstones WHERE tombstone_id = ?",
-        (tombstone_id,),
-    )
+    row = None
+    try:
+        row = await cloud_db.query_one(
+            "SELECT * FROM v24_storage_tombstones WHERE tombstone_id = ?",
+            (tombstone_id,),
+        )
+    except Exception:
+        row = None
+    if not row and TOMBSTONE_FALLBACK_PATH.is_file():
+        try:
+            items = json.loads(TOMBSTONE_FALLBACK_PATH.read_text(encoding="utf-8"))
+            if isinstance(items, list):
+                row = next((it for it in items if isinstance(it, dict) and it.get("tombstone_id") == tombstone_id), None)
+        except Exception:
+            row = None
     if not row:
         raise HTTPException(status_code=404, detail="Tombstone not found")
     stash = Path(str(row.get("rollback_path") or ""))
@@ -1305,10 +1401,13 @@ async def rollback_storage_tombstone(tombstone_id: str) -> dict[str, Any]:
         raise HTTPException(status_code=409, detail="No rollback stash file available for this tombstone")
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(stash, dest)
-    await cloud_db.execute(
-        "UPDATE v24_storage_tombstones SET restored = 1 WHERE tombstone_id = ?",
-        (tombstone_id,),
-    )
+    try:
+        await cloud_db.execute(
+            "UPDATE v24_storage_tombstones SET restored = 1 WHERE tombstone_id = ?",
+            (tombstone_id,),
+        )
+    except Exception:
+        pass
     return {"ok": True, "tombstone_id": tombstone_id, "restored_path": str(dest)}
 
 
@@ -1366,6 +1465,16 @@ async def v24_storage_cleanup(
         )
         res["audit_id"] = audit.get("id")
     return res
+
+
+@router.get("/api/v24/storage/ingestion-budget")
+async def v24_storage_ingestion_budget(
+    min_free_mb: int = 250,
+    admin: dict[str, Any] = Depends(require_admin_strict),
+) -> dict[str, Any]:
+    _ = admin
+    low, info = await asyncio.to_thread(is_disk_low_for_ingestion, min_free_mb)
+    return {"ok": True, "pause_ingestion": low, **info}
 
 
 @router.post("/api/v24/storage/rollback")

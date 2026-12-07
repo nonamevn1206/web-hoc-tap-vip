@@ -1,9 +1,9 @@
 /* ==========================================================================
-   Zopalish Legacy Portal SW — Immediate Cache Purge for V24.2
+   Zopalish Legacy Portal SW — Immediate Cache Purge for V24.3
    Deletes all obsolete zopalish-aurora-v* / zopalish-next-v* / zopalish-root-v2
    caches and cached Dolphin.glb entries, then hands control to network.
    ========================================================================== */
-const CACHE_NAME = 'zopalish-root-v24-2';
+const CACHE_NAME = 'zopalish-root-v24-6';
 const ACTIVE_CACHES = new Set([CACHE_NAME]);
 const PROTECTED_CACHE_PREFIXES = ['zopa-offline-', 'zopa-saved-media-', 'zopa-offline-ocr-'];
 
