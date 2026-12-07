@@ -211,6 +211,8 @@ jobs:
     name: Android Wrapper Debug Build & Endpoint Check
     runs-on: ubuntu-latest
     needs: [frontend-build-and-budget]
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -227,7 +229,35 @@ jobs:
           gradle-version: '8.13'
 
       - name: Build Android debug APK
-        run: gradle -p android_app assembleDebug --no-daemon
+        run: |
+          gradle -p android_app assembleDebug --no-daemon
+          cp android_app/app/build/outputs/apk/debug/app-debug.apk android_app/Zopalish-Android-v2.2.0-debug.apk
+          ls -lh android_app/Zopalish-Android-v2.2.0-debug.apk
+          sha256sum android_app/Zopalish-Android-v2.2.0-debug.apk
+
+      - name: Upload built Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: zopalish-android-apk
+          path: android_app/Zopalish-Android-v2.2.0-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish Android APK to GitHub Release (main)
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="android-v2.2.0-v24.9.1"
+          APK="android_app/Zopalish-Android-v2.2.0-debug.apk"
+          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --repo "${{ github.repository }}" --clobber
+          else
+            gh release create "$TAG" "$APK" \
+              --repo "${{ github.repository }}" \
+              --title "Zopalish Android v2.2.0 (V24.9.1)" \
+              --notes "Automated debug APK build from commit ${GITHUB_SHA}. Includes WindowInsets (systemBars + displayCutout + ime), Chrome Custom Tabs Google OAuth (zopalish://auth), and V24.9.1 media clock sync."
+          fi
 
   release-quality-gate:
     name: Release Quality Gate
