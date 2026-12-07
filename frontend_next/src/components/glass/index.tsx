@@ -1,5 +1,59 @@
 import React from 'react';
 import { X } from 'lucide-react';
+import { GlassSurface as CoreGlassSurface } from './ZopaGlassOpticsPrimitives';
+
+export {
+  GlassButton,
+  GlassLens,
+  GlassNavigation,
+  GlassScrollEdge,
+  GlassSearch,
+  GlassSurface,
+  GlassToolbar,
+  GlassTransition,
+  type GlassButtonProps,
+  type GlassLensProps,
+  type GlassNavigationProps,
+  type GlassScrollEdgeProps,
+  type GlassSearchProps,
+  type GlassSurfaceProps,
+} from './ZopaGlassOpticsPrimitives';
+
+export {
+  GlassBottomSheet,
+  GlassContextMenu,
+  GlassMiniPlayer,
+  GlassPopover,
+  GlassSegmentedControl,
+  GlassSlider,
+  GlassSwitch,
+  GlassTabBar,
+  type GlassBottomSheetProps,
+  type GlassContextMenuItem,
+  type GlassMiniPlayerProps,
+  type GlassSegmentedControlProps,
+  type GlassSliderProps,
+  type GlassSwitchProps,
+  type GlassTabBarItem,
+  type GlassTabBarProps,
+  type SegmentedOption,
+} from './ZopaGlassInteractive';
+
+export {
+  detectGlassQualityTier,
+  getOpticsCacheSize,
+  reportGlassFrameTimeMs,
+  type GlassQualityTier,
+} from './zopaGlassOptics';
+
+export {
+  createVelocityTracker,
+  isGestureConflictTarget,
+  resolveMomentumSnapIndex,
+  rubberBand,
+  triggerHaptic,
+  useSwipeNavigation,
+} from './zopaGestures';
 
 export type GlassLevel = 1 | 2 | 3;
 
@@ -8,23 +62,6 @@ const LEVEL_CLASS: Record<GlassLevel, string> = {
   2: 'zopa-glass-l2',
   3: 'zopa-glass-l3',
 };
-
-export interface GlassSurfaceProps extends React.HTMLAttributes<HTMLDivElement> {
-  level?: GlassLevel;
-  rounded?: string;
-}
-
-export const GlassSurface: React.FC<GlassSurfaceProps> = ({
-  level = 2,
-  rounded = 'rounded-3xl',
-  className = '',
-  children,
-  ...rest
-}) => (
-  <div data-glass-primitive="surface" data-glass-level={level} className={`${LEVEL_CLASS[level]} ${rounded} ${className}`} {...rest}>
-    {children}
-  </div>
-);
 
 export interface GlassCardProps extends React.HTMLAttributes<HTMLDivElement> {
   level?: GlassLevel;
@@ -40,14 +77,15 @@ export const GlassCard: React.FC<GlassCardProps> = ({
   children,
   ...rest
 }) => (
-  <div
-    data-glass-primitive="card"
-    data-glass-level={level}
-    className={`${LEVEL_CLASS[level]} rounded-3xl ${padding} ${interactive ? 'zopa-card-interactive' : ''} ${className}`}
+  <CoreGlassSurface
+    level={level}
+    rounded="rounded-3xl"
+    optical={level >= 2}
+    className={`${padding} ${interactive ? 'zopa-card-interactive' : ''} ${className}`}
     {...rest}
   >
     {children}
-  </div>
+  </CoreGlassSurface>
 );
 
 export const GlassSidebar: React.FC<React.HTMLAttributes<HTMLElement>> = ({
@@ -91,41 +129,6 @@ export const GlassNavItem: React.FC<GlassNavItemProps> = ({
     <span className="min-w-0 flex-1 truncate">{children}</span>
   </button>
 );
-
-export interface GlassButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
-  size?: 'sm' | 'md' | 'lg';
-}
-
-export const GlassButton: React.FC<GlassButtonProps> = ({
-  variant = 'secondary',
-  size = 'md',
-  className = '',
-  children,
-  type = 'button',
-  ...rest
-}) => {
-  const sizeCls =
-    size === 'sm' ? 'px-3 py-1.5 text-xs' : size === 'lg' ? 'px-5 py-3 text-sm' : 'px-4 py-2 text-xs';
-  const varCls =
-    variant === 'primary'
-      ? 'bg-indigo-600 text-white hover:bg-indigo-700 border border-indigo-500 shadow-sm dark:bg-sky-500 dark:text-slate-950 dark:border-sky-400 dark:hover:bg-sky-400'
-      : variant === 'danger'
-        ? 'bg-rose-600 text-white hover:bg-rose-700 border border-rose-500 shadow-sm'
-        : variant === 'ghost'
-          ? 'bg-transparent border border-transparent hover:bg-slate-500/10 text-[var(--glass-text-primary)]'
-          : 'zopa-glass-l1 hover:border-indigo-400/50 text-[var(--glass-text-primary)]';
-  return (
-    <button
-      type={type}
-      data-glass-primitive="button"
-      className={`zopa-focus-ring zopa-btn-press inline-flex items-center justify-center gap-1.5 rounded-xl font-bold disabled:cursor-not-allowed disabled:opacity-55 ${sizeCls} ${varCls} ${className}`}
-      {...rest}
-    >
-      {children}
-    </button>
-  );
-};
 
 export interface GlassTabOption<T extends string = string> {
   id: T;

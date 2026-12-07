@@ -35,7 +35,7 @@ import {
 import { apiGet, apiPost } from '../lib/api';
 import { subscribeAudioState, zopaAudio, type AudioPlaybackState } from '../lib/audio';
 import { ReadingScrollBar, usePrefersReducedMotion, ZOPA_MOTION_TOKENS } from '../lib/motion';
-import { GlassChip, GlassSurface } from '../components/glass';
+import { GlassBottomSheet, GlassChip, GlassSurface, useSwipeNavigation } from '../components/glass';
 import { zopaBus } from '../lib/zopaBus';
 import type { PreferredAccent } from '../types';
 
@@ -524,10 +524,24 @@ export const StoryLibraryPage: React.FC = () => {
 
   const [tab, setTab] = useState<LibraryShelfTab>(() => readShelfFromHash() || 'all');
   const [sortOrder, setSortOrder] = useState<StorySortOrder>('default');
-  const [filtersExpanded, setFiltersExpanded] = useState(true);
+  const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [cefr, setCefr] = useState('');
   const [category, setCategory] = useState('');
   const [query, setQuery] = useState('');
+
+  const chapterSwipeHandlers = useSwipeNavigation({
+    onSwipeLeft: () => {
+      if (!activeStory) return;
+      const total = activeStory.chapters?.length || 1;
+      setChapterIdx((c) => Math.min(total - 1, c + 1));
+      setPageIdx(0);
+    },
+    onSwipeRight: () => {
+      if (!activeStory) return;
+      setChapterIdx((c) => Math.max(0, c - 1));
+      setPageIdx(0);
+    },
+  });
 
   const [savedIds, setSavedIds] = useState<number[]>(() => {
     try {
@@ -2033,7 +2047,10 @@ export const StoryLibraryPage: React.FC = () => {
     }
 
     return (
-      <div className="w-full max-w-full space-y-4 overflow-x-hidden pb-28">
+      <div
+        className="w-full max-w-full space-y-4 overflow-x-hidden pb-28"
+        {...chapterSwipeHandlers}
+      >
         {topBar}
 
         {xpToast && (
@@ -2219,142 +2236,90 @@ export const StoryLibraryPage: React.FC = () => {
      LIBRARY COVER GRID VIEW
      ======================================================================== */
   return (
-    <div className="w-full max-w-full space-y-5 overflow-x-hidden">
-      <GlassSurface level={2} className="sticky top-16 z-20 space-y-3 p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 pb-3 dark:border-slate-800">
-          <div className="liquid-glass-pill inline-flex flex-wrap items-center gap-1 p-1">
-            {(
-              [
-                { id: 'all' as const, label: `Tất cả (${stories.length})`, icon: <BookOpen className="h-3.5 w-3.5" /> },
-                { id: 'novels' as const, label: 'Truyện dài & Tiểu thuyết', icon: <Columns2 className="h-3.5 w-3.5" /> },
-                { id: 'multichapter' as const, label: 'Truyện nhiều chương', icon: <ScrollText className="h-3.5 w-3.5" /> },
-                { id: 'illustrated' as const, label: 'Truyện tranh minh họa', icon: <Sparkles className="h-3.5 w-3.5" /> },
-                { id: 'saved' as const, label: `Đã lưu (${savedIds.length})`, icon: <Bookmark className="h-3.5 w-3.5" /> },
-              ]
-            ).map((item) => {
-              const isActiveTab = tab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setTab(item.id)}
-                  className={`relative inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-extrabold transition-colors ${
-                    isActiveTab
-                      ? 'text-white'
-                      : 'text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white'
-                  }`}
-                >
-                  {isActiveTab && (
-                    <motion.span
-                      layoutId="story-filter-liquid-pill"
-                      transition={
-                        reducedMotion
-                          ? { duration: 0 }
-                          : ZOPA_MOTION_TOKENS.spring.liquidPill
-                      }
-                      className="absolute inset-0 rounded-full bg-gradient-to-r from-indigo-600 to-cyan-600 shadow-sm"
-                    />
-                  )}
-                  <span className="relative z-10">{item.icon}</span>
-                  <span className="relative z-10">{item.label}</span>
-                </button>
-              );
-            })}
+    <div className="w-full max-w-full space-y-4 overflow-x-hidden">
+      <GlassSurface level={2} rounded="rounded-2xl" className="space-y-2.5 p-3 sm:p-4">
+        {/* Compact Search + Filter Bottom Sheet Trigger */}
+        <div className="flex items-center gap-2">
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Tìm truyện song ngữ, tác phẩm..."
+              className="min-h-[44px] w-full rounded-xl border border-slate-200/80 bg-white/85 py-2 pl-9 pr-3 text-xs font-medium text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            />
           </div>
-
-          <div className="flex w-full items-center gap-2 sm:w-auto">
-            <div className="relative flex-1 sm:w-64">
-              <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-              <input
-                type="text"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Tìm truyện, tác phẩm..."
-                className="w-full rounded-xl border border-slate-200 bg-white/85 py-2 pl-9 pr-3 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-              />
-            </div>
-            <GlassChip
-              selected={filtersExpanded}
-              onClick={() => setFiltersExpanded((v) => !v)}
-              aria-label="Thu gọn hoặc mở bộ lọc"
-            >
-              {filtersExpanded ? 'Thu gọn lọc' : 'Mở bộ lọc'}
-            </GlassChip>
-          </div>
+          <GlassChip
+            selected={filterSheetOpen || Boolean(cefr || sortOrder !== 'default')}
+            data-testid="stories-filter-sheet-btn"
+            onClick={() => setFilterSheetOpen(true)}
+            aria-label="Mở bộ lọc truyện"
+            className="min-h-[44px] shrink-0 px-3.5"
+          >
+            Bộ lọc{cefr || sortOrder !== 'default' ? ' •' : ''}
+          </GlassChip>
         </div>
 
-        {filtersExpanded && (
-          <div className="space-y-2.5">
-
-        {/* CEFR Pills */}
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Trình độ</span>
-          {['', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'].map((lvl) => (
-            <button
-              key={lvl || 'all'}
-              type="button"
-              onClick={() => setCefr(lvl)}
-              className={`rounded-full px-3.5 py-1 text-xs font-bold transition ${
-                cefr === lvl
-                  ? 'bg-slate-900 text-white shadow-sm dark:bg-white dark:text-slate-900'
-                  : 'border border-slate-200 bg-white/80 text-slate-600 hover:border-indigo-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
-              }`}
-            >
-              {lvl || 'Mọi trình độ'}
-            </button>
-          ))}
-        </div>
-
-        {/* Sort Pills */}
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Sắp xếp</span>
+        {/* Single-row horizontal swipeable Shelves (NEVER wraps to multiple lines) */}
+        <div
+          data-testid="stories-shelf-strip"
+          className="zopa-scroll-x no-scrollbar items-center gap-1.5 pb-0.5"
+        >
           {(
             [
-              { id: 'default' as const, label: 'Mặc định' },
-              { id: 'words_desc' as const, label: 'Nhiều từ nhất' },
-              { id: 'words_asc' as const, label: 'Ngắn → Dài' },
-              { id: 'title_asc' as const, label: 'Tên A–Z' },
+              { id: 'all' as const, label: `Tất cả (${stories.length})`, icon: <BookOpen className="h-3.5 w-3.5" /> },
+              { id: 'novels' as const, label: 'Tiểu thuyết', icon: <Columns2 className="h-3.5 w-3.5" /> },
+              { id: 'multichapter' as const, label: 'Nhiều chương', icon: <ScrollText className="h-3.5 w-3.5" /> },
+              { id: 'illustrated' as const, label: 'Tranh minh họa', icon: <Sparkles className="h-3.5 w-3.5" /> },
+              { id: 'saved' as const, label: `Đã lưu (${savedIds.length})`, icon: <Bookmark className="h-3.5 w-3.5" /> },
             ]
-          ).map((srt) => (
-            <button
-              key={srt.id}
-              type="button"
-              onClick={() => setSortOrder(srt.id)}
-              className={`rounded-full px-3 py-1 text-xs font-bold transition ${
-                sortOrder === srt.id
-                  ? 'bg-indigo-600 text-white shadow-sm'
-                  : 'border border-slate-200 bg-white/80 text-slate-600 hover:border-indigo-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
-              }`}
-            >
-              {srt.label}
-            </button>
-          ))}
+          ).map((item) => {
+            const isActiveTab = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                className={`relative inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-extrabold whitespace-nowrap transition-colors ${
+                  isActiveTab
+                    ? 'bg-indigo-600 text-white shadow-sm'
+                    : 'border border-slate-200/80 bg-white/75 text-slate-700 hover:border-indigo-300 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-200'
+                }`}
+              >
+                {item.icon}
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
         </div>
 
-        {/* Category Pills */}
+        {/* Single-row horizontal swipeable Categories (NEVER wraps lines) */}
         {categories.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Chủ đề</span>
+          <div
+            data-testid="stories-category-strip"
+            className="zopa-scroll-x no-scrollbar items-center gap-1.5 pt-0.5"
+          >
             <button
               type="button"
               onClick={() => setCategory('')}
-              className={`rounded-full px-3 py-1 text-xs font-bold transition ${
+              className={`min-h-[38px] rounded-full px-3 py-1 text-xs font-bold whitespace-nowrap transition ${
                 category === ''
                   ? 'bg-slate-900 text-white shadow-sm dark:bg-white dark:text-slate-900'
-                  : 'border border-slate-200 bg-white/80 text-slate-600 hover:border-indigo-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                  : 'border border-slate-200/80 bg-white/75 text-slate-600 hover:border-indigo-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
               }`}
             >
-              Tất cả
+              Mọi chủ đề
             </button>
             {categories.map((cat) => (
               <button
                 key={cat}
                 type="button"
                 onClick={() => setCategory(cat)}
-                className={`rounded-full px-3 py-1 text-xs font-bold transition ${
+                className={`min-h-[38px] rounded-full px-3 py-1 text-xs font-bold whitespace-nowrap transition ${
                   category === cat
                     ? 'bg-slate-900 text-white shadow-sm dark:bg-white dark:text-slate-900'
-                    : 'border border-slate-200 bg-white/80 text-slate-600 hover:border-indigo-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                    : 'border border-slate-200/80 bg-white/75 text-slate-600 hover:border-indigo-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
                 }`}
               >
                 {cat}
@@ -2362,9 +2327,88 @@ export const StoryLibraryPage: React.FC = () => {
             ))}
           </div>
         )}
-          </div>
-        )}
       </GlassSurface>
+
+      {/* Glass Bottom Sheet Filter Drawer */}
+      <GlassBottomSheet
+        open={filterSheetOpen}
+        title="Bộ lọc & Sắp xếp truyện"
+        onClose={() => setFilterSheetOpen(false)}
+      >
+        <div className="space-y-4">
+          <div className="space-y-2">
+            <span className="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+              Trình độ CEFR
+            </span>
+            <div className="flex flex-wrap gap-2">
+              {['', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'].map((lvl) => (
+                <button
+                  key={lvl || 'all'}
+                  type="button"
+                  onClick={() => setCefr(lvl)}
+                  className={`min-h-[44px] rounded-full px-4 text-xs font-bold transition ${
+                    cefr === lvl
+                      ? 'bg-slate-900 text-white shadow-sm dark:bg-white dark:text-slate-900'
+                      : 'border border-slate-200 bg-white/80 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                  }`}
+                >
+                  {lvl || 'Mọi trình độ'}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <span className="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+              Sắp xếp
+            </span>
+            <div className="flex flex-wrap gap-2">
+              {(
+                [
+                  { id: 'default' as const, label: 'Mặc định' },
+                  { id: 'words_desc' as const, label: 'Nhiều từ nhất' },
+                  { id: 'words_asc' as const, label: 'Ngắn → Dài' },
+                  { id: 'title_asc' as const, label: 'Tên A–Z' },
+                ]
+              ).map((srt) => (
+                <button
+                  key={srt.id}
+                  type="button"
+                  onClick={() => setSortOrder(srt.id)}
+                  className={`min-h-[44px] rounded-full px-4 text-xs font-bold transition ${
+                    sortOrder === srt.id
+                      ? 'bg-indigo-600 text-white shadow-sm'
+                      : 'border border-slate-200 bg-white/80 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                  }`}
+                >
+                  {srt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => {
+                setCefr('');
+                setCategory('');
+                setSortOrder('default');
+              }}
+              className="min-h-[44px] rounded-xl border border-slate-300 px-4 text-xs font-bold"
+            >
+              Đặt lại
+            </button>
+            <button
+              type="button"
+              onClick={() => setFilterSheetOpen(false)}
+              className="min-h-[44px] rounded-xl bg-indigo-600 px-5 text-xs font-extrabold text-white"
+            >
+              Áp dụng ({displayedStories.length})
+            </button>
+          </div>
+        </div>
+      </GlassBottomSheet>
 
       {error && (
         <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
@@ -2409,24 +2453,11 @@ export const StoryLibraryPage: React.FC = () => {
                     onError={(e) => handleStoryImgError(e, resolveStoryFallbackSvg(story))}
                     className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                   />
-                  <span className="absolute left-2.5 top-2.5 rounded-lg bg-white/95 px-2 py-0.5 font-mono text-[11px] font-extrabold text-indigo-700 shadow">
+                  <span className="absolute left-2 top-2 rounded-md bg-white/95 px-2 py-0.5 font-mono text-[10px] font-extrabold text-indigo-700 shadow">
                     {story.category === 'Preschool' ? 'Mầm non' : story.cefr || 'B1'}
                   </span>
-                  <span className="absolute right-2.5 top-2.5 rounded-md bg-slate-900/75 px-1.5 py-0.5 font-mono text-[9px] font-bold text-white backdrop-blur-sm">
-                    {edition}
-                  </span>
-                  {VERIFIED_STORY_VIDEOS[String(story.slug || '').toLowerCase()] && (
-                    <span className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1 rounded-full bg-rose-600/90 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm">
-                      <Film className="h-3 w-3" />
-                      Video
-                    </span>
-                  )}
-                  <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-slate-900/80 px-2.5 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm">
-                    <Volume2 className="h-3 w-3" />
-                    Audio
-                  </span>
                 </div>
-                <div className="flex flex-1 flex-col justify-between p-3.5">
+                <div className="flex flex-1 flex-col justify-between p-3">
                   <div>
                     <h3 className="line-clamp-2 font-serif text-sm font-bold leading-snug text-slate-900 dark:text-white">
                       {story.title}
@@ -2437,9 +2468,11 @@ export const StoryLibraryPage: React.FC = () => {
                       </p>
                     )}
                   </div>
-                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1 font-mono text-[10px] text-slate-500 dark:text-slate-400">
-                    <span className="truncate">{story.category || 'Story'}</span>
-                    <span className="shrink-0 font-semibold text-slate-700 dark:text-slate-300">
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-1 font-mono text-[10px] text-slate-500 dark:text-slate-400">
+                    <span className="truncate">{story.category || edition}</span>
+                    <span className="inline-flex items-center gap-1 shrink-0 font-semibold text-slate-700 dark:text-slate-300">
+                      <Volume2 className="h-3 w-3 text-indigo-500" />
+                      {VERIFIED_STORY_VIDEOS[String(story.slug || '').toLowerCase()] ? 'Video · ' : ''}
                       {[chapLabel, story.word_count ? `${story.word_count.toLocaleString()} từ` : ''].filter(Boolean).join(' · ')}
                     </span>
                   </div>

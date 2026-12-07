@@ -1,0 +1,9 @@
+{
+  "schema": "zopalish-v25.1-gesture-video-manifest",
+  "generated_at_utc": "2026-12-07T07:16:38.304711+00:00",
+  "artifact_video_path": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\v25_1_qa\\zopaglass_android_gesture_proof.webm",
+  "bytes": 188818,
+  "sha256": "52f9d8bf6b6eec671d8ad3c419ffd46fce9fc14976de0bffbee6a5ed96a5ef2f",
+  "frames_captured": 258,
+  "note": "Raw .webm stored in Antigravity artifacts outside git repository per repo cleanliness policy."
+}

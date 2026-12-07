@@ -1,0 +1,41 @@
+{
+  "schema": "zopalish-v25.1-liquid-glass-parity",
+  "generated_at_utc": "2026-12-07T07:16:38.304711+00:00",
+  "ci_parity": {
+    "desktop_home": {
+      "overflow": -15,
+      "heavy": [],
+      "zopaCount": 1,
+      "brokenZopa": []
+    }
+  },
+  "optics": {
+    "svgDisplacementFilters": 3,
+    "liquidSurfaces": 3,
+    "continueBtnAboveFold": true,
+    "tabBarMounted": true,
+    "tabBox": {
+      "x": 8,
+      "y": 781,
+      "w": 377,
+      "h": 62
+    }
+  },
+  "frame_timing": {
+    "frames": 39,
+    "avg_frame_ms": 6.94,
+    "p95_frame_ms": 7.1,
+    "estimated_fps": 144.1
+  },
+  "screenshots": {
+    "mobile_landscape_844x390": "reports/android_ui_overhaul/screenshots/mobile_landscape_844x390.png",
+    "mobile_home_light": "reports/android_ui_overhaul/screenshots/mobile_home_light.png",
+    "mobile_home_dark": "reports/android_ui_overhaul/screenshots/mobile_home_dark.png",
+    "mobile_stories_shelf": "reports/android_ui_overhaul/screenshots/mobile_stories_shelf.png",
+    "mobile_stories_filter_sheet": "reports/android_ui_overhaul/screenshots/mobile_stories_filter_sheet.png",
+    "mobile_exam_passage": "reports/android_ui_overhaul/screenshots/mobile_exam_passage.png",
+    "mobile_exam_qnav_sheet": "reports/android_ui_overhaul/screenshots/mobile_exam_qnav_sheet.png",
+    "mobile_settings_ota": "reports/android_ui_overhaul/screenshots/mobile_settings_ota.png"
+  },
+  "passed": true
+}

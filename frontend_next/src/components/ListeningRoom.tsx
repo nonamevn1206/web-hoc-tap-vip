@@ -27,6 +27,7 @@ import { zopaAudio } from '../lib/audio';
 import { unifiedPlaybackCoordinator, type MediaPlaybackState } from '../lib/mediaController';
 import { usePrefersReducedMotion } from '../lib/motion';
 import { zopaBus } from '../lib/zopaBus';
+import { ExamQuestionNavigatorSheet } from './ExamQuestionNavigatorSheet';
 import { resolveExamTierBadge, sanitizeExamText } from './ReadingWritingRoom';
 import type { AudioRecording, ExamDetail, ExamQuestion } from '../types';
 
@@ -1768,95 +1769,18 @@ export const ListeningRoom: React.FC<ListeningRoomProps> = ({ exam, onExit, onSu
       </div>
 
       {/* SINGLE COMPACT STICKY QUESTION NAVIGATOR */}
-      <footer className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200 bg-white px-4 py-2 shadow-lg dark:border-slate-800 dark:bg-slate-900">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2.5">
-          <div className="flex flex-1 flex-wrap items-center gap-1.5 overflow-x-auto py-0.5">
-            {questions.map((q, qIdx) => {
-              const qid = String(q.id || `q${qIdx + 1}`);
-              const isAns = Boolean((answers[qid] || '').trim());
-              const isFlg = Boolean(flagged[qid]);
-              const isCurrent = activeQuestionIdx === qIdx;
-              const gr = resultMap.get(qid);
-
-              let cls =
-                'border-slate-200 bg-white text-slate-700 hover:border-sky-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300';
-              if (gr) {
-                cls = gr.is_correct
-                  ? 'border-emerald-600 bg-emerald-600 text-white'
-                  : 'border-rose-600 bg-rose-600 text-white';
-              } else if (isFlg) {
-                cls = 'border-amber-500 bg-amber-500 text-white';
-              } else if (isAns) {
-                cls = 'border-emerald-600 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200';
-              }
-              if (isCurrent) {
-                cls += ' ring-2 ring-sky-600 border-sky-600 font-extrabold';
-              }
-
-              return (
-                <button
-                  key={qid}
-                  type="button"
-                  onClick={() => scrollToQuestion(qIdx)}
-                  className={`relative h-7 min-w-[1.75rem] rounded border px-1.5 font-mono text-xs font-bold ${cls}`}
-                  title={`Câu ${qIdx + 1}${isFlg ? ' (Xem lại)' : isAns ? ' (Đã trả lời)' : ' (Chưa làm)'}`}
-                >
-                  {qIdx + 1}
-                  {isAns && !gr && !isFlg && (
-                    <span className="absolute bottom-0.5 left-1 right-1 h-0.5 rounded-full bg-emerald-600" />
-                  )}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="flex shrink-0 items-center gap-2">
-            {lastSavedAt && !result && (
-              <span className="hidden items-center gap-1 font-mono text-[11px] text-emerald-600 md:inline-flex dark:text-emerald-400">
-                <Save className="h-3 w-3" />
-                Lưu {lastSavedAt}
-              </span>
-            )}
-
-            {questions.length > 1 && (
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  disabled={activeQuestionIdx <= 0}
-                  onClick={() => scrollToQuestion(Math.max(0, activeQuestionIdx - 1))}
-                  aria-label="Câu trước"
-                  className="flex h-8 w-8 items-center justify-center rounded-md border border-slate-300 bg-slate-100 text-slate-700 hover:bg-slate-200 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                >
-                  <ArrowLeft className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  disabled={activeQuestionIdx >= questions.length - 1}
-                  onClick={() => scrollToQuestion(Math.min(questions.length - 1, activeQuestionIdx + 1))}
-                  aria-label="Câu tiếp theo"
-                  className="flex h-8 w-8 items-center justify-center rounded-md border border-slate-300 bg-slate-100 text-slate-700 hover:bg-slate-200 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                >
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            )}
-
-            <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
-              {answeredCount}/{questions.length}
-            </span>
-
-            <button
-              type="button"
-              onClick={handleSubmit}
-              disabled={submitting || Boolean(result)}
-              className="inline-flex h-8 items-center gap-1.5 rounded-md bg-indigo-600 px-3.5 text-xs font-extrabold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-50"
-            >
-              {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : result ? <Check className="h-3.5 w-3.5" /> : <Send className="h-3.5 w-3.5" />}
-              <span>{result ? 'Đã nộp' : 'Nộp bài'}</span>
-            </button>
-          </div>
-        </div>
-      </footer>
+      <ExamQuestionNavigatorSheet
+        questions={questions}
+        activeQuestionIdx={activeQuestionIdx}
+        answers={answers}
+        flagged={flagged}
+        resultMap={resultMap}
+        submitted={Boolean(result)}
+        submitting={submitting}
+        lastSavedAt={lastSavedAt}
+        onSelectQuestion={(idx) => scrollToQuestion(idx)}
+        onSubmit={handleSubmit}
+      />
 
       {/* Photo Zoom Lightbox */}
       {zoomPhoto && (

@@ -5,7 +5,7 @@
    Prunes obsolete zopalish-root-v2 / zopalish-next-v* / zopalish-aurora-v*
    and any cached Dolphin.glb entries immediately on activate.
    ========================================================================== */
-const CACHE_NAME = 'zopalish-root-v25-0';
+const CACHE_NAME = 'zopalish-root-v25-2';
 const ACTIVE_CACHES = new Set([CACHE_NAME]);
 const PROTECTED_PREFIXES = ['zopa-offline-', 'zopa-saved-media-', 'zopa-offline-ocr-'];
 
@@ -57,6 +57,11 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('message', (event) => {
   if (event?.data?.type === 'ZOPA_STORAGE_CARE_PRUNE') {
     event.waitUntil(purgeLegacyCachesAndDolphin());
+  } else if (event?.data?.type === 'ZOPA_OTA_PREFETCH' && Array.isArray(event.data.files)) {
+    const files = event.data.files.filter((u) => typeof u === 'string' && u.startsWith('/')).slice(0, 80);
+    event.waitUntil(
+      caches.open(CACHE_NAME).then((cache) => Promise.allSettled(files.map((u) => cache.add(u))))
+    );
   }
 });
 

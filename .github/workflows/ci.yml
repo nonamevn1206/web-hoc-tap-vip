@@ -83,6 +83,7 @@ jobs:
           python scripts/test_v24_6_gamehub.py
           python scripts/test_v24_9_media_and_oauth.py
           python scripts/test_v25_release_gate.py
+          python scripts/test_v25_2_ota.py
           python scripts/validate_v25_release_gate.py
           python scripts/test_storage_care_preservation.py
           python scripts/test_unified_master_e2e.py
@@ -200,6 +201,7 @@ jobs:
           fi
           cat /tmp/ready.json
           curl -fsS http://127.0.0.1:8080/health
+          curl -fsS http://127.0.0.1:8080/api/v25/ota/manifest | grep -q "zopaupdate-manifest-v25.2"
           curl -fsS -o /dev/null http://127.0.0.1:8080/assets/brand/zopa-official-avatar.png
           curl -fsS -o /dev/null http://127.0.0.1:8080/assets/brand/zopa-official-cutout.png
           curl -fsS http://127.0.0.1:8080/api/zopaspeech/audit | grep -q "total"
@@ -239,15 +241,15 @@ jobs:
       - name: Build Android debug APK
         run: |
           gradle -p android_app assembleDebug --no-daemon
-          cp android_app/app/build/outputs/apk/debug/app-debug.apk android_app/Zopalish-Android-v2.3.0-debug.apk
-          ls -lh android_app/Zopalish-Android-v2.3.0-debug.apk
-          sha256sum android_app/Zopalish-Android-v2.3.0-debug.apk
+          cp android_app/app/build/outputs/apk/debug/app-debug.apk android_app/Zopalish-Android-v2.4.0-debug.apk
+          ls -lh android_app/Zopalish-Android-v2.4.0-debug.apk
+          sha256sum android_app/Zopalish-Android-v2.4.0-debug.apk
 
       - name: Upload built Android APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: zopalish-android-apk
-          path: android_app/Zopalish-Android-v2.3.0-debug.apk
+          path: android_app/Zopalish-Android-v2.4.0-debug.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -256,15 +258,15 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="android-v2.3.0-v25.0"
-          APK="android_app/Zopalish-Android-v2.3.0-debug.apk"
+          TAG="android-v2.4.0-v25.2"
+          APK="android_app/Zopalish-Android-v2.4.0-debug.apk"
           if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK" --repo "${{ github.repository }}" --clobber
           else
             gh release create "$TAG" "$APK" \
               --repo "${{ github.repository }}" \
-              --title "Zopalish Android v2.3.0 (V25.0)" \
-              --notes "Automated debug APK build from commit ${GITHUB_SHA}. V25.0 Clean Game Replacement + Polished Zopa Cutout + V24.9.1 media & WindowInsets + CustomTabs OAuth."
+              --title "Zopalish Android v2.4.0 (V25.2 Liquid Glass + ZopaUpdate OTA)" \
+              --notes "Automated debug APK build from commit ${GITHUB_SHA}. V25.2 Liquid Glass High-Fidelity iOS 26 UI + Mobile-First Android Overhaul + Self-Hosted ZopaUpdate Automatic OTA."
           fi
 
   release-quality-gate:

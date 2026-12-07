@@ -445,7 +445,7 @@ export const ExamAcademyPage: React.FC<ExamAcademyPageProps> = ({ examType }) =>
           <div
             role="tablist"
             aria-label="Lọc kỹ năng bài thi"
-            className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-[var(--line)] bg-[var(--bg)] p-1.5"
+            className="zopa-scroll-x no-scrollbar items-center gap-1 rounded-xl border border-[var(--line)] bg-[var(--bg)] p-1.5"
           >
             {SKILL_OPTIONS.map((sk) => {
               if (sk.key === 'grammar_vocab' && examType !== 'APTIS') return null;
@@ -462,7 +462,7 @@ export const ExamAcademyPage: React.FC<ExamAcademyPageProps> = ({ examType }) =>
                     setSkillFilter(sk.key);
                     setPage(1);
                   }}
-                  className={`relative rounded-xl px-3.5 py-1.5 text-xs font-bold transition-colors ${
+                  className={`relative min-h-[40px] rounded-xl px-3.5 py-1.5 text-xs font-bold whitespace-nowrap transition-colors ${
                     active
                       ? 'text-white dark:text-slate-900'
                       : 'text-slate-700 hover:text-indigo-700 dark:text-slate-300 dark:hover:text-white'
@@ -803,7 +803,74 @@ export const ExamAcademyPage: React.FC<ExamAcademyPageProps> = ({ examType }) =>
           Không có bài thi nào khớp bộ lọc hiện tại.
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-[var(--line)] bg-[var(--surface)]">
+        <>
+          {/* Mobile Exam Cards (< md) — zero horizontal table scrolling */}
+          <div className="space-y-3 md:hidden">
+            {exams.map((ex) => {
+              const skLow = String(ex.skill || '').toLowerCase();
+              const isOpening = openingId === ex.id;
+              const cleanTitle = sanitizeExamText(ex.title);
+              const tierBadge = resolveExamTierBadge(ex.completeness_tier);
+              const verifiedQuestions =
+                ex.question_count && ex.question_count > 0
+                  ? ex.question_count
+                  : skLow.includes('writing') || skLow.includes('speaking')
+                    ? 1
+                    : 0;
+              return (
+                <div
+                  key={`mob-${ex.id}`}
+                  className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 space-y-2.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-bold text-sm leading-snug text-[var(--ink)]">{cleanTitle}</div>
+                      {ex.part && (
+                        <div className="mt-0.5 text-[11px] text-[var(--muted)]">{sanitizeExamText(ex.part)}</div>
+                      )}
+                    </div>
+                    {ex.cefr && (
+                      <span className="shrink-0 rounded bg-[var(--bg)] px-2 py-0.5 font-mono text-[11px] font-bold text-[var(--ink)]">
+                        {ex.cefr}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <span className="rounded-md border border-[var(--line)] bg-[var(--bg)] px-2 py-0.5 font-semibold text-[var(--ink)]">
+                      {formatSkillLabel(ex.skill)}
+                    </span>
+                    <span className={`rounded-md px-2 py-0.5 font-semibold ${tierBadge.cls}`}>
+                      {tierBadge.label}
+                    </span>
+                    <span className="font-mono text-[var(--muted)]">
+                      {verifiedQuestions} câu · {ex.duration_mins}p
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={isOpening}
+                    onClick={() => void handleOpenExam(ex.id)}
+                    className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--blue)] px-4 py-2 text-xs font-bold text-white transition hover:brightness-110 disabled:opacity-60"
+                  >
+                    {isOpening ? (
+                      <>
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        <span>Đang mở</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Vào làm bài</span>
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </>
+                    )}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Desktop Linear Clean Table (>= md) */}
+          <div className="hidden overflow-x-auto rounded-2xl border border-[var(--line)] bg-[var(--surface)] md:block">
           <table className="w-full min-w-[680px] border-collapse text-left text-xs">
             <thead>
               <tr className="border-b border-[var(--line)] bg-[var(--bg)] text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]">
@@ -935,6 +1002,7 @@ export const ExamAcademyPage: React.FC<ExamAcademyPageProps> = ({ examType }) =>
             </tbody>
           </table>
         </div>
+        </>
       )}
 
       {/* Pagination */}

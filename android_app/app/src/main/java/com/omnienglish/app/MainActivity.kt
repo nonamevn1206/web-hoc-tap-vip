@@ -49,6 +49,10 @@ import org.json.JSONObject
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
+import android.os.Handler
+import android.os.Looper
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebResourceResponse
 import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
@@ -64,6 +68,19 @@ class MainActivity : AppCompatActivity() {
     private lateinit var fullscreenContainer: FrameLayout
     private lateinit var audioManager: AudioManager
     internal lateinit var storageCareManager: StorageCareManager
+    internal lateinit var zopaUpdateManager: ZopaUpdateManager
+    private val otaHealthHandler = Handler(Looper.getMainLooper())
+    private val otaHealthRunnable = Runnable {
+        if (::zopaUpdateManager.isInitialized && zopaUpdateManager.shouldTriggerHealthRollback()) {
+            val rolledBack = zopaUpdateManager.rollbackToLastKnownGood("health_watchdog_10s")
+            runOnUiThread {
+                webView.reload()
+                if (!rolledBack) {
+                    loadPortal(getServerUrl())
+                }
+            }
+        }
+    }
 
     private var customView: View? = null
     private var customViewCallback: WebChromeClient.CustomViewCallback? = null
@@ -156,6 +173,8 @@ class MainActivity : AppCompatActivity() {
 
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         storageCareManager = StorageCareManager(applicationContext)
+        zopaUpdateManager = ZopaUpdateManager(applicationContext)
+        zopaUpdateManager.markBootPendingHealthCheck()
         backgroundAudioEnabled = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getBoolean(KEY_BACKGROUND_AUDIO, false)
         pendingSyncCount = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -197,6 +216,7 @@ class MainActivity : AppCompatActivity() {
             getServerUrl()
         }
         loadPortal(initialUrl)
+        otaHealthHandler.postDelayed(otaHealthRunnable, 10_000L)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -345,6 +365,27 @@ class MainActivity : AppCompatActivity() {
                     webView.visibility = View.VISIBLE
                     notifyWebBackgroundAudioState(backgroundAudioEnabled)
                 }
+            }
+
+            override fun shouldInterceptRequest(
+                view: WebView?,
+                request: WebResourceRequest?
+            ): WebResourceResponse? {
+                val uri = request?.url ?: return super.shouldInterceptRequest(view, request)
+                if (::zopaUpdateManager.isInitialized && request.method.equals("GET", ignoreCase = true)) {
+                    zopaUpdateManager.interceptWebRequest(uri)?.let { return it }
+                }
+                return super.shouldInterceptRequest(view, request)
+            }
+
+            override fun onRenderProcessGone(
+                view: WebView?,
+                detail: RenderProcessGoneDetail?
+            ): Boolean {
+                if (::zopaUpdateManager.isInitialized && zopaUpdateManager.shouldTriggerHealthRollback()) {
+                    zopaUpdateManager.rollbackToLastKnownGood("webview_render_process_gone")
+                }
+                return false
             }
 
             override fun onReceivedError(
@@ -1011,6 +1052,16 @@ class MainActivity : AppCompatActivity() {
             requestMediaAudioFocus()
             startMediaPlaybackService()
         }
+        if (::zopaUpdateManager.isInitialized) {
+            zopaUpdateManager.checkForUpdateAsync(getServerUrl(), manual = false) {
+                runOnUiThread {
+                    webView.evaluateJavascript(
+                        "window.dispatchEvent(new CustomEvent('zopa:ota-native-staged'));",
+                        null
+                    )
+                }
+            }
+        }
     }
 
     override fun onPause() {
@@ -1046,6 +1097,10 @@ class MainActivity : AppCompatActivity() {
         }
         stopMediaPlaybackService()
         abandonAudioFocus()
+        otaHealthHandler.removeCallbacksAndMessages(null)
+        if (::zopaUpdateManager.isInitialized) {
+            zopaUpdateManager.shutdown()
+        }
         storageCareManager.shutdown()
         CookieManager.getInstance().flush()
         webView.destroy()
@@ -1078,6 +1133,7 @@ class OmniAndroidBridge(private val activity: MainActivity) {
         return JSONObject().apply {
             put("platform", "android-webview")
             put("appVersion", BuildConfig.VERSION_NAME)
+            put("versionCode", BuildConfig.VERSION_CODE)
             put("sdkInt", Build.VERSION.SDK_INT)
             put("deviceModel", "${Build.MANUFACTURER} ${Build.MODEL}")
             put("hasMicPermission", activity.hasMicrophonePermission())
@@ -1142,5 +1198,37 @@ class OmniAndroidBridge(private val activity: MainActivity) {
     @JavascriptInterface
     fun getOfflinePackStorageStatus(): String {
         return activity.getOfflinePackStorageStatusJson()
+    }
+
+    @JavascriptInterface
+    fun getOtaStatus(): String {
+        return activity.zopaUpdateManager.getStatusJson()
+    }
+
+    @JavascriptInterface
+    fun checkForOtaUpdate() {
+        activity.zopaUpdateManager.checkForUpdateAsync(activity.getServerUrl(), manual = true) {
+            activity.runOnUiThread {
+                activity.webView.evaluateJavascript(
+                    "window.dispatchEvent(new CustomEvent('zopa:ota-native-staged'));",
+                    null
+                )
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun setOtaPreferences(autoUpdate: Boolean, wifiOnlyLarge: Boolean) {
+        activity.zopaUpdateManager.setPreferences(autoUpdate, wifiOnlyLarge)
+    }
+
+    @JavascriptInterface
+    fun notifyOtaHealthy(version: String) {
+        activity.zopaUpdateManager.notifyBundleHealthy(version)
+    }
+
+    @JavascriptInterface
+    fun setOtaBusyState(busy: Boolean) {
+        activity.zopaUpdateManager.isBusyInLearnerFlow = busy
     }
 }

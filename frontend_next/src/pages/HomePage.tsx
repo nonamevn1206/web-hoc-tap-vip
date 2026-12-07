@@ -797,7 +797,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {(authState === 'SIGNED_OUT' || authState === 'GUEST') && (
         <div
           data-testid="home-auth-banner"
@@ -862,23 +862,23 @@ export const HomePage: React.FC<HomePageProps> = ({
         </div>
       )}
 
-      {/* Busuu Primary Hero + Age Track Switcher */}
-      <LiquidGlassCard className="relative min-h-[148px] overflow-hidden p-5 sm:p-7">
-        <div className="relative flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
-          <div className="min-w-0 space-y-2.5">
-            <div className="flex flex-wrap items-center gap-2 text-xs text-[#505F7D] dark:text-slate-300">
+      {/* Busuu Primary Hero + Immediate Continue Learning CTA + Age Track Switcher */}
+      <LiquidGlassCard className="relative overflow-hidden p-4 sm:p-6">
+        <div className="relative flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+          <div className="min-w-0 space-y-2">
+            <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#505F7D] dark:text-slate-300">
               <HighlightSweep className="rounded-full">
-                <span className="liquid-glass-pill inline-flex items-center gap-1.5 px-3 py-1 font-bold text-indigo-700 dark:text-sky-200">
-                  <Sparkles className="h-3.5 w-3.5 text-indigo-600 dark:text-sky-300" />
+                <span className="liquid-glass-pill inline-flex items-center gap-1.5 px-2.5 py-0.5 font-bold text-indigo-700 dark:text-sky-200">
+                  <Sparkles className="h-3 w-3 text-indigo-600 dark:text-sky-300" />
                   <span>{getGentleGreeting()}</span>
                 </span>
               </HighlightSweep>
-              <span className="liquid-glass-pill inline-flex items-center px-2.5 py-1 font-mono font-bold text-[#1A2642] dark:text-slate-100">
+              <span className="liquid-glass-pill inline-flex items-center px-2 py-0.5 font-mono font-bold text-[#1A2642] dark:text-slate-100">
                 {currentCefr}
               </span>
               <span className="inline-flex items-center gap-1 font-semibold text-teal-700 dark:text-teal-300">
                 <Calendar className="h-3.5 w-3.5" />
-                Đã học <CountUpNumber value={profile?.streak_days ?? 0} suffix=" ngày" />
+                <CountUpNumber value={profile?.streak_days ?? 0} suffix=" ngày" />
               </span>
               <span className="font-mono font-semibold text-[#1A2642] dark:text-slate-200">
                 · <CountUpNumber value={profile?.xp ?? 0} suffix=" XP" />
@@ -888,11 +888,24 @@ export const HomePage: React.FC<HomePageProps> = ({
             <WordStagger
               as="h1"
               text={`Không gian học tập của ${getSafeLearnerName(profile)}`}
-              className="text-2xl font-extrabold tracking-tight text-[#1A2642] sm:text-3xl dark:text-white"
+              className="text-xl font-extrabold tracking-tight text-[#1A2642] sm:text-3xl dark:text-white"
             />
-            <p className="max-w-2xl text-sm text-[#505F7D] dark:text-slate-300">
+            <p className="max-w-2xl text-xs text-[#505F7D] sm:text-sm dark:text-slate-300">
               Học đều đặn theo nhịp độ thoải mái của riêng bạn — không áp lực điểm số hay đồng hồ đếm ngược.
             </p>
+            <div className="pt-1">
+              <MagneticGlassButton
+                variant="primary"
+                size="md"
+                onClick={() => onNavigate('roadmap')}
+                data-testid="home-continue-learning-btn"
+                className="min-h-[44px]"
+              >
+                <Play className="h-4 w-4" />
+                <span>Tiếp tục học ngay</span>
+                <ArrowRight className="h-4 w-4" />
+              </MagneticGlassButton>
+            </div>
           </div>
 
           {/* Age Track Liquid Segmented Control */}
@@ -920,9 +933,9 @@ export const HomePage: React.FC<HomePageProps> = ({
       >
           <div className="relative flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div className="flex items-center gap-4">
-              <div className="relative flex h-[84px] w-[84px] shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--soft)] p-1.5">
+              <div className="relative flex h-[76px] w-[76px] shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--soft)] p-1.5">
                 <img
-                  src="/assets/brand/zopa-official-avatar.png"
+                  src="/assets/brand/zopa-official-cutout.png"
                   alt={`Linh vật ${companionName}`}
                   className="h-full w-full object-contain"
                 />

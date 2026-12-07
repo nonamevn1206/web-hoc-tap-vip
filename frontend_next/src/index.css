@@ -69,6 +69,16 @@
     --dur-micro: 150ms;
     --dur-nav: 200ms;
     --dur-reveal: 240ms;
+
+    /* Mobile-First Android Design Tokens & Real Liquid Glass Optics */
+    --touch-min: 48px;
+    --zopa-tint-light: rgba(247, 250, 255, 0.56);
+    --zopa-tint-strong: rgba(255, 255, 255, 0.72);
+    --zopa-lens-fill: linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(232, 241, 255, 0.52) 100%);
+    --zopa-rim-top: rgba(255, 255, 255, 0.88);
+    --zopa-rim-bottom: rgba(15, 23, 42, 0.12);
+    --zopa-inner-specular: inset 0 1px 0 rgba(255, 255, 255, 0.85), inset 0 -1px 0 rgba(15, 23, 42, 0.08), inset 1px 0 0 rgba(255, 255, 255, 0.52);
+    --zopa-glass-shadow: 0 8px 28px -6px rgba(15, 23, 42, 0.16), 0 2px 8px rgba(15, 23, 42, 0.06);
   }
 
   .dark {
@@ -130,6 +140,14 @@
     --shadow-card-hover: 0 4px 12px rgba(4, 10, 22, 0.42), 0 12px 24px -6px rgba(71, 126, 242, 0.18);
     --shadow-elevated: 0 6px 20px rgba(4, 10, 22, 0.42);
     --shadow-floating: 0 14px 32px -4px rgba(4, 10, 22, 0.56);
+
+    --zopa-tint-light: rgba(16, 28, 48, 0.58);
+    --zopa-tint-strong: rgba(20, 34, 58, 0.72);
+    --zopa-lens-fill: linear-gradient(180deg, rgba(148, 184, 255, 0.28) 0%, rgba(30, 52, 86, 0.42) 100%);
+    --zopa-rim-top: rgba(255, 255, 255, 0.34);
+    --zopa-rim-bottom: rgba(0, 0, 0, 0.42);
+    --zopa-inner-specular: inset 0 1px 0 rgba(255, 255, 255, 0.3), inset 0 -1px 0 rgba(0, 0, 0, 0.35), inset 1px 0 0 rgba(255, 255, 255, 0.16);
+    --zopa-glass-shadow: 0 12px 32px -6px rgba(2, 6, 20, 0.62), 0 2px 10px rgba(2, 6, 20, 0.38);
   }
 
   html {
@@ -384,4 +402,127 @@ html.zopa-reduced-motion *::after {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* -------------------------------------------------------------------------- */
+/* V25.1 ZopaGlass Authentic Optical Surfaces & Mobile Scroll Physics         */
+/* -------------------------------------------------------------------------- */
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.zopa-scroll-x {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x proximity;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x;
+}
+
+.zopa-scroll-x > * {
+  flex-shrink: 0;
+  scroll-snap-align: start;
+}
+
+.zopa-liquid-surface {
+  position: relative;
+  background: var(--zopa-tint-light);
+  border: 1px solid var(--zopa-rim-top);
+  border-bottom-color: var(--zopa-rim-bottom);
+  box-shadow: var(--zopa-inner-specular), var(--zopa-glass-shadow);
+  color: var(--ink);
+  isolation: isolate;
+}
+
+.zopa-liquid-surface::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(
+    130% 90% at 18% -10%,
+    rgba(255, 255, 255, 0.46) 0%,
+    rgba(255, 255, 255, 0.08) 42%,
+    transparent 70%
+  );
+  opacity: 0.85;
+}
+
+.dark .zopa-liquid-surface::before {
+  background: radial-gradient(
+    130% 90% at 18% -10%,
+    rgba(255, 255, 255, 0.24) 0%,
+    rgba(125, 211, 252, 0.06) 44%,
+    transparent 72%
+  );
+}
+
+.zopa-liquid-lens {
+  position: relative;
+  background: var(--zopa-lens-fill);
+  border: 1px solid var(--zopa-rim-top);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.72),
+    inset 0 -1px 2px rgba(23, 97, 230, 0.14),
+    0 4px 16px rgba(15, 23, 42, 0.14);
+}
+
+.dark .zopa-liquid-lens {
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.35),
+    inset 0 -1px 2px rgba(56, 189, 248, 0.22),
+    0 6px 20px rgba(0, 0, 0, 0.48);
+}
+
+.zopa-scroll-edge-top {
+  background: linear-gradient(
+    180deg,
+    rgba(245, 247, 250, 0.88) 0%,
+    rgba(245, 247, 250, 0.45) 55%,
+    transparent 100%
+  );
+}
+
+.dark .zopa-scroll-edge-top {
+  background: linear-gradient(
+    180deg,
+    rgba(16, 27, 45, 0.9) 0%,
+    rgba(16, 27, 45, 0.5) 55%,
+    transparent 100%
+  );
+}
+
+.zopa-scroll-edge-bottom {
+  background: linear-gradient(
+    0deg,
+    rgba(245, 247, 250, 0.92) 0%,
+    rgba(245, 247, 250, 0.48) 58%,
+    transparent 100%
+  );
+}
+
+.dark .zopa-scroll-edge-bottom {
+  background: linear-gradient(
+    0deg,
+    rgba(16, 27, 45, 0.94) 0%,
+    rgba(16, 27, 45, 0.52) 58%,
+    transparent 100%
+  );
+}
+
+html[data-reduced-transparency='true'] .zopa-liquid-surface,
+html[data-strict-exam='true'] .zopa-liquid-surface {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: var(--surface) !important;
 }

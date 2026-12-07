@@ -23,6 +23,8 @@ import {
 import { apiGet, apiPost } from '../lib/api';
 import { zopaAudio } from '../lib/audio';
 import { zopaBus } from '../lib/zopaBus';
+import { ExamQuestionNavigatorSheet } from './ExamQuestionNavigatorSheet';
+import { GlassSegmentedControl } from './glass';
 import type { ExamDetail, ExamQuestion } from '../types';
 
 const LEARNER_BRACKET_PREFIX_RE =
@@ -867,6 +869,11 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
     return {};
   });
   const [lastSavedAt, setLastSavedAt] = useState<string>('');
+  const [mobilePaneTab, setMobilePaneTab] = useState<'passage' | 'questions'>('passage');
+  const passagePaneRef = useRef<HTMLElement | null>(null);
+  const questionsPaneRef = useRef<HTMLElement | null>(null);
+  const passageScrollPosRef = useRef<number>(0);
+  const questionsScrollPosRef = useRef<number>(0);
   const [activeRubric, setActiveRubric] = useState<'TA' | 'CC' | 'LR' | 'GR'>('TA');
   const [highlightedWords, setHighlightedWords] = useState<Record<string, string>>({});
   const [highlightColor, setHighlightColor] = useState<'amber' | 'emerald' | 'rose'>('amber');
@@ -916,6 +923,17 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
+
+  useEffect(() => {
+    window.dispatchEvent(
+      new CustomEvent('zopa:ota-busy', { detail: { key: 'exam_rw', busy: !result } })
+    );
+    return () => {
+      window.dispatchEvent(
+        new CustomEvent('zopa:ota-busy', { detail: { key: 'exam_rw', busy: false } })
+      );
+    };
+  }, [result]);
 
   useEffect(() => {
     if (!isDraggingSplit) return;
@@ -1236,16 +1254,39 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
     }
   };
 
+  const switchMobilePaneTab = useCallback(
+    (next: 'passage' | 'questions') => {
+      if (next === mobilePaneTab) return;
+      if (mobilePaneTab === 'passage' && passagePaneRef.current) {
+        passageScrollPosRef.current = passagePaneRef.current.scrollTop;
+      } else if (mobilePaneTab === 'questions' && questionsPaneRef.current) {
+        questionsScrollPosRef.current = questionsPaneRef.current.scrollTop;
+      }
+      setMobilePaneTab(next);
+      window.requestAnimationFrame(() => {
+        if (next === 'passage' && passagePaneRef.current) {
+          passagePaneRef.current.scrollTop = passageScrollPosRef.current;
+        } else if (next === 'questions' && questionsPaneRef.current) {
+          questionsPaneRef.current.scrollTop = questionsScrollPosRef.current;
+        }
+      });
+    },
+    [mobilePaneTab]
+  );
+
   const scrollToQuestion = useCallback(
     (qIdx: number, partKey?: string) => {
       const targetPart = partKey || partGroups.find((g) => g.indices.includes(qIdx))?.key;
       if (targetPart) setActivePartKey(targetPart);
       setActiveQuestionIdx(qIdx);
+      if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+        setMobilePaneTab('questions');
+      }
       const q = questions[qIdx];
       const qid = String(q?.id || `q${qIdx + 1}`);
       window.setTimeout(() => {
         cardRefs.current[qid]?.scrollIntoView({ behavior: 'auto', block: 'center' });
-      }, 20);
+      }, 30);
     },
     [partGroups, questions]
   );
@@ -1289,9 +1330,9 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
   let lastAptisVocabTaskIdx = -1;
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F5F7FC] text-slate-900 dark:bg-[#0F172A] dark:text-slate-100">
+    <div className="flex h-[100dvh] flex-col bg-[#F5F7FC] text-slate-900 lg:min-h-screen lg:h-auto dark:bg-[#0F172A] dark:text-slate-100">
       {/* Top Distraction-Free Exam Header tailored per Examination Board */}
-      <header className={`sticky top-0 z-30 flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 ${headerClass}`}>
+      <header className={`sticky top-0 z-30 flex items-center justify-between gap-2 px-3 py-2 sm:px-4 ${headerClass}`}>
         <div className="flex min-w-0 flex-wrap items-center gap-2.5">
           <button
             type="button"
@@ -1461,8 +1502,8 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
 
       {isAptis && <div className="h-1 w-full bg-[#e11d48]" />}
 
-      {/* Compact Context Strip (NO duplicate part tabs — navigation lives cleanly in the single bottom dock) */}
-      <div className="border-b border-slate-200 bg-[#f6f5f0] px-4 py-2 dark:border-slate-800 dark:bg-slate-900/90">
+      {/* Compact Context Strip */}
+      <div className="hidden border-b border-slate-200 bg-[#f6f5f0] px-4 py-2 lg:block dark:border-slate-800 dark:bg-slate-900/90">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-extrabold text-slate-900 sm:text-sm dark:text-white">
@@ -1648,14 +1689,39 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
         );
       })()}
 
-      {/* Main Workspace: Split-Pane when hasPassage === true, Centered --surface-paper sheet when !hasPassage */}
-      <div ref={splitContainerRef} className="flex flex-1 flex-col lg:min-h-0 lg:flex-row">
+      {/* Mobile Reading / Questions Tab Switcher (< 1024px when passage exists) */}
+      {hasPassage && (
+        <div
+          data-testid="mobile-exam-pane-tabs"
+          className="border-b border-slate-200 bg-[#f6f5f0] px-3 py-1.5 lg:hidden dark:border-slate-800 dark:bg-slate-900/90"
+        >
+          <GlassSegmentedControl
+            value={mobilePaneTab}
+            onChange={switchMobilePaneTab}
+            options={[
+              { id: 'passage', label: isPureWriting ? 'Đề bài' : 'Bài đọc' },
+              {
+                id: 'questions',
+                label: isPureWriting ? 'Bài viết' : 'Câu hỏi',
+                badge: `${answeredCount}/${questions.length}`,
+              },
+            ]}
+          />
+        </div>
+      )}
+
+      {/* Main Workspace: Split-Pane on Desktop, Tab-Switched Viewport on Mobile */}
+      <div ref={splitContainerRef} className="flex min-h-0 flex-1 flex-col lg:flex-row">
         {hasPassage && (
           <>
             {/* LEFT PANE: Reading Passage / Prompt / Visual Stimulus */}
             <section
+              ref={passagePaneRef}
+              data-testid="exam-passage-pane"
               style={isDesktop ? { width: `${splitPct}%` } : undefined}
-              className="surface-paper zopa-scrollbar shrink-0 space-y-4 border-b border-t-0 border-l-0 border-slate-200 p-5 lg:max-h-[calc(100vh-11.5rem)] lg:overflow-y-auto lg:border-b-0 lg:p-6 dark:border-slate-800"
+              className={`${
+                !isDesktop && mobilePaneTab !== 'passage' ? 'hidden' : 'block'
+              } surface-paper zopa-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto border-b border-t-0 border-l-0 border-slate-200 p-4 pb-6 lg:max-h-[calc(100vh-11.5rem)] lg:flex-none lg:shrink-0 lg:border-b-0 lg:p-6 dark:border-slate-800`}
             >
               <div className="flex items-center justify-between border-b border-slate-200/80 pb-2 dark:border-slate-800">
                 <div className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
@@ -1981,12 +2047,16 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
           </>
         )}
 
-        {/* QUESTION SHEET: Centered --surface-paper when !hasPassage, Right Split-Pane otherwise */}
+        {/* QUESTION SHEET: Centered --surface-paper when !hasPassage, Right Split-Pane / Questions Tab otherwise */}
         <section
-          className={`zopa-scrollbar flex-1 p-4 sm:p-6 ${
+          ref={questionsPaneRef}
+          data-testid="exam-questions-pane"
+          className={`${
+            hasPassage && !isDesktop && mobilePaneTab !== 'questions' ? 'hidden' : 'block'
+          } zopa-scrollbar min-h-0 flex-1 overflow-y-auto p-4 pb-6 sm:p-6 ${
             hasPassage
-              ? 'surface-paper border-0 lg:max-h-[calc(100vh-11.5rem)] lg:overflow-y-auto'
-              : 'mx-auto w-full max-w-4xl py-6'
+              ? 'surface-paper border-0 lg:max-h-[calc(100vh-11.5rem)]'
+              : 'mx-auto w-full max-w-4xl py-5'
           }`}
         >
           <div className={hasPassage ? 'space-y-3.5' : 'surface-paper space-y-4 rounded-2xl p-5 shadow-sm sm:p-7'}>
@@ -2424,127 +2494,21 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
         </section>
       </div>
 
-      {/* SINGLE COMPACT STICKY QUESTION NAVIGATOR (Answered/Review/Current + Prev/Next + Autosave + Submit) */}
-      <footer className="sticky bottom-0 z-30 border-t border-slate-200 bg-white px-4 py-2 dark:border-slate-800 dark:bg-slate-900">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2.5">
-          <div className="flex flex-1 flex-wrap items-center gap-x-4 gap-y-2 overflow-x-auto">
-            {partGroups.map((grp) => {
-              const isAct = grp.key === activePartKey;
-              const grpAnswered = grp.indices.filter((qIdx) => {
-                const qid = String(questions[qIdx]?.id || `q${qIdx + 1}`);
-                return Boolean((answers[qid] || '').trim());
-              }).length;
-
-              if (!isAct && partGroups.length > 1) {
-                return (
-                  <button
-                    key={grp.key}
-                    type="button"
-                    onClick={() => handleSelectPart(grp.key)}
-                    className="inline-flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                  >
-                    <span className="font-extrabold">{grp.label}</span>
-                    <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                      {grpAnswered}/{grp.indices.length}
-                    </span>
-                  </button>
-                );
-              }
-
-              return (
-                <div key={grp.key} className="flex flex-wrap items-center gap-1.5">
-                  <span className="mr-1 text-xs font-extrabold text-slate-900 dark:text-white">{grp.label}</span>
-                  {grp.indices.map((qIdx) => {
-                    const q = questions[qIdx];
-                    const qid = String(q?.id || `q${qIdx + 1}`);
-                    const isAns = Boolean((answers[qid] || '').trim());
-                    const isFlg = Boolean(flagged[qid]);
-                    const isCurrent = activeQuestionIdx === qIdx;
-                    const gr = resultMap.get(qid);
-
-                    let cls =
-                      'border-slate-200 bg-white text-slate-700 hover:border-sky-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300';
-                    if (gr) {
-                      cls = gr.is_correct
-                        ? 'border-emerald-600 bg-emerald-600 text-white'
-                        : 'border-rose-600 bg-rose-600 text-white';
-                    } else if (isFlg) {
-                      cls = 'border-amber-500 bg-amber-500 text-white';
-                    } else if (isAns) {
-                      cls = 'border-emerald-600 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200';
-                    }
-                    if (isCurrent) {
-                      cls += ' ring-2 ring-sky-600 border-sky-600 font-extrabold';
-                    }
-
-                    return (
-                      <button
-                        key={qid}
-                        type="button"
-                        onClick={() => scrollToQuestion(qIdx, grp.key)}
-                        className={`relative h-7 min-w-[1.75rem] rounded border px-1.5 font-mono text-xs font-bold ${cls}`}
-                        title={`Câu ${qIdx + 1}${isFlg ? ' (Xem lại)' : isAns ? ' (Đã trả lời)' : ' (Chưa làm)'}`}
-                      >
-                        {qIdx + 1}
-                        {isAns && !gr && !isFlg && (
-                          <span className="absolute bottom-0.5 left-1 right-1 h-0.5 rounded-full bg-emerald-600" />
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="flex shrink-0 items-center gap-2">
-            {lastSavedAt && !result && (
-              <span className="hidden items-center gap-1 font-mono text-[11px] text-emerald-600 md:inline-flex dark:text-emerald-400">
-                <Save className="h-3 w-3" />
-                Lưu {lastSavedAt}
-              </span>
-            )}
-
-            {questions.length > 1 && (
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  disabled={activeQuestionIdx <= 0}
-                  onClick={() => scrollToQuestion(Math.max(0, activeQuestionIdx - 1))}
-                  aria-label="Câu trước"
-                  className="flex h-8 w-8 items-center justify-center rounded-md border border-slate-300 bg-slate-100 text-slate-700 hover:bg-slate-200 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                >
-                  <ArrowLeft className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  disabled={activeQuestionIdx >= questions.length - 1}
-                  onClick={() => scrollToQuestion(Math.min(questions.length - 1, activeQuestionIdx + 1))}
-                  aria-label="Câu tiếp theo"
-                  className="flex h-8 w-8 items-center justify-center rounded-md border border-slate-300 bg-slate-100 text-slate-700 hover:bg-slate-200 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                >
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            )}
-
-            <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
-              {answeredCount}/{questions.length}
-            </span>
-
-            <button
-              type="button"
-              onClick={handleSubmit}
-              disabled={submitting || Boolean(result)}
-              aria-label="Nộp bài thi"
-              className="inline-flex h-8 items-center gap-1.5 rounded-md bg-slate-900 px-3.5 text-xs font-extrabold text-white hover:bg-indigo-600 disabled:opacity-50 dark:bg-indigo-600 dark:hover:bg-indigo-500"
-            >
-              {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : result ? <Check className="h-3.5 w-3.5" /> : <Send className="h-3.5 w-3.5" />}
-              <span>{result ? 'Đã nộp' : 'Nộp bài'}</span>
-            </button>
-          </div>
-        </div>
-      </footer>
+      <ExamQuestionNavigatorSheet
+        questions={questions}
+        activeQuestionIdx={activeQuestionIdx}
+        partGroups={partGroups}
+        activePartKey={activePartKey}
+        answers={answers}
+        flagged={flagged}
+        resultMap={resultMap}
+        submitted={Boolean(result)}
+        submitting={submitting}
+        lastSavedAt={lastSavedAt}
+        onSelectPart={handleSelectPart}
+        onSelectQuestion={scrollToQuestion}
+        onSubmit={handleSubmit}
+      />
     </div>
   );
 };
