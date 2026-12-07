@@ -88,7 +88,7 @@
           "id": "hellshard",
           "telemetry": "13s · 10 thao tác",
           "quest_claimed_via_real_play": true,
-          "screenshot": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\v25_0_qa\\qa_v25_game_hellshard.png",
+          "screenshot": "docs/v24_reports/v25_evidence/qa_v25_game_hellshard.png",
           "gameplay_webm": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\v25_0_qa\\qa_v25_hellshard_gameplay.webm",
           "console_errors": [],
           "http_404_500": [],
@@ -98,7 +98,7 @@
           "id": "infernal_ascent",
           "telemetry": "14s · 8 thao tác",
           "quest_claimed_via_real_play": true,
-          "screenshot": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\v25_0_qa\\qa_v25_game_infernal_ascent.png",
+          "screenshot": "docs/v24_reports/v25_evidence/qa_v25_game_infernal_ascent.png",
           "gameplay_webm": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\v25_0_qa\\qa_v25_infernal_ascent_gameplay.webm",
           "console_errors": [],
           "http_404_500": [],
@@ -108,7 +108,7 @@
           "id": "embervale",
           "telemetry": "11s · 8 thao tác",
           "quest_claimed_via_real_play": true,
-          "screenshot": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\v25_0_qa\\qa_v25_game_embervale.png",
+          "screenshot": "docs/v24_reports/v25_evidence/qa_v25_game_embervale.png",
           "gameplay_webm": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\v25_0_qa\\qa_v25_embervale_gameplay.webm",
           "console_errors": [],
           "http_404_500": [],
@@ -116,7 +116,7 @@
         }
       ],
       "evidence_path": "docs/v24_reports/GAME_ACCEPTANCE.json",
-      "sha256": "517bc00a834b0b97e02343a33987420c94566f8f070af61414785d8fcc114798"
+      "sha256": "b2e9f647053a95069a83793ca2dfd6f30d9be6e6e0d127acd8d66dd7d2397bd9"
     },
     "MEDIA_P0_CLOCK_AND_AUDIT": {
       "status": "PASS",
@@ -126,7 +126,7 @@
     "MASCOT_M0_M3_2D_CUTOUT_AND_STAGING": {
       "status": "PASS",
       "evidence_path": "docs/v24_reports/MASCOT_SHORTLIST_V25_0.json",
-      "sha256": "6d1bc3af3c85cb4543595ea6219237a8f1a229ae82a61e6556ccd7a6dcc08242"
+      "sha256": "3277a09cf5c4d86eadee5d7592257bb03d24c35d1e7f4e72bdf80a08a6f8fbe3"
     },
     "OAUTH_E08_LIVE_CONFIG": {
       "status": "BLOCKED",

@@ -35,21 +35,31 @@ def verify_http_contracts(base: str) -> dict[str, Any]:
 
         for asset_path in (
             "/assets/brand/zopa-official-avatar.png",
+            "/assets/brand/zopa-official-cutout.png",
             "/assets/brand/favicon.ico",
-            "/assets/pixel_games/ASSET_LICENSE_MANIFEST.json",
-            "/assets/pixel_games/hollow/hero/hero-idle.png",
-            "/assets/pixel_games/village/tiny_town/tile_0000.png",
-            "/assets/pixel_games/village/aether_village_cover.png",
-            "/assets/mascot/RobotExpressive.glb",
-            "/assets/mascot/Fox.glb",
+            "/games/NEW_GAME_MANIFEST.json",
+            "/games/zopa-v25-bridge.js",
+            "/games/hellshard/index.html",
+            "/games/hellshard/cover.png",
+            "/games/infernal-ascent/index.html",
+            "/games/embervale/index.html",
+            "/assets/mascot/ZopaAquaChibi.gltf",
             "/assets/mascot/MASCOT_LICENSE_MANIFEST.json",
         ):
             r = client.get(asset_path)
             assert r.status_code == 200, f"{asset_path} -> {r.status_code}"
             assert len(r.content) > 0, f"Empty asset: {asset_path}"
 
-        old_dolphin = client.get("/assets/zopa/glb/Dolphin.glb")
-        assert old_dolphin.status_code == 404, f"Legacy Dolphin.glb must not be served: {old_dolphin.status_code}"
+        for retired_path in (
+            "/assets/zopa/glb/Dolphin.glb",
+            "/assets/mascot/RobotExpressive.glb",
+            "/assets/mascot/Fox.glb",
+            "/assets/pixel_games/ASSET_LICENSE_MANIFEST.json",
+            "/games/neverwell-moor/index.html",
+            "/games/gothicvania-cemetery/index.html",
+        ):
+            r_ret = client.get(retired_path)
+            assert r_ret.status_code in (404, 410), f"Retired asset must not be served {retired_path}: {r_ret.status_code}"
 
         pg_exams = client.get("/api/exams?exam_type=IELTS&page=1&page_size=24")
         assert pg_exams.status_code == 200, pg_exams.text

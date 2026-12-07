@@ -168,8 +168,20 @@ async def run_cdp_qa(jwt_token: str) -> dict[str, Any]:
 
             async def snap_png(name: str) -> str:
                 r = await cdp("Page.captureScreenshot", {"format": "png"})
+                raw = base64.b64decode(r["data"])
                 out = ART_DIR / name
-                out.write_bytes(base64.b64decode(r["data"]))
+                out.write_bytes(raw)
+                if name in {
+                    "qa_v25_game_launcher.png",
+                    "qa_v25_game_hellshard.png",
+                    "qa_v25_game_infernal_ascent.png",
+                    "qa_v25_game_embervale.png",
+                    "qa_v25_mascot_2d_polished.png",
+                }:
+                    ev_dir = REPORTS_DIR / "v25_evidence"
+                    ev_dir.mkdir(parents=True, exist_ok=True)
+                    (ev_dir / name).write_bytes(raw)
+                    return f"docs/v24_reports/v25_evidence/{name}"
                 return str(out)
 
             async def send_key(key: str, code: str, vk: int, hold_s: float = 0.25) -> None:

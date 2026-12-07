@@ -14,13 +14,13 @@
     "hasGothicvania": false,
     "hasLegacyHistoryBtn": false
   },
-  "launcher_screenshot": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\v25_0_qa\\qa_v25_game_launcher.png",
+  "launcher_screenshot": "docs/v24_reports/v25_evidence/qa_v25_game_launcher.png",
   "games": [
     {
       "id": "hellshard",
       "telemetry": "13s · 10 thao tác",
       "quest_claimed_via_real_play": true,
-      "screenshot": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\v25_0_qa\\qa_v25_game_hellshard.png",
+      "screenshot": "docs/v24_reports/v25_evidence/qa_v25_game_hellshard.png",
       "gameplay_webm": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\v25_0_qa\\qa_v25_hellshard_gameplay.webm",
       "console_errors": [],
       "http_404_500": [],
@@ -30,7 +30,7 @@
       "id": "infernal_ascent",
       "telemetry": "14s · 8 thao tác",
       "quest_claimed_via_real_play": true,
-      "screenshot": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\v25_0_qa\\qa_v25_game_infernal_ascent.png",
+      "screenshot": "docs/v24_reports/v25_evidence/qa_v25_game_infernal_ascent.png",
       "gameplay_webm": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\v25_0_qa\\qa_v25_infernal_ascent_gameplay.webm",
       "console_errors": [],
       "http_404_500": [],
@@ -40,7 +40,7 @@
       "id": "embervale",
       "telemetry": "11s · 8 thao tác",
       "quest_claimed_via_real_play": true,
-      "screenshot": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\v25_0_qa\\qa_v25_game_embervale.png",
+      "screenshot": "docs/v24_reports/v25_evidence/qa_v25_game_embervale.png",
       "gameplay_webm": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\v25_0_qa\\qa_v25_embervale_gameplay.webm",
       "console_errors": [],
       "http_404_500": [],
