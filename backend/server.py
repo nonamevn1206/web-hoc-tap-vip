@@ -117,8 +117,8 @@ except ImportError:
     except ImportError:
         _zopagamehub_routes = None
 
-ZOPALISH_BUILD_ID = os.environ.get("ZOPALISH_BUILD_ID", "ZOPALISH-V25.6-20261207-audio-zopa3d-games")
-ZOPALISH_RELEASE_TAG = os.environ.get("ZOPALISH_RELEASE_TAG", "ZOPALISH-V25.6-20261207")
+ZOPALISH_BUILD_ID = os.environ.get("ZOPALISH_BUILD_ID", "ZOPALISH-V25.8-20261207-master-ui-exam-game-3d")
+ZOPALISH_RELEASE_TAG = os.environ.get("ZOPALISH_RELEASE_TAG", "ZOPALISH-V25.8-20261207")
 BUILD_ID = ZOPALISH_BUILD_ID
 CEFR_LEVELS = ("PRE-A1", "A1", "A2", "B1", "B2", "C1", "C2")
 MONETIZATION_ENABLED = os.environ.get("MONETIZATION_ENABLED", "false").lower() == "true"
@@ -150,6 +150,7 @@ JWT_SECRET = _resolve_jwt_secret()
 JWT_ALGO = "HS256"
 GUEST_COOKIE_NAME = "zopa_sid"
 AUTH_COOKIE_NAME = "zopa_auth"
+REFRESH_COOKIE_NAME = "zopa_refresh"
 LOGGED_OUT_COOKIE_NAME = "zopa_logged_out"
 RELEASE_TAG = ZOPALISH_RELEASE_TAG
 
@@ -223,7 +224,7 @@ def _is_https_request(request: Request) -> bool:
 
 
 def _set_auth_cookie(response: Response, token: str, request: Request, remember: bool = True) -> None:
-    max_age = 30 * 86400 if remember else None
+    max_age = 90 * 86400 if remember else None
     secure = _is_https_request(request)
     response.set_cookie(
         key=AUTH_COOKIE_NAME,
@@ -237,8 +238,23 @@ def _set_auth_cookie(response: Response, token: str, request: Request, remember:
     response.delete_cookie(key=LOGGED_OUT_COOKIE_NAME, path="/")
 
 
+def _set_refresh_cookie(response: Response, refresh_token: str, request: Request, remember: bool = True) -> None:
+    if not refresh_token:
+        return
+    max_age = 90 * 86400 if remember else 14 * 86400
+    response.set_cookie(
+        key=REFRESH_COOKIE_NAME,
+        value=refresh_token,
+        httponly=True,
+        samesite="lax",
+        secure=_is_https_request(request),
+        path="/",
+        max_age=max_age,
+    )
+
+
 def _clear_auth_cookies(response: Response, request: Request, *, set_logged_out: bool = True) -> None:
-    for ck in (AUTH_COOKIE_NAME, GUEST_COOKIE_NAME, "zopa_session", "zopa_token", "access_token"):
+    for ck in (AUTH_COOKIE_NAME, REFRESH_COOKIE_NAME, GUEST_COOKIE_NAME, "zopa_session", "zopa_token", "access_token"):
         response.delete_cookie(key=ck, path="/")
         response.delete_cookie(key=ck, path="/next")
     if set_logged_out:
@@ -608,6 +624,7 @@ _drive_vault_task: asyncio.Task | None = None
 async def lifespan(app_instance: FastAPI):
     global _prewarm_task, _ai_warmup_task, _watchdog_task, _janitor_task, _drive_vault_task
     await cloud_db.init()
+    await _ensure_persistent_jwt_secret()
     await cloud_db.ensure_user("guest")
     await _seed_admin_account()
     if _visit_ai_engine is not None:
@@ -759,6 +776,7 @@ async def zopa_identity_middleware(request: Request, call_next):
             "/api/auth/me",
             "/api/auth/login",
             "/api/auth/register",
+            "/api/auth/refresh",
             "/api/auth/logout",
             "/api/auth/guest",
             "/api/auth/forgot-password",
@@ -813,6 +831,58 @@ async def zopa_identity_middleware(request: Request, call_next):
 # ---------------------------------------------------------------------------
 # Auth & User Identity Helpers
 # ---------------------------------------------------------------------------
+async def _ensure_persistent_jwt_secret() -> None:
+    """Keep JWT signing key identical across cloud container restarts using Turso/CloudUserDB."""
+    global JWT_SECRET
+    if os.environ.get("JWT_SECRET", "").strip():
+        return
+    try:
+        stored = await cloud_db.get_system_setting("jwt_signing_secret", None)
+        if isinstance(stored, dict) and isinstance(stored.get("secret"), str) and len(stored["secret"]) >= 32:
+            JWT_SECRET = stored["secret"]
+            try:
+                key_file = PROJECT_ROOT / ".cache" / "dev_jwt_secret.key"
+                key_file.parent.mkdir(parents=True, exist_ok=True)
+                key_file.write_text(JWT_SECRET, encoding="utf-8")
+            except Exception:
+                pass
+            return
+        await cloud_db.set_system_setting("jwt_signing_secret", {"secret": JWT_SECRET})
+    except Exception:
+        pass
+
+
+def _hash_refresh_token(raw_token: str) -> str:
+    return hashlib.sha256((raw_token or "").encode("utf-8")).hexdigest()
+
+
+def _extract_jwt_jti(token: str) -> str:
+    try:
+        decoded = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGO])
+        return str(decoded.get("jti") or "").strip()
+    except Exception:
+        return ""
+
+
+async def _issue_refresh_session(uid: str, token_jti: str, remember: bool = True) -> str:
+    raw_refresh = f"zpr_{secrets.token_urlsafe(36)}"
+    rhash = _hash_refresh_token(raw_refresh)
+    ttl_sec = (90 if remember else 14) * 86400
+    exp_ts = int(time.time()) + ttl_sec
+    sid = f"ses_{secrets.token_hex(12)}"
+    try:
+        await cloud_db.execute(
+            """
+            INSERT INTO auth_sessions(session_id, user_id, token_jti, refresh_token_hash, expires_at, revoked)
+            VALUES (?, ?, ?, ?, ?, 0)
+            """,
+            (sid, uid, token_jti, rhash, exp_ts),
+        )
+    except Exception:
+        pass
+    return raw_refresh
+
+
 def _create_jwt(user_id: str, username: str, role: str = "student", remember: bool = True) -> str:
     now = datetime.now(timezone.utc)
     ttl = timedelta(days=30) if remember else timedelta(hours=12)
@@ -1906,11 +1976,14 @@ async def auth_register(payload: RegisterPayload, request: Request, response: Re
     safe_user = await _sanitize_user(user)
     safe_user["is_guest"] = False
     token = _create_jwt(uid, uname, role, remember=True)
+    refresh_token = await _issue_refresh_session(uid, _extract_jwt_jti(token), remember=True)
     _set_auth_cookie(response, token, request, remember=True)
+    _set_refresh_cookie(response, refresh_token, request, remember=True)
     guest_sid = _verify_guest_cookie(request.cookies.get(GUEST_COOKIE_NAME, ""))
     return {
         "ok": True,
         "token": token,
+        "refresh_token": refresh_token,
         "auth_state": "AUTHENTICATED_USER",
         "is_authenticated": True,
         "is_guest": False,
@@ -1935,16 +2008,69 @@ async def auth_login(payload: LoginPayload, request: Request, response: Response
     safe_user["is_guest"] = False
     role = str(user.get("role") or "student")
     token = _create_jwt(str(user["id"]), str(user["username"]), role, remember=bool(payload.remember))
+    refresh_token = await _issue_refresh_session(str(user["id"]), _extract_jwt_jti(token), remember=bool(payload.remember))
     _set_auth_cookie(response, token, request, remember=bool(payload.remember))
+    _set_refresh_cookie(response, refresh_token, request, remember=bool(payload.remember))
     guest_sid = _verify_guest_cookie(request.cookies.get(GUEST_COOKIE_NAME, ""))
     auth_state = "ADMIN" if role == "admin" else "AUTHENTICATED_USER"
     return {
         "ok": True,
         "token": token,
+        "refresh_token": refresh_token,
         "auth_state": auth_state,
         "is_authenticated": True,
         "is_guest": False,
         "has_guest_progress": bool(guest_sid),
+        "user": safe_user,
+    }
+
+
+@app.post("/api/auth/refresh")
+async def auth_refresh(request: Request, response: Response) -> dict[str, Any]:
+    raw_refresh = ""
+    try:
+        body = await request.json()
+        if isinstance(body, dict):
+            raw_refresh = str(body.get("refresh_token") or "").strip()
+    except Exception:
+        pass
+    if not raw_refresh:
+        raw_refresh = str(request.cookies.get(REFRESH_COOKIE_NAME) or "").strip()
+    if not raw_refresh or not raw_refresh.startswith("zpr_"):
+        raise HTTPException(status_code=401, detail="Phiên làm mới không hợp lệ.")
+    rhash = _hash_refresh_token(raw_refresh)
+    sess = await cloud_db.query_one(
+        "SELECT session_id, user_id, expires_at, revoked FROM auth_sessions WHERE refresh_token_hash = ? LIMIT 1",
+        (rhash,),
+    )
+    now_ts = int(time.time())
+    if not sess or int(sess.get("revoked") or 0) == 1 or int(sess.get("expires_at") or 0) <= now_ts:
+        raise HTTPException(status_code=401, detail="Phiên đăng nhập đã hết hạn hoặc đã thu hồi.")
+    user = await cloud_db.query_one("SELECT * FROM users WHERE id = ?", (str(sess["user_id"]),))
+    if not user:
+        raise HTTPException(status_code=401, detail="Tài khoản không còn tồn tại.")
+    safe_user = await _sanitize_user(user)
+    safe_user["is_guest"] = False
+    role = str(user.get("role") or "student")
+    new_token = _create_jwt(str(user["id"]), str(user["username"]), role, remember=True)
+    new_jti = _extract_jwt_jti(new_token)
+    try:
+        await cloud_db.execute(
+            "UPDATE auth_sessions SET token_jti = ?, expires_at = ? WHERE session_id = ?",
+            (new_jti, now_ts + 90 * 86400, str(sess["session_id"])),
+        )
+    except Exception:
+        pass
+    _set_auth_cookie(response, new_token, request, remember=True)
+    _set_refresh_cookie(response, raw_refresh, request, remember=True)
+    auth_state = "ADMIN" if role == "admin" else "AUTHENTICATED_USER"
+    return {
+        "ok": True,
+        "token": new_token,
+        "refresh_token": raw_refresh,
+        "auth_state": auth_state,
+        "is_authenticated": True,
+        "is_guest": False,
         "user": safe_user,
     }
 
@@ -1965,6 +2091,15 @@ async def auth_logout(request: Request, response: Response) -> dict[str, Any]:
             pass
     if jti:
         await _revoke_token(jti, uid, exp)
+    raw_refresh = str(request.cookies.get(REFRESH_COOKIE_NAME) or "").strip()
+    if raw_refresh:
+        try:
+            await cloud_db.execute(
+                "UPDATE auth_sessions SET revoked = 1 WHERE refresh_token_hash = ?",
+                (_hash_refresh_token(raw_refresh),),
+            )
+        except Exception:
+            pass
     _clear_auth_cookies(response, request, set_logged_out=True)
     return {"ok": True, "auth_state": "SIGNED_OUT", "is_authenticated": False, "is_guest": False}
 
@@ -2198,10 +2333,12 @@ async def auth_google_callback(
         name = str(info.get("name") or "").strip()
         if not sub or str(info.get("email_verified")).lower() != "true":
             return RedirectResponse("/?oauth_error=google_no_profile", status_code=302)
-        _, jwt_tok = await _upsert_social_user(provider="google", provider_id=sub, email=email, name=name)
+        safe_user, jwt_tok = await _upsert_social_user(provider="google", provider_id=sub, email=email, name=name)
         q = urlencode({"oauth_token": jwt_tok, "oauth_provider": "google"})
         redir = RedirectResponse(f"/?{q}", status_code=302)
         _set_auth_cookie(redir, jwt_tok, request, remember=True)
+        refresh_tok = await _issue_refresh_session(str(safe_user.get("id") or ""), secrets.token_hex(16), remember=True)
+        _set_refresh_cookie(redir, refresh_tok, request, remember=True)
         return redir
     except Exception:
         return RedirectResponse("/?oauth_error=google_exchange_error", status_code=302)
@@ -2272,15 +2409,19 @@ async def auth_facebook_callback(
         name = str(info.get("name") or "").strip()
         if not fb_id:
             return RedirectResponse("/?oauth_error=facebook_no_profile", status_code=302)
-        _, jwt_tok = await _upsert_social_user(provider="facebook", provider_id=fb_id, email=email, name=name)
+        safe_user, jwt_tok = await _upsert_social_user(provider="facebook", provider_id=fb_id, email=email, name=name)
         q = urlencode({"oauth_token": jwt_tok, "oauth_provider": "facebook"})
-        return RedirectResponse(f"/?{q}", status_code=302)
+        redir = RedirectResponse(f"/?{q}", status_code=302)
+        _set_auth_cookie(redir, jwt_tok, request, remember=True)
+        refresh_tok = await _issue_refresh_session(str(safe_user.get("id") or ""), secrets.token_hex(16), remember=True)
+        _set_refresh_cookie(redir, refresh_tok, request, remember=True)
+        return redir
     except Exception:
         return RedirectResponse("/?oauth_error=facebook_exchange_error", status_code=302)
 
 
 @app.post("/api/auth/google")
-async def auth_google(payload: GoogleAuthPayload) -> dict[str, Any]:
+async def auth_google(payload: GoogleAuthPayload, response: Response, request: Request) -> dict[str, Any]:
     oauth_cfg = await _get_oauth_config()
     google_cid = oauth_cfg["google_client_id"]
     if not payload.credential.strip():
@@ -2311,7 +2452,18 @@ async def auth_google(payload: GoogleAuthPayload) -> dict[str, Any]:
 
     safe_user, token = await _upsert_social_user(provider="google", provider_id=google_sub, email=email, name=name)
     safe_user["is_guest"] = False
-    return {"ok": True, "token": token, "auth_state": "AUTHENTICATED_USER", "is_authenticated": True, "is_guest": False, "user": safe_user}
+    refresh_tok = await _issue_refresh_session(str(safe_user.get("id") or ""), secrets.token_hex(16), remember=True)
+    _set_auth_cookie(response, token, request, remember=True)
+    _set_refresh_cookie(response, refresh_tok, request, remember=True)
+    return {
+        "ok": True,
+        "token": token,
+        "refresh_token": refresh_tok,
+        "auth_state": "AUTHENTICATED_USER",
+        "is_authenticated": True,
+        "is_guest": False,
+        "user": safe_user,
+    }
 
 
 def _send_reset_email(recipient: str, code: str) -> None:
@@ -6526,9 +6678,14 @@ def _split_tts_chunks(text: str, chunk_limit: int = 700, max_chunks: int = 3) ->
 async def get_exam_listening_audio(
     request: Request,
     exam_id: int,
-    part: int | None = Query(None, ge=1, le=20),
+    part: str | None = Query(None, max_length=32),
     accent: str = Query("", max_length=16),
 ) -> Response:
+    part_num: int | None = None
+    if part is not None and part.strip():
+        pm = re.search(r"(\d+)", part)
+        if pm:
+            part_num = max(1, min(20, int(pm.group(1))))
     def _load(conn: sqlite3.Connection) -> dict[str, Any] | None:
         row = conn.execute("SELECT id, exam_type, title, content_json, questions_json FROM exam_sets WHERE id = ?", (exam_id,)).fetchone()
         if not row and _ro_has_schema(conn, "ultrabank"):
@@ -6552,7 +6709,7 @@ async def get_exam_listening_audio(
     if not isinstance(questions, list):
         questions = []
 
-    transcript = _extract_exam_transcript_for_part(content, questions, part=part)
+    transcript = _extract_exam_transcript_for_part(content, questions, part=part_num)
     if not transcript:
         raise HTTPException(status_code=404, detail="Transcript unavailable for exam audio synthesis")
 
@@ -6563,7 +6720,7 @@ async def get_exam_listening_audio(
             transcript,
             exam_type=exam_type,
             accent=resolved_acc,
-            cache_tag=f"exam_{exam_id}_p{part or 0}",
+            cache_tag=f"exam_{exam_id}_p{part_num or 0}",
         )
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"Unable to synthesize exam audio: {exc}")
@@ -6575,9 +6732,14 @@ async def get_exam_listening_audio(
 async def get_exam_speaking_audio(
     request: Request,
     exam_id: int,
-    part: int | None = Query(None, ge=1, le=20),
+    part: str | None = Query(None, max_length=32),
     accent: str = Query("", max_length=16),
 ) -> Response:
+    part_num: int | None = None
+    if part is not None and part.strip():
+        pm = re.search(r"(\d+)", part)
+        if pm:
+            part_num = max(1, min(20, int(pm.group(1))))
     def _load(conn: sqlite3.Connection) -> dict[str, Any] | None:
         row = conn.execute("SELECT id, exam_type, skill, title, content_json, questions_json FROM exam_sets WHERE id = ?", (exam_id,)).fetchone()
         if not row and _ro_has_schema(conn, "ultrabank"):
@@ -6602,8 +6764,8 @@ async def get_exam_speaking_audio(
         questions = []
 
     prompts_list: list[str] = []
-    if part is not None and 1 <= part <= len(questions):
-        q = questions[part - 1]
+    if part_num is not None and 1 <= part_num <= len(questions):
+        q = questions[part_num - 1]
         if isinstance(q, dict):
             ptxt = str(q.get("question") or q.get("prompt") or "").strip()
             if ptxt:
@@ -6642,7 +6804,7 @@ async def get_exam_speaking_audio(
             f"Examiner: {full_prompt}",
             exam_type=exam_type,
             accent=resolved_acc,
-            cache_tag=f"speaking_{exam_id}_p{part or 0}",
+            cache_tag=f"speaking_{exam_id}_p{part_num or 0}",
         )
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"Unable to synthesize speaking audio: {exc}")
@@ -11240,6 +11402,7 @@ if (NEXT_DIST_DIR / "index.html").is_file():
         "typeblaster",
         "typeemup",
         "word-sokoban",
+        "clumsy-bird",
         "shared",
     )
 

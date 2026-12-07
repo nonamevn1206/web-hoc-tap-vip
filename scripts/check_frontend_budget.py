@@ -33,6 +33,7 @@ REQUIRED_BUILT_ASSETS = (
     DIST_DIR / "assets" / "zopa" / "v25_6" / "zopa_speaking.png",
     DIST_DIR / "assets" / "zopa" / "v25_6" / "zopa_comforting.png",
     DIST_DIR / "assets" / "zopa" / "v25_6" / "zopa_sleepy.png",
+    DIST_DIR / "assets" / "zopa" / "zopa_dolphin_3d.glb",
     DIST_DIR / "assets" / "mascot" / "MASCOT_LICENSE_MANIFEST.json",
     DIST_DIR / "assets" / "music_vocals" / "schumann_heink_danny_boy_1917.ogg",
 )

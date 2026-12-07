@@ -1250,10 +1250,10 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
           setIsPlaying(false);
           setMediaState('PAUSED');
         } else if (st === 1 && yt.getCurrentTime) {
-          const ms = Math.round((yt.getCurrentTime() || 0) * 1000);
-          if (Math.abs(ms - lastReportedMsRef.current) >= 40) {
-            lastReportedMsRef.current = ms;
-            setCurrentTimeMs(ms);
+          const stableMs = readMediaTimeMsRef.current();
+          if (Math.abs(stableMs - lastReportedMsRef.current) >= 40) {
+            lastReportedMsRef.current = stableMs;
+            setCurrentTimeMs(stableMs);
           }
         }
       } catch {
@@ -1753,10 +1753,10 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
         const dist = activeLineIdx >= 0 ? Math.abs(idx - activeLineIdx) : idx === 0 ? 1 : 2;
         const focusClass = isAct
           ? reducedMotion
-            ? 'opacity-100 bg-gradient-to-r from-sky-400/25 via-indigo-400/20 to-fuchsia-400/20 border border-sky-200/45 shadow-lg'
-            : 'opacity-100 scale-[1.01] origin-left bg-gradient-to-r from-sky-400/25 via-indigo-400/20 to-fuchsia-400/20 border border-sky-200/45 shadow-lg'
+            ? 'opacity-100 bg-gradient-to-r from-sky-400/30 via-indigo-400/22 to-fuchsia-400/22 border border-sky-200/60 shadow-[0_10px_28px_rgba(56,189,248,0.22),inset_0_1px_0_rgba(255,255,255,0.42)] backdrop-blur-md'
+            : 'opacity-100 scale-[1.012] origin-left bg-gradient-to-r from-sky-400/30 via-indigo-400/22 to-fuchsia-400/22 border border-sky-200/60 shadow-[0_10px_28px_rgba(56,189,248,0.22),inset_0_1px_0_rgba(255,255,255,0.42)] backdrop-blur-md'
           : isPast
-            ? 'opacity-80 hover:opacity-100 hover:bg-white/10'
+            ? 'opacity-75 hover:opacity-100 hover:bg-white/10'
             : dist === 1
               ? 'opacity-90 hover:opacity-100 hover:bg-white/10'
               : 'opacity-75 hover:opacity-100 hover:bg-white/10';

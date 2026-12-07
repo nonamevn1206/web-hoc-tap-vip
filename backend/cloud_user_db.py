@@ -302,6 +302,7 @@ SQLITE_SCHEMA_STATEMENTS: list[str] = [
         session_id TEXT PRIMARY KEY,
         user_id TEXT NOT NULL,
         token_jti TEXT NOT NULL,
+        refresh_token_hash TEXT NOT NULL DEFAULT '',
         created_at TEXT NOT NULL DEFAULT (datetime('now')),
         expires_at INTEGER NOT NULL DEFAULT 0,
         revoked INTEGER NOT NULL DEFAULT 0
@@ -414,6 +415,7 @@ SQLITE_SCHEMA_STATEMENTS: list[str] = [
     """,
     "CREATE INDEX IF NOT EXISTS idx_revoked_tokens_exp ON revoked_tokens(expires_at)",
     "CREATE INDEX IF NOT EXISTS idx_auth_sessions_user ON auth_sessions(user_id, revoked)",
+    "CREATE INDEX IF NOT EXISTS idx_auth_sessions_refresh ON auth_sessions(refresh_token_hash)",
     "CREATE INDEX IF NOT EXISTS idx_srs_user_due ON srs_cards(user_id, next_review_date)",
     "CREATE INDEX IF NOT EXISTS idx_game_saves_user ON game_saves(user_id, updated_at DESC)",
     "CREATE INDEX IF NOT EXISTS idx_prog_user_kind ON user_progress(user_id, kind)",
@@ -880,12 +882,17 @@ class CloudUserDB:
             "ALTER TABLE users ADD COLUMN facebook_id TEXT NOT NULL DEFAULT ''",
             "ALTER TABLE users ADD COLUMN reset_code TEXT NOT NULL DEFAULT ''",
             "ALTER TABLE users ADD COLUMN reset_code_exp TEXT NOT NULL DEFAULT ''",
+            "ALTER TABLE auth_sessions ADD COLUMN refresh_token_hash TEXT NOT NULL DEFAULT ''",
         ]
         for stmt in alter_cols:
             try:
                 await self.execute(stmt, ())
             except Exception:
                 pass
+        try:
+            await self.execute("CREATE INDEX IF NOT EXISTS idx_auth_sessions_refresh ON auth_sessions(refresh_token_hash)", ())
+        except Exception:
+            pass
         existing_cfg = await self.get_system_setting("commercial_config", None)
         if existing_cfg is None:
             start = datetime.now(timezone.utc)

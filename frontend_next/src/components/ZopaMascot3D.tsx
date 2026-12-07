@@ -27,8 +27,8 @@ export interface ZopaMascot3DProps {
 
 const ANGLE_RADIANS: Record<ZopaMascotCameraAngle, number> = {
   front: 0,
-  three_quarter: -0.35,
-  side: 0.72,
+  three_quarter: -0.45,
+  side: 1.25,
   back: Math.PI,
 };
 
@@ -215,7 +215,6 @@ export const ZopaMascot3D: React.FC<ZopaMascot3DProps> = ({
     let intersectionObserver: IntersectionObserver | null = null;
     let pointerCleanup: (() => void) | null = null;
     let visibilityCleanup: (() => void) | null = null;
-    let zopaSpriteTex: import('three').Texture | null = null;
 
     setLoadingWorld(true);
 
@@ -244,7 +243,7 @@ export const ZopaMascot3D: React.FC<ZopaMascot3DProps> = ({
         renderer.domElement.style.width = '100%';
         renderer.domElement.style.height = '100%';
         renderer.domElement.style.display = 'block';
-        renderer.domElement.setAttribute('data-zopa-mascot-canvas', 'zopa_official_chibi_3d');
+        renderer.domElement.setAttribute('data-zopa-mascot-canvas', 'zopa_volumetric_glb_3d');
         renderer.domElement.setAttribute('data-zopa-zone', roomTheme);
         host.innerHTML = '';
         host.appendChild(renderer.domElement);
@@ -253,17 +252,17 @@ export const ZopaMascot3D: React.FC<ZopaMascot3DProps> = ({
         const scene = new THREE.Scene();
         sceneRef = scene;
 
-        const camera = new THREE.PerspectiveCamera(38, w / h, 0.1, 80);
-        camera.position.set(0, 0.85, compact ? 4.3 : 4.8);
-        camera.lookAt(0, 0.15, 0);
+        const camera = new THREE.PerspectiveCamera(36, w / h, 0.1, 80);
+        camera.position.set(0, 0.55, compact ? 3.95 : 4.35);
+        camera.lookAt(0, 0.22, 0);
 
-        const hemi = new THREE.HemisphereLight(zone.hemiSky, zone.hemiGround, 1.55);
-        const keyLight = new THREE.DirectionalLight(zone.keyHex, 2.0);
-        keyLight.position.set(3.2, 4.5, 4.0);
-        const fillLight = new THREE.DirectionalLight(0xe0f2fe, 0.95);
-        fillLight.position.set(0, 1.4, 4.5);
-        const rimLight = new THREE.DirectionalLight(zone.rimHex, 1.4);
-        rimLight.position.set(-2.8, 2.2, -3.5);
+        const hemi = new THREE.HemisphereLight(zone.hemiSky, zone.hemiGround, 1.85);
+        const keyLight = new THREE.DirectionalLight(zone.keyHex, 2.25);
+        keyLight.position.set(3.2, 4.6, 4.4);
+        const fillLight = new THREE.DirectionalLight(0xe0f2fe, 1.25);
+        fillLight.position.set(-2.5, 1.5, 4.2);
+        const rimLight = new THREE.DirectionalLight(zone.rimHex, 1.75);
+        rimLight.position.set(-2.2, 2.6, -3.8);
         scene.add(hemi, keyLight, fillLight, rimLight);
 
         // Luminous water stage pedestal ring
@@ -279,34 +278,65 @@ export const ZopaMascot3D: React.FC<ZopaMascot3DProps> = ({
         pedestal.position.y = -0.98;
         scene.add(pedestal);
 
-        // Concept-locked official Pixar-3D Zopa Chibi Dolphin Centerpiece inside the 3D scene
-        const texLoader = new THREE.TextureLoader();
-        zopaSpriteTex = await texLoader.loadAsync(poseUrl);
-        zopaSpriteTex.colorSpace = THREE.SRGBColorSpace;
-        const zopaMat = new THREE.MeshBasicMaterial({
-          map: zopaSpriteTex,
-          transparent: true,
-          alphaTest: 0.04,
-          side: THREE.DoubleSide,
-        });
-        const zopaPlane = new THREE.Mesh(new THREE.PlaneGeometry(2.15, 2.15), zopaMat);
-        zopaPlane.position.set(0, 0.18, 0.28);
+        // True volumetric sculpted 3D Zopa Chibi Dolphin GLB Rig
+        const gltfLoader = new GLTFLoader();
+        const zopaGltf = await gltfLoader.loadAsync('/assets/zopa/zopa_dolphin_3d.glb');
+        if (disposed) {
+          renderer.dispose();
+          return;
+        }
+        const zopaModel = zopaGltf.scene;
+        zopaModel.scale.setScalar(compact ? 1.05 : 1.14);
         const zopaGroup = new THREE.Group();
-        zopaGroup.add(zopaPlane);
+        zopaGroup.position.set(0, 0.08, 0.1);
+        zopaGroup.add(zopaModel);
         scene.add(zopaGroup);
 
-        // Interactive Bouncy Pearl Play-Ball inside the 3D scene
-        const ballGeo = new THREE.SphereGeometry(0.24, 24, 24);
-        const ballMat = new THREE.MeshStandardMaterial({
-          color: 0xfef08a,
+        // Bind hierarchical anatomical rig nodes from GLB
+        const nodeBody = zopaModel.getObjectByName('BodyGroup');
+        const nodeHead = zopaModel.getObjectByName('HeadGroup');
+        const nodeFinL = zopaModel.getObjectByName('FinL');
+        const nodeFinR = zopaModel.getObjectByName('FinR');
+        const nodeTail = zopaModel.getObjectByName('TailGroup');
+        const nodeEyelidL = zopaModel.getObjectByName('EyelidL');
+        const nodeEyelidR = zopaModel.getObjectByName('EyelidR');
+        const nodeJaw = zopaModel.getObjectByName('JawGroup');
+        const nodeCap = zopaModel.getObjectByName('CapGroup');
+        const nodeTassel = zopaModel.getObjectByName('Tassel');
+        const nodeScarfTail = zopaModel.getObjectByName('ScarfTail');
+        const nodeBeachBall = zopaModel.getObjectByName('BeachBall');
+        const nodeBookProp = zopaModel.getObjectByName('BookProp');
+
+        // 3D Sparkle Stars (visible on celebrate/dance) & Thinking Light Bulb Orb
+        const sparkleGroup = new THREE.Group();
+        const spGeo = new THREE.OctahedronGeometry(0.065, 0);
+        const spMat = new THREE.MeshStandardMaterial({
+          color: 0xfacc15,
           emissive: 0xf59e0b,
-          emissiveIntensity: 0.25,
+          emissiveIntensity: 0.75,
           roughness: 0.2,
-          metalness: 0.35,
         });
-        const playBall = new THREE.Mesh(ballGeo, ballMat);
-        playBall.position.set(1.15, -0.72, 0.65);
-        scene.add(playBall);
+        const sparkles: import('three').Mesh[] = [];
+        for (let i = 0; i < 6; i++) {
+          const sp = new THREE.Mesh(spGeo, spMat);
+          sparkleGroup.add(sp);
+          sparkles.push(sp);
+        }
+        sparkleGroup.visible = false;
+        zopaGroup.add(sparkleGroup);
+
+        const bulbOrb = new THREE.Mesh(
+          new THREE.SphereGeometry(0.11, 16, 16),
+          new THREE.MeshStandardMaterial({
+            color: 0xfef08a,
+            emissive: 0xfacc15,
+            emissiveIntensity: 0.9,
+            roughness: 0.15,
+          })
+        );
+        bulbOrb.position.set(0.68, 1.05, 0.22);
+        bulbOrb.visible = false;
+        zopaGroup.add(bulbOrb);
 
         // Floating ambient bubbles inside Three.js scene
         const bubbleGroup = new THREE.Group();
@@ -327,7 +357,6 @@ export const ZopaMascot3D: React.FC<ZopaMascot3DProps> = ({
         scene.add(bubbleGroup);
 
         // Load real CC0 3D aquatic environment props & swimming companion fish (strictly zero monster characters)
-        const gltfLoader = new GLTFLoader();
         const propLoadPromises = zone.props.map(async (p) => {
           try {
             const g = await gltfLoader.loadAsync(p.glb);
@@ -384,7 +413,7 @@ export const ZopaMascot3D: React.FC<ZopaMascot3DProps> = ({
           if (!dragging) return;
           const dx = e.clientX - dragStartX;
           if (Math.abs(dx) > 4) movedDrag = true;
-          userOrbitOffset = Math.max(-0.85, Math.min(0.85, userOrbitOffset + dx * 0.008));
+          userOrbitOffset += dx * 0.011;
           dragStartX = e.clientX;
         };
         const onUp = () => {
@@ -442,35 +471,134 @@ export const ZopaMascot3D: React.FC<ZopaMascot3DProps> = ({
           lastTime = now;
           tAccum += dt;
 
-          const baseYaw = ANGLE_RADIANS[angleRef.current] ?? -0.35;
-          scene.rotation.y = (baseYaw === Math.PI ? 0 : baseYaw) * 0.35 + userOrbitOffset;
+          const baseYaw = ANGLE_RADIANS[angleRef.current] ?? -0.45;
+          const targetYaw = baseYaw + userOrbitOffset;
+          zopaGroup.rotation.y += (targetYaw - zopaGroup.rotation.y) * Math.min(1, dt * 8);
+
+          const act = actionRef.current;
+          const expr = expressionRef.current.toLowerCase();
+          const isSleeping = act === 'Sleep' || expr === 'sleeping';
+          const isReading = act === 'Read' || expr === 'reading';
+          const isThinking = expr === 'thinking';
+          const isWaving = act === 'Wave' || expr === 'greeting';
+          const isCelebrating = act === 'Dance' || act === 'Jump' || expr === 'celebrating' || expr === 'leveling_up';
+          const isSpeaking = expr === 'speaking' || expr === 'happy' || expr === 'encouraging';
+          const showBall = act === 'PlayBall' || roomTheme === 'play_reef' || ballBounceTimer > 0;
+
+          if (nodeBookProp) nodeBookProp.visible = isReading;
+          if (nodeBeachBall) nodeBeachBall.visible = showBall;
+          sparkleGroup.visible = isCelebrating;
+          bulbOrb.visible = isThinking;
 
           if (!reducedMotionRef.current) {
-            // Living squash & stretch + gentle buoyant hover
-            const act = actionRef.current;
-            const ampY = act === 'Jump' || act === 'PlayBall' ? 0.24 : act === 'Dance' ? 0.14 : 0.075;
-            const speed = act === 'Jump' || act === 'PlayBall' ? 4.4 : act === 'Dance' ? 5.2 : 2.1;
-            const sinWave = Math.sin(tAccum * speed);
-            zopaGroup.position.y = sinWave * ampY + (ballBounceTimer > 0 ? Math.sin(ballBounceTimer * Math.PI) * 0.28 : 0);
-            zopaGroup.rotation.z = act === 'Dance' ? Math.sin(tAccum * 4.5) * 0.11 : Math.sin(tAccum * 1.4) * 0.035;
-            const stretch = 1 + sinWave * (act === 'Jump' ? 0.075 : 0.025);
-            zopaGroup.scale.set(2 - stretch, stretch, 1);
-
             if (ballBounceTimer > 0) {
               ballBounceTimer = Math.max(0, ballBounceTimer - dt * 1.4);
             }
-            const ballArc = Math.abs(Math.sin(tAccum * 2.2 + ballBounceTimer * 3)) * (0.28 + ballBounceTimer * 0.55);
-            playBall.position.y = -0.72 + ballArc;
-            playBall.position.x = 1.15 - Math.sin(tAccum * 1.1) * 0.22;
-            playBall.rotation.y += dt * 1.8;
+            const hoverSpeed = isCelebrating ? 4.8 : isSleeping ? 1.1 : 2.1;
+            const hoverAmp = isCelebrating ? 0.22 : isSleeping ? 0.025 : 0.075;
+            const wave = Math.sin(tAccum * hoverSpeed);
+            zopaGroup.position.y =
+              0.08 + wave * hoverAmp + (ballBounceTimer > 0 ? Math.sin(ballBounceTimer * Math.PI) * 0.26 : 0);
+
+            if (nodeBody) {
+              nodeBody.rotation.z = isCelebrating
+                ? Math.sin(tAccum * 4.5) * 0.14
+                : isSleeping
+                  ? 0.08
+                  : Math.sin(tAccum * 1.3) * 0.04;
+              nodeBody.rotation.x = isReading ? 0.12 : isSleeping ? 0.14 : Math.sin(tAccum * 1.7) * 0.03;
+            }
+            if (nodeHead) {
+              nodeHead.rotation.y = isWaving
+                ? Math.sin(tAccum * 3.0) * 0.14
+                : isThinking
+                  ? -0.22
+                  : Math.sin(tAccum * 0.9) * 0.08;
+              nodeHead.rotation.z = isThinking ? 0.18 : isCelebrating ? Math.sin(tAccum * 5) * 0.08 : 0.02;
+              nodeHead.rotation.x = isSleeping ? 0.25 : isReading ? 0.18 : Math.sin(tAccum * 1.8) * 0.04;
+            }
+
+            // Flippers articulation (paddle outward-up smoothly without inward clipping)
+            if (nodeFinR) {
+              if (isWaving || isCelebrating) {
+                nodeFinR.rotation.z = 0.55 + Math.sin(tAccum * 8.5) * 0.35;
+                nodeFinR.rotation.y = 0.25;
+              } else if (isReading) {
+                nodeFinR.rotation.z = -0.15;
+                nodeFinR.rotation.y = 0.55;
+              } else {
+                nodeFinR.rotation.z = -0.32 + Math.sin(tAccum * 2.2) * 0.12;
+                nodeFinR.rotation.y = -0.22;
+              }
+            }
+            if (nodeFinL) {
+              if (isThinking) {
+                nodeFinL.rotation.z = -0.42;
+                nodeFinL.rotation.y = -0.55;
+              } else if (isCelebrating) {
+                nodeFinL.rotation.z = -0.55 - Math.sin(tAccum * 8.5) * 0.35;
+                nodeFinL.rotation.y = -0.25;
+              } else if (isReading) {
+                nodeFinL.rotation.z = 0.15;
+                nodeFinL.rotation.y = -0.55;
+              } else {
+                nodeFinL.rotation.z = 0.32 - Math.sin(tAccum * 2.2) * 0.12;
+                nodeFinL.rotation.y = 0.22;
+              }
+            }
+            if (nodeTail) {
+              nodeTail.rotation.x = -0.42 + Math.sin(tAccum * (isCelebrating ? 7.5 : 3.2)) * 0.22;
+            }
+            if (nodeTassel) {
+              nodeTassel.rotation.z = 0.18 + Math.sin(tAccum * 3.8) * 0.14;
+            }
+            if (nodeScarfTail) {
+              nodeScarfTail.rotation.z = -0.28 + Math.sin(tAccum * 2.8) * 0.09;
+            }
+            if (nodeCap) {
+              nodeCap.rotation.z = -0.16 + Math.sin(tAccum * 2.1) * 0.03;
+            }
+
+            // Periodic natural eyelid blink or Sleep close
+            const blinkCycle = tAccum % 3.6;
+            const isBlink = blinkCycle > 3.44;
+            const lidRx = isSleeping ? -0.18 : isBlink ? -0.22 : -1.35;
+            if (nodeEyelidL) nodeEyelidL.rotation.x += (lidRx - nodeEyelidL.rotation.x) * Math.min(1, dt * 18);
+            if (nodeEyelidR) nodeEyelidR.rotation.x += (lidRx - nodeEyelidR.rotation.x) * Math.min(1, dt * 18);
+
+            // Live mouth jaw animation when speaking / celebrating
+            if (nodeJaw) {
+              const targetJaw = isSpeaking || isCelebrating ? 0.24 + Math.abs(Math.sin(tAccum * 11)) * 0.22 : 0.16;
+              nodeJaw.rotation.x += (targetJaw - nodeJaw.rotation.x) * Math.min(1, dt * 14);
+            }
+
+            // Bouncy BeachBall when active
+            if (nodeBeachBall && showBall) {
+              const ballArc = Math.abs(Math.sin(tAccum * 2.4 + ballBounceTimer * 3)) * (0.28 + ballBounceTimer * 0.55);
+              nodeBeachBall.position.y = -0.52 + ballArc;
+              nodeBeachBall.position.x = 0.86 - Math.sin(tAccum * 1.1) * 0.16;
+              nodeBeachBall.rotation.y += dt * 1.8;
+              nodeBeachBall.rotation.x += dt * 1.1;
+            }
+
+            if (isCelebrating) {
+              sparkles.forEach((sp, sIdx) => {
+                const a = tAccum * 2.4 + (sIdx * Math.PI * 2) / sparkles.length;
+                sp.position.set(Math.cos(a) * 1.05, 0.35 + Math.sin(a * 2) * 0.45, Math.sin(a) * 0.75);
+                sp.rotation.y += dt * 3;
+              });
+            }
+            if (isThinking) {
+              bulbOrb.position.y = 1.05 + Math.sin(tAccum * 3.0) * 0.06;
+            }
 
             for (const sw of swimmerMeshes) {
               const ang = tAccum * sw.speed;
-              // Keep companion fish strictly behind Zopa centerpiece (z <= -1.2) so Zopa stays 100% unobstructed
+              // Keep companion fish strictly behind Zopa centerpiece (z <= -1.35) so Zopa stays 100% unobstructed
               sw.obj.position.set(
                 Math.cos(ang) * sw.radius,
                 sw.yBase + Math.sin(ang * 2) * 0.12,
-                -1.2 - Math.abs(Math.sin(ang)) * 0.75
+                -1.35 - Math.abs(Math.sin(ang)) * 0.75
               );
               sw.obj.rotation.y = Math.sin(ang) >= 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
             }
@@ -479,6 +607,11 @@ export const ZopaMascot3D: React.FC<ZopaMascot3DProps> = ({
               bb.mesh.position.x += Math.sin(tAccum * 1.6 + bb.phase) * 0.002;
               if (bb.mesh.position.y > 1.75) bb.mesh.position.y = -1.05;
             }
+          } else {
+            // Reduced-motion instantaneous snap to requested angle & expression
+            zopaGroup.rotation.y = targetYaw;
+            if (nodeEyelidL) nodeEyelidL.rotation.x = isSleeping ? -0.18 : -1.35;
+            if (nodeEyelidR) nodeEyelidR.rotation.x = isSleeping ? -0.18 : -1.35;
           }
           renderer.render(scene, camera);
         };
@@ -500,7 +633,6 @@ export const ZopaMascot3D: React.FC<ZopaMascot3DProps> = ({
       visibilityCleanup?.();
       resizeObserver?.disconnect();
       intersectionObserver?.disconnect();
-      zopaSpriteTex?.dispose();
       if (sceneRef) {
         sceneRef.traverse((obj: import('three').Object3D) => {
           const mesh = obj as import('three').Mesh;
@@ -513,7 +645,7 @@ export const ZopaMascot3D: React.FC<ZopaMascot3DProps> = ({
       }
       rendererRef?.dispose();
     };
-  }, [roomTheme, poseUrl, compact, height, interactive, fallback2D]);
+  }, [roomTheme, compact, height, interactive, fallback2D]);
 
   const zoneCfg = ZONE_CONFIGS[roomTheme] || ZONE_CONFIGS.aurora_lagoon;
 

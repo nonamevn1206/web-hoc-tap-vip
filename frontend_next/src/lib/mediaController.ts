@@ -375,8 +375,13 @@ export function resolveClockWithSeekHold(
   }
 
   if (adapter === 'youtube' && isPlaying) {
-    const dtMs = Math.max(0, Math.min(250, (wallNow - guard.lastRawWallMs) * Math.max(0.25, playbackRate)));
-    const interpolated = Math.round(rawAdapterMs + dtMs);
+    const elapsedSinceRawMs = Math.max(0, (wallNow - guard.lastRawWallMs) * Math.max(0.25, playbackRate));
+    // Sub-frame <=250ms smoothing during normal ticks, switching to monotonic stall recovery if WebView freezes >900ms
+    const dtMs =
+      elapsedSinceRawMs > 900
+        ? Math.min(600_000, elapsedSinceRawMs)
+        : Math.min(250, elapsedSinceRawMs);
+    const interpolated = Math.max(rawAdapterMs, Math.round(rawAdapterMs + dtMs));
     guard.lastStableTimeMs = interpolated;
     return interpolated;
   }

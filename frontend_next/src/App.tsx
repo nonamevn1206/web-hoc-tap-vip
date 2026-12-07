@@ -2,7 +2,7 @@ import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { Loader2, Sparkles } from 'lucide-react';
 import type { AuthModalMode } from './components/AuthModal';
 import { Layout } from './components/Layout';
-import { apiGet, apiPost, clearAuthSession, setAuthSession, subscribeUnauthorized } from './lib/api';
+import { apiGet, apiPost, clearAuthSession, getAuthToken, getCachedAuthUser, getRefreshToken, setAuthSession, subscribeUnauthorized, tryRefreshSession } from './lib/api';
 import { zopaAudio } from './lib/audio';
 import { RouteTransitionWrapper } from './lib/motion';
 import { zopaBus } from './lib/zopaBus';
@@ -211,8 +211,16 @@ export const App: React.FC = () => {
     }
   });
   const [searchOpen, setSearchOpen] = useState(false);
-  const [user, setUser] = useState<UserProfile | null>(null);
-  const [authState, setAuthState] = useState<AuthState>('SIGNED_OUT');
+  const [user, setUser] = useState<UserProfile | null>(() => {
+    const cached = getCachedAuthUser<UserProfile>();
+    return cached && getAuthToken() ? cached : null;
+  });
+  const [authState, setAuthState] = useState<AuthState>(() => {
+    const cached = getCachedAuthUser<UserProfile>();
+    if (!cached || !getAuthToken()) return 'SIGNED_OUT';
+    if (cached.is_guest) return 'GUEST';
+    return cached.role === 'admin' ? 'ADMIN' : 'AUTHENTICATED_USER';
+  });
   const [googleOAuthEnabled, setGoogleOAuthEnabled] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalMode, setAuthModalMode] = useState<AuthModalMode>('login');
@@ -226,7 +234,7 @@ export const App: React.FC = () => {
       is_guest?: boolean;
       google_oauth_enabled?: boolean;
     }>('/api/auth/me')
-      .then((res) => {
+      .then(async (res) => {
         if (typeof res?.google_oauth_enabled === 'boolean') {
           setGoogleOAuthEnabled(res.google_oauth_enabled);
         }
@@ -241,6 +249,23 @@ export const App: React.FC = () => {
                 : 'AUTHENTICATED_USER');
         setAuthState(resolvedState);
         if (resolvedState === 'SIGNED_OUT' || !res?.user) {
+          if (getRefreshToken()) {
+            const refreshed = await tryRefreshSession();
+            if (refreshed) {
+              const retryMe = await apiGet<{
+                auth_state?: AuthState;
+                user: UserProfile | null;
+                is_guest?: boolean;
+              }>('/api/auth/me', { ttlMs: 0 });
+              if (retryMe?.user) {
+                const rs: AuthState =
+                  retryMe.auth_state || (retryMe.user.role === 'admin' ? 'ADMIN' : 'AUTHENTICATED_USER');
+                setAuthState(rs);
+                setUser({ ...retryMe.user, is_guest: false, auth_state: rs });
+                return;
+              }
+            }
+          }
           setUser(null);
           clearAuthSession();
           return;

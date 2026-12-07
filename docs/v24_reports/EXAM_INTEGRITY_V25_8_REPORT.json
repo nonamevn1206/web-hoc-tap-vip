@@ -1,0 +1,50 @@
+{
+  "version": "V25.8+",
+  "dbs": {
+    "aptis_practice.sqlite": {
+      "verified_total": 31,
+      "by_exam_type": {
+        "APTIS": 5,
+        "IELTS": 18,
+        "TOEIC": 5,
+        "CAMBRIDGE": 3
+      },
+      "updated_aptis": 4,
+      "quarantined_stubs": 1
+    },
+    "omni_english.db": {
+      "verified_total": 193,
+      "by_exam_type": {
+        "IELTS": 93,
+        "TOEIC": 21,
+        "APTIS": 16,
+        "SCHOOL": 63
+      },
+      "updated_aptis": 13,
+      "quarantined_stubs": 2
+    },
+    "ultra_exam_bank.sqlite": {
+      "verified_total": 291,
+      "by_exam_type": {
+        "APTIS": 110,
+        "CAMBRIDGE": 58,
+        "IELTS": 50,
+        "TOEIC": 73
+      },
+      "updated_aptis": 44,
+      "quarantined_stubs": 12
+    }
+  },
+  "aptis_failures": [],
+  "non_aptis_failures": [],
+  "broken_assets": [],
+  "totals": {
+    "verified_total": 515,
+    "updated_aptis": 61,
+    "quarantined_stubs": 15,
+    "aptis_failures": 0,
+    "non_aptis_failures": 0,
+    "broken_assets": 0,
+    "gate_pass": true
+  }
+}

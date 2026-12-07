@@ -104,6 +104,7 @@ export const GamePlayerHost: React.FC<GamePlayerHostProps> = ({
   const [playtimeSec, setPlaytimeSec] = useState<number>(0);
   const [actionsCount, setActionsCount] = useState<number>(0);
   const [canvasActive, setCanvasActive] = useState<boolean>(false);
+  const [iframeBooted, setIframeBooted] = useState<boolean>(false);
 
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [fitMode, setFitMode] = useState<'fit' | 'fill'>('fit');
@@ -128,13 +129,16 @@ export const GamePlayerHost: React.FC<GamePlayerHostProps> = ({
 
   // Dedicated Immersive Focus Mode: hides main nav, mascot, header, bottom bar & pauses OTA reload
   useEffect(() => {
+    setIframeBooted(false);
+    const maxBootWait = window.setTimeout(() => setIframeBooted(true), 2200);
     zopaBus.setStrictExam(true);
     setOtaBusy('game_player', true);
     return () => {
+      window.clearTimeout(maxBootWait);
       zopaBus.setStrictExam(false);
       setOtaBusy('game_player', false);
     };
-  }, []);
+  }, [game.id]);
 
   // Load verified server session token & persisted user state
   useEffect(() => {
@@ -199,9 +203,17 @@ export const GamePlayerHost: React.FC<GamePlayerHostProps> = ({
         return;
       }
 
+      if (msg.type === 'zopa_v25_ready') {
+        setCanvasActive(true);
+        setIframeBooted(true);
+        return;
+      }
+
       setPlaytimeSec(Number(msg.playtimeSec || 0));
       setActionsCount(Number(msg.actionsCount || 0));
-      setCanvasActive(Boolean(msg.canvasActive));
+      const isCanvas = Boolean(msg.canvasActive);
+      setCanvasActive(isCanvas);
+      if (isCanvas) setIframeBooted(true);
     };
     window.addEventListener('message', onMessage);
     return () => {
@@ -541,8 +553,25 @@ export const GamePlayerHost: React.FC<GamePlayerHostProps> = ({
             title={game.title}
             sandbox="allow-scripts allow-same-origin allow-pointer-lock"
             allow="autoplay; fullscreen"
+            onLoad={() => window.setTimeout(() => setIframeBooted(true), 120)}
             className="block min-h-0 w-full flex-1 border-0"
           />
+          {!iframeBooted && (
+            <div
+              data-testid="v25-game-boot-veil"
+              className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-[#091529]/92 text-white backdrop-blur-md transition-opacity duration-300"
+            >
+              <img
+                src="/assets/brand/zopa-official-avatar.png"
+                alt="Zopa"
+                className="h-14 w-14 animate-bounce rounded-2xl object-cover shadow-lg ring-2 ring-sky-300/60"
+              />
+              <div className="text-sm font-black tracking-tight text-sky-100">{game.title}</div>
+              <div className="h-1.5 w-36 overflow-hidden rounded-full bg-white/15">
+                <div className="h-full w-2/3 animate-pulse rounded-full bg-gradient-to-r from-sky-400 to-amber-300" />
+              </div>
+            </div>
+          )}
 
           {/* Dynamic 1 / 2 / 3 Upgrade Choices + Profile Touch Controls Bar (never cropped off-screen) */}
           {(showTouchPad || showNumericBar) && (

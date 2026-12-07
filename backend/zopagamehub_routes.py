@@ -303,22 +303,22 @@ _DEFAULT_EXPANSION_QUESTS: dict[str, list[dict[str, Any]]] = {
             "reward_xp": 25,
         }
     ],
-    "clumsy_bird": [
+    "zopa_sky_voyage": [
         {
-            "id": "cb_q1_glide",
+            "id": "zsv_q1_gates",
             "cefr": "A1",
-            "title_en": "Soar Through 5 Sky Pipes",
-            "objective_en": "Tap with steady rhythm to glide cleanly between elevated green gaps.",
-            "objective_vi": "Giữ nhịp vỗ cánh đều tay giúp chú chim bay xuyên qua các cột ống xanh.",
-            "clue_en": "Tap shortly before gravity drops below pipe floor level.",
+            "title_en": "Clear 4 English Word Gates",
+            "objective_en": "Steer Zopa smoothly through matching synonym, listening, and grammar gates in the sky.",
+            "objective_vi": "Điều khiển cá heo Zopa bay xuyên qua các cổng từ vựng & nghe tiếng Anh chính xác trên bầu trời.",
+            "clue_en": "Listen to the audio cue or read the top banner before steering into the upper or lower gate.",
             "min_play_sec": 6,
             "min_actions": 4,
             "vocab": [
-                {"word": "soar", "ipa": "/sɔːr/", "vi": "bay vút lên cao"},
+                {"word": "voyage", "ipa": "/ˈvɔɪ.ɪdʒ/", "vi": "chuyến hải trình / hành trình"},
                 {"word": "altitude", "ipa": "/ˈæl.tɪ.tʃuːd/", "vi": "độ cao so với mặt đất"},
-                {"word": "glide", "ipa": "/ɡlaɪd/", "vi": "lướt êm trên không"},
+                {"word": "resilient", "ipa": "/rɪˈzɪl.jənt/", "vi": "kiên cường, bền bỉ"},
             ],
-            "reward_xp": 25,
+            "reward_xp": 30,
         }
     ],
 }
@@ -412,7 +412,7 @@ _ZOPAQUEST_CHALLENGES: list[dict[str, Any]] = [
     },
     {
         "challenge_id": "zq_sky_adventure",
-        "games": ["clumsy_bird"],
+        "games": ["zopa_sky_voyage"],
         "cefr": "A1",
         "skill": "context_comprehension",
         "prompt_en": "Flight Tip: 'Keep a steady ___ when flapping between tall green pillars.'",

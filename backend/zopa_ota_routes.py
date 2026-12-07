@@ -28,10 +28,10 @@ DIST_DIR = PROJECT_ROOT / "frontend_next" / "dist"
 PUBLIC_DIR = PROJECT_ROOT / "frontend_next" / "public"
 TRUSTED_ORIGIN = os.environ.get("ZOPA_OTA_ORIGIN", "https://zopalish.id.vn").rstrip("/")
 MIN_NATIVE_VERSION_CODE = 5
-RECOMMENDED_NATIVE_VERSION_CODE = 6
+RECOMMENDED_NATIVE_VERSION_CODE = 7
 NATIVE_APK_RELEASE_URL = (
     "https://github.com/nonamevn1206/web-hoc-tap-vip/releases/download/"
-    "android-v2.4.0-v25.2/Zopalish-Android-v2.4.0-debug.apk"
+    "android-v2.5.0-v25.8/Zopalish-Android-v2.5.0-debug.apk"
 )
 
 router = APIRouter(prefix="/api/v25/ota", tags=["zopa-ota-v25"])
@@ -54,8 +54,8 @@ def _release_meta() -> tuple[str, str]:
         return str(ZOPALISH_RELEASE_TAG), str(ZOPALISH_BUILD_ID)
     except Exception:
         return (
-            os.environ.get("ZOPALISH_RELEASE_TAG", "ZOPALISH-V25.6-20261207"),
-            os.environ.get("ZOPALISH_BUILD_ID", "ZOPALISH-V25.6-20261207-audio-zopa3d-games"),
+            os.environ.get("ZOPALISH_RELEASE_TAG", "ZOPALISH-V25.8-20261207"),
+            os.environ.get("ZOPALISH_BUILD_ID", "ZOPALISH-V25.8-20261207-master-ui-exam-game-3d"),
         )
 
 
@@ -129,7 +129,7 @@ def build_ota_manifest(
                 "schema": "zopaupdate-manifest-v25.2",
                 "bundle_version": release_tag,
                 "build_id": build_id,
-                "bundle_seq": 250600,
+                "bundle_seq": 250800,
                 "channel": channel,
                 "published_at_utc": datetime.now(timezone.utc).isoformat(),
                 "trusted_origin": TRUSTED_ORIGIN,

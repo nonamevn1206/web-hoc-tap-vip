@@ -104,6 +104,7 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({
       if (mode === 'login') {
         const res = await apiPost<{
           token: string;
+          refresh_token?: string;
           user: UserProfile;
           auth_state?: AuthState;
           has_guest_progress?: boolean;
@@ -112,7 +113,7 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({
           password,
           remember,
         });
-        setAuthSession(res.token, res.user, remember);
+        setAuthSession(res.token, res.user, remember, res.refresh_token);
         const nextState: AuthState =
           res.auth_state || (res.user?.role === 'admin' ? 'ADMIN' : 'AUTHENTICATED_USER');
         setPassword('');
@@ -129,6 +130,7 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({
         }
         const res = await apiPost<{
           token: string;
+          refresh_token?: string;
           user: UserProfile;
           auth_state?: AuthState;
           has_guest_progress?: boolean;
@@ -140,7 +142,7 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({
           cefr_level: '',
           target_exam: 'IELTS',
         });
-        setAuthSession(res.token, res.user, true);
+        setAuthSession(res.token, res.user, true, res.refresh_token);
         setPassword('');
         setSuccessMsg('Đăng ký tài khoản thành công!');
         onAuthSuccess({

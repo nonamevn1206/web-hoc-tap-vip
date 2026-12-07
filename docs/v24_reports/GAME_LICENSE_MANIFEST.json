@@ -113,14 +113,14 @@
       "size_bytes": 647485
     },
     {
-      "id": "clumsy_bird",
-      "genre": "Endless Flyer",
-      "upstream_url": "https://github.com/ellisonleao/clumsy-bird",
-      "commit_sha": "fae3d487d5102af29fb3f78431cbd45e9b83aed3",
-      "author": "Ellison Leão",
-      "license": "MIT",
+      "id": "zopa_sky_voyage",
+      "genre": "Word-Gate Flyer",
+      "upstream_url": "https://github.com/nonamevn1206/web-hoc-tap-vip",
+      "commit_sha": "zopalish-v25-8-native",
+      "author": "Zopalish Studio (Original HTML5 Canvas Engine)",
+      "license": "MIT (Project-owned original source)",
       "redistribution_allowed": true,
-      "size_bytes": 4003786
+      "size_bytes": 81392
     }
   ]
 }

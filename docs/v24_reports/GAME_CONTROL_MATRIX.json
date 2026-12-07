@@ -102,11 +102,11 @@
       "bridge_injected": true
     },
     {
-      "game_id": "clumsy_bird",
-      "genre": "Endless Flyer",
+      "game_id": "zopa_sky_voyage",
+      "genre": "Word-Gate Flyer",
       "touch_profile": "action_platformer",
-      "controls_hint": "Chạm màn hình hoặc nhấn Space để vỗ cánh bay lên",
-      "has_numeric_123_choices": false,
+      "controls_hint": "Chạm màn hình / Click / Space để lượn lên • Bấm 1/2 chọn cổng nhanh • M tắt tiếng",
+      "has_numeric_123_choices": true,
       "supported_inputs": ["mouse", "touch", "keyboard"],
       "bridge_injected": true
     }

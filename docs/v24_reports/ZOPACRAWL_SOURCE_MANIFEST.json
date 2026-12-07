@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-07T06:20:22.946596+00:00",
+  "generated_at": "2026-12-07T12:41:51.597770+00:00",
   "sources_count": 11,
   "sources": [
     {
@@ -138,9 +138,9 @@
   "gap_audit": {
     "ok": true,
     "db_totals": {
-      "omni_english.db": 194,
-      "ultra_exam_bank.sqlite": 303,
-      "aptis_practice.sqlite": 32
+      "omni_english.db": 192,
+      "ultra_exam_bank.sqlite": 291,
+      "aptis_practice.sqlite": 31
     },
     "listening_missing_audio_count": 0,
     "listening_missing_audio": [],
@@ -157,9 +157,9 @@
         "exam_type": "APTIS",
         "skill": "grammar_vocab",
         "cefr": "B1",
-        "active_count": 2,
+        "active_count": 1,
         "target_min": 5,
-        "deficit": 3
+        "deficit": 4
       },
       {
         "exam_type": "CAMBRIDGE",
@@ -182,7 +182,7 @@
     "quarantined": false,
     "review_state": "verified",
     "exam_id": 0,
-    "slug": "zopacrawl-toeic-reading-b1-a7d3a9f9",
+    "slug": "zopacrawl-toeic-reading-b1-acc84051",
     "gate_failed_codes": [],
     "gate_passed_count": 10,
     "version": 0

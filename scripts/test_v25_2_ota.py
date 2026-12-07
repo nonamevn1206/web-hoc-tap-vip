@@ -108,10 +108,10 @@ def run_suite() -> dict:
             f"sha256={actual_sha[:16]}...",
         )
 
-    # 7. Native compatibility gate (min_native_version_code=5, recommended=6)
+    # 7. Native compatibility gate (min_native_version_code=5, recommended=7)
     r7a = client.get("/api/v25/ota/manifest?native_version_code=4").json()
-    r7b = client.get("/api/v25/ota/manifest?native_version_code=5").json()
-    r7c = client.get("/api/v25/ota/manifest?native_version_code=6").json()
+    r7b = client.get("/api/v25/ota/manifest?native_version_code=6").json()
+    r7c = client.get("/api/v25/ota/manifest?native_version_code=7").json()
     record(
         "07_native_version_compatibility_gate",
         r7a.get("native_update_required") is True
@@ -119,7 +119,7 @@ def run_suite() -> dict:
         and r7b.get("native_update_recommended") is True
         and r7c.get("native_update_required") is False
         and r7c.get("native_update_recommended") is False,
-        "v4->required, v5->recommended, v6->ok",
+        "v4->required, v6->recommended, v7->ok",
     )
 
     # 8. Kotlin ZopaUpdateManager anti-rollback & binary execution safety rules
@@ -161,9 +161,9 @@ def run_suite() -> dict:
         and "interceptWebRequest" in main_kt
         and "fun getOtaStatus()" in main_kt
         and "fun checkForOtaUpdate()" in main_kt
-        and "versionCode = 6" in gradle_kts
-        and 'versionName = "2.4.0"' in gradle_kts,
-        "versionCode=6 / 2.4.0 + 10s rollback watchdog + shouldInterceptRequest wired",
+        and "versionCode = 7" in gradle_kts
+        and 'versionName = "2.5.0"' in gradle_kts,
+        "versionCode=7 / 2.5.0 + 10s rollback watchdog + shouldInterceptRequest wired",
     )
 
     # 11. Service Worker & Settings OTA control panel wiring
@@ -184,7 +184,7 @@ def run_suite() -> dict:
         json={
             "event": "ota_verified_test",
             "bundle_version": manifest["bundle_version"],
-            "native_version_code": 6,
+            "native_version_code": 7,
             "detail": "12-case acceptance suite",
         },
     )

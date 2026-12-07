@@ -72,13 +72,13 @@
 
     /* Mobile-First Android Design Tokens & High-Fidelity Liquid Glass Optics */
     --touch-min: 48px;
-    --zopa-tint-light: rgba(255, 255, 255, 0.56);
-    --zopa-tint-strong: rgba(255, 255, 255, 0.76);
-    --zopa-lens-fill: linear-gradient(180deg, rgba(255, 255, 255, 0.38) 0%, rgba(255, 255, 255, 0.14) 100%);
-    --zopa-rim-top: rgba(255, 255, 255, 0.72);
-    --zopa-rim-bottom: rgba(15, 23, 42, 0.08);
-    --zopa-inner-specular: inset 0 1px 0 rgba(255, 255, 255, 0.8), inset 0 -1px 0 rgba(15, 23, 42, 0.05);
-    --zopa-glass-shadow: 0 6px 22px -6px rgba(15, 23, 42, 0.14), 0 1px 4px rgba(15, 23, 42, 0.05);
+    --zopa-tint-light: rgba(255, 255, 255, 0.58);
+    --zopa-tint-strong: rgba(255, 255, 255, 0.78);
+    --zopa-lens-fill: linear-gradient(180deg, rgba(255, 255, 255, 0.44) 0%, rgba(255, 255, 255, 0.16) 100%);
+    --zopa-rim-top: rgba(255, 255, 255, 0.78);
+    --zopa-rim-bottom: rgba(15, 23, 42, 0.10);
+    --zopa-inner-specular: inset 0 1px 0 rgba(255, 255, 255, 0.85), inset 0 -1px 0 rgba(15, 23, 42, 0.06);
+    --zopa-glass-shadow: 0 10px 28px -8px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(15, 23, 42, 0.06);
   }
 
   .dark {
@@ -529,7 +529,8 @@ html.zopa-reduced-motion *::after {
 }
 
 html[data-reduced-transparency='true'] .zopa-liquid-surface,
-html[data-strict-exam='true'] .zopa-liquid-surface {
+html[data-strict-exam='true'] .zopa-liquid-surface,
+html[data-strict-exam='true'] .liquid-glass-pill {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
   background: var(--surface) !important;
