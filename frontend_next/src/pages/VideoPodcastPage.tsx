@@ -117,6 +117,8 @@ interface PodcastTurn {
   text: string;
   vi?: string;
   audio_url?: string;
+  start_sec?: number;
+  end_sec?: number;
 }
 
 interface PodcastDetail extends PodcastItem {
@@ -359,7 +361,7 @@ const VideoStudio: React.FC = () => {
     window.setTimeout(() => setToastMsg((prev) => (prev === msg ? null : prev)), 3200);
   }, []);
 
-  const stopRecordingResources = useCallback(() => {
+  const stopRecordingResources = useCallback((discard = false) => {
     if (levelRafRef.current !== null) {
       cancelAnimationFrame(levelRafRef.current);
       levelRafRef.current = null;
@@ -381,6 +383,10 @@ const VideoStudio: React.FC = () => {
     }
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
       try {
+        if (discard) {
+          mediaRecorderRef.current.ondataavailable = null;
+          mediaRecorderRef.current.onstop = null;
+        }
         mediaRecorderRef.current.stop();
       } catch {
         // ignore
@@ -425,7 +431,7 @@ const VideoStudio: React.FC = () => {
       rafIdRef.current = null;
     }
     stopAllPlayback();
-    stopRecordingResources();
+    stopRecordingResources(true);
     if (ytPlayerRef.current) {
       try {
         ytPlayerRef.current.stopVideo?.();
@@ -834,10 +840,13 @@ const VideoStudio: React.FC = () => {
             }
           } else if (isPlaying && !autoStopEnd && activeLesson?.sentences?.length && seekGuardRef.current.pendingSeekTargetMs === null) {
             const list = activeLesson.sentences;
-            const matchIdx = list.findIndex((seg) => {
+            const matchIdx = list.findIndex((seg, i) => {
               const s = Number(seg.start_sec || 0);
               const e = s + Math.max(1.0, Number(seg.duration_sec || 4));
-              return now >= s - 0.1 && now < e;
+              const next = list[i + 1];
+              const nextS = next ? Number(next.start_sec || 0) : e;
+              const upper = nextS > s ? Math.min(e, nextS) : e;
+              return now >= s - 0.12 && now < upper;
             });
             if (matchIdx >= 0 && matchIdx !== sentIdx) {
               setSentIdx(matchIdx);
@@ -1592,39 +1601,84 @@ const VideoStudio: React.FC = () => {
                   'Video này chưa có phụ đề tự động. Bạn có thể xem trực tiếp hoặc dán phụ đề tiếng Anh để tạo bài tập ngay.'}
               </p>
               <label className="block text-xs font-bold text-slate-800 dark:text-slate-200">
-                Dán nhanh phụ đề tiếng Anh (mỗi câu 1 dòng):
+                Tải file phụ đề có timestamp (.srt, .vtt, .lrc, .json) hoặc dán phụ đề:
               </label>
+              <input
+                type="file"
+                accept=".srt,.vtt,.lrc,.json,.txt"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file || !activeLesson) return;
+                  try {
+                    const raw = await file.text();
+                    const res = await apiPost<{
+                      ok: boolean;
+                      transcript_status: string;
+                      has_timestamps: boolean;
+                      sentences: VideoSegment[];
+                      notice_vi?: string;
+                    }>('/api/zopaspeech/upload-subtitle', {
+                      media_key: `yt:${activeLesson.video_id}`,
+                      youtube_url: activeLesson.video_id,
+                      title: activeLesson.title,
+                      filename: file.name,
+                      content: raw,
+                    });
+                    if (res.has_timestamps && res.sentences?.length) {
+                      setActiveLesson((prev) => (prev ? { ...prev, sentences: res.sentences, has_transcript: 1, transcript_unavailable: false } : null));
+                      setSentIdx(0);
+                      showToast(`Đã nạp ${res.sentences.length} câu phụ đề đồng bộ từ ${file.name}.`);
+                    } else {
+                      showToast(res.notice_vi || 'File văn bản chưa có timestamp; cần .srt / .vtt / .lrc để đồng bộ.');
+                    }
+                  } catch (err) {
+                    showToast(err instanceof Error ? err.message : 'Không thể đọc file phụ đề.');
+                  }
+                }}
+                className="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-sky-500/15 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-sky-700 hover:file:bg-sky-500/25 dark:text-slate-300 dark:file:text-sky-300"
+              />
               <textarea
                 rows={5}
                 value={manualSubInput}
                 onChange={(e) => setManualSubInput(e.target.value)}
-                placeholder="Paste English sentences here..."
+                placeholder="Dán nội dung .srt / .vtt / .lrc có timestamp để đồng bộ chính xác..."
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-900 focus:border-sky-400 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
               />
               <button
                 type="button"
-                onClick={() => {
-                  const lines = manualSubInput
-                    .split(/[\n.!?]+/)
-                    .map((s) => s.trim())
-                    .filter((s) => s.length >= 4);
-                  if (!lines.length) {
-                    showToast('Hãy dán ít nhất 1 câu tiếng Anh.');
+                onClick={async () => {
+                  if (!manualSubInput.trim() || !activeLesson) {
+                    showToast('Hãy dán phụ đề .srt, .vtt, .lrc hoặc chọn file.');
                     return;
                   }
-                  const segs: VideoSegment[] = lines.map((text, idx) => ({
-                    idx,
-                    start_sec: idx * 4,
-                    duration_sec: 4,
-                    text,
-                    cefr: 'B1',
-                  }));
-                  setActiveLesson((prev) => (prev ? { ...prev, sentences: segs } : null));
-                  setSentIdx(0);
+                  try {
+                    const res = await apiPost<{
+                      ok: boolean;
+                      transcript_status: string;
+                      has_timestamps: boolean;
+                      sentences: VideoSegment[];
+                      notice_vi?: string;
+                    }>('/api/zopaspeech/upload-subtitle', {
+                      media_key: `yt:${activeLesson.video_id}`,
+                      youtube_url: activeLesson.video_id,
+                      title: activeLesson.title,
+                      filename: 'pasted.srt',
+                      content: manualSubInput,
+                    });
+                    if (!res.has_timestamps) {
+                      showToast(res.notice_vi || 'Văn bản chưa có timestamp (.srt/.vtt/.lrc) nên không tự gán thời gian giả.');
+                      return;
+                    }
+                    setActiveLesson((prev) => (prev ? { ...prev, sentences: res.sentences, has_transcript: 1, transcript_unavailable: false } : null));
+                    setSentIdx(0);
+                    showToast(`Đã đồng bộ ${res.sentences.length} câu phụ đề.`);
+                  } catch (err) {
+                    showToast(err instanceof Error ? err.message : 'Phụ đề không hợp lệ.');
+                  }
                 }}
                 className="rounded-xl bg-sky-600 px-4 py-2 text-xs font-bold text-white hover:bg-sky-500"
               >
-                Tạo bài tập từ phụ đề này
+                Đồng bộ phụ đề thật
               </button>
             </div>
           </div>
@@ -2829,13 +2883,17 @@ const PodcastStudio: React.FC = () => {
   const [showVi, setShowVi] = useState(true);
   const [turnIdx, setTurnIdx] = useState(0);
   const [isPlayingTurns, setIsPlayingTurns] = useState(false);
+  const [nativePlaying, setNativePlaying] = useState(false);
   const [loopTurn, setLoopTurn] = useState(false);
   const [rate, setRate] = useState(1.0);
   const [audioErr, setAudioErr] = useState<string | null>(null);
 
   const playingRef = useRef(false);
   const loopRef = useRef(false);
+  const podGenRef = useRef(0);
   const nativeAudioRef = useRef<HTMLAudioElement | null>(null);
+  const activeTurnRef = useRef<HTMLDivElement | null>(null);
+  const initialPodcastLoadedRef = useRef(false);
 
   useEffect(() => {
     loopRef.current = loopTurn;
@@ -2851,7 +2909,8 @@ const PodcastStudio: React.FC = () => {
       const res = await apiGet<{ podcasts?: PodcastItem[] }>(`/api/immersion/podcasts?${params.toString()}`);
       const list = res.podcasts || [];
       setPodcasts(list);
-      if (list.length > 0 && !activePod) {
+      if (list.length > 0 && !initialPodcastLoadedRef.current) {
+        initialPodcastLoadedRef.current = true;
         const detail = await apiGet<{ podcast: PodcastDetail }>(`/api/immersion/podcasts/${list[0].id}`);
         setActivePod(detail.podcast);
       }
@@ -2860,7 +2919,7 @@ const PodcastStudio: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [cefr, query, activePod]);
+  }, [cefr, query]);
 
   useEffect(() => {
     const t = window.setTimeout(() => void loadPodcasts(), 150);
@@ -2870,6 +2929,7 @@ const PodcastStudio: React.FC = () => {
   useEffect(() => {
     zopaBus.setModuleContext('podcasts');
     const unreg = zopaAudio.registerExternalStopper('podcast-studio', () => {
+      podGenRef.current += 1;
       if (nativeAudioRef.current) {
         try {
           nativeAudioRef.current.pause();
@@ -2879,23 +2939,50 @@ const PodcastStudio: React.FC = () => {
       }
       playingRef.current = false;
       setIsPlayingTurns(false);
+      setNativePlaying(false);
       zopaBus.setAudioPlaying(false);
     });
     return () => {
       unreg();
+      podGenRef.current += 1;
       playingRef.current = false;
+      if (nativeAudioRef.current) {
+        try {
+          nativeAudioRef.current.pause();
+          nativeAudioRef.current.removeAttribute('src');
+          nativeAudioRef.current.load();
+        } catch {
+          // ignore
+        }
+      }
       zopaBus.setAudioPlaying(false);
       zopaAudio.stopAll();
     };
   }, []);
 
   useEffect(() => {
-    zopaBus.setAudioPlaying(isPlayingTurns);
-  }, [isPlayingTurns]);
+    zopaBus.setAudioPlaying(isPlayingTurns || nativePlaying);
+  }, [isPlayingTurns, nativePlaying]);
+
+  useEffect(() => {
+    if ((isPlayingTurns || nativePlaying) && activeTurnRef.current) {
+      activeTurnRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }, [turnIdx, isPlayingTurns, nativePlaying]);
 
   const selectPodcast = async (id: number) => {
+    podGenRef.current += 1;
     playingRef.current = false;
     setIsPlayingTurns(false);
+    setNativePlaying(false);
+    if (nativeAudioRef.current) {
+      try {
+        nativeAudioRef.current.pause();
+        nativeAudioRef.current.currentTime = 0;
+      } catch {
+        // ignore
+      }
+    }
     zopaAudio.stopAll();
     setAudioErr(null);
     try {
@@ -2912,17 +2999,81 @@ const PodcastStudio: React.FC = () => {
     return turns.find((t) => Boolean(t?.audio_url))?.audio_url || '';
   }, [activePod]);
 
+  const turnTimeline = useMemo(() => {
+    const turns = activePod?.transcript || [];
+    if (!turns.length) return [];
+    const hasExplicit = turns.every((t) => typeof t.start_sec === 'number' && Number.isFinite(t.start_sec));
+    if (hasExplicit) {
+      return turns.map((t, idx) => ({
+        startRatio: Math.max(0, Number(t.start_sec || 0)),
+        endRatio:
+          typeof t.end_sec === 'number'
+            ? Number(t.end_sec)
+            : Number(turns[idx + 1]?.start_sec ?? Number(t.start_sec || 0) + 5),
+        isSec: true,
+      }));
+    }
+    const weights = turns.map((t) => Math.max(12, String(t.text || '').length));
+    const total = weights.reduce((a, b) => a + b, 0) || 1;
+    let acc = 0;
+    return weights.map((w) => {
+      const startRatio = acc / total;
+      acc += w;
+      return { startRatio, endRatio: acc / total, isSec: false };
+    });
+  }, [activePod?.transcript]);
+
+  const syncPodcastTurnFromAudio = useCallback(
+    (audioEl: HTMLAudioElement) => {
+      if (!turnTimeline.length) return;
+      const cur = audioEl.currentTime || 0;
+      const dur = Number.isFinite(audioEl.duration) && audioEl.duration > 0 ? audioEl.duration : 0;
+      const idx = turnTimeline.findIndex((seg, i) => {
+        if (seg.isSec) {
+          return cur >= seg.startRatio && (cur < seg.endRatio || i === turnTimeline.length - 1);
+        }
+        if (dur <= 0) return false;
+        const ratio = cur / dur;
+        return ratio >= seg.startRatio && (ratio < seg.endRatio || i === turnTimeline.length - 1);
+      });
+      if (idx >= 0) {
+        setTurnIdx((prev) => (prev === idx ? prev : idx));
+      }
+    },
+    [turnTimeline]
+  );
+
   const playTurnsFrom = async (startIdx: number) => {
     const turns = activePod?.transcript || [];
     if (!turns.length) return;
-    nativeAudioRef.current?.pause();
+    if (nativePlaying && nativeAudioRef.current && Number.isFinite(nativeAudioRef.current.duration) && nativeAudioRef.current.duration > 0) {
+      const seg = turnTimeline[startIdx];
+      if (seg) {
+        nativeAudioRef.current.currentTime = seg.isSec
+          ? seg.startRatio
+          : seg.startRatio * nativeAudioRef.current.duration;
+        setTurnIdx(startIdx);
+        return;
+      }
+    }
+    if (nativeAudioRef.current) {
+      try {
+        nativeAudioRef.current.pause();
+      } catch {
+        // ignore
+      }
+    }
+    setNativePlaying(false);
+    const myGen = ++podGenRef.current;
     playingRef.current = true;
     setIsPlayingTurns(true);
 
     const step = async (idx: number) => {
-      if (!playingRef.current || idx >= turns.length) {
-        playingRef.current = false;
-        setIsPlayingTurns(false);
+      if (myGen !== podGenRef.current || !playingRef.current || idx >= turns.length) {
+        if (myGen === podGenRef.current) {
+          playingRef.current = false;
+          setIsPlayingTurns(false);
+        }
         return;
       }
       setTurnIdx(idx);
@@ -2932,14 +3083,19 @@ const PodcastStudio: React.FC = () => {
       const rateParam = `${deltaPct >= 0 ? '+' : ''}${Math.max(-45, Math.min(60, deltaPct))}%`;
       const url = `/api/audio/tts?text=${encodeURIComponent(t.text.slice(0, 780))}&accent=${acc}&rate=${encodeURIComponent(rateParam)}`;
       await zopaAudio.playUrl(url, {
+        rate: 1.0,
+        mediaTitle: `${t.speaker || 'Podcast'} #${idx + 1}`,
+        mediaKind: 'story',
         onEnd: () => {
-          if (playingRef.current) {
+          if (myGen === podGenRef.current && playingRef.current) {
             void step(loopRef.current ? idx : idx + 1);
           }
         },
         onError: () => {
-          playingRef.current = false;
-          setIsPlayingTurns(false);
+          if (myGen === podGenRef.current) {
+            playingRef.current = false;
+            setIsPlayingTurns(false);
+          }
         },
       });
     };
@@ -3117,18 +3273,30 @@ const PodcastStudio: React.FC = () => {
                     <span className="font-mono text-slate-400">{formatDuration(activePod.duration_sec || 0)}</span>
                   </div>
                   <audio
+                    key={activePod.id}
                     ref={nativeAudioRef}
                     controls
                     preload="metadata"
                     src={rssAudioUrl}
-                    onPlay={() => {
+                    onLoadedMetadata={(e) => {
+                      e.currentTarget.playbackRate = rate;
+                    }}
+                    onPlay={(e) => {
+                      podGenRef.current += 1;
                       playingRef.current = false;
                       setIsPlayingTurns(false);
+                      setNativePlaying(true);
+                      e.currentTarget.playbackRate = rate;
                       zopaAudio.stopAll();
                     }}
-                    onError={() =>
-                      setAudioErr('Luồng audio RSS ngoài không phản hồi — hãy dùng nút Đọc từng đoạn Neural ở trên.')
-                    }
+                    onTimeUpdate={(e) => syncPodcastTurnFromAudio(e.currentTarget)}
+                    onSeeked={(e) => syncPodcastTurnFromAudio(e.currentTarget)}
+                    onPause={() => setNativePlaying(false)}
+                    onEnded={() => setNativePlaying(false)}
+                    onError={() => {
+                      setNativePlaying(false);
+                      setAudioErr('Luồng audio RSS ngoài không phản hồi — hãy dùng nút Đọc từng đoạn Neural ở trên.');
+                    }}
                     className="h-9 w-full"
                   />
                   {audioErr && <p className="text-[11px] font-medium text-amber-600">{audioErr}</p>}
@@ -3142,10 +3310,11 @@ const PodcastStudio: React.FC = () => {
 
               <div className="zopa-scrollbar max-h-[460px] space-y-2.5 overflow-y-auto pr-1">
                 {(activePod.transcript || []).map((t, idx) => {
-                  const isAct = idx === turnIdx && isPlayingTurns;
+                  const isAct = idx === turnIdx && (isPlayingTurns || nativePlaying);
                   return (
                     <div
                       key={idx}
+                      ref={isAct ? activeTurnRef : null}
                       onClick={() => void playTurnsFrom(idx)}
                       className={`cursor-pointer rounded-2xl border p-3.5 transition ${
                         isAct

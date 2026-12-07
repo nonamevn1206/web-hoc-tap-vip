@@ -1,0 +1,186 @@
+{
+  "ok": true,
+  "captured_at_utc": "2026-12-07T03:16:35Z",
+  "health": {
+    "status": "ok",
+    "service": "zopalish",
+    "version": "17.0.0-master",
+    "build_id": "ZOPALISH-V24.6-20261207-unified",
+    "release_tag": "ZOPALISH-V24.6-20261207",
+    "cloud_backend": "tmp_sqlite_fallback",
+    "monetization_enabled": false
+  },
+  "baseline_ref": {
+    "captured_at_utc": "2026-12-07T00:50:24Z",
+    "target": "https://zopalish.id.vn/",
+    "zopacrawl_starter": {
+      "zip_sha256": "18e05f527296dfa1f4df04df69119587afc488a759ebd5edcecf26742eedaa1d",
+      "crawler_tests": "12/12 ok",
+      "worker_tests_windows_teardown_note": "8/8 WinError 32 in tearDown due to unclosed sqlite3.Connection in Store.connect()"
+    },
+    "initial_js_gzip_bytes": 147010,
+    "live_api": {
+      "/health": {
+        "samples": 10,
+        "codes": [
+          200
+        ],
+        "payload_bytes": 198,
+        "p50_ms": 309.87,
+        "p95_ms": 746.42
+      },
+      "/api/exams?exam_type=IELTS&page=1&page_size=24": {
+        "samples": 10,
+        "codes": [
+          200
+        ],
+        "payload_bytes": 21131,
+        "p50_ms": 503.75,
+        "p95_ms": 580.75
+      },
+      "/api/v17/cefr/matrix": {
+        "samples": 10,
+        "codes": [
+          200
+        ],
+        "payload_bytes": 2869,
+        "p50_ms": 645.85,
+        "p95_ms": 923.39
+      },
+      "/api/music/tracks": {
+        "samples": 10,
+        "codes": [
+          200
+        ],
+        "payload_bytes": 40568,
+        "p50_ms": 328.31,
+        "p95_ms": 718.74
+      }
+    }
+  },
+  "api_idle": {
+    "/api/exams?exam_type=IELTS&page=1&page_size=24": {
+      "p50_ms": 48.23,
+      "p95_ms": 64.52,
+      "bytes": 21131
+    },
+    "/api/v17/cefr/matrix": {
+      "p50_ms": 15.52,
+      "p95_ms": 17.58,
+      "bytes": 2867
+    },
+    "/api/music/tracks": {
+      "p50_ms": 15.81,
+      "p95_ms": 17.14,
+      "bytes": 40568
+    }
+  },
+  "api_under_zopacrawl": {
+    "/api/exams?exam_type=IELTS&page=1&page_size=24": {
+      "p50_ms": 49.56,
+      "p95_ms": 59.67,
+      "bytes": 21131
+    },
+    "/api/v17/cefr/matrix": {
+      "p50_ms": 12.31,
+      "p95_ms": 19.41,
+      "bytes": 2867
+    },
+    "/api/music/tracks": {
+      "p50_ms": 15.69,
+      "p95_ms": 26.51,
+      "bytes": 40568
+    }
+  },
+  "zopacrawl_overhead": {
+    "/api/exams?exam_type=IELTS&page=1&page_size=24": {
+      "idle_p50_ms": 48.23,
+      "active_p50_ms": 49.56,
+      "p50_delta_pct": 2.76,
+      "idle_p95_ms": 64.52,
+      "active_p95_ms": 59.67,
+      "delta_pct": -7.52
+    },
+    "/api/v17/cefr/matrix": {
+      "idle_p50_ms": 15.52,
+      "active_p50_ms": 12.31,
+      "p50_delta_pct": -20.68,
+      "idle_p95_ms": 17.58,
+      "active_p95_ms": 19.41,
+      "delta_pct": 10.41
+    },
+    "/api/music/tracks": {
+      "idle_p50_ms": 15.81,
+      "active_p50_ms": 15.69,
+      "p50_delta_pct": -0.76,
+      "idle_p95_ms": 17.14,
+      "active_p95_ms": 26.51,
+      "delta_pct": 54.67
+    }
+  },
+  "audio_response_ms": {
+    "tts_uk_ms": 12.83,
+    "listening_143_ms": 21.8
+  },
+  "assets_status": {
+    "RobotExpressive.glb": {
+      "status": 200,
+      "bytes": 463988
+    },
+    "Dolphin.glb": {
+      "status": 404
+    },
+    "neverwell_moor": {
+      "status": 200
+    },
+    "gothicvania_cemetery": {
+      "status": 200
+    }
+  },
+  "chrome": {
+    "desktop_home": {
+      "fcp_ms": 892,
+      "lcp_ms": 1336,
+      "cls": 0.0737,
+      "heavy_chunks": [],
+      "overflow_px": -15,
+      "wall_ms": 2230.92
+    },
+    "cached_transitions_ms": {
+      "samples": [
+        89.08,
+        90.73,
+        90.12,
+        89.58,
+        91.08,
+        89.99,
+        93.33
+      ],
+      "p95_ms": 93.33
+    },
+    "mobile_390_overflow_px": 0,
+    "admin_zopacrawl_visible": true,
+    "game_neverwell_moor": {
+      "launched": true,
+      "hasIframe": true,
+      "src": "/games/neverwell-moor/index.html",
+      "englishSide": true,
+      "xpUpdated": true
+    },
+    "game_gothicvania": {
+      "launched": true,
+      "hasIframe": true,
+      "src": "/games/gothicvania-cemetery/index.html",
+      "englishSide": true
+    },
+    "exams_academy": {
+      "hasList": false,
+      "cards": 58
+    },
+    "mascot_no_dolphin_text": true,
+    "console_errors": [
+      "NotAllowedError: play() failed because the user didn't interact with the document first. https://goo.gl/xX8pDD"
+    ],
+    "failed_urls_gt400": []
+  }
+}

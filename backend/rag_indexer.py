@@ -23,6 +23,7 @@ CURR_DB_PATH = PROJECT_ROOT / "data" / "ultra_curriculum.sqlite"
 KNOWLEDGE_DB_PATH = PROJECT_ROOT / "data" / "knowledge_engine.sqlite"
 
 JOB_ID_INTERNAL = "JOB-V16-INTERNAL-RAG"
+JOB_ID_ZOPACRAWL = "JOB-V24-ZOPACRAWL-OER"
 _INDEX_LOCK = threading.Lock()
 _SAFE_TOKEN_RE = re.compile(r"[A-Za-z0-9']+")
 _VN_SAFE_TOKEN_RE = re.compile(r"[^\W_]+", re.UNICODE)
@@ -414,6 +415,138 @@ def hybrid_retrieve(
         return [item for _, item in scored[:top_k]]
     finally:
         conn.close()
+
+
+def index_zopacrawl_candidates(
+    items: list[dict[str, Any]],
+    *,
+    knowledge_db: Path = KNOWLEDGE_DB_PATH,
+) -> dict[str, Any]:
+    """
+    Index verified `reuse_allowed` `candidate_only` ZopaCrawl items into `knowledge_engine.sqlite`.
+    Strictly skips `metadata_only`, unreviewed, or empty-text items and treats content as untrusted data.
+    """
+    ensure_knowledge_index_ready(knowledge_db)
+    now = _now_iso()
+    accepted: list[dict[str, Any]] = []
+    skipped = 0
+
+    for item in items:
+        if not isinstance(item, dict):
+            skipped += 1
+            continue
+        mode = str(item.get("mode") or "metadata_only").strip().lower()
+        rev = str(item.get("review_status") or "metadata_only").strip().lower()
+        lic_id = str(item.get("license_id") or "").strip()
+        lic_url = str(item.get("license_url") or "").strip()
+        raw_text = _clean_text(item.get("text") or "", 1800)
+        title = _clean_text(item.get("title") or "", 200)
+        url = str(item.get("url") or "").strip()
+
+        if (
+            mode != "reuse_allowed"
+            or rev != "candidate_only"
+            or not lic_id
+            or not lic_url.startswith("https://")
+            or len(raw_text) < 40
+            or not url.startswith("https://")
+        ):
+            skipped += 1
+            continue
+
+        cefr = "B1"
+        m_cefr = re.search(r"\b(A1|A2|B1|B2|C1|C2)\b", f"{title} {raw_text}")
+        if m_cefr:
+            cefr = m_cefr.group(1)
+
+        digest = _sha256(f"zopacrawl|{url}|{raw_text}")
+        accepted.append({
+            "chunk_id": f"ZOPA-{digest[:16]}",
+            "job_id": JOB_ID_ZOPACRAWL,
+            "category": f"zopacrawl_{str(item.get('category') or 'oer').lower()}",
+            "cefr": cefr,
+            "title": title or url,
+            "content": raw_text,
+            "source_url": url,
+            "sha256": digest,
+            "metadata_json": json.dumps(
+                {
+                    "source_table": "zc_crawl_pages",
+                    "source_id": str(item.get("source_id") or ""),
+                    "license": lic_id,
+                    "license_url": lic_url,
+                    "attribution": str(item.get("attribution") or ""),
+                    "review_status": "candidate_only",
+                    "untrusted_data": True,
+                },
+                ensure_ascii=False,
+            ),
+            "created_at": now,
+        })
+
+    with _INDEX_LOCK:
+        kconn = sqlite3.connect(str(knowledge_db), timeout=20.0)
+        try:
+            _ensure_knowledge_schema(kconn)
+            with kconn:
+                kconn.execute(
+                    """
+                    INSERT OR REPLACE INTO knowledge_jobs (
+                        job_id, idempotency_key, source_id, filename, category, cefr,
+                        target_folder, state, sha256, created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, 'PUBLISHED', ?, ?, ?)
+                    """,
+                    (
+                        JOB_ID_ZOPACRAWL,
+                        "zopacrawl-oer-rag-v24",
+                        "ZOPACRAWL_OER",
+                        "zopacrawl_candidates",
+                        "oer_rag",
+                        "B1",
+                        "20_KNOWLEDGE_INBOX",
+                        _sha256(str(len(accepted))),
+                        now,
+                        now,
+                    ),
+                )
+                for ch in accepted:
+                    kconn.execute(
+                        """
+                        INSERT OR REPLACE INTO knowledge_chunks (
+                            chunk_id, job_id, category, cefr, title, content,
+                            source_url, sha256, metadata_json, created_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            ch["chunk_id"],
+                            ch["job_id"],
+                            ch["category"],
+                            ch["cefr"],
+                            ch["title"],
+                            ch["content"],
+                            ch["source_url"],
+                            ch["sha256"],
+                            ch["metadata_json"],
+                            ch["created_at"],
+                        ),
+                    )
+                kconn.execute("DELETE FROM knowledge_chunks_fts")
+                kconn.execute(
+                    """
+                    INSERT INTO knowledge_chunks_fts (chunk_id, title, content, category, cefr)
+                    SELECT chunk_id, title, content, category, cefr FROM knowledge_chunks
+                    """
+                )
+            total = int(kconn.execute("SELECT COUNT(*) FROM knowledge_chunks").fetchone()[0])
+        finally:
+            kconn.close()
+
+    return {
+        "ok": True,
+        "indexed_candidates": len(accepted),
+        "skipped": skipped,
+        "total_chunks": total,
+    }
 
 
 if __name__ == "__main__":

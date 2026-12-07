@@ -630,10 +630,11 @@ export const PronunciationStudioPage: React.FC = () => {
   const timerRef = useRef<number | null>(null);
   const rafRef = useRef<number>(0);
   const glideTimerRef = useRef<number | null>(null);
+  const animTimeoutRef = useRef<number | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const selfAudioRef = useRef<HTMLAudioElement | null>(null);
 
-  const stopRecordingHardware = useCallback(() => {
+  const stopRecordingHardware = useCallback((discard = false) => {
     if (timerRef.current) {
       window.clearInterval(timerRef.current);
       timerRef.current = null;
@@ -644,6 +645,10 @@ export const PronunciationStudioPage: React.FC = () => {
     }
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
       try {
+        if (discard) {
+          mediaRecorderRef.current.ondataavailable = null;
+          mediaRecorderRef.current.onstop = null;
+        }
         mediaRecorderRef.current.stop();
       } catch {
         // ignore
@@ -690,10 +695,13 @@ export const PronunciationStudioPage: React.FC = () => {
     return () => {
       unregister();
       zopaAudio.stopAll();
-      stopRecordingHardware();
+      stopRecordingHardware(true);
       if (glideTimerRef.current) window.clearInterval(glideTimerRef.current);
+      if (animTimeoutRef.current) window.clearTimeout(animTimeoutRef.current);
       if (selfAudioRef.current) {
         selfAudioRef.current.pause();
+        selfAudioRef.current.removeAttribute('src');
+        selfAudioRef.current.load();
         selfAudioRef.current = null;
       }
     };
@@ -791,8 +799,10 @@ export const PronunciationStudioPage: React.FC = () => {
     if (wordToSpeak) {
       void zopaAudio.playWord(wordToSpeak, accent, 0.85);
     }
-    window.setTimeout(() => {
+    if (animTimeoutRef.current) window.clearTimeout(animTimeoutRef.current);
+    animTimeoutRef.current = window.setTimeout(() => {
       setIsAnimatingArticulation(false);
+      animTimeoutRef.current = null;
     }, 1100);
   };
 

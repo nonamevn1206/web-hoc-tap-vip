@@ -145,6 +145,8 @@ _SCHEMA_READY = False
 _LEASE_LOCK = asyncio.Lock()
 _WORKER_TASK: asyncio.Task[Any] | None = None
 _RECENT_FG_LATENCIES_MS: deque[float] = deque(maxlen=40)
+_LAST_ZOPACRAWL_PRESENCE_MONO: float = 0.0
+ZOPACRAWL_PRESENCE_THROTTLE_SEC = 30.0
 
 
 def _utc_now(now: datetime | None = None) -> datetime:
@@ -1188,8 +1190,22 @@ async def process_visit_signal(
     Debounce/coalesce concurrent visits over the 30-60m window into ONE singleton lease.
     Never blocks navigation; optionally schedules one non-blocking background slice.
     """
-    global _WORKER_TASK
+    global _WORKER_TASK, _LAST_ZOPACRAWL_PRESENCE_MONO
     await ensure_v24_ai_tables()
+
+    # Throttled real-user presence signal to ZopaCrawl (TTL 90s, ZERO PII, ZERO fake keep-alive)
+    if os.environ.get("ZOPACRAWL_ENABLED", "1").strip().lower() not in ("0", "false", "no", "off"):
+        mono_now = time.monotonic()
+        if (mono_now - _LAST_ZOPACRAWL_PRESENCE_MONO) >= ZOPACRAWL_PRESENCE_THROTTLE_SEC:
+            _LAST_ZOPACRAWL_PRESENCE_MONO = mono_now
+            try:
+                try:
+                    from backend.zopacrawl_integration import record_real_user_presence
+                except ImportError:  # pragma: no cover
+                    from zopacrawl_integration import record_real_user_presence  # type: ignore
+                await record_real_user_presence(ttl=90)
+            except Exception:
+                pass
     cfg = await _get_config()
     now_dt = _utc_now(now_override)
     now_s = _iso(now_dt)

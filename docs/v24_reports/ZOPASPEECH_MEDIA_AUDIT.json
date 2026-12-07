@@ -1,0 +1,25 @@
+{
+  "audited_at_utc": "2026-12-07T02:39:33.428698+00:00",
+  "omni_videos": {
+    "total": 2950,
+    "real_transcript": 42,
+    "quarantined_placeholders": []
+  },
+  "omni_music": {
+    "total": 90,
+    "valid_tracks": 90,
+    "flagged_tracks": []
+  },
+  "curriculum_vvt": {
+    "total": 30,
+    "quarantined_placeholders": []
+  },
+  "preschool_videos": {
+    "total": 104,
+    "catalog_reference_count": 20
+  },
+  "preschool_songs": {
+    "total": 52,
+    "timed_count": 52
+  }
+}

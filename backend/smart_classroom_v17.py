@@ -8,11 +8,13 @@ Zero external paid APIs or unapproved native binary dependencies required.
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import asyncio
 import hashlib
 import hmac
 import html
 import io
 import json
+import os
 from pathlib import Path
 import random
 import re
@@ -483,11 +485,115 @@ def _normalize_exam_rubric(questions: list[dict[str, Any]], explicit_rubric_max:
     return rubric_max, obj_cap
 
 
+CHOICE_BASED_TYPES = frozenset({
+    "mcq_single",
+    "mcq_multi",
+    "true_false",
+    "error_finding",
+    "reading_comp",
+    "listening_comp",
+})
+
+
+def _chunk_extracted_text_bounded(
+    text: str,
+    *,
+    max_chunks: int = 24,
+    max_chars: int = 420,
+) -> list[dict[str, Any]]:
+    """Split raw extracted_text/OCR text into bounded, sentence-aligned chunks."""
+    clean = re.sub(r"\s+", " ", (text or "")).strip()
+    if not clean:
+        return []
+    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", clean) if s.strip()]
+    if not sentences:
+        sentences = [clean]
+    chunks: list[dict[str, Any]] = []
+    cur: list[str] = []
+    cur_len = 0
+    for sent in sentences:
+        if len(chunks) >= max_chunks:
+            break
+        if len(sent) > max_chars:
+            sent = sent[:max_chars].rsplit(" ", 1)[0].strip() or sent[:max_chars]
+        if cur and cur_len + len(sent) + 1 > max_chars:
+            chunks.append({"page": len(chunks) + 1, "text": " ".join(cur)})
+            cur = [sent]
+            cur_len = len(sent)
+        else:
+            cur.append(sent)
+            cur_len += len(sent) + 1
+    if cur and len(chunks) < max_chunks:
+        chunks.append({"page": len(chunks) + 1, "text": " ".join(cur)})
+    return chunks
+
+
+def _build_bounded_excerpt_chunks(
+    docs: list[dict[str, Any]],
+    *,
+    max_chunks_total: int = 24,
+    max_chars_per_chunk: int = 420,
+    max_total_chars: int = 4800,
+) -> tuple[set[int], list[dict[str, Any]]]:
+    """Interleave bounded excerpt chunks across docs, falling back to extracted_text when chunks_json is empty."""
+    valid_doc_ids: set[int] = set()
+    doc_buckets: list[list[dict[str, Any]]] = []
+    for d in docs:
+        did = int(d["id"])
+        valid_doc_ids.add(did)
+        fname = str(d.get("filename") or f"doc_{did}")
+        try:
+            ch_list = json.loads(d.get("chunks_json") or "[]")
+        except Exception:
+            ch_list = []
+        if not isinstance(ch_list, list) or not ch_list:
+            ch_list = _chunk_extracted_text_bounded(
+                str(d.get("extracted_text") or ""),
+                max_chunks=max_chunks_total,
+                max_chars=max_chars_per_chunk,
+            )
+        bucket: list[dict[str, Any]] = []
+        for ch in ch_list:
+            if not isinstance(ch, dict):
+                continue
+            txt = re.sub(r"\s+", " ", str(ch.get("text") or "")).strip()
+            if not txt:
+                continue
+            bucket.append({
+                "doc_id": did,
+                "filename": fname,
+                "page": int(ch.get("page") or 1),
+                "text": txt[:max_chars_per_chunk],
+            })
+        if bucket:
+            doc_buckets.append(bucket)
+
+    interleaved: list[dict[str, Any]] = []
+    total_chars = 0
+    max_b = max((len(b) for b in doc_buckets), default=0)
+    for idx in range(max_b):
+        if len(interleaved) >= max_chunks_total or total_chars >= max_total_chars:
+            break
+        for b in doc_buckets:
+            if idx < len(b):
+                item = b[idx]
+                interleaved.append(item)
+                total_chars += len(item["text"])
+                if len(interleaved) >= max_chunks_total or total_chars >= max_total_chars:
+                    break
+    return valid_doc_ids, interleaved
+
+
 def validate_exam_questions(questions: list[dict[str, Any]]) -> dict[str, Any]:
     seen_stems: set[str] = set()
     issues: list[str] = []
     total_points = 0.0
+    if not questions:
+        issues.append("Exam has 0 questions")
     for i, q in enumerate(questions):
+        if not isinstance(q, dict):
+            issues.append(f"Question {i+1}: invalid question object")
+            continue
         stem_norm = re.sub(r"\s+", " ", str(q.get("stem") or q.get("question") or "").strip().lower())
         if not stem_norm:
             issues.append(f"Question {i+1}: empty stem")
@@ -495,15 +601,27 @@ def validate_exam_questions(questions: list[dict[str, Any]]) -> dict[str, Any]:
             issues.append(f"Question {i+1}: duplicate stem")
         seen_stems.add(stem_norm)
 
-        qtype = str(q.get("type") or "mcq_single")
-        opts = q.get("options") or []
-        if qtype in ("mcq_single", "mcq_multi", "true_false", "error_finding", "reading_comp", "listening_comp"):
+        qtype = str(q.get("type") or "mcq_single").strip().lower()
+        opts = [str(o).strip() for o in (q.get("options") or []) if str(o).strip()]
+        ans = str(q.get("correct_answer") or q.get("answer") or "").strip()
+        if qtype in CHOICE_BASED_TYPES:
             if len(opts) < 2:
                 issues.append(f"Question {i+1}: insufficient options")
-            norm_opts = [str(o).strip().lower() for o in opts]
+            norm_opts = [o.lower() for o in opts]
             if len(set(norm_opts)) != len(norm_opts):
                 issues.append(f"Question {i+1}: duplicate options")
-        total_points += max(0.0, float(q.get("points") or 1.0))
+            if not ans or ans not in opts:
+                issues.append(f"Question {i+1}: correct_answer missing or not in options")
+        elif qtype in ("essay", "oral"):
+            if not ans and not q.get("rubric"):
+                issues.append(f"Question {i+1}: missing essay/oral rubric")
+        elif not ans:
+            issues.append(f"Question {i+1}: missing correct_answer")
+
+        pts = float(q.get("points") or 0.0)
+        if pts <= 0.0:
+            issues.append(f"Question {i+1}: non-positive points")
+        total_points += max(0.0, pts)
 
     return {"valid": len(issues) == 0, "issues": issues, "total_points": round(total_points, 2), "question_count": len(questions)}
 
@@ -515,34 +633,32 @@ def generate_grounded_exam_questions(
     total_score_scale: float = 10.0,
 ) -> dict[str, Any]:
     """Generate source-grounded unique questions strictly from uploaded classroom documents."""
-    all_chunks: list[dict[str, Any]] = []
-    for d in docs:
-        doc_id = int(d["id"])
-        fname = str(d["filename"])
-        try:
-            ch_list = json.loads(d.get("chunks_json") or "[]")
-        except Exception:
-            ch_list = []
-        for ch in ch_list:
-            all_chunks.append({"doc_id": doc_id, "filename": fname, **ch})
+    _, all_chunks = _build_bounded_excerpt_chunks(docs, max_chunks_total=32, max_chars_per_chunk=420, max_total_chars=12000)
 
     if not all_chunks:
         raise HTTPException(status_code=400, detail="Lớp chưa có tài liệu hợp lệ để sinh đề có căn cứ nguồn.")
 
-    target_cnt = int(blueprint.get("question_count") or 10)
-    qtypes = list(blueprint.get("question_types") or ["mcq_single"])
+    target_cnt = max(1, int(blueprint.get("question_count") or 10))
+    qtypes = [qt for qt in (blueprint.get("question_types") or ["mcq_single"]) if qt in SUPPORTED_QUESTION_TYPES] or ["mcq_single"]
     bloom_weights = dict(blueprint.get("bloom_weights") or {"remember": 25, "understand": 25, "apply": 30, "analyze": 20})
     point_alloc = _allocate_exact_points(target_cnt, total_score_scale)
 
-    # Extract key English/academic vocabulary tokens across all chunks for clean distractors
+    # Extract unique English/academic vocabulary tokens (case-insensitive dedup) for clean distractors
     vocab_pool: list[str] = []
+    seen_vocab_low: set[str] = set()
+    stop_toks = {"that", "this", "with", "from", "have", "they", "were", "what", "when", "which", "their", "there", "these", "those"}
     for ch in all_chunks:
         for tok in re.findall(r"\b[A-Za-z]{4,14}\b", str(ch.get("text") or "")):
-            if tok.lower() not in {"that", "this", "with", "from", "have", "they", "were", "what", "when", "which", "their"}:
-                if tok not in vocab_pool:
-                    vocab_pool.append(tok)
-    if len(vocab_pool) < 6:
-        vocab_pool.extend(["analysis", "evidence", "context", "concept", "structure", "summary"])
+            tl = tok.lower()
+            if tl not in stop_toks and tl not in seen_vocab_low:
+                seen_vocab_low.add(tl)
+                vocab_pool.append(tok)
+    for fallback_tok in ("analysis", "evidence", "context", "concept", "structure", "summary", "method", "pattern"):
+        if len(vocab_pool) >= 8:
+            break
+        if fallback_tok not in seen_vocab_low:
+            seen_vocab_low.add(fallback_tok)
+            vocab_pool.append(fallback_tok)
 
     questions: list[dict[str, Any]] = []
     for i in range(target_cnt):
@@ -551,18 +667,27 @@ def generate_grounded_exam_questions(
         qtype = qtypes[i % len(qtypes)]
         bloom_label, difficulty = _pick_bloom_level(i, target_cnt, bloom_weights)
         quote = str(ch.get("text") or "").strip()
-        words = [w for w in re.findall(r"[A-Za-z]{4,14}", quote) if w in vocab_pool]
-        target_word = words[cycle_pass % len(words)] if words else vocab_pool[i % len(vocab_pool)]
+        words = [w for w in re.findall(r"\b[A-Za-z]{4,14}\b", quote) if w.lower() in seen_vocab_low]
+        target_word = words[(i + cycle_pass) % len(words)] if words else vocab_pool[i % len(vocab_pool)]
         doc_ref = ch.get("doc_id")
         qid = f"Q{i+1:02d}-{hashlib.sha256(f'{doc_ref}:{i}:{quote}'.encode()).hexdigest()[:6]}"
 
-        # Collect 3 distinct distractors never equal to target_word
-        distractors = [w for w in vocab_pool if w.lower() != target_word.lower()]
+        # Collect 3 distinct distractors never equal (case-insensitively) to target_word or each other
+        distractors: list[str] = []
+        seen_d = {target_word.lower()}
+        rotated_pool = vocab_pool[(i * 3) % len(vocab_pool) :] + vocab_pool[: (i * 3) % len(vocab_pool)]
+        for w in rotated_pool:
+            if w.lower() not in seen_d:
+                seen_d.add(w.lower())
+                distractors.append(w)
+            if len(distractors) == 3:
+                break
         while len(distractors) < 3:
-            distractors.append(f"option_{len(distractors)+1}")
-        d3 = distractors[(i * 3) % max(1, len(distractors) - 2) :][:3]
-        if len(d3) < 3:
-            d3 = distractors[:3]
+            cand = f"term_{len(distractors) + 1}_{i + 1}"
+            if cand.lower() not in seen_d:
+                seen_d.add(cand.lower())
+                distractors.append(cand)
+        d3 = distractors[:3]
 
         base_meta = {
             "id": qid,
@@ -576,14 +701,17 @@ def generate_grounded_exam_questions(
             "source_page": ch.get("page", 1),
             "source_quote": quote[:220],
         }
+        q_suffix = f" (Câu #{i+1})"
 
         if qtype == "true_false":
             is_true = (i % 2 == 0)
             stmt = quote if is_true else re.sub(rf"\b{re.escape(target_word)}\b", d3[0], quote, count=1)
+            if not is_true and stmt == quote:
+                stmt = f"{quote} [Note: replaced key term with '{d3[0]}']"
             questions.append(
                 {
                     **base_meta,
-                    "stem": f"[{bloom_label}] Theo tài liệu '{ch['filename']}' (tr.{ch.get('page', 1)}), nhận định sau Đúng hay Sai: \"{stmt}\"",
+                    "stem": f"[{bloom_label}] Theo tài liệu '{ch['filename']}' (tr.{ch.get('page', 1)}), nhận định sau Đúng hay Sai: \"{stmt}\"{q_suffix}",
                     "options": ["Đúng (True)", "Sai (False)"],
                     "correct_answer": "Đúng (True)" if is_true else "Sai (False)",
                     "explanation": f"Đối chiếu trực tiếp tr.{ch.get('page', 1)}: \"{quote[:180]}\"",
@@ -596,7 +724,7 @@ def generate_grounded_exam_questions(
             questions.append(
                 {
                     **base_meta,
-                    "stem": f"[{bloom_label}] Điền từ đúng từ tài liệu (tr.{ch.get('page', 1)}): \"{masked}\"",
+                    "stem": f"[{bloom_label}] Điền từ đúng từ tài liệu (tr.{ch.get('page', 1)}): \"{masked}\"{q_suffix}",
                     "options": [],
                     "correct_answer": target_word,
                     "explanation": f"Từ chính xác trong tài liệu tr.{ch.get('page', 1)} là '{target_word}'.",
@@ -604,35 +732,61 @@ def generate_grounded_exam_questions(
             )
         elif qtype == "sentence_order":
             seg_words = quote.split()[:6]
-            shuffled = list(seg_words)
-            if len(shuffled) >= 2:
-                shuffled = shuffled[::-1]
+            if len(seg_words) < 3:
+                seg_words = (quote + " key study concept summary").split()[:5]
+            shuffled = list(seg_words[::-1])
+            alt = list(seg_words[1:] + seg_words[:1])
+            opt_a = " ".join(seg_words)
+            opt_b = " ".join(shuffled)
+            opt_c = " ".join(alt)
+            opts_so = list(dict.fromkeys([opt_a, opt_b, opt_c]))
+            while len(opts_so) < 2:
+                opts_so.append(f"{opt_a} (variant {len(opts_so)})")
             questions.append(
                 {
                     **base_meta,
-                    "stem": f"[{bloom_label}] Sắp xếp cụm từ đúng theo tr.{ch.get('page', 1)}: {' / '.join(shuffled)}",
-                    "options": [" ".join(seg_words), " ".join(shuffled), " ".join(seg_words[1:] + seg_words[:1])],
-                    "correct_answer": " ".join(seg_words),
-                    "explanation": f"Trật tự chuẩn theo tài liệu tr.{ch.get('page', 1)}: \"{' '.join(seg_words)}\".",
+                    "stem": f"[{bloom_label}] Sắp xếp cụm từ đúng theo tr.{ch.get('page', 1)}: {' / '.join(shuffled)}{q_suffix}",
+                    "options": opts_so,
+                    "correct_answer": opt_a,
+                    "explanation": f"Trật tự chuẩn theo tài liệu tr.{ch.get('page', 1)}: \"{opt_a}\".",
                 }
             )
-        elif qtype == "essay":
+        elif qtype in ("essay", "oral"):
+            rubric_text = f"Rubric gợi ý: Nêu được từ khóa '{target_word}' và ý cốt lõi từ tr.{ch.get('page', 1)}."
             questions.append(
                 {
                     **base_meta,
-                    "stem": f"[{bloom_label}] Viết câu trả lời ngắn (3–5 câu) giải thích ý chính trích đoạn tr.{ch.get('page', 1)}: \"{quote[:140]}\"",
+                    "stem": f"[{bloom_label}] Viết câu trả lời ngắn (3–5 câu) giải thích ý chính trích đoạn tr.{ch.get('page', 1)}: \"{quote[:140]}\"{q_suffix}",
                     "options": [],
-                    "correct_answer": f"Rubric gợi ý: Nêu được từ khóa '{target_word}' và ý cốt lõi từ tr.{ch.get('page', 1)}.",
-                    "explanation": f"Chấm tự luận theo rubric; giáo viên duyệt điểm chính thức. Nguồn: tr.{ch.get('page', 1)}.",
+                    "correct_answer": rubric_text,
+                    "rubric": {
+                        "max_points": point_alloc[i],
+                        "keywords": [target_word],
+                        "criteria": [
+                            "Nêu đúng ý chính từ trích đoạn nguồn",
+                            f"Sử dụng chính xác thuật ngữ trọng tâm '{target_word}'",
+                        ],
+                    },
+                    "explanation": f"Chấm theo rubric; giáo viên duyệt điểm chính thức. Nguồn: tr.{ch.get('page', 1)}.",
+                }
+            )
+        elif qtype == "matching":
+            questions.append(
+                {
+                    **base_meta,
+                    "stem": f"[{bloom_label}] Ghép từ khóa '{target_word}' với ngữ cảnh đúng trong tài liệu (tr.{ch.get('page', 1)}){q_suffix}",
+                    "options": [quote[:90], f"Không thuộc ngữ cảnh: {d3[0]}", f"Khái niệm khác: {d3[1]}"],
+                    "correct_answer": quote[:90],
+                    "explanation": f"Căn cứ '{ch['filename']}' tr.{ch.get('page', 1)}: \"{quote[:160]}\"",
                 }
             )
         else:
-            # mcq_single / mcq_multi / error_finding / reading_comp / matching / custom
+            # mcq_single / mcq_multi / error_finding / reading_comp / listening_comp / custom
             masked = re.sub(rf"\b{re.escape(target_word)}\b", "______", quote, count=1)
             if masked == quote:
-                stem = f"[{bloom_label}] Trong trích đoạn (tr.{ch.get('page', 1)}): \"{quote[:180]}\" — thuật ngữ trọng tâm nào phù hợp nhất? (Câu #{i+1})"
+                stem = f"[{bloom_label}] Trong trích đoạn (tr.{ch.get('page', 1)}): \"{quote[:180]}\" — thuật ngữ trọng tâm nào phù hợp nhất?{q_suffix}"
             else:
-                stem = f"[{bloom_label}] Hoàn thành câu theo tài liệu '{ch['filename']}' (tr.{ch.get('page', 1)}): \"{masked}\" (Câu #{i+1})"
+                stem = f"[{bloom_label}] Hoàn thành câu theo tài liệu '{ch['filename']}' (tr.{ch.get('page', 1)}): \"{masked}\"{q_suffix}"
             raw_opts = [target_word, d3[0], d3[1], d3[2]]
             rot = i % 4
             opts = raw_opts[rot:] + raw_opts[:rot]
@@ -657,32 +811,15 @@ async def generate_grounded_exam_questions_ai(
     prompt_text: str = "",
     total_score_scale: float = 10.0,
 ) -> dict[str, Any]:
-    """Generate source-grounded exam questions using configured cloud AI + deterministic safety validation."""
-    target_cnt = int(blueprint.get("question_count") or 10)
-    qtypes = list(blueprint.get("question_types") or ["mcq_single"])
+    """Generate source-grounded exam questions using configured cloud AI with bounded excerpting, timeout guard, and strict schema validation."""
+    target_cnt = max(1, int(blueprint.get("question_count") or 10))
+    qtypes = [qt for qt in (blueprint.get("question_types") or ["mcq_single"]) if qt in SUPPORTED_QUESTION_TYPES] or ["mcq_single"]
     point_alloc = _allocate_exact_points(target_cnt, total_score_scale)
+    llm_timeout_sec = max(2.0, min(30.0, float(os.environ.get("CLASSROOM_LLM_TIMEOUT_SEC", "12.0"))))
 
-    valid_doc_ids: set[int] = set()
-    doc_chunk_buckets: list[list[dict[str, Any]]] = []
-    for d in docs:
-        did = int(d["id"])
-        valid_doc_ids.add(did)
-        fname = str(d["filename"])
-        try:
-            ch_list = json.loads(d.get("chunks_json") or "[]")
-        except Exception:
-            ch_list = []
-        bucket = [{"doc_id": did, "filename": fname, **ch} for ch in ch_list]
-        if bucket:
-            doc_chunk_buckets.append(bucket)
-
-    # Interleave chunks across all documents so multi-doc exams cover every source
-    all_chunks: list[dict[str, Any]] = []
-    max_b = max((len(b) for b in doc_chunk_buckets), default=0)
-    for idx in range(max_b):
-        for b in doc_chunk_buckets:
-            if idx < len(b):
-                all_chunks.append(b[idx])
+    valid_doc_ids, all_chunks = _build_bounded_excerpt_chunks(
+        docs, max_chunks_total=14, max_chars_per_chunk=320, max_total_chars=4200
+    )
 
     ai_mod = _CTX.get("ai")
     ai_questions: list[dict[str, Any]] = []
@@ -692,8 +829,8 @@ async def generate_grounded_exam_questions_ai(
 
     if ai_mod is not None and hasattr(ai_mod, "_call_cloud_llm_json") and all_chunks:
         snippets_block = "\n".join(
-            f"[doc_id={c['doc_id']} file='{c['filename']}' page={c.get('page', 1)}] {str(c.get('text') or '')[:320]}"
-            for c in all_chunks[:14]
+            f"[doc_id={c['doc_id']} file='{c['filename']}' page={c.get('page', 1)}] {c['text']}"
+            for c in all_chunks
         )
         sys_prompt = (
             "Bạn là giảng viên khảo thí tạo đề kiểm tra bám sát tài liệu lớp học (chỉ trả về JSON thuần, không markdown). "
@@ -710,8 +847,11 @@ async def generate_grounded_exam_questions_ai(
             f"<CLASS_DOCUMENTS>\n{snippets_block}\n</CLASS_DOCUMENTS>"
         )
         try:
-            raw_llm, provider_label, err_detail = await ai_mod._call_cloud_llm_json(
-                sys_prompt, usr_prompt, json_mode=True, max_tokens=2200
+            raw_llm, provider_label, err_detail = await asyncio.wait_for(
+                ai_mod._call_cloud_llm_json(
+                    sys_prompt, usr_prompt, json_mode=True, max_tokens=2200
+                ),
+                timeout=llm_timeout_sec,
             )
             ai_provider = str(provider_label or "deterministic_local")
             fallback_reason = str(err_detail).strip() or None if err_detail else None
@@ -719,7 +859,7 @@ async def generate_grounded_exam_questions_ai(
                 parsed = ai_mod._extract_json_block(raw_llm) or {}
                 raw_qs = parsed.get("questions") if isinstance(parsed, dict) else []
                 seen_stems: set[str] = set()
-                for idx, item in enumerate(raw_qs or []):
+                for item in raw_qs or []:
                     if not isinstance(item, dict):
                         continue
                     stem = str(item.get("stem") or item.get("question") or "").strip()
@@ -732,41 +872,52 @@ async def generate_grounded_exam_questions_ai(
                         sdoc = int(all_chunks[0]["doc_id"])
                     if sdoc not in valid_doc_ids:
                         sdoc = int(all_chunks[0]["doc_id"])
-                    qt = str(item.get("type") or "mcq_single")
+                    qt = str(item.get("type") or "mcq_single").strip().lower()
                     if qt not in SUPPORTED_QUESTION_TYPES:
                         qt = "mcq_single"
                     raw_opts = item.get("options") or []
                     if isinstance(raw_opts, dict):
                         raw_opts = list(raw_opts.values())
-                    opts = [str(o).strip() for o in raw_opts if str(o).strip()]
+                    opts: list[str] = []
+                    seen_opt_low: set[str] = set()
+                    for o in raw_opts:
+                        os_val = str(o).strip()
+                        if os_val and os_val.lower() not in seen_opt_low:
+                            seen_opt_low.add(os_val.lower())
+                            opts.append(os_val)
                     ans = str(item.get("correct_answer") or item.get("answer") or item.get("rubric") or "").strip()
-                    if qt in ("mcq_single", "mcq_multi", "true_false"):
-                        if len(opts) < 2 or len(set(o.lower() for o in opts)) != len(opts):
+                    if qt in CHOICE_BASED_TYPES:
+                        if len(opts) < 2:
                             continue
                         if not ans or ans not in opts:
-                            ans = opts[0]
+                            matched_opt = next((o for o in opts if o.lower() == ans.lower()), None)
+                            ans = matched_opt or opts[0]
                     if not ans:
                         continue
                     seen_stems.add(stem_k)
                     matched_chunk = next((c for c in all_chunks if int(c["doc_id"]) == sdoc), all_chunks[0])
-                    ai_questions.append(
-                        {
-                            "id": f"Q{len(ai_questions)+1:02d}-{hashlib.sha256(stem.encode()).hexdigest()[:6]}",
-                            "type": qt,
-                            "points": point_alloc[min(len(ai_questions), len(point_alloc) - 1)],
-                            "difficulty": str(item.get("difficulty") or "medium"),
-                            "bloom_level": str(item.get("bloom_level") or "Understand"),
-                            "knowledge_target": f"{blueprint.get('scope', 'Unit')} · Trang {int(item.get('source_page') or matched_chunk.get('page', 1))}",
-                            "source_doc_id": sdoc,
-                            "source_filename": matched_chunk["filename"],
-                            "source_page": int(item.get("source_page") or matched_chunk.get("page", 1)),
-                            "source_quote": str(item.get("source_quote") or matched_chunk.get("text") or "")[:220],
-                            "stem": stem,
-                            "options": opts,
-                            "correct_answer": ans,
-                            "explanation": str(item.get("explanation") or f"Căn cứ '{matched_chunk['filename']}'."),
+                    q_entry: dict[str, Any] = {
+                        "id": f"Q{len(ai_questions)+1:02d}-{hashlib.sha256(stem.encode()).hexdigest()[:6]}",
+                        "type": qt,
+                        "points": point_alloc[min(len(ai_questions), len(point_alloc) - 1)],
+                        "difficulty": str(item.get("difficulty") or "medium"),
+                        "bloom_level": str(item.get("bloom_level") or "Understand"),
+                        "knowledge_target": f"{blueprint.get('scope', 'Unit')} · Trang {int(item.get('source_page') or matched_chunk.get('page', 1))}",
+                        "source_doc_id": sdoc,
+                        "source_filename": matched_chunk["filename"],
+                        "source_page": int(item.get("source_page") or matched_chunk.get('page', 1)),
+                        "source_quote": str(item.get("source_quote") or matched_chunk.get("text") or "")[:220],
+                        "stem": stem,
+                        "options": opts,
+                        "correct_answer": ans,
+                        "explanation": str(item.get("explanation") or f"Căn cứ '{matched_chunk['filename']}'."),
+                    }
+                    if qt in ("essay", "oral"):
+                        q_entry["rubric"] = item.get("rubric") if isinstance(item.get("rubric"), dict) else {
+                            "max_points": q_entry["points"],
+                            "criteria": [ans],
                         }
-                    )
+                    ai_questions.append(q_entry)
                 if len(ai_questions) >= target_cnt:
                     engine_mode = "cloud_llm_grounded"
                     fallback_reason = None
@@ -775,6 +926,10 @@ async def generate_grounded_exam_questions_ai(
                     fallback_reason = fallback_reason or f"partial_llm_questions:{len(ai_questions)}/{target_cnt}"
                 else:
                     fallback_reason = fallback_reason or "llm_returned_zero_valid_questions"
+        except asyncio.TimeoutError:
+            ai_questions = []
+            engine_mode = "deterministic_grounded_fallback"
+            fallback_reason = f"llm_timeout_after_{llm_timeout_sec:.0f}s"
         except Exception as exc:
             ai_questions = []
             fallback_reason = f"llm_exception:{str(exc)[:140]}"
@@ -801,6 +956,13 @@ async def generate_grounded_exam_questions_ai(
         q["points"] = balanced[idx]
 
     val = validate_exam_questions(final_qs)
+    if not final_qs or not val["valid"]:
+        det_safe = generate_grounded_exam_questions(docs=docs, blueprint=blueprint, total_score_scale=total_score_scale)
+        final_qs = det_safe["questions"]
+        val = det_safe["validation"]
+        engine_mode = "deterministic_grounded_fallback"
+        fallback_reason = fallback_reason or "schema_validation_enforced_fallback"
+
     return {
         "questions": final_qs,
         "validation": val,

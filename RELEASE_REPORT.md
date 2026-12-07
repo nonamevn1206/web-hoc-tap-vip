@@ -1,18 +1,14 @@
-# ZOPALISH V24.2 — CRITICAL RECOVERY, TURBO PERFORMANCE & MASCOT/EXAM/PIXEL RELEASE REPORT (`17.0.0-master`)
+# ZOPALISH V24.6 — UNIFIED RECOVERY, ZOPACRAWL, ZOPASPEECH & ZOPAGAMEHUB RELEASE REPORT (`17.0.0-master`)
 
-- **Release Tag:** `ZOPALISH-V24.2-20261206` (`build_id: "ZOPALISH-V24.2-20261206-turbo"`)
-- **OWNER_ACCEPTED:** `0` (Pending owner review; legacy Dolphin removed across repo/dist/live (`404`), replaced by CC0 1.0 `RobotExpressive.glb` / `Fox.glb` pending owner acceptance)
+- **Release Tag:** `ZOPALISH-V24.6-20261207` (`build_id: "ZOPALISH-V24.6-20261207-unified"`)
+- **OWNER_ACCEPTED:** `0` (Pending owner review; legacy Dolphin removed (`404` live), CC0 `RobotExpressive.glb`/`Fox.glb` active, Neverwell Moor & Gothicvania Cemetery open-source builds integrated, ZopaCrawl & ZopaSpeech integrated)
 - **Service URL:** `https://zopalish.id.vn/`
-- **Health Check (`200 OK`):** `status: "ok"`, `version: "17.0.0-master"`, `release_tag: "ZOPALISH-V24.2-20261206"`, `build_id: "ZOPALISH-V24.2-20261206-turbo"`, `cloud_backend: "turso"`, `monetization_enabled: false`
+- **Health Check (`200 OK`):** `status: "ok"`, `version: "17.0.0-master"`, `release_tag: "ZOPALISH-V24.6-20261207"`, `build_id: "ZOPALISH-V24.6-20261207-unified"`, `cloud_backend: "turso"`, `monetization_enabled: false`
 - **GitHub Repository:** `https://github.com/nonamevn1206/web-hoc-tap-vip`
-- **V24.2 Code Commits:**
-  - `release/soft-aurora-zopa`: `4afef770c7fe0fa798da692fe4bf74beb7bfafb0` (V24.2 Turbo Performance, 64MB Streaming OCR, CC0 Mascot, Cohesive Pixel RPG/Roguelite, IELTS/Exam Bank Repair)
-  - `main`: `7a450b197abbb160b0bf044cec2a1711ba507957` (`prod-verified-7a450b1-47720816811`)
-  - *(Prior V24 CI Recovery baseline: `ca25801dacffa09938f7824c74a33929636cf190` / `3455e3af5938b8d5e2998bb010ac57421f2f465f`)*
-- **Verified Green GitHub Actions Runs:**
-  - `Zopalish CI` (`release/soft-aurora-zopa`): Run `47719385075` — ALL 6 jobs `success`
-  - `Zopalish CI` (`main`): Run `47720502536` — ALL 6 jobs `success`
-  - `Post-Deploy Guard & Safe Rollback` (`main`): Run `47720816811` — `success`
+- **Prior V24.2 Verified Release Commits:**
+  - `release/soft-aurora-zopa`: `4afef770c7fe0fa798da692fe4bf74beb7bfafb0` -> `2de890a0cd9a949e95afb6ebb56ac401349664e2` (Run `47719385075` & `47721324771` 6/6 `success`)
+  - `main`: `7a450b197abbb160b0bf044cec2a1711ba507957` -> `10243cc40fcea7a22b536de00f781e6c7ef51ebc` (`prod-verified-7a450b1-47720816811`, Runs `47720502536`, `47720816811`, `47721332270`, `47721697186` `success`)
+- **Latest V24.6 Report:** `docs/v24_reports/V24_6_RECOVERY_REPORT.md` & `docs/v24_reports/V24_6_PERF_REPORT.json`
 
 ## 1. V24.2 Before vs After Performance (`docs/v24_reports/V24_2_PERF_REPORT.json` & Live Prod)
 
@@ -35,7 +31,11 @@
 - **Mascot Replacement (`ZopaMascot3D.tsx`, `ZopaRoomPage.tsx`, `MASCOT_LICENSE_MANIFEST.json`):** Backed up and removed `Dolphin.glb` (`404` on live `https://zopalish.id.vn/assets/zopa/glb/Dolphin.glb`), `DolphinMascot.tsx`, `ZopaDolphinRig.tsx`, `ZopaAquariumWorld.tsx`, `dolphinMascotController.ts`, `pixarDolphinBuilder.ts`, `zopa3dModel.ts`; mounted CC0 1.0 `RobotExpressive.glb` (`463,988 B`, `200 OK` live) and `Fox.glb` (`162,852 B`) with studio lighting, WebGL disposal, XP/care persistence (`0 -> 2` XP), and `OWNER_ACCEPTED=0`.
 - **Cohesive Pixel RPG & Roguelite (`PhaserAetherVillage.tsx`, `PhaserLexiconHollow.tsx`):** Rebuilt `Aether Village Chronicles` on a single-palette 16x16 Kenney Tiny Town/Tiny Dungeon/RPG Urban `44x26` world with 4 story quests + Inventory/Skills HUD (`60.2 FPS` desktop / `60.6 FPS` mobile) and upgraded `Lexicon: The Hollow` (`60.7 FPS`), backed by `376` CC0 files in `ASSET_LICENSE_MANIFEST.json` with `0` 404s.
 - **IELTS Writing & Exam Bank Repair (`repair_v24_2_exams.py`, `ReadingWritingRoom.tsx`, `server.py`):** Repaired `omni_english.db` IELTS Writing (`id=5,6,7,8,33,126..133`), Aptis Writing, `aptis_practice.sqlite` (`100001` process diagram SVG), and `ultra_exam_bank.sqlite`; fixed `ErrorFeedbackItem` rendering and deterministic IELTS Writing rubric grading (`Band 7.0`, `TA/CC/LR/GR`).
-- **Security Scan & CI Gates:** `scan_repo_secrets_and_rights.py` (`Working-tree secret matches: 0`, `Git-history secret matches: 0`, `Unexpected PII emails: 0`, `Forbidden tracked files: 0`); `check_frontend_budget.py` + all 10 backend/OCR/game/E2E suites green locally & on CI; Cloud Storage Care 6/6 DB `PRAGMA integrity_check = ok`, `layers_verified = 6`, `cloud_backend = turso`.
+- **ZopaCrawl Engine (`ZopaCrawl/`, `zopacrawl_integration.py`, `AdminConsolePage.tsx`):** Free independent WaterCrawl alternative (`33/33` tests PASS) with Sitemap/RSS/OpenSearch discovery, HTML/PDF/DOCX/OCR extractors, BM25 semantic search, SHA-256/shingle dedup, license verifier, Knowledge Graph, Python SDK, JSON-RPC 2.0 MCP server, Turso CAS lease + monotonic `fencing_token`, active-user presence & Resource Guard, autonomous gap-audit + `exam_publishing_gate` loop, and Linear-styled Admin dashboard. *(Standalone new private repo `nonamevn1206/ZopaCrawl` is `BLOCKED` pending `gh`/PAT auth).*
+- **ZopaSpeech Real Media Engine (`ZopaSpeech/`, `zopaspeech_engine.py`, `auto_subtitle_ai.py`):** Removed hardcoded 1-line fake placeholder from `/api/music/import` and Tier 5 LLM hallucinations from `auto_subtitle_ai.py`; built real SRT/VTT/LRC/JSON/TXT parser, multi-hour chunked durable job queue (`PARTIAL_READY` -> `READY`), deterministic `en-GB`/`en-US` pronunciation scoring, `.srt/.vtt/.lrc/.json` subtitle upload in `VideoPodcastPage.tsx`, and live YouTube real extraction (`R1vskiVDwl4`: `176` segments, `704s`, `ytdlp_json3`).
+- **ZopaGameHub Real Open-Source Games (`public/games/`, `SandboxedGameHost.tsx`, `zopagamehub_routes.py`):** Verified untouched originals in headless Chrome (`Neverwell Moor` MIT/CC-BY-SA-3.0 + `Gothicvania Cemetery` MIT/Ansimuz CC0), integrated with origin-checked `zopa-game-bridge.js` and **English Inside Gameplay** adaptive CEFR quests/IPA/TTS/SRS (`0 -> 30 XP` Chrome bridge PASS).
+- **Listening Exam & Storage Care Repairs (`repair_v24_3_listening_and_exams.py`, `auto_storage_care.py`):** Repaired all 13 unquarantined missing-audio Listening exams (`0` unquarantined missing audio across all 3 DBs); fixed cross-loop `_get_maintenance_lock()` and added low-disk ingestion pause + ZopaCrawl temp/quarantine cleanup.
+- **Security Scan & V24.6 Acceptance Gate (`scripts/qa_v24_6_acceptance.py`, `V24_6_PERF_REPORT.json`):** `scan_repo_secrets_and_rights.py` (`0` issues), `146,999 B` initial JS gzip (`0` heavy preloads on `#home`), Desktop `892ms FCP / 1336ms LCP / 0.0737 CLS`, Mobile `0px` overflow, cached transitions `93.33ms p95`, interactive APIs `12–50ms` idle vs under ZopaCrawl tick (`-7.52%` to `+9ms`), TTS `12.83ms`, Listening 143 `21.8ms`, SW `zopalish-root-v24-6`, and `0` broken URLs in Chromium.
 
 ## 3. Google Drive Sync (`15Fk8kW16QzOkBsgxHjcy4PHkcj6fZIEL` Only)
 

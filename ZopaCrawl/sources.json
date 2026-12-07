@@ -1,0 +1,173 @@
+[
+  {
+    "id": "ielts-official",
+    "host": "ielts.org",
+    "paths": [
+      "/take-a-test/preparation-resources"
+    ],
+    "seeds": [
+      "https://ielts.org/take-a-test/preparation-resources"
+    ],
+    "category": "IELTS",
+    "mode": "metadata_only"
+  },
+  {
+    "id": "bc-ielts",
+    "host": "takeielts.britishcouncil.org",
+    "paths": [
+      "/prepare/ielts-free-practice-mock-tests"
+    ],
+    "seeds": [
+      "https://takeielts.britishcouncil.org/prepare/ielts-free-practice-mock-tests"
+    ],
+    "category": "IELTS",
+    "mode": "metadata_only"
+  },
+  {
+    "id": "cambridge-ielts",
+    "host": "www.cambridgeenglish.org",
+    "paths": [
+      "/exams-and-tests/ielts/preparation"
+    ],
+    "seeds": [
+      "https://www.cambridgeenglish.org/exams-and-tests/ielts/preparation/"
+    ],
+    "category": "IELTS",
+    "mode": "metadata_only"
+  },
+  {
+    "id": "ets-toeic",
+    "host": "www.ets.org",
+    "paths": [
+      "/toeic/test-takers",
+      "/toeic/about"
+    ],
+    "seeds": [
+      "https://www.ets.org/toeic/test-takers/prepare.html",
+      "https://www.ets.org/toeic/about/listening-reading.html",
+      "https://www.ets.org/toeic/about/speaking-writing.html"
+    ],
+    "category": "TOEIC",
+    "mode": "metadata_only"
+  },
+  {
+    "id": "bc-aptis",
+    "host": "www.britishcouncil.org",
+    "paths": [
+      "/exam/english/aptis"
+    ],
+    "seeds": [
+      "https://www.britishcouncil.org/exam/english/aptis/prepare-general"
+    ],
+    "category": "APTIS",
+    "mode": "metadata_only"
+  },
+  {
+    "id": "cambridge-qualifications",
+    "host": "www.cambridgeenglish.org",
+    "paths": [
+      "/exams-and-tests/qualifications"
+    ],
+    "seeds": [
+      "https://www.cambridgeenglish.org/exams-and-tests/qualifications/first/preparation/",
+      "https://www.cambridgeenglish.org/exams-and-tests/qualifications/ways-to-take-exam/digital/preparation/"
+    ],
+    "category": "CAMBRIDGE",
+    "mode": "metadata_only"
+  },
+  {
+    "id": "oer-discovery",
+    "host": "creativecommons.org",
+    "paths": [
+      "/about/education/education-oer-resources"
+    ],
+    "seeds": [
+      "https://creativecommons.org/about/education/education-oer-resources/"
+    ],
+    "category": "OER_DISCOVERY",
+    "mode": "metadata_only"
+  },
+  {
+    "id": "simple-wiki-oer",
+    "host": "simple.wikipedia.org",
+    "paths": [
+      "/wiki/English_grammar",
+      "/wiki/Vocabulary",
+      "/wiki/Listening",
+      "/wiki/Reading",
+      "/wiki/Academic_writing"
+    ],
+    "seeds": [
+      "https://simple.wikipedia.org/wiki/English_grammar",
+      "https://simple.wikipedia.org/wiki/Vocabulary"
+    ],
+    "category": "CEFR_OER",
+    "mode": "reuse_allowed",
+    "license_id": "CC-BY-SA-4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "attribution": "Simple English Wikipedia contributors (CC BY-SA 4.0)",
+    "reuse_reviewed": true,
+    "version": "2026.1"
+  },
+  {
+    "id": "wiktionary-rest-oer",
+    "host": "en.wiktionary.org",
+    "paths": [
+      "/api/rest_v1/page/definition",
+      "/wiki/resilience",
+      "/wiki/sustainability",
+      "/wiki/collaboration",
+      "/wiki/Appendix:English_irregular_verbs",
+      "/wiki/Appendix:Basic_English_word_list"
+    ],
+    "seeds": [
+      "https://en.wiktionary.org/api/rest_v1/page/definition/resilience",
+      "https://en.wiktionary.org/wiki/resilience",
+      "https://en.wiktionary.org/wiki/sustainability",
+      "https://en.wiktionary.org/wiki/collaboration"
+    ],
+    "category": "VOCAB_OER",
+    "mode": "reuse_allowed",
+    "license_id": "CC-BY-SA-4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "attribution": "Wiktionary contributors (CC BY-SA 4.0)",
+    "reuse_reviewed": true,
+    "version": "2026.1"
+  },
+  {
+    "id": "wikiversity-esl-oer",
+    "host": "en.wikiversity.org",
+    "paths": [
+      "/wiki/English_as_a_Second_Language",
+      "/wiki/Portal:English"
+    ],
+    "seeds": [
+      "https://en.wikiversity.org/wiki/English_as_a_Second_Language"
+    ],
+    "category": "GRAMMAR_OER",
+    "mode": "reuse_allowed",
+    "license_id": "CC-BY-SA-4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "attribution": "Wikiversity contributors (CC BY-SA 4.0)",
+    "reuse_reviewed": true,
+    "version": "2026.1"
+  },
+  {
+    "id": "wikibooks-english-oer",
+    "host": "en.wikibooks.org",
+    "paths": [
+      "/wiki/English_in_Use",
+      "/wiki/Rhetoric_and_Composition"
+    ],
+    "seeds": [
+      "https://en.wikibooks.org/wiki/English_in_Use"
+    ],
+    "category": "WRITING_OER",
+    "mode": "reuse_allowed",
+    "license_id": "CC-BY-SA-4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "attribution": "Wikibooks contributors (CC BY-SA 4.0)",
+    "reuse_reviewed": true,
+    "version": "2026.1"
+  }
+]

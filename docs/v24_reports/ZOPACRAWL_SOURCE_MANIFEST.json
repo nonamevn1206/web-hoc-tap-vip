@@ -1,0 +1,196 @@
+{
+  "generated_at": "2026-12-07T02:46:59.321414+00:00",
+  "sources_count": 11,
+  "sources": [
+    {
+      "id": "ielts-official",
+      "host": "ielts.org",
+      "category": "IELTS",
+      "mode": "metadata_only",
+      "retain_text": false,
+      "license_id": "",
+      "license_url": "",
+      "attribution": "",
+      "version": "1.0",
+      "reuse_reviewed": false
+    },
+    {
+      "id": "bc-ielts",
+      "host": "takeielts.britishcouncil.org",
+      "category": "IELTS",
+      "mode": "metadata_only",
+      "retain_text": false,
+      "license_id": "",
+      "license_url": "",
+      "attribution": "",
+      "version": "1.0",
+      "reuse_reviewed": false
+    },
+    {
+      "id": "cambridge-ielts",
+      "host": "www.cambridgeenglish.org",
+      "category": "IELTS",
+      "mode": "metadata_only",
+      "retain_text": false,
+      "license_id": "",
+      "license_url": "",
+      "attribution": "",
+      "version": "1.0",
+      "reuse_reviewed": false
+    },
+    {
+      "id": "ets-toeic",
+      "host": "www.ets.org",
+      "category": "TOEIC",
+      "mode": "metadata_only",
+      "retain_text": false,
+      "license_id": "",
+      "license_url": "",
+      "attribution": "",
+      "version": "1.0",
+      "reuse_reviewed": false
+    },
+    {
+      "id": "bc-aptis",
+      "host": "www.britishcouncil.org",
+      "category": "APTIS",
+      "mode": "metadata_only",
+      "retain_text": false,
+      "license_id": "",
+      "license_url": "",
+      "attribution": "",
+      "version": "1.0",
+      "reuse_reviewed": false
+    },
+    {
+      "id": "cambridge-qualifications",
+      "host": "www.cambridgeenglish.org",
+      "category": "CAMBRIDGE",
+      "mode": "metadata_only",
+      "retain_text": false,
+      "license_id": "",
+      "license_url": "",
+      "attribution": "",
+      "version": "1.0",
+      "reuse_reviewed": false
+    },
+    {
+      "id": "oer-discovery",
+      "host": "creativecommons.org",
+      "category": "OER_DISCOVERY",
+      "mode": "metadata_only",
+      "retain_text": false,
+      "license_id": "",
+      "license_url": "",
+      "attribution": "",
+      "version": "1.0",
+      "reuse_reviewed": false
+    },
+    {
+      "id": "simple-wiki-oer",
+      "host": "simple.wikipedia.org",
+      "category": "CEFR_OER",
+      "mode": "reuse_allowed",
+      "retain_text": true,
+      "license_id": "CC-BY-SA-4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "attribution": "Simple English Wikipedia contributors (CC BY-SA 4.0)",
+      "version": "2026.1",
+      "reuse_reviewed": true
+    },
+    {
+      "id": "wiktionary-rest-oer",
+      "host": "en.wiktionary.org",
+      "category": "VOCAB_OER",
+      "mode": "reuse_allowed",
+      "retain_text": true,
+      "license_id": "CC-BY-SA-4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "attribution": "Wiktionary contributors (CC BY-SA 4.0)",
+      "version": "2026.1",
+      "reuse_reviewed": true
+    },
+    {
+      "id": "wikiversity-esl-oer",
+      "host": "en.wikiversity.org",
+      "category": "GRAMMAR_OER",
+      "mode": "reuse_allowed",
+      "retain_text": true,
+      "license_id": "CC-BY-SA-4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "attribution": "Wikiversity contributors (CC BY-SA 4.0)",
+      "version": "2026.1",
+      "reuse_reviewed": true
+    },
+    {
+      "id": "wikibooks-english-oer",
+      "host": "en.wikibooks.org",
+      "category": "WRITING_OER",
+      "mode": "reuse_allowed",
+      "retain_text": true,
+      "license_id": "CC-BY-SA-4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "attribution": "Wikibooks contributors (CC BY-SA 4.0)",
+      "version": "2026.1",
+      "reuse_reviewed": true
+    }
+  ],
+  "gap_audit": {
+    "ok": true,
+    "db_totals": {
+      "omni_english.db": 194,
+      "ultra_exam_bank.sqlite": 303,
+      "aptis_practice.sqlite": 32
+    },
+    "listening_missing_audio_count": 0,
+    "listening_missing_audio": [],
+    "thin_slots": [
+      {
+        "exam_type": "TOEIC",
+        "skill": "reading",
+        "cefr": "B1",
+        "active_count": 2,
+        "target_min": 5,
+        "deficit": 3
+      },
+      {
+        "exam_type": "APTIS",
+        "skill": "grammar_vocab",
+        "cefr": "B1",
+        "active_count": 2,
+        "target_min": 5,
+        "deficit": 3
+      },
+      {
+        "exam_type": "CAMBRIDGE",
+        "skill": "reading",
+        "cefr": "A2",
+        "active_count": 0,
+        "target_min": 5,
+        "deficit": 5
+      }
+    ]
+  },
+  "rag_index": {
+    "ok": true,
+    "indexed_candidates": 0,
+    "skipped": 0,
+    "total_chunks": 461
+  },
+  "last_publish": {
+    "passed": true,
+    "quarantined": false,
+    "review_state": "verified",
+    "exam_id": 0,
+    "slug": "zopacrawl-toeic-reading-b1-6e99b32a",
+    "gate_failed_codes": [],
+    "gate_passed_count": 10,
+    "version": 0
+  },
+  "eval_benchmark": {
+    "retrieval_hits": 5,
+    "solver_total": 10,
+    "solver_verified": 10,
+    "solver_accuracy": 1.0
+  }
+}
