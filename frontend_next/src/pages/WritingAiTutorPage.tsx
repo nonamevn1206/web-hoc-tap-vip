@@ -28,8 +28,9 @@ import { GlassCard, GlassChip, GlassSurface } from '../components/glass';
 import { apiDelete, apiGet, apiPost, apiPut } from '../lib/api';
 import { zopaAudio } from '../lib/audio';
 import { zopaBus } from '../lib/zopaBus';
+import { GuidedWritingStudio } from '../components/GuidedWritingStudio';
 
-type TutorTab = 'academy' | 'transformations' | 'journal' | 'knowledge' | 'redpen';
+type TutorTab = 'academy' | 'guided' | 'transformations' | 'journal' | 'knowledge' | 'redpen';
 
 interface WritingExercise {
   id: string;
@@ -334,6 +335,9 @@ function resolveWritingLocationState(): { tab: TutorTab | null; espFocus: boolea
   }
   if (tabParam === 'journal' || baseLow === 'error_journal') return { tab: 'journal', espFocus: false };
   if (tabParam === 'academy' || baseLow === 'writing-academy') return { tab: 'academy', espFocus: false };
+  if (tabParam === 'guided' || tabParam === 'template' || baseLow === 'guided') {
+    return { tab: 'guided', espFocus: false };
+  }
   if (tabParam === 'redpen' || tabParam === 'ai_tutor' || baseLow === 'ai_tutor' || baseLow === 'ai-clinic') {
     return { tab: 'redpen', espFocus: false };
   }
@@ -1189,6 +1193,7 @@ export const WritingAiTutorPage: React.FC = () => {
           {(
             [
               { id: 'academy', label: `Writing Academy (${waLessons.length || 36})`, icon: PenTool },
+              { id: 'guided', label: 'Guided IELTS Template (12)', icon: BookOpenCheck },
               { id: 'transformations', label: `Viết lại câu (${tfTotal.toLocaleString('vi-VN')})`, icon: Repeat },
               { id: 'journal', label: `Sổ lỗi (${unresolvedCount})`, icon: BookOpen },
               { id: 'knowledge', label: `Knowledge & ESP (${knTopics.length || 12})`, icon: Compass },
@@ -2226,6 +2231,17 @@ export const WritingAiTutorPage: React.FC = () => {
             </div>
           )}
         </section>
+      )}
+
+      {/* TAB 1B: INTERACTIVE GUIDED WRITING TEMPLATE STUDIO (IELTS Task 1 & 2) */}
+      {tab === 'guided' && (
+        <GuidedWritingStudio
+          onSendToRedPen={(promptText, essayText) => {
+            setRedPrompt(promptText);
+            setRedText(essayText);
+            setTab('redpen');
+          }}
+        />
       )}
 
       {/* TAB 5: AI TUTOR (Busuu Conversations + Red-Pen with honest local-rubric badge) */}

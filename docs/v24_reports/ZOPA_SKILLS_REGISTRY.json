@@ -1,0 +1,432 @@
+{
+  "schema": "zopalish-v26.1-skills-registry",
+  "generated_at_utc": "2026-12-08T15:02:10.775965+00:00",
+  "coding_agent_skills_count": 12,
+  "coding_agent_skills": [
+    {
+      "name": "zopa-code-repair",
+      "path": ".agents/skills/zopa-code-repair/SKILL.md",
+      "scope": "coding-agent",
+      "status": "VERIFIED"
+    },
+    {
+      "name": "zopa-root-cause-analysis",
+      "path": ".agents/skills/zopa-root-cause-analysis/SKILL.md",
+      "scope": "coding-agent",
+      "status": "VERIFIED"
+    },
+    {
+      "name": "zopa-performance",
+      "path": ".agents/skills/zopa-performance/SKILL.md",
+      "scope": "coding-agent",
+      "status": "VERIFIED"
+    },
+    {
+      "name": "zopa-security",
+      "path": ".agents/skills/zopa-security/SKILL.md",
+      "scope": "coding-agent",
+      "status": "VERIFIED"
+    },
+    {
+      "name": "zopa-database",
+      "path": ".agents/skills/zopa-database/SKILL.md",
+      "scope": "coding-agent",
+      "status": "VERIFIED"
+    },
+    {
+      "name": "zopa-android",
+      "path": ".agents/skills/zopa-android/SKILL.md",
+      "scope": "coding-agent",
+      "status": "VERIFIED"
+    },
+    {
+      "name": "zopa-liquid-glass",
+      "path": ".agents/skills/zopa-liquid-glass/SKILL.md",
+      "scope": "coding-agent",
+      "status": "VERIFIED"
+    },
+    {
+      "name": "zopa-game-modding",
+      "path": ".agents/skills/zopa-game-modding/SKILL.md",
+      "scope": "coding-agent",
+      "status": "VERIFIED"
+    },
+    {
+      "name": "zopa-mascot-animation",
+      "path": ".agents/skills/zopa-mascot-animation/SKILL.md",
+      "scope": "coding-agent",
+      "status": "VERIFIED"
+    },
+    {
+      "name": "zopa-media-sync",
+      "path": ".agents/skills/zopa-media-sync/SKILL.md",
+      "scope": "coding-agent",
+      "status": "VERIFIED"
+    },
+    {
+      "name": "zopa-exam-audit",
+      "path": ".agents/skills/zopa-exam-audit/SKILL.md",
+      "scope": "coding-agent",
+      "status": "VERIFIED"
+    },
+    {
+      "name": "zopa-production-qa",
+      "path": ".agents/skills/zopa-production-qa/SKILL.md",
+      "scope": "coding-agent",
+      "status": "VERIFIED"
+    }
+  ],
+  "runtime_skills_count": 21,
+  "runtime_skills": [
+    {
+      "id": "english_tutor",
+      "title": "English Tutor",
+      "category": "tutoring",
+      "permission": "public",
+      "router_task": "english_tutor",
+      "input_schema": {
+        "question": "str"
+      },
+      "output_schema": {
+        "answer_vi": "str"
+      },
+      "description_vi": "Gia sư tiếng Anh AI kết hợp RAG 261k từ & Nemotron."
+    },
+    {
+      "id": "ielts_writing_coach",
+      "title": "IELTS Writing Coach",
+      "category": "writing",
+      "permission": "public",
+      "router_task": "ielts_writing",
+      "input_schema": {
+        "text": "str",
+        "prompt": "str?"
+      },
+      "output_schema": {
+        "band": "float",
+        "criteria": "dict"
+      },
+      "description_vi": "Chấm & phản hồi IELTS Writing theo 4 tiêu chí."
+    },
+    {
+      "id": "guided_writing_template",
+      "title": "Guided Writing Template",
+      "category": "writing",
+      "permission": "public",
+      "router_task": "ielts_writing",
+      "input_schema": {
+        "template_id": "str",
+        "slot_values": "dict",
+        "hint_level": "int"
+      },
+      "output_schema": {
+        "rubric": "dict",
+        "assembled_essay": "str"
+      },
+      "description_vi": "Khung viết IELTS Task 1/2 tương tác giảm dần gợi ý & chấp nhận tương đương."
+    },
+    {
+      "id": "grammar_checker",
+      "title": "Grammar Checker",
+      "category": "writing",
+      "permission": "public",
+      "router_task": "grammar_check",
+      "input_schema": {
+        "text": "str"
+      },
+      "output_schema": {
+        "corrected": "str",
+        "errors": "list"
+      },
+      "description_vi": "Kiểm tra ngữ pháp & collocation học thuật."
+    },
+    {
+      "id": "vocabulary_expert",
+      "title": "Vocabulary Expert",
+      "category": "vocabulary",
+      "permission": "public",
+      "router_task": "knowledge_synthesis",
+      "input_schema": {
+        "word": "str"
+      },
+      "output_schema": {
+        "ipa": "str",
+        "meaning_vi": "str"
+      },
+      "description_vi": "Tra cứu sâu từ điển 261k từ, IPA, CEFR & nghĩa Việt."
+    },
+    {
+      "id": "speaking_coach",
+      "title": "Speaking Coach",
+      "category": "speaking",
+      "permission": "public",
+      "router_task": "english_tutor",
+      "input_schema": {
+        "topic": "str",
+        "transcript": "str?"
+      },
+      "output_schema": {
+        "outline_steps_vi": "list"
+      },
+      "description_vi": "Xây dựng dàn ý Speaking IELTS/Aptis và cụm diễn đạt tự nhiên."
+    },
+    {
+      "id": "pronunciation_evaluator",
+      "title": "Pronunciation Evaluator",
+      "category": "speaking",
+      "permission": "public",
+      "router_task": "default",
+      "input_schema": {
+        "target_text": "str",
+        "spoken_text": "str"
+      },
+      "output_schema": {
+        "evaluation": "dict"
+      },
+      "description_vi": "Đánh giá độ khớp phát âm qua ZopaSpeech."
+    },
+    {
+      "id": "listening_assistant",
+      "title": "Listening Assistant",
+      "category": "listening",
+      "permission": "public",
+      "router_task": "default",
+      "input_schema": {
+        "transcript": "str",
+        "question": "str?"
+      },
+      "output_schema": {
+        "keyword_anchors": "list"
+      },
+      "description_vi": "Phân tích từ khóa & bẫy gây nhiễu bài nghe."
+    },
+    {
+      "id": "exam_generator",
+      "title": "Exam Generator",
+      "category": "exams",
+      "permission": "teacher",
+      "router_task": "exam_generation",
+      "input_schema": {
+        "blueprint_id": "str",
+        "count": "int"
+      },
+      "output_schema": {
+        "result": "dict"
+      },
+      "description_vi": "Sinh câu hỏi chuẩn blueprint có chống trùng lặp."
+    },
+    {
+      "id": "exam_structure_validator",
+      "title": "Exam Structure Validator",
+      "category": "exams",
+      "permission": "public",
+      "router_task": "default",
+      "input_schema": {
+        "exam_type": "str",
+        "questions": "list"
+      },
+      "output_schema": {
+        "passed_gate": "bool"
+      },
+      "description_vi": "Kiểm định cấu trúc IELTS/TOEIC/Aptis trước xuất bản."
+    },
+    {
+      "id": "learning_roadmap",
+      "title": "Learning Roadmap",
+      "category": "planning",
+      "permission": "learner",
+      "router_task": "default",
+      "input_schema": {
+        "cefr": "str",
+        "goal": "str",
+        "days": "int"
+      },
+      "output_schema": {
+        "phases": "list"
+      },
+      "description_vi": "Thiết kế lộ trình học theo CEFR & mục tiêu cá nhân."
+    },
+    {
+      "id": "personalized_srs",
+      "title": "Personalized SRS",
+      "category": "planning",
+      "permission": "learner",
+      "router_task": "default",
+      "input_schema": {
+        "quality": "int",
+        "interval_days": "int"
+      },
+      "output_schema": {
+        "next_interval_days": "int"
+      },
+      "description_vi": "Tính lịch ôn tập ngắt quãng SM-2 cá nhân hóa."
+    },
+    {
+      "id": "document_ocr",
+      "title": "Document OCR",
+      "category": "ocr",
+      "permission": "learner",
+      "router_task": "default",
+      "input_schema": {
+        "text": "str"
+      },
+      "output_schema": {
+        "unique_keywords": "list"
+      },
+      "description_vi": "Phân tích văn bản OCR thành bộ từ vựng CEFR/SRS."
+    },
+    {
+      "id": "knowledge_research",
+      "title": "Knowledge Research",
+      "category": "knowledge",
+      "permission": "public",
+      "router_task": "knowledge_synthesis",
+      "input_schema": {
+        "query": "str"
+      },
+      "output_schema": {
+        "citations": "list"
+      },
+      "description_vi": "Tìm kiếm tri thức kèm trích dẫn nguồn xác thực."
+    },
+    {
+      "id": "source_verification",
+      "title": "Source Verification",
+      "category": "security",
+      "permission": "public",
+      "router_task": "default",
+      "input_schema": {
+        "url": "str"
+      },
+      "output_schema": {
+        "allowed": "bool"
+      },
+      "description_vi": "Kiểm tra whitelist, license & chống SSRF cho URL nguồn."
+    },
+    {
+      "id": "bilingual_translation",
+      "title": "Bilingual Translation",
+      "category": "language",
+      "permission": "public",
+      "router_task": "english_tutor",
+      "input_schema": {
+        "text": "str"
+      },
+      "output_schema": {
+        "translated_text": "str"
+      },
+      "description_vi": "Dịch thuật học thuật Anh–Việt giữ nguyên sắc thái ngữ cảnh."
+    },
+    {
+      "id": "audio_alignment",
+      "title": "Audio Alignment",
+      "category": "media",
+      "permission": "public",
+      "router_task": "default",
+      "input_schema": {
+        "subtitles": "str",
+        "format": "srt|vtt|lrc"
+      },
+      "output_schema": {
+        "cue_count": "int"
+      },
+      "description_vi": "Phân tích & loại bỏ timestamp phụ đề giả qua ZopaSpeech."
+    },
+    {
+      "id": "game_quest_generator",
+      "title": "Game Quest Generator",
+      "category": "games",
+      "permission": "public",
+      "router_task": "default",
+      "input_schema": {
+        "game_id": "str",
+        "cefr": "str"
+      },
+      "output_schema": {
+        "quest": "dict"
+      },
+      "description_vi": "Sinh nhiệm vụ tiếng Anh gắn trực tiếp trong Game World."
+    },
+    {
+      "id": "classroom_assistant",
+      "title": "Classroom Assistant",
+      "category": "classroom",
+      "permission": "teacher",
+      "router_task": "default",
+      "input_schema": {
+        "topic": "str",
+        "cefr": "str"
+      },
+      "output_schema": {
+        "lesson_blocks": "list"
+      },
+      "description_vi": "Trợ lý giáo viên tạo giáo án 3 bước & bài kiểm tra nhanh."
+    },
+    {
+      "id": "error_diagnosis",
+      "title": "Error Diagnosis",
+      "category": "writing",
+      "permission": "learner",
+      "router_task": "root_cause_analysis",
+      "input_schema": {
+        "errors": "list"
+      },
+      "output_schema": {
+        "priority_focus": "str"
+      },
+      "description_vi": "Phân cụm lỗi ngữ pháp/từ vựng từ Nhật ký lỗi để luyện lại."
+    },
+    {
+      "id": "content_quality_control",
+      "title": "Content Quality Control",
+      "category": "admin_qa",
+      "permission": "admin",
+      "router_task": "knowledge_synthesis",
+      "input_schema": {
+        "title": "str",
+        "body": "str"
+      },
+      "output_schema": {
+        "approved": "bool",
+        "decision": "str"
+      },
+      "description_vi": "Cổng kiểm định cách ly placeholder/trùng lặp trước xuất bản KB."
+    }
+  ],
+  "runtime_execution_verified": {
+    "total_executed": 21,
+    "executed_ids": [
+      "english_tutor",
+      "ielts_writing_coach",
+      "guided_writing_template",
+      "grammar_checker",
+      "vocabulary_expert",
+      "speaking_coach",
+      "pronunciation_evaluator",
+      "listening_assistant",
+      "exam_structure_validator",
+      "learning_roadmap",
+      "personalized_srs",
+      "document_ocr",
+      "knowledge_research",
+      "source_verification",
+      "bilingual_translation",
+      "audio_alignment",
+      "game_quest_generator",
+      "error_diagnosis",
+      "exam_generator",
+      "classroom_assistant",
+      "content_quality_control"
+    ],
+    "rbac_401_403_enforced": true,
+    "secret_probe_blocked_400": true,
+    "pii_redaction_verified": true,
+    "guard_vectors": 12
+  },
+  "guided_writing_studio_verified": {
+    "task1_types": 7,
+    "task2_types": 5,
+    "equivalent_accepted_band": 7.0,
+    "gibberish_band": 0.0
+  }
+}
