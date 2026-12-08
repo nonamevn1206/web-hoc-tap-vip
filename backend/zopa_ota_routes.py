@@ -20,7 +20,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Response
 from pydantic import BaseModel
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -170,9 +170,11 @@ class TelemetryEventRequest(BaseModel):
 
 @router.get("/manifest")
 def get_ota_manifest(
+    response: Response,
     channel: str = Query(default="production", pattern="^(production|staging|canary)$"),
     native_version_code: int = Query(default=6, ge=1, le=9999),
 ) -> dict[str, Any]:
+    response.headers["Cache-Control"] = "public, max-age=120, s-maxage=300, stale-while-revalidate=600"
     return build_ota_manifest(channel=channel, native_version_code=native_version_code)
 
 

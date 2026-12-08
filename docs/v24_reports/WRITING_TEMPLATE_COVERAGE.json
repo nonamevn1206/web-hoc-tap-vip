@@ -1,0 +1,18 @@
+{
+  "commit": "1109d9ba89ad24b188b461aee55078cb53cd1c88",
+  "timestamp_utc": "2026-12-08T17:12:59.065875+00:00",
+  "environment": "Windows Python 3.14.7 + TestClient FastAPI",
+  "command": "python scripts/test_v26_3_master.py",
+  "gate": "G02",
+  "test_result": "PASS",
+  "evidence": {
+    "total_templates": 17,
+    "academic_task1": 7,
+    "gt_task1": 3,
+    "task2": 7,
+    "unique_intro_scaffolds": 17,
+    "plan_days": 40,
+    "levels_count": 7
+  },
+  "blocker": null
+}

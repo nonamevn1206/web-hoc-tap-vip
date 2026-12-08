@@ -1,0 +1,20 @@
+{
+  "commit": "1109d9ba89ad24b188b461aee55078cb53cd1c88",
+  "timestamp_utc": "2026-12-08T17:12:59.065875+00:00",
+  "environment": "Windows Python 3.14.7 + TestClient FastAPI",
+  "command": "python scripts/test_v26_3_master.py",
+  "gate": "G05",
+  "test_result": "PARTIAL_BLOCKED_CUTOVER",
+  "evidence": {
+    "anon_exams_public_cache_control": "public, max-age=60, s-maxage=300, stale-while-revalidate=600",
+    "anon_exams_304_etag": true,
+    "auth_exams_private_no_store": true,
+    "templates_304_etag": true,
+    "cloudflare_blueprint_verified": true,
+    "live_cloudflare_cutover": "BLOCKED (missing CLOUDFLARE_API_TOKEN & CLOUDFLARE_ACCOUNT_ID on host)"
+  },
+  "proposed_topology": [
+    "Web + Android local-first -> Cloudflare Workers Static Assets + Cache -> Render Origin (OCR/ASR/Heavy) -> Turso Primary -> Drive Backup"
+  ],
+  "blocker": "Missing CLOUDFLARE_API_TOKEN & CLOUDFLARE_ACCOUNT_ID for live Cloudflare Workers DNS cutover"
+}

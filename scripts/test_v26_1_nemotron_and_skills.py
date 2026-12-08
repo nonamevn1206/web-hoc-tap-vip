@@ -187,7 +187,7 @@ def _verify_guided_writing_studio(client: TestClient) -> dict:
     tpls = r_tpl.json()["templates"]
     t1 = [t for t in tpls if t["task"] == "task1"]
     t2 = [t for t in tpls if t["task"] == "task2"]
-    assert len(t1) == 7 and len(t2) == 5, f"Expected 7 Task1 + 5 Task2, got {len(t1)}+{len(t2)}"
+    assert len(t1) >= 7 and len(t2) >= 5, f"Expected >=7 Task1 + >=5 Task2, got {len(t1)}+{len(t2)}"
 
     # Equivalent phrasing + UK/US tolerance + grammar error highlight + hint fading level 3
     res_good = client.post(

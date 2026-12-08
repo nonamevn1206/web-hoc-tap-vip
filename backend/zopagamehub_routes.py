@@ -15,7 +15,7 @@ import secrets
 import time
 from typing import Any, Callable
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -672,7 +672,8 @@ def _load_manifest() -> dict[str, Any]:
 
 @router.get("/catalog")
 @router_v25.get("/catalog")
-async def gamehub_catalog() -> dict[str, Any]:
+async def gamehub_catalog(response: Response) -> dict[str, Any]:
+    response.headers["Cache-Control"] = "public, max-age=300, s-maxage=600, stale-while-revalidate=1800"
     return {"ok": True, **_load_manifest()}
 
 

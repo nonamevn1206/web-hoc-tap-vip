@@ -1,0 +1,35 @@
+{
+  "commit": "1109d9ba89ad24b188b461aee55078cb53cd1c88",
+  "timestamp_utc": "2026-12-08T17:12:59.065875+00:00",
+  "environment": "Windows Python 3.14.7 + TestClient FastAPI",
+  "command": "python scripts/test_v26_3_master.py",
+  "gate": "G05/G08",
+  "test_result": "PASS",
+  "evidence": {
+    "root_cause_fixed": "Skipped Turso exam_attempts network roundtrip for anonymous guest /api/exams requests; added idx_exam_attempts_user_id, idx_srs_cards_user_due, idx_writing_drafts_user_exam",
+    "query_plans": [
+      {
+        "db": "data/omni_english.db",
+        "sql": "SELECT id, exam_type, skill FROM exam_sets WHERE upper(exam_type) = 'IELTS' LIMIT 24",
+        "plan": [
+          "SEARCH exam_sets USING INDEX idx_exam_sets_upper_type_cefr (<expr>=?)"
+        ]
+      },
+      {
+        "db": "data/omni_english.db",
+        "sql": "SELECT id, word FROM vocab WHERE lower(word) = 'resilient' LIMIT 10",
+        "plan": [
+          "SEARCH vocab USING INDEX idx_vocab_word_lower (<expr>=?)"
+        ]
+      },
+      {
+        "db": "data/ultra_exam_bank.sqlite",
+        "sql": "SELECT id, title FROM exam_sets WHERE upper(exam_type) = 'APTIS' LIMIT 24",
+        "plan": [
+          "SEARCH exam_sets USING INDEX idx_exam_sets_upper_type_cefr (<expr>=?)"
+        ]
+      }
+    ]
+  },
+  "blocker": null
+}

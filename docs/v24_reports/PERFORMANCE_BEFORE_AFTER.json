@@ -1,0 +1,15 @@
+{
+  "commit": "1109d9ba89ad24b188b461aee55078cb53cd1c88",
+  "timestamp_utc": "2026-12-08T17:12:59.065875+00:00",
+  "environment": "Windows Python 3.14.7 + TestClient FastAPI",
+  "command": "python scripts/test_v26_3_master.py",
+  "gate": "G06",
+  "test_result": "PASS_LAB",
+  "evidence": {
+    "cold_boot_render_fix": "Delayed non-critical background prewarm/crawl/groq warmup tasks 6-25s in lifespan()",
+    "exams_catalog_fix": "Anonymous GET /api/exams skips Turso roundtrip + emits public s-maxage=300 & ETag 304",
+    "local_exams_warm_median_ms": 22.18,
+    "field_p75_status": "NOT_ENOUGH_FIELD_TRAFFIC_MEASURED_LAB_ONLY"
+  },
+  "blocker": null
+}

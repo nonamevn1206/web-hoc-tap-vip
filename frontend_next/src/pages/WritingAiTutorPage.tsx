@@ -1193,7 +1193,7 @@ export const WritingAiTutorPage: React.FC = () => {
           {(
             [
               { id: 'academy', label: `Writing Academy (${waLessons.length || 36})`, icon: PenTool },
-              { id: 'guided', label: 'Guided IELTS Template (12)', icon: BookOpenCheck },
+              { id: 'guided', label: 'Zopa Writing Studio (17)', icon: BookOpenCheck },
               { id: 'transformations', label: `Viết lại câu (${tfTotal.toLocaleString('vi-VN')})`, icon: Repeat },
               { id: 'journal', label: `Sổ lỗi (${unresolvedCount})`, icon: BookOpen },
               { id: 'knowledge', label: `Knowledge & ESP (${knTopics.length || 12})`, icon: Compass },

@@ -1,0 +1,16 @@
+{
+  "commit": "1109d9ba89ad24b188b461aee55078cb53cd1c88",
+  "timestamp_utc": "2026-12-08T17:12:59.065875+00:00",
+  "environment": "Windows Python 3.14.7 + TestClient FastAPI",
+  "command": "python scripts/test_v26_3_master.py",
+  "gate": "G05/G09",
+  "test_result": "PARTIAL_BLOCKED_CUTOVER",
+  "evidence": {
+    "render_origin": "https://zopalish.id.vn/",
+    "cloudflare_wrangler_config": "cloudflare/wrangler.jsonc",
+    "cloudflare_worker": "cloudflare/worker.ts",
+    "github_workflow": ".github/workflows/cloudflare-edge.yml",
+    "wrangler_preview_ready": true
+  },
+  "blocker": "Missing CLOUDFLARE_API_TOKEN & CLOUDFLARE_ACCOUNT_ID on host"
+}

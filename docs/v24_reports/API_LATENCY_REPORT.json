@@ -1,0 +1,25 @@
+{
+  "commit": "1109d9ba89ad24b188b461aee55078cb53cd1c88",
+  "timestamp_utc": "2026-12-08T17:12:59.065875+00:00",
+  "environment": "Windows Python 3.14.7 + TestClient FastAPI",
+  "command": "python scripts/test_v26_3_master.py",
+  "gate": "G06",
+  "test_result": "PASS_LOCAL_OPTIMIZED",
+  "evidence": {
+    "live_baseline_before_v26_3_ms": {
+      "GET /": 1527.2,
+      "GET /health": 883.1,
+      "GET /api/exams?exam_type=IELTS&page=1&page_size=24": 10844.0,
+      "GET /api/exams?exam_type=APTIS&page=1&page_size=24": 1456.4,
+      "GET /api/v26/writing/templates": 422.5,
+      "GET /api/v26/skills/registry": 363.0,
+      "GET /api/v25/ota/manifest": 1027.7
+    },
+    "local_optimized_after_v26_3_ms": {
+      "exams_ielts_cold_ms": 22.71,
+      "exams_ielts_warm_median_ms": 22.18
+    },
+    "note": "Re-measure live zopalish.id.vn post-deploy for live after numbers."
+  },
+  "blocker": null
+}

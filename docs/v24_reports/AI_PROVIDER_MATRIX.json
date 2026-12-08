@@ -1,6 +1,6 @@
 {
   "schema": "zopalish-v26.1-provider-matrix",
-  "generated_at_utc": "2026-12-08T15:02:10.775965+00:00",
+  "generated_at_utc": "2026-12-08T16:14:24.606824+00:00",
   "official_sources_audited": [
     "https://github.com/NVIDIA/skills",
     "https://github.com/NVIDIA-NeMo/Nemotron",

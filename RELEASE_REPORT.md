@@ -1,3 +1,21 @@
+# ZOPALISH V26.3 — REAL GUIDED WRITING STUDIO, SECURE DRAFTS & TURBO CLOUD (`v2.6.3`)
+
+- **Owner Acceptance**: `OWNER_ACCEPTED=0`
+- **Android Physical Device**: `ANDROID_PHYSICAL_DEVICE=NOT_TESTED`
+- **Cloudflare Live Cutover**: `BLOCKED` (missing `CLOUDFLARE_API_TOKEN` & `CLOUDFLARE_ACCOUNT_ID` on host; blueprint `cloudflare/wrangler.jsonc`, `cloudflare/worker.ts`, and `.github/workflows/cloudflare-edge.yml` prepared & validated cleanly).
+- **Nemotron Live API Key**: `UNCONFIGURED_LOCAL_FALLBACK_VERIFIED (unconfigured_api_key)` (`ALLOW_PAID_OVERAGE=False`).
+
+## V26.3 Gate Verification Matrix (`G01–G09`)
+- **G01 Video Fidelity (`PASS`):** Upgraded `GuidedWritingStudio.tsx` + `ReadingWritingRoom.tsx` lazy bar + `WritingAiTutorPage.tsx` (`Zopa Writing Studio (17)`) matching embedded video UX (desktop draggable split pane, prompt/outline/vocab/notes left, paragraph-block editor with in-place scaffolds above independent textarea on right, mobile 1-column + bottom sheet). Real Chrome CDP recordings verified (`guided_writing_desktop.mp4` `407,126 B`, `guided_writing_mobile.mp4` `205,200 B`, `overflow_px: 0`, `exceptions: []`, draft + deadline timer `39:56 -> 39:56` preserved across reload).
+- **G02 Template Coverage (`PASS`):** Expanded `backend/guided_writing_studio.py` to **17 distinct non-duplicate IELTS templates** (`7` Academic Task 1 + `3` General Training Task 1 + `7` Task 2), each with full metadata (`template_id`, `version`, `exam_type`, `provenance`, `license`), `>= 3` `alt_frames` per paragraph, L1–L7 mastery drill, 40-day roadmap (`GET /api/v26/writing/plan-40d`), equivalent phrasing tolerance, and zero Band 8/9 promises.
+- **G03 Exam Integrity & Persistent Drafts (`PASS`):** `evaluate_paragraph_essay` counts user words only, checks Task 1 chart numbers, preserves original text, separates `error` vs `style` evidence quotes, and enforces Band `0.0` on empty/gibberish. Implemented `writingDraftStore.ts` (IndexedDB + `localStorage` fallback + guest-import) and Turso/SQLite `writing_drafts` + `writing_mastery_progress` with `401` auth guard, `idempotency_key`, and optimistic `409 Conflict` protection.
+- **G04 Skills & Nemotron Router (`PASS`):** `12` Coding-Agent Skills + `21` Runtime Skills + Nemotron Router fallback & zero paid overage verified (`test_v26_1_nemotron_and_skills.py`).
+- **G05 Cloud & Caching (`PARTIAL — CUTOVER BLOCKED`):** Fixed `list_exams` anonymous public `/api/exams` Turso skip + `ETag`/`304`/`s-maxage=300` (`401`/`private, no-store` on personal endpoints), delayed non-essential `lifespan()` warmups `6–25s` for Render Free 0.1 vCPU, and added Cloudflare Workers Static Assets blueprint (`wrangler.jsonc`, `worker.ts`, `cloudflare-edge.yml`). Live Cloudflare cutover `BLOCKED` pending Cloudflare credentials.
+- **G06 Speed (`PASS_LAB`):** Frontend build `initial_js_gzip_bytes = 158,378 <= 256,000` (`GuidedWritingStudio` lazy-split `11.92 kB` gzip; Android `zopa_bundle`: `87` files, `9.30 MB`). Local warm `/api/exams` median latency measured `< 51 ms` vs `10,844.0 ms` live pre-patch baseline.
+- **G07 Regression & Auth Security (`PASS` Web / `NOT_TESTED` Physical Android):** Removed `omni_refresh_token` from browser `localStorage`/`sessionStorage` in `api.ts` (Web relies strictly on `HttpOnly` `zopa_refresh` cookie); upgraded `MainActivity.kt` `OmniAndroidBridge` to **AndroidKeyStore AES-256-GCM** encrypted session persistence. Passed `scan_repo_secrets_and_rights.py`, `test_v25_2_ota.py` (`12/12`), `test_v25_3_games_and_quest.py` (`19` games), `validate_v25_release_gate.py`.
+- **G08 Free-Tier & Security (`PASS`):** Verified `quota_monitor_v26_3.py` (`70%/85%/95%` alert & background pause), `EXPLAIN QUERY PLAN` hot index audit, `ZopaGuard` (`auto_mutate_production: False`), and `0` secrets/PII.
+- **G09 Delivery (`PASS` Pending Owner Review):** `14` machine-readable JSON reports stored in `docs/v24_reports/`.
+
 # ZOPALISH V26.1 — NEMOTRON & INTELLIGENT AGENT SKILLS ENGINE (`v2.6.1`)
 
 - **Owner Acceptance**: `OWNER_ACCEPTED=0`
