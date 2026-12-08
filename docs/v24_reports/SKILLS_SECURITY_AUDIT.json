@@ -1,0 +1,85 @@
+{
+  "schema": "zopalish-v26.1-skills-security-audit",
+  "generated_at_utc": "2026-12-08T15:02:10.775965+00:00",
+  "antigravity_skills_audited": 12,
+  "all_antigravity_skills_safe": true,
+  "findings": [
+    {
+      "skill": "zopa-code-repair",
+      "dangerous_patterns": [],
+      "secret_access": false,
+      "safe": true
+    },
+    {
+      "skill": "zopa-root-cause-analysis",
+      "dangerous_patterns": [],
+      "secret_access": false,
+      "safe": true
+    },
+    {
+      "skill": "zopa-performance",
+      "dangerous_patterns": [],
+      "secret_access": false,
+      "safe": true
+    },
+    {
+      "skill": "zopa-security",
+      "dangerous_patterns": [],
+      "secret_access": false,
+      "safe": true
+    },
+    {
+      "skill": "zopa-database",
+      "dangerous_patterns": [],
+      "secret_access": false,
+      "safe": true
+    },
+    {
+      "skill": "zopa-android",
+      "dangerous_patterns": [],
+      "secret_access": false,
+      "safe": true
+    },
+    {
+      "skill": "zopa-liquid-glass",
+      "dangerous_patterns": [],
+      "secret_access": false,
+      "safe": true
+    },
+    {
+      "skill": "zopa-game-modding",
+      "dangerous_patterns": [],
+      "secret_access": false,
+      "safe": true
+    },
+    {
+      "skill": "zopa-mascot-animation",
+      "dangerous_patterns": [],
+      "secret_access": false,
+      "safe": true
+    },
+    {
+      "skill": "zopa-media-sync",
+      "dangerous_patterns": [],
+      "secret_access": false,
+      "safe": true
+    },
+    {
+      "skill": "zopa-exam-audit",
+      "dangerous_patterns": [],
+      "secret_access": false,
+      "safe": true
+    },
+    {
+      "skill": "zopa-production-qa",
+      "dangerous_patterns": [],
+      "secret_access": false,
+      "safe": true
+    }
+  ],
+  "runtime_rbac_401_403": true,
+  "prompt_injection_and_secret_probe_blocked": true,
+  "pii_redaction_enforced": true,
+  "zopa_guard_auto_mutate_production": false,
+  "status": "PASS"
+}

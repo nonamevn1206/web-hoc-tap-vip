@@ -11260,6 +11260,7 @@ for _opt_mod_name in (
     "exam_blueprint_engine",
     "offline_pack_engine",
     "sync_queue_routes",
+    "zopa_v26_skills_routes",
 ):
     _opt_mod = None
     try:

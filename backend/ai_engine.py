@@ -769,6 +769,25 @@ async def _call_cloud_llm_json(
     return None, DETERMINISTIC_FALLBACK_ENGINE, "; ".join(errors) if errors else "no_cloud_provider_key_configured"
 
 
+async def route_with_nemotron(
+    task: str,
+    system_prompt: str,
+    user_prompt: str,
+    fallback_text: str,
+    preferred_provider: str | None = None,
+) -> dict[str, Any]:
+    """Delegate task through the V26.1 zero-paid-overage NemotronIntelligentRouter."""
+    from backend.nemotron_router import nemotron_router
+
+    return await nemotron_router.route_completion(
+        task=task,
+        system_prompt=system_prompt,
+        user_prompt=user_prompt,
+        local_fallback_fn=lambda _u: fallback_text,
+        preferred_provider=preferred_provider,
+    )
+
+
 async def check_errors(
     text: str,
     target_style: str = "academic",
