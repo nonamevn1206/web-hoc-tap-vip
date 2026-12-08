@@ -25,7 +25,10 @@ import { zopaAudio } from '../lib/audio';
 import { zopaBus } from '../lib/zopaBus';
 import { ExamQuestionNavigatorSheet } from './ExamQuestionNavigatorSheet';
 import { GlassSegmentedControl } from './glass';
+import type { WritingStudioMode } from '../lib/writingDraftStore';
 import type { ExamDetail, ExamQuestion } from '../types';
+
+const LazyGuidedWritingStudio = React.lazy(() => import('./GuidedWritingStudio'));
 
 const LEARNER_BRACKET_PREFIX_RE =
   /\[(?:Aptis|IELTS|TOEIC|Cambridge|Grammar|Vocab|Vocabulary|Reading|Academic\s+Reading|Writing|Speaking|Listening|Part\s*\d+|Pre-A\d|A\d\s+(?:Key|Movers|Flyers)|B\d\s+Preliminary|Tuyển\s+sinh)[^\]]*\]\s*/gi;
@@ -684,6 +687,7 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
   const isToeic = examType === 'TOEIC';
   const isAptis = examType === 'APTIS';
   const isCambridge = examType === 'CAMBRIDGE';
+  const [guidedStudioMode, setGuidedStudioMode] = useState<WritingStudioMode | null>(null);
   const ieltsTrack = isIelts ? resolveIeltsTrack(exam) : null;
   const cambridgeLevel = isCambridge ? resolveCambridgeLevelLabel(exam) : '';
   const skill = String(exam.skill || '').toLowerCase();
@@ -1545,6 +1549,80 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
           )}
         </div>
       </div>
+
+      {/* V26.3 Guided Writing Studio Mode Bar for IELTS Writing exams */}
+      {isIelts && isWritingMode && (
+        <div
+          data-testid="ielts-writing-studio-bar"
+          className="mx-4 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-teal-200/80 bg-teal-50/70 px-3.5 py-2 text-xs dark:border-teal-800/70 dark:bg-teal-950/30"
+        >
+          <div className="flex items-center gap-2 font-bold text-teal-900 dark:text-teal-200">
+            <Sparkles className="h-4 w-4 text-teal-600" />
+            <span>Zopa Writing Studio (Chia đoạn & Khung cấu trúc tại chỗ):</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                ['template', 'Học theo mẫu'],
+                ['guided', 'Luyện có hướng dẫn'],
+                ['independent', 'Viết độc lập'],
+                ['exam', 'Thi thử (Studio)'],
+              ] as Array<[WritingStudioMode, string]>
+            ).map(([mId, mLabel]) => (
+              <button
+                key={mId}
+                type="button"
+                onClick={() => setGuidedStudioMode(guidedStudioMode === mId ? null : mId)}
+                className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                  guidedStudioMode === mId
+                    ? 'bg-teal-600 text-white shadow-xs'
+                    : 'border border-teal-200 bg-white text-teal-800 hover:bg-teal-100/70 dark:border-teal-800 dark:bg-slate-900 dark:text-teal-200'
+                }`}
+              >
+                {mLabel}
+              </button>
+            ))}
+            {guidedStudioMode && (
+              <button
+                type="button"
+                onClick={() => setGuidedStudioMode(null)}
+                className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              >
+                Về form thi chuẩn
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {isIelts && isWritingMode && guidedStudioMode && (
+        <div className="mx-4 mt-3">
+          <React.Suspense
+            fallback={
+              <div className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-white p-6 text-xs text-slate-500">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Đang mở Writing Studio...
+              </div>
+            }
+          >
+            <LazyGuidedWritingStudio
+              initialExamId={String(exam.id)}
+              initialPrompt={sanitizeExamText(
+                String(content.prompt_en || content.prompt || questions[0]?.question || exam.subtitle_vi || exam.title || '')
+              )}
+              initialPromptVi={sanitizeExamText(String(content.prompt_vi || ''))}
+              initialTask={
+                String(content.task_type || questions[0]?.task_type || '').toLowerCase().includes('1')
+                  ? 'task1'
+                  : 'task2'
+              }
+              initialMode={guidedStudioMode}
+              initialDurationMins={exam.duration_mins || undefined}
+              onExitExamMode={() => setGuidedStudioMode(null)}
+            />
+          </React.Suspense>
+        </div>
+      )}
 
       {/* Practice-only Word Dictionary Banner (strictly suppressed in Strict mode) */}
       {!isStrictMode && lookupWord && (

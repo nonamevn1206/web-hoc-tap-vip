@@ -641,9 +641,21 @@ async def lifespan(app_instance: FastAPI):
         await ensure_hot_query_indexes_safely()
     except Exception:
         pass
-    _ai_warmup_task = asyncio.create_task(ai_engine.warmup_groq_connection())
+    async def _delayed_bg(delay_s: float, coro: Any) -> Any:
+        try:
+            await asyncio.sleep(delay_s)
+            return await coro
+        except asyncio.CancelledError:
+            try:
+                coro.close()
+            except Exception:
+                pass
+            raise
+
+    _bg_delay = 0.2 if os.environ.get("ZOPA_FAST_STARTUP", "") == "1" else 18.0
+    _ai_warmup_task = asyncio.create_task(_delayed_bg(6.0 if _bg_delay > 1 else _bg_delay, ai_engine.warmup_groq_connection()))
     if os.environ.get("OMNI_SKIP_PREWARM", "").strip() != "1":
-        _prewarm_task = asyncio.create_task(audio_engine.prewarm_top_clips())
+        _prewarm_task = asyncio.create_task(_delayed_bg(_bg_delay, audio_engine.prewarm_top_clips()))
     _watchdog_task = asyncio.create_task(
         self_healing.watchdog_loop(
             cloud_db,
@@ -659,10 +671,10 @@ async def lifespan(app_instance: FastAPI):
     )
     _storage_care_task = None
     if _auto_storage_care is not None and hasattr(_auto_storage_care, "run_startup_maintenance"):
-        _storage_care_task = asyncio.create_task(_auto_storage_care.run_startup_maintenance())
+        _storage_care_task = asyncio.create_task(_delayed_bg(_bg_delay + 4.0, _auto_storage_care.run_startup_maintenance()))
     _zopacrawl_start_task = None
     if _zopacrawl_integration is not None and hasattr(_zopacrawl_integration, "start_zopacrawl_supervisor"):
-        _zopacrawl_start_task = asyncio.create_task(_zopacrawl_integration.start_zopacrawl_supervisor())
+        _zopacrawl_start_task = asyncio.create_task(_delayed_bg(_bg_delay + 7.0, _zopacrawl_integration.start_zopacrawl_supervisor()))
     if os.environ.get("GDRIVE_SERVICE_ACCOUNT_JSON", "").strip() and os.environ.get("GDRIVE_FOLDER_ID", "").strip():
         _drive_vault_task = asyncio.create_task(cloud_db.drive_vault_loop())
     try:
@@ -5851,7 +5863,7 @@ async def list_exams(
     sort: str = Query("id", pattern="^(id|duration|title)$"),
     page: int = Query(1, ge=1),
     page_size: int | None = Query(None, ge=1, le=200),
-) -> dict[str, Any]:
+) -> Response:
     uid = resolve_user_id(request)
     eff_cefr = (cefr or level).strip().upper()
     if eff_cefr and eff_cefr not in CEFR_LEVELS and eff_cefr not in ("UNCLASSIFIED", "ALL"):
@@ -5974,31 +5986,59 @@ async def list_exams(
         return out, len(out)
 
     exams, total = await run_ro_db(_q, exam_catalog=True)
-    attempts = await cloud_db.query_all("SELECT exam_id, exam_type, score_converted FROM exam_attempts WHERE user_id = ?", (uid,))
-    best_map: dict[int, float] = {}
-    cnt_map: dict[int, int] = {}
-    for a in attempts:
-        eid = int(a["exam_id"])
-        sc = float(a.get("score_converted") or 0)
-        if sc >= 0 and a["exam_type"] == "SCHOOL":
-            best_map[eid] = max(best_map.get(eid, 0.0), sc)
-        cnt_map[eid] = cnt_map.get(eid, 0) + 1
-    for e in exams:
-        eid = int(e["id"])
-        e["best_score"] = best_map.get(eid)
-        e["attempt_count"] = cnt_map.get(eid, 0)
-    if norm_status == "attempted":
-        exams = [e for e in exams if e["attempt_count"] > 0]
-        total = len(exams)
-    elif norm_status == "unattempted":
-        exams = [e for e in exams if e["attempt_count"] == 0]
-        total = len(exams)
+    has_user_creds = bool(
+        (request.headers.get("authorization") or "").strip()
+        or request.cookies.get(AUTH_COOKIE_NAME)
+        or (uid and uid != "guest" and not uid.startswith("g_"))
+    )
+    is_public_anon = (not has_user_creds) and (not norm_status)
+
+    if is_public_anon:
+        for e in exams:
+            e["best_score"] = None
+            e["attempt_count"] = 0
+    else:
+        attempts = await cloud_db.query_all(
+            "SELECT exam_id, exam_type, score_converted FROM exam_attempts WHERE user_id = ?",
+            (uid,),
+        )
+        best_map: dict[int, float] = {}
+        cnt_map: dict[int, int] = {}
+        for a in attempts:
+            eid = int(a["exam_id"])
+            sc = float(a.get("score_converted") or 0)
+            if sc >= 0 and a["exam_type"] == "SCHOOL":
+                best_map[eid] = max(best_map.get(eid, 0.0), sc)
+            cnt_map[eid] = cnt_map.get(eid, 0) + 1
+        for e in exams:
+            eid = int(e["id"])
+            e["best_score"] = best_map.get(eid)
+            e["attempt_count"] = cnt_map.get(eid, 0)
+        if norm_status == "attempted":
+            exams = [e for e in exams if e["attempt_count"] > 0]
+            total = len(exams)
+        elif norm_status == "unattempted":
+            exams = [e for e in exams if e["attempt_count"] == 0]
+            total = len(exams)
+
     if page_size is not None and (needs_python_filter or norm_status):
         total = len(exams)
         start = (page - 1) * page_size
         exams = exams[start : start + page_size]
     has_next = bool(page_size is not None and (page * page_size) < total)
-    return {"exams": exams, "total": total, "page": page, "page_size": page_size, "has_next": has_next}
+    payload_out = {"exams": exams, "total": total, "page": page, "page_size": page_size, "has_next": has_next}
+    if is_public_anon:
+        raw_bytes = json.dumps(payload_out, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        etag = f'W/"{hashlib.sha256(raw_bytes).hexdigest()[:16]}"'
+        cache_hdr = "public, max-age=60, s-maxage=300, stale-while-revalidate=600"
+        if (request.headers.get("if-none-match") or "").strip() == etag:
+            return Response(status_code=304, headers={"ETag": etag, "Cache-Control": cache_hdr, "Vary": "Authorization, Cookie"})
+        return Response(
+            content=raw_bytes,
+            media_type="application/json",
+            headers={"ETag": etag, "Cache-Control": cache_hdr, "Vary": "Authorization, Cookie"},
+        )
+    return JSONResponse(content=payload_out, headers={"Cache-Control": "private, no-store"})
 
 
 @app.get("/api/exams/drill/{tag:path}")

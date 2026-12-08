@@ -1,24 +1,24 @@
 {
   "schema": "zopalish-v26.1-evaluation-before-after",
-  "generated_at_utc": "2026-12-08T15:02:10.775965+00:00",
+  "generated_at_utc": "2026-12-08T16:14:24.606824+00:00",
   "owner_accepted": 0,
   "nemotron_comparison_note": "External live Nemotron 3.5 Lightning Free calls were not executed when API keys are unconfigured on host; measured deterministic fallback + normalized semantic cache vs cold path honestly.",
   "benchmark": {
     "nemotron_vercel_free_callable": false,
     "nemotron_live_status": "UNCONFIGURED_LOCAL_FALLBACK_VERIFIED (unconfigured_api_key)",
-    "cold_avg_latency_ms": 81.977,
-    "warm_semantic_cache_avg_ms": 0.1,
+    "cold_avg_latency_ms": 84.937,
+    "warm_semantic_cache_avg_ms": 0.153,
     "total_tokens_est": 153,
     "cpu_ms": 15.62,
-    "ram_delta_kb": 105.59,
+    "ram_delta_kb": 105.47,
     "ram_peak_kb": 219.68,
     "rss_mb": 0.0,
     "sse_streaming_ok": true,
     "knowledge_improver_quality_gate_ok": true
   },
   "guided_writing": {
-    "task1_types": 7,
-    "task2_types": 5,
+    "task1_types": 10,
+    "task2_types": 7,
     "equivalent_accepted_band": 7.0,
     "gibberish_band": 0.0
   },

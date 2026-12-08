@@ -423,8 +423,44 @@ SQLITE_SCHEMA_STATEMENTS: list[str] = [
     "CREATE INDEX IF NOT EXISTS idx_act_user_date ON study_activity(user_id, study_date)",
     "CREATE INDEX IF NOT EXISTS idx_notes_user ON user_notes(user_id, updated_at)",
     "CREATE INDEX IF NOT EXISTS idx_exam_attempts_user ON exam_attempts(user_id, created_at DESC)",
+    "CREATE INDEX IF NOT EXISTS idx_exam_attempts_user_id ON exam_attempts(user_id)",
+    "CREATE INDEX IF NOT EXISTS idx_srs_cards_user_due ON srs_cards(user_id, next_review_date)",
     "CREATE INDEX IF NOT EXISTS idx_exam_sessions_user ON exam_sessions(user_id, status, updated_at DESC)",
     "CREATE INDEX IF NOT EXISTS idx_srs_decks_user ON user_decks(user_id)",
+    """
+    CREATE TABLE IF NOT EXISTS writing_drafts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id TEXT NOT NULL,
+        scope TEXT NOT NULL DEFAULT 'user',
+        exam_id TEXT NOT NULL,
+        attempt_id TEXT NOT NULL DEFAULT 'default',
+        template_id TEXT NOT NULL DEFAULT 't2_discussion',
+        mode TEXT NOT NULL DEFAULT 'guided',
+        revision INTEGER NOT NULL DEFAULT 1,
+        paragraphs_json TEXT NOT NULL DEFAULT '{}',
+        notes_text TEXT NOT NULL DEFAULT '',
+        word_count INTEGER NOT NULL DEFAULT 0,
+        timer_deadline_ms INTEGER NOT NULL DEFAULT 0,
+        idempotency_key TEXT NOT NULL DEFAULT '',
+        updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+        UNIQUE(user_id, exam_id, attempt_id)
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS idx_writing_drafts_user_exam ON writing_drafts(user_id, exam_id)",
+    """
+    CREATE TABLE IF NOT EXISTS writing_mastery_progress (
+        user_id TEXT NOT NULL,
+        template_id TEXT NOT NULL,
+        current_level INTEGER NOT NULL DEFAULT 1,
+        best_score REAL NOT NULL DEFAULT 0,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        time_spent_sec INTEGER NOT NULL DEFAULT 0,
+        srs_next_review TEXT NOT NULL DEFAULT '',
+        error_log_json TEXT NOT NULL DEFAULT '[]',
+        updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+        PRIMARY KEY (user_id, template_id)
+    )
+    """,
 ]
 
 

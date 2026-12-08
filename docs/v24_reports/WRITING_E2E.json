@@ -1,0 +1,35 @@
+{
+  "ok": true,
+  "desktop": {
+    "viewport": "1440x900",
+    "template_options": 17,
+    "overflow_px": 0,
+    "word_count_after_intro": "28/250 từ",
+    "timer_before_reload": "39:56",
+    "timer_after_reload": "39:56",
+    "draft_restored_after_reload": true,
+    "exam_mode_hides_scaffolds": true,
+    "rubric_rendered": true,
+    "video": {
+      "ok": true,
+      "path": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\v26_3_qa\\guided_writing_desktop.mp4",
+      "bytes": 407126
+    }
+  },
+  "mobile": {
+    "viewport": "393x851",
+    "overflow_px": 0,
+    "prompt_sheet_opened": true,
+    "video": {
+      "ok": true,
+      "path": "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\v26_3_qa\\guided_writing_mobile.mp4",
+      "bytes": 205200
+    }
+  },
+  "exceptions": [],
+  "screenshots": [
+    "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\v26_3_qa\\desktop_studio.png",
+    "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\v26_3_qa\\desktop_rubric.png",
+    "C:\\Users\\ASUS\\.gemini\\antigravity\\brain\\2f01d2df-61e6-4f06-83c0-13fcc8273b9f\\v26_3_qa\\mobile_studio.png"
+  ]
+}

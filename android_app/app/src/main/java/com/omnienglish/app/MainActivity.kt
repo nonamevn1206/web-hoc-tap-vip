@@ -51,9 +51,17 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import android.os.Handler
 import android.os.Looper
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceResponse
+import java.security.KeyStore
 import java.util.Locale
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 
 class MainActivity : AppCompatActivity() {
 
@@ -1286,20 +1294,100 @@ class OmniAndroidBridge(private val activity: MainActivity) {
         activity.hideBootOverlay()
     }
 
+    private fun getOrCreateKeystoreKey(): SecretKey? {
+        return try {
+            val ks = KeyStore.getInstance("AndroidKeyStore")
+            ks.load(null)
+            val alias = "zopa_auth_aes_key"
+            (ks.getKey(alias, null) as? SecretKey) ?: run {
+                val gen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+                gen.init(
+                    KeyGenParameterSpec.Builder(
+                        alias,
+                        KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+                    )
+                        .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                        .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                        .setKeySize(256)
+                        .build()
+                )
+                gen.generateKey()
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun encryptSessionPayload(plain: String): String {
+        val key = getOrCreateKeystoreKey() ?: return ""
+        return try {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, key)
+            val iv = cipher.iv
+            val cipherBytes = cipher.doFinal(plain.toByteArray(Charsets.UTF_8))
+            val combined = ByteArray(1 + iv.size + cipherBytes.size)
+            combined[0] = iv.size.toByte()
+            System.arraycopy(iv, 0, combined, 1, iv.size)
+            System.arraycopy(cipherBytes, 0, combined, 1 + iv.size, cipherBytes.size)
+            Base64.encodeToString(combined, Base64.NO_WRAP)
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    private fun decryptSessionPayload(encoded: String): String {
+        if (encoded.isEmpty()) return ""
+        val key = getOrCreateKeystoreKey() ?: return ""
+        return try {
+            val combined = Base64.decode(encoded, Base64.NO_WRAP)
+            if (combined.size < 14) return ""
+            val ivLen = combined[0].toInt() and 0xFF
+            if (combined.size <= 1 + ivLen) return ""
+            val iv = combined.copyOfRange(1, 1 + ivLen)
+            val cipherBytes = combined.copyOfRange(1 + ivLen, combined.size)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv))
+            String(cipher.doFinal(cipherBytes), Charsets.UTF_8)
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
     @JavascriptInterface
     fun saveAuthSession(sessionJson: String?) {
         val clean = sessionJson?.trim() ?: ""
-        activity.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putString(MainActivity.KEY_AUTH_SESSION_JSON, clean)
-            .apply()
+        val prefs = activity.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE)
+        if (clean.isEmpty()) {
+            prefs.edit()
+                .remove("zopa_auth_session_enc_v2")
+                .remove(MainActivity.KEY_AUTH_SESSION_JSON)
+                .apply()
+            CookieManager.getInstance().flush()
+            return
+        }
+        val encrypted = encryptSessionPayload(clean)
+        if (encrypted.isNotEmpty()) {
+            prefs.edit()
+                .putString("zopa_auth_session_enc_v2", encrypted)
+                .remove(MainActivity.KEY_AUTH_SESSION_JSON)
+                .apply()
+        }
         CookieManager.getInstance().flush()
     }
 
     @JavascriptInterface
     fun loadAuthSession(): String {
         val prefs = activity.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE)
-        val raw = prefs.getString(MainActivity.KEY_AUTH_SESSION_JSON, "") ?: ""
+        val enc = prefs.getString("zopa_auth_session_enc_v2", "") ?: ""
+        var raw = if (enc.isNotEmpty()) decryptSessionPayload(enc) else ""
+        if (raw.isEmpty()) {
+            // Migrate any legacy plaintext session and erase plaintext entry immediately
+            val legacy = prefs.getString(MainActivity.KEY_AUTH_SESSION_JSON, "") ?: ""
+            if (legacy.isNotEmpty()) {
+                raw = legacy
+                saveAuthSession(legacy)
+            }
+        }
         if (raw.isEmpty()) return ""
         return try {
             val obj = org.json.JSONObject(raw)
@@ -1312,11 +1400,11 @@ class OmniAndroidBridge(private val activity: MainActivity) {
             } else {
                 obj.put("lastActiveAt", now)
                 val updated = obj.toString()
-                prefs.edit().putString(MainActivity.KEY_AUTH_SESSION_JSON, updated).apply()
+                saveAuthSession(updated)
                 updated
             }
         } catch (_: Exception) {
-            raw
+            ""
         }
     }
 
@@ -1324,6 +1412,7 @@ class OmniAndroidBridge(private val activity: MainActivity) {
     fun clearAuthSession() {
         activity.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
+            .remove("zopa_auth_session_enc_v2")
             .remove(MainActivity.KEY_AUTH_SESSION_JSON)
             .apply()
         CookieManager.getInstance().flush()

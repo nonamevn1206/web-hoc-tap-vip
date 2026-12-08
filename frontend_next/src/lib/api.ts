@@ -1,9 +1,20 @@
 const TOKEN_KEY = 'omni_jwt_token';
-const REFRESH_KEY = 'omni_refresh_token';
+const LEGACY_REFRESH_KEY = 'omni_refresh_token';
 const USER_KEY = 'omni_auth_user';
 const REMEMBER_KEY = 'omni_auth_remember';
 const LAST_ACTIVE_KEY = 'omni_last_active_at';
 export const INACTIVITY_LIMIT_MS = 15 * 24 * 60 * 60 * 1000;
+let inMemoryNativeRefreshToken = '';
+
+// V26.3 Security Lock: scrub legacy plaintext refresh_token from browser storage (Web uses HttpOnly cookie; Android uses Keystore)
+try {
+  if (typeof window !== 'undefined') {
+    localStorage.removeItem(LEGACY_REFRESH_KEY);
+    sessionStorage.removeItem(LEGACY_REFRESH_KEY);
+  }
+} catch {
+  // ignore storage errors
+}
 
 export type BackendConnectionStatus = 'online' | 'waking' | 'offline';
 const BACKEND_STATUS_EVENT = 'zopa:backend-status';
@@ -68,7 +79,7 @@ function hydrateFromAndroidBridge(): void {
       return;
     }
     if (parsed?.token) localStorage.setItem(TOKEN_KEY, parsed.token);
-    if (parsed?.refreshToken) localStorage.setItem(REFRESH_KEY, parsed.refreshToken);
+    if (parsed?.refreshToken) inMemoryNativeRefreshToken = parsed.refreshToken;
     if (parsed?.user) localStorage.setItem(USER_KEY, JSON.stringify(parsed.user));
     if (parsed?.token || parsed?.refreshToken) {
       localStorage.setItem(REMEMBER_KEY, '1');
@@ -111,11 +122,7 @@ export function getAuthToken(): string {
 
 export function getRefreshToken(): string {
   hydrateFromAndroidBridge();
-  try {
-    return localStorage.getItem(REFRESH_KEY) || sessionStorage.getItem(REFRESH_KEY) || '';
-  } catch {
-    return '';
-  }
+  return inMemoryNativeRefreshToken;
 }
 
 export function getCachedAuthUser<T = unknown>(): T | null {
@@ -130,19 +137,19 @@ export function getCachedAuthUser<T = unknown>(): T | null {
 
 export function setAuthSession(token: string, user?: unknown, remember = true, refreshToken?: string): void {
   try {
-    const existingRefresh = refreshToken ?? (localStorage.getItem(REFRESH_KEY) || sessionStorage.getItem(REFRESH_KEY) || '');
+    const existingRefresh = refreshToken ?? inMemoryNativeRefreshToken;
+    if (refreshToken !== undefined) {
+      inMemoryNativeRefreshToken = getAndroidBridge() ? (refreshToken || '') : '';
+    }
     localStorage.removeItem(TOKEN_KEY);
     sessionStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
     sessionStorage.removeItem(USER_KEY);
-    localStorage.removeItem(REFRESH_KEY);
-    sessionStorage.removeItem(REFRESH_KEY);
+    localStorage.removeItem(LEGACY_REFRESH_KEY);
+    sessionStorage.removeItem(LEGACY_REFRESH_KEY);
     if (token) {
       const store = remember ? localStorage : sessionStorage;
       store.setItem(TOKEN_KEY, token);
-      if (existingRefresh) {
-        store.setItem(REFRESH_KEY, existingRefresh);
-      }
       localStorage.setItem(REMEMBER_KEY, remember ? '1' : '0');
       if (user) {
         store.setItem(USER_KEY, JSON.stringify(user));
@@ -166,11 +173,12 @@ export function setAuthSession(token: string, user?: unknown, remember = true, r
 }
 
 export function clearAuthSession(): void {
+  inMemoryNativeRefreshToken = '';
   try {
     localStorage.removeItem(TOKEN_KEY);
     sessionStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(REFRESH_KEY);
-    sessionStorage.removeItem(REFRESH_KEY);
+    localStorage.removeItem(LEGACY_REFRESH_KEY);
+    sessionStorage.removeItem(LEGACY_REFRESH_KEY);
     localStorage.removeItem(USER_KEY);
     sessionStorage.removeItem(USER_KEY);
     localStorage.removeItem(REMEMBER_KEY);

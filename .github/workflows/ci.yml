@@ -88,6 +88,7 @@ jobs:
           python scripts/test_v25_5_exam_audio.py
           python scripts/validate_v25_release_gate.py
           python scripts/test_v26_1_nemotron_and_skills.py
+          python scripts/test_v26_3_master.py
           python scripts/test_storage_care_preservation.py
           python scripts/test_unified_master_e2e.py
 

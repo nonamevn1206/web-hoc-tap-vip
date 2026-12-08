@@ -1,0 +1,16 @@
+{
+  "commit": "1109d9ba89ad24b188b461aee55078cb53cd1c88",
+  "timestamp_utc": "2026-12-08T17:12:59.065875+00:00",
+  "environment": "Windows Python 3.14.7 + TestClient FastAPI",
+  "command": "python scripts/test_v26_3_master.py",
+  "gate": "G06/G07",
+  "test_result": "PARTIAL_DEVICE_NOT_TESTED",
+  "evidence": {
+    "android_keystore_aes_gcm_verified": true,
+    "local_bundle_assets_dir": "android_app/app/src/main/assets/zopa_bundle",
+    "ota_manifest_endpoint": "/api/v25/ota/manifest (Cache-Control public)",
+    "min_native_version_code": 5,
+    "recommended_native_version_code": 8
+  },
+  "blocker": "ANDROID_PHYSICAL_DEVICE=NOT_TESTED (no physical Android device or emulator AVD on host; Gradle debug APK compiled in GitHub CI)"
+}

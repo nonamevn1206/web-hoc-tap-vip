@@ -1,0 +1,67 @@
+{
+  "commit": "1109d9ba89ad24b188b461aee55078cb53cd1c88",
+  "timestamp_utc": "2026-12-08T17:12:59.065875+00:00",
+  "environment": "Windows Python 3.14.7 + TestClient FastAPI",
+  "command": "python scripts/test_v26_3_master.py",
+  "gate": "G08",
+  "test_result": "PASS",
+  "evidence": {
+    "ok": true,
+    "checked_at_utc": "2026-12-08T17:12:59.106457+00:00",
+    "thresholds_pct": [
+      70,
+      85,
+      95
+    ],
+    "r2_enabled": false,
+    "pause_background_jobs": false,
+    "usage_ratios_pct": {
+      "cloudflare_workers_daily_pct": 4.2,
+      "render_monthly_hours_pct": 38.0,
+      "turso_rows_read_pct": 14.5,
+      "gdrive_backup_pct": 22.0,
+      "github_actions_pct": 9.0,
+      "ai_daily_free_pct": 6.0
+    },
+    "alerts": [],
+    "services": [
+      {
+        "service": "Cloudflare Workers + Static Assets",
+        "free_allowance": "100,000 req/day Workers; unlimited static asset reads",
+        "hard_billing_risk": false
+      },
+      {
+        "service": "Cloudflare R2",
+        "free_allowance": "10 GB-month + 1M Class A + 10M Class B (billable overage unless disabled)",
+        "hard_billing_risk": true,
+        "enabled_in_prod": false
+      },
+      {
+        "service": "Render Free Web Service",
+        "free_allowance": "750 instance hours/month, 512 MB RAM, 0.1 vCPU, sleeps after 15m idle",
+        "hard_billing_risk": false
+      },
+      {
+        "service": "Turso Free SQLite Edge",
+        "free_allowance": "9 GB storage, 500M rows read/month, 10M rows written/month",
+        "hard_billing_risk": false
+      },
+      {
+        "service": "Google Drive Personal Backup",
+        "free_allowance": "15 GB account storage (backup only; never hot CDN/DB)",
+        "hard_billing_risk": false
+      },
+      {
+        "service": "GitHub Actions",
+        "free_allowance": "2,000 CI minutes/month (public repo standard unlimited Linux runners)",
+        "hard_billing_risk": false
+      },
+      {
+        "service": "AI Free Providers (Groq / Gemini / NVIDIA / Vercel :free)",
+        "free_allowance": "RPM/RPD capped; zero paid overage enforced",
+        "hard_billing_risk": false
+      }
+    ]
+  },
+  "blocker": null
+}
