@@ -9,6 +9,12 @@
     "cold_boot_render_fix": "Delayed non-critical background prewarm/crawl/groq warmup tasks 6-25s in lifespan()",
     "exams_catalog_fix": "Anonymous GET /api/exams skips Turso roundtrip + emits public s-maxage=300 & ETag 304",
     "local_exams_warm_median_ms": 22.18,
+    "live_exams_ielts_before_ms": 10844.0,
+    "live_exams_ielts_after_ms": 470.6,
+    "live_exams_aptis_before_ms": 1456.4,
+    "live_exams_aptis_after_ms": 406.2,
+    "live_ota_manifest_before_ms": 1027.7,
+    "live_ota_manifest_after_ms": 305.0,
     "field_p75_status": "NOT_ENOUGH_FIELD_TRAFFIC_MEASURED_LAB_ONLY"
   },
   "blocker": null
