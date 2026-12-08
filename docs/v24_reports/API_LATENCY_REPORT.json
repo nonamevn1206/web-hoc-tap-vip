@@ -19,7 +19,17 @@
       "exams_ielts_cold_ms": 22.71,
       "exams_ielts_warm_median_ms": 22.18
     },
-    "note": "Re-measure live zopalish.id.vn post-deploy for live after numbers."
+    "live_production_after_v26_3_ms": {
+      "GET /": 766.4,
+      "GET /health": 296.6,
+      "GET /api/exams?exam_type=IELTS&page=1&page_size=24": 470.6,
+      "GET /api/exams?exam_type=APTIS&page=1&page_size=24": 406.2,
+      "GET /api/v26/writing/templates": 331.4,
+      "GET /api/v26/writing/plan-40d": 298.8,
+      "GET /api/v26/skills/registry": 290.8,
+      "GET /api/v25/ota/manifest": 305.0
+    },
+    "note": "Measured directly on live https://zopalish.id.vn/ post-deploy @ 253d89f (IELTS exams catalog dropped from 10,844.0 ms to 470.6 ms median)."
   },
   "blocker": null
 }
