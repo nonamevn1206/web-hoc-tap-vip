@@ -25,71 +25,71 @@ export interface ZolaPresentation {
 
 const TAP_DEBOUNCE_MS = 350;
 
+const CHIBI_AVATAR_256 = '/assets/zola/zola_master_256.webp?v=zola266';
+const CHIBI_CUTOUT_512 = '/assets/brand/zopa-official-cutout.png?v=zola266';
+
 const STATE_ASSET_MAP: Record<
   ZolaStateId,
   { clip?: string; expr?: string; pose?: string; caption: string; cue: string | null }
 > = {
   reduced_motion: {
-    expr: '/assets/zola/zola_master_256.webp',
+    expr: CHIBI_AVATAR_256,
     caption: 'ZOLA đang đồng hành cùng bạn',
     cue: null,
   },
   exam_mode: {
-    pose: '/assets/zola/poses/zola_pose_exam_focus.webp',
+    pose: CHIBI_AVATAR_256,
     caption: 'Chế độ thi nghiêm túc',
     cue: null,
   },
   speaking_started: {
-    expr: '/assets/zola/expressions/zola_expr_speaking.webp',
+    expr: CHIBI_AVATAR_256,
     caption: 'Đang luyện nói cùng bạn',
     cue: 'voice_start',
   },
   listening_started: {
-    pose: '/assets/zola/poses/zola_pose_listening.webp',
+    pose: CHIBI_AVATAR_256,
     caption: 'Đang lắng nghe cẩn thận',
     cue: null,
   },
   lesson_complete: {
-    clip: '/assets/zola/clips/zola_clip_celebrate.webp',
-    pose: '/assets/zola/poses/zola_pose_achievement.webp',
+    pose: CHIBI_CUTOUT_512,
     caption: 'Hoàn thành xuất sắc!',
     cue: 'achievement',
   },
   streak_earned: {
-    clip: '/assets/zola/clips/zola_clip_celebrate.webp',
-    pose: '/assets/zola/poses/zola_pose_celebration.webp',
+    pose: CHIBI_CUTOUT_512,
     caption: 'Tuyệt vời! Giữ vững chuỗi ngày học!',
     cue: 'achievement',
   },
   correct: {
-    expr: '/assets/zola/expressions/zola_expr_excited.webp',
+    expr: CHIBI_AVATAR_256,
     caption: 'Chính xác! Tiếp tục phát huy nhé!',
     cue: 'correct',
   },
   wrong: {
-    expr: '/assets/zola/expressions/zola_expr_encouraging.webp',
+    expr: CHIBI_AVATAR_256,
     caption: 'Không sao đâu, cùng thử lại nhé!',
     cue: 'retry',
   },
   onboarding: {
-    clip: '/assets/zola/clips/zola_clip_greeting.webp',
-    pose: '/assets/zola/poses/zola_pose_welcome.webp',
+    pose: CHIBI_CUTOUT_512,
     caption: 'Chào bạn! Mình là ZOLA, sao la học tiếng Anh.',
     cue: 'greeting',
   },
   tap: {
-    expr: '/assets/zola/expressions/zola_expr_curious.webp',
+    expr: CHIBI_AVATAR_256,
     caption: 'Mình sẵn sàng hỗ trợ bạn học ngay!',
     cue: 'tap',
   },
   app_background: {
-    expr: '/assets/zola/expressions/zola_expr_sleepy.webp',
+    expr: CHIBI_AVATAR_256,
     caption: 'Tạm nghỉ một chút...',
     cue: null,
   },
   idle: {
-    clip: '/assets/zola/clips/zola_clip_idle_breathe_blink.webp',
-    expr: '/assets/zola/zola_master_256.webp',
+    pose: CHIBI_CUTOUT_512,
+    expr: CHIBI_AVATAR_256,
     caption: 'ZOLA đang đồng hành cùng bạn',
     cue: null,
   },
@@ -138,7 +138,7 @@ export class ZolaStateMachine {
     const allowClip = !reducedMotion && !paused && Boolean(spec.clip);
     const imageSrc = allowClip
       ? (spec.clip as string)
-      : spec.pose || spec.expr || '/assets/zola/zola_master_256.webp';
+      : spec.pose || spec.expr || CHIBI_AVATAR_256;
     return {
       state,
       imageSrc,

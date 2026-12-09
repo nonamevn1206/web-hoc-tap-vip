@@ -27,12 +27,12 @@ export interface ZopaMascot3DProps {
 
 const ANGLE_RADIANS: Record<ZopaMascotCameraAngle, number> = {
   front: 0,
-  three_quarter: -0.52,
-  side: 1.45,
+  three_quarter: -0.45,
+  side: 1.48,
   back: Math.PI,
 };
 
-// Calibrated front yaw offset if GLB model forward axis differs from +Z
+// Standard glTF +Z forward orientation
 const MODEL_FRONT_YAW_OFFSET = 0;
 
 interface ZoneConfig {
@@ -56,12 +56,7 @@ const ZONE_CONFIGS: Record<ZopaRoomThemeId, ZoneConfig> = {
     hemiSky: 0xd1fae5,
     hemiGround: 0x064e3b,
     ringHex: 0x34d399,
-    props: [
-      { glb: '/assets/zopa/glb/Plant_1.glb', pos: [-2.1, -0.85, -1.2], scale: 0.9 },
-      { glb: '/assets/zopa/glb/Crystal1.glb', pos: [1.9, -0.85, -1.0], scale: 1.1 },
-      { glb: '/assets/zopa/glb/Rock_1.glb', pos: [-1.5, -0.95, -1.7], scale: 0.9 },
-      { glb: '/assets/zopa/glb/Star.glb', pos: [1.3, -0.82, 0.7], scale: 0.7 },
-    ],
+    props: [],
     swimmers: [],
   },
   study_room: {
@@ -221,11 +216,15 @@ export const ZopaMascot3D: React.FC<ZopaMascot3DProps> = ({
 
     setLoadingWorld(true);
 
+    let envRtRef: import('three').WebGLRenderTarget | null = null;
+    let pmremRef: import('three').PMREMGenerator | null = null;
+
     const boot = async () => {
       try {
-        const [THREE, { GLTFLoader }] = await Promise.all([
+        const [THREE, { GLTFLoader }, { RoomEnvironment }] = await Promise.all([
           import('three'),
           import('three/examples/jsm/loaders/GLTFLoader.js'),
+          import('three/examples/jsm/environments/RoomEnvironment.js'),
         ]);
         if (disposed || !containerRef.current) return;
 
@@ -242,7 +241,7 @@ export const ZopaMascot3D: React.FC<ZopaMascot3DProps> = ({
         renderer.setSize(w, h, false);
         renderer.outputColorSpace = THREE.SRGBColorSpace;
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        renderer.toneMappingExposure = 1.08;
+        renderer.toneMappingExposure = 1.02;
         renderer.domElement.style.width = '100%';
         renderer.domElement.style.height = '100%';
         renderer.domElement.style.display = 'block';
@@ -255,16 +254,22 @@ export const ZopaMascot3D: React.FC<ZopaMascot3DProps> = ({
         const scene = new THREE.Scene();
         sceneRef = scene;
 
-        const camera = new THREE.PerspectiveCamera(36, w / h, 0.1, 80);
-        camera.position.set(0, 0.55, compact ? 3.95 : 4.35);
-        camera.lookAt(0, 0.16, 0);
+        const pmrem = new THREE.PMREMGenerator(renderer);
+        const envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
+        scene.environment = envRT.texture;
+        pmremRef = pmrem;
+        envRtRef = envRT;
 
-        const hemi = new THREE.HemisphereLight(zone.hemiSky, zone.hemiGround, 1.95);
-        const keyLight = new THREE.DirectionalLight(zone.keyHex, 2.15);
+        const camera = new THREE.PerspectiveCamera(36, w / h, 0.1, 80);
+        camera.position.set(0, 0.36, compact ? 3.2 : 3.55);
+        camera.lookAt(0, 0.10, 0);
+
+        const hemi = new THREE.HemisphereLight(zone.hemiSky, zone.hemiGround, 0.95);
+        const keyLight = new THREE.DirectionalLight(zone.keyHex, 1.45);
         keyLight.position.set(3.2, 4.6, 4.4);
-        const fillLight = new THREE.DirectionalLight(0xd1fae5, 1.35);
+        const fillLight = new THREE.DirectionalLight(0xd1fae5, 0.65);
         fillLight.position.set(-2.5, 1.5, 4.2);
-        const rimLight = new THREE.DirectionalLight(zone.rimHex, 1.85);
+        const rimLight = new THREE.DirectionalLight(zone.rimHex, 0.85);
         rimLight.position.set(-2.2, 2.6, -3.8);
         scene.add(hemi, keyLight, fillLight, rimLight);
 
@@ -289,9 +294,9 @@ export const ZopaMascot3D: React.FC<ZopaMascot3DProps> = ({
         shadowDisc.position.y = -0.965;
         scene.add(shadowDisc);
 
-        // Real textured / vertex-colored 3D ZOLA Saola GLB
+        // Real textured PBR 3D ZOLA Saola GLB
         const gltfLoader = new GLTFLoader();
-        const zopaGltf = await gltfLoader.loadAsync('/assets/zola/zola_saola_3d.glb');
+        const zopaGltf = await gltfLoader.loadAsync('/assets/zola/zola_saola_3d.glb?v=zola3d_proj4');
         if (disposed) {
           renderer.dispose();
           return;
@@ -303,18 +308,9 @@ export const ZopaMascot3D: React.FC<ZopaMascot3DProps> = ({
           if (!m.geometry.attributes.normal) {
             m.geometry.computeVertexNormals();
           }
-          const hasVertColor = Boolean(m.geometry.attributes.color);
           const curMat = m.material as import('three').MeshStandardMaterial | undefined;
-          if (!curMat || !curMat.map) {
-            m.material = new THREE.MeshStandardMaterial({
-              vertexColors: hasVertColor,
-              color: hasVertColor ? 0xffffff : 0x8c4a27,
-              roughness: 0.68,
-              metalness: 0.04,
-              side: THREE.DoubleSide,
-            });
-          } else {
-            curMat.roughness = 0.65;
+          if (curMat) {
+            curMat.envMapIntensity = 0.28;
             curMat.needsUpdate = true;
           }
         });
@@ -325,7 +321,7 @@ export const ZopaMascot3D: React.FC<ZopaMascot3DProps> = ({
         const rawCenter = new THREE.Vector3();
         rawBox.getSize(rawSize);
         rawBox.getCenter(rawCenter);
-        const targetH = compact ? 1.65 : 1.92;
+        const targetH = compact ? 1.75 : 2.05;
         const normScale = targetH / Math.max(0.01, rawSize.y);
         zopaModel.scale.multiplyScalar(normScale);
         zopaModel.updateMatrixWorld(true);
@@ -711,6 +707,8 @@ export const ZopaMascot3D: React.FC<ZopaMascot3DProps> = ({
           }
         });
       }
+      envRtRef?.dispose();
+      pmremRef?.dispose();
       rendererRef?.dispose();
     };
   }, [roomTheme, compact, height, interactive, fallback2D]);

@@ -95,7 +95,7 @@ export const ZopalishLogo: React.FC<ZopalishLogoProps> = ({
       </svg>
     ) : (
       <img
-        src="/assets/brand/icon-192.png?v=zola264"
+        src="/assets/brand/icon-192.png?v=zola266"
         alt={variant === 'icon' ? 'Zopalish' : ''}
         width={px}
         height={px}
