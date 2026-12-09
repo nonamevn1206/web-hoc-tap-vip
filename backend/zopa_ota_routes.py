@@ -88,14 +88,9 @@ def _scan_core_bundle_files() -> list[dict[str, Any]]:
         for fp in sorted(zola_dir.iterdir()):
             if fp.is_file() and fp.name.startswith("zola_master_") and fp.suffix.lower() in {".webp", ".png"}:
                 candidates.append(fp)
-        duo_dir = zola_dir / "duo"
-        if duo_dir.is_dir():
-            for fp in sorted(duo_dir.iterdir()):
-                if fp.is_file() and fp.suffix.lower() in {".webp", ".png"}:
-                    candidates.append(fp)
-        rig_dir = zola_dir / "rig"
-        if rig_dir.is_dir():
-            for fp in sorted(rig_dir.iterdir()):
+        cel_dir = zola_dir / "cel"
+        if cel_dir.is_dir():
+            for fp in sorted(cel_dir.iterdir()):
                 if fp.is_file() and fp.suffix.lower() in {".webp", ".png"}:
                     candidates.append(fp)
 
