@@ -25,8 +25,8 @@ export interface ZolaPresentation {
 
 const TAP_DEBOUNCE_MS = 350;
 
-const CHIBI_AVATAR_256 = '/assets/zola/zola_master_256.webp?v=zola266';
-const CHIBI_CUTOUT_512 = '/assets/brand/zopa-official-cutout.png?v=zola266';
+const CHIBI_AVATAR_256 = '/assets/zola/zola_master_256.webp?v=zola268';
+const CHIBI_CUTOUT_512 = '/assets/brand/zopa-official-cutout.png?v=zola268';
 
 const STATE_ASSET_MAP: Record<
   ZolaStateId,

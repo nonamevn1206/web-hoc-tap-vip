@@ -151,6 +151,22 @@ def main() -> int:
             time.sleep(1.0)
             cdp.screenshot(fname)
 
+        # 3. Animated Bone Poses from front view (Dance + Sleep with closed eyelids)
+        for pose_label, fname in [
+            ("Chính diện", None),
+            ("Dance", "zola_3d_dance.png"),
+            ("Sleep", "zola_3d_sleep.png"),
+        ]:
+            cdp.eval_js(
+                f"""(() => {{
+                    const b = Array.from(document.querySelectorAll('button')).find(x => x.innerText.trim() === {json.dumps(pose_label)});
+                    if (b) b.click();
+                }})()"""
+            )
+            time.sleep(1.2)
+            if fname:
+                cdp.screenshot(fname)
+
         print("ZOLA_3D_PARITY_SCREENSHOTS_CAPTURED:", str(OUT_DIR))
         return 0
     finally:
