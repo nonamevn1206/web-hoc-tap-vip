@@ -1,0 +1,38 @@
+{
+  "schema": "zola-studio-research-manifest-v1",
+  "purpose": "Biological morphology study only — NO external photos shipped in runtime or public bundle.",
+  "references_inspected": [
+    {
+      "id": "R01",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/7/72/Pseudoryx_nghetinhensis.PNG",
+      "source_page": "https://commons.wikimedia.org/wiki/File:Pseudoryx_nghetinhensis.PNG",
+      "attribution": "Silviculture (Wikimedia Commons)",
+      "license": "CC BY-SA 3.0",
+      "inspected_visually": true,
+      "imported_to_runtime": false
+    },
+    {
+      "id": "R02",
+      "url": "https://www.wwf.de/fileadmin/_processed_/5/a/csm_saola-rind-hanoi-vietnam-WW173326-c-david-hulse-wwf_32b7f1fec9.jpg",
+      "source_page": "https://www.wwf.de/themen-projekte/artenlexikon/saola/",
+      "attribution": "David Hulse / WWF",
+      "license": "Editorial reference only — NOT licensed for asset redistribution",
+      "inspected_visually": true,
+      "imported_to_runtime": false
+    },
+    {
+      "id": "R03",
+      "url": "https://www.wwf.de/fileadmin/_processed_/d/f/csm_saola-vietnam-WW173322-c-david-hulse-wwf_7131aecbfa.jpg",
+      "source_page": "https://www.wwf.de/themen-projekte/artenlexikon/saola/",
+      "attribution": "David Hulse / WWF",
+      "license": "Editorial reference only — NOT licensed for asset redistribution",
+      "inspected_visually": true,
+      "imported_to_runtime": false
+    }
+  ],
+  "scientific_sources": [
+    "https://www.worldwildlife.org/species/saola/",
+    "https://animaldiversity.org/accounts/Pseudoryx_nghetinhensis/",
+    "https://doi.org/10.2307/1382970"
+  ]
+}

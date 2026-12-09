@@ -264,7 +264,7 @@ const BUILTIN_PRESCHOOL_ITEMS: PreschoolItem[] = [
     id: 'pre_item_2',
     emoji: '🐶',
     spoken_text: 'Happy dog',
-    prompt: 'Nghe chú Cá heo Zopa đọc thật chậm và chọn bạn Cún con (Dog) nhé!',
+    prompt: 'Nghe bạn Sao La ZOLA đọc thật chậm và chọn bạn Cún con (Dog) nhé!',
     options: ['🐱 Cat', '🐶 Dog', '🐟 Fish'],
   },
   {

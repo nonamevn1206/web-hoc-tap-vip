@@ -1,0 +1,169 @@
+{
+  "subtitle_translation": {
+    "clicked_video": "B1\n20:14\nThe Power of Vulnerability | Brené Brown | TED\n\nTED\n\n280 câu\nChính tả 0%",
+    "jumped_seg": null,
+    "url": "http://127.0.0.1:8789/#video",
+    "hasSongNgu": true,
+    "hasRetryBtn": false,
+    "hasNextSentenceBtn": false,
+    "hasPlaceholderFallback": false,
+    "loadingMsg": false,
+    "activeWindow": [
+      "Câu #1/280 · 00:16\nUS 0.8x\nUK 0.8x",
+      "Câu #1/280 · 00:16",
+      "US 0.8x\nUK 0.8x",
+      "So, I'll start with this: a couple years ago, an event planner called me because I was going to do a speaking event.",
+      "Vì vậy, tôi sẽ bắt đầu với điều này: vài năm trước, một người tổ chức sự kiện đã gọi cho tôi vì tôi sắp tổ chức một sự kiện diễn thuyết.",
+      "Vì vậy, tôi sẽ bắt đầu với điều này: vài năm trước, một người tổ chức sự kiện đã gọi cho tôi vì tôi sắp tổ chức một sự kiện diễn thuyết.",
+      "The Power of Vulnerability | Brené Brown | TED\nB1\n\nTED · 280 câu · 20:14 · Sẵn sàng luyện tập\n\nĐánh dấu & Lưu",
+      "The Power of Vulnerability | Brené Brown | TED\nB1\n\nTED · 280 câu · 20:14 · Sẵn sàng luyện tập",
+      "The Power of Vulnerability | Brené Brown | TED\nB1",
+      "TED · 280 câu · 20:14 · Sẵn sàng luyện tập",
+      "Đánh dấu & Lưu",
+      "Nghe hiểu\nĐiền khuyết\nChép chính tả\nShadowing\nPhụ đề đầy đủ\n280\nTừ vựng & Ghi chú"
+    ]
+  },
+  "zola_viewports": [
+    {
+      "viewport": {
+        "w": 1440,
+        "h": 900
+      },
+      "scrollWidth": 1425,
+      "overflowX": false,
+      "hasWidget": true,
+      "rigMode": "zola-2d-preview",
+      "hasZola": true,
+      "zolaState": "idle",
+      "imgSrc": "/assets/zola/clips/zola_clip_idle_breathe_blink.webp",
+      "naturalWidth": 256,
+      "widgetRect": {
+        "x": 1290,
+        "y": 752,
+        "r": 1426,
+        "b": 884,
+        "w": 136,
+        "h": 132
+      },
+      "sfxTouchTarget": {
+        "w": 44,
+        "h": 44
+      },
+      "screenshot": "zola_desktop_light_1440.png"
+    },
+    {
+      "viewport": {
+        "w": 390,
+        "h": 844
+      },
+      "scrollWidth": 390,
+      "overflowX": false,
+      "hasWidget": true,
+      "rigMode": "zola-2d-preview",
+      "hasZola": true,
+      "zolaState": "idle",
+      "imgSrc": "/assets/zola/clips/zola_clip_idle_breathe_blink.webp",
+      "naturalWidth": 256,
+      "widgetRect": {
+        "x": 306,
+        "y": 688,
+        "r": 378,
+        "b": 760,
+        "w": 72,
+        "h": 72
+      },
+      "sfxTouchTarget": null,
+      "screenshot": "zola_mobile_390.png"
+    },
+    {
+      "viewport": {
+        "w": 320,
+        "h": 568
+      },
+      "scrollWidth": 320,
+      "overflowX": false,
+      "hasWidget": true,
+      "rigMode": "zola-2d-preview",
+      "hasZola": true,
+      "zolaState": "idle",
+      "imgSrc": "/assets/zola/clips/zola_clip_idle_breathe_blink.webp",
+      "naturalWidth": 256,
+      "widgetRect": {
+        "x": 236,
+        "y": 412,
+        "r": 308,
+        "b": 484,
+        "w": 72,
+        "h": 72
+      },
+      "sfxTouchTarget": null,
+      "screenshot": "zola_mobile_320.png"
+    },
+    {
+      "viewport": {
+        "w": 360,
+        "h": 800
+      },
+      "scrollWidth": 360,
+      "overflowX": false,
+      "hasWidget": true,
+      "rigMode": "zola-2d-preview",
+      "hasZola": true,
+      "zolaState": "idle",
+      "imgSrc": "/assets/zola/clips/zola_clip_idle_breathe_blink.webp",
+      "naturalWidth": 256,
+      "widgetRect": {
+        "x": 276,
+        "y": 644,
+        "r": 348,
+        "b": 716,
+        "w": 72,
+        "h": 72
+      },
+      "sfxTouchTarget": null,
+      "screenshot": null
+    },
+    {
+      "viewport": {
+        "w": 768,
+        "h": 1024
+      },
+      "scrollWidth": 768,
+      "overflowX": false,
+      "hasWidget": true,
+      "rigMode": "zola-2d-preview",
+      "hasZola": true,
+      "zolaState": "idle",
+      "imgSrc": "/assets/zola/clips/zola_clip_idle_breathe_blink.webp",
+      "naturalWidth": 256,
+      "widgetRect": {
+        "x": 684,
+        "y": 868,
+        "r": 756,
+        "b": 940,
+        "w": 72,
+        "h": 72
+      },
+      "sfxTouchTarget": null,
+      "screenshot": "zola_tablet_768.png"
+    }
+  ],
+  "reduced_motion": {
+    "reducedMotionAttr": "true",
+    "stateAttr": "reduced_motion",
+    "imgSrc": "/assets/zola/zola_master_256.webp"
+  },
+  "dark_mode": {
+    "isDark": true,
+    "naturalWidth": 256,
+    "src": "/assets/zola/clips/zola_clip_idle_breathe_blink.webp"
+  },
+  "gallery": {
+    "totalImgs": 66,
+    "brokenImgs": [],
+    "totalAudios": 14
+  },
+  "console_errors": [],
+  "page_errors": [],
+  "bad_responses": []
+}

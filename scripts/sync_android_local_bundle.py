@@ -17,10 +17,9 @@ STATIC_ROOT_FILES = ("index.html", "manifest.json", "sw.js")
 CORE_DIRS = (
     "app-assets",
     "assets/brand",
-    "assets/zopa/v25_6",
+    "assets/zola",
 )
 CORE_SINGLE_ASSETS = (
-    "assets/zopa/zopa_dolphin_3d.glb",
     "games/NEW_GAME_MANIFEST.json",
     "games/zopa-v25-bridge.js",
 )

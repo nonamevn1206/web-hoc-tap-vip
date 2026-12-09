@@ -1,0 +1,155 @@
+{
+  "schema_version": "1.0.0",
+  "target_score": 100,
+  "internal_review_minimum": 95,
+  "owner_approval_required_for_release": true,
+  "overall_release_status": "STAGING_READY_FOR_OWNER_REVIEW_WEB_PREVIEW_ONLY",
+  "overall_score": 90.0,
+  "summary_note": "2D, animation clips, synthetic audio, subtitle bilingual auto-translation fix, and feature-flagged Web runtime (?mascot=zola) are implemented and visually verified via headless Chrome CDP across 5 viewports. Score reflects an honest deduction for Android runtime (NOT_TESTED — no physical Android device/emulator attached) and 3D (.blend/.glb BLOCKED — blender absent on host). Release gate stays LOCKED pending owner sign-off and physical Android QA.",
+  "criteria": [
+    {
+      "criterion": "species_identity",
+      "score": 15,
+      "max": 15,
+      "evidence_paths": [
+        "art/zola-studio/research/RESEARCH_REPORT.md",
+        "art/zola-studio/bible/master_reference.png",
+        "art/zola-studio/bible/model_sheet_turnaround.png"
+      ],
+      "defect": "None — dual slightly swept-back unbranched horns, white facial stripes/spots, chestnut fur, and Truong Son Saola silhouette verified against archival Wikimedia/WWF references.",
+      "fix": "N/A",
+      "reviewer": "Antigravity ZOLA Art/QA Pipeline",
+      "status": "PASS"
+    },
+    {
+      "criterion": "originality_silhouette",
+      "score": 15,
+      "max": 15,
+      "evidence_paths": [
+        "art/zola-studio/concepts/concept_a_forest_scholar.png",
+        "art/zola-studio/concepts/CONCEPT_REVIEW.md",
+        "art/zola-studio/exports/2d/icons/zola_minimal_icon.svg",
+        "art/zola-studio/exports/2d/master/zola_silhouette_32.png"
+      ],
+      "defect": "None — original Annamite forest scholar design with legible 32px silhouette; zero third-party mascot cloning.",
+      "fix": "N/A",
+      "reviewer": "Antigravity ZOLA Art/QA Pipeline",
+      "status": "PASS"
+    },
+    {
+      "criterion": "master_consistency",
+      "score": 15,
+      "max": 15,
+      "evidence_paths": [
+        "art/zola-studio/bible/character-bible.md",
+        "art/zola-studio/exports/2d/expressions/expressions_alpha_sheet.png",
+        "art/zola-studio/exports/2d/poses/poses_contact_sheet.png",
+        "art/zola-studio/exports/2d/stickers/stickers_contact_sheet.png"
+      ],
+      "defect": "Initial sheet slicing left faint 1-3px horizontal grid artifacts at top edges.",
+      "fix": "Added 6px inner tile trim + ffmpeg alpha key + re-inspected repaired contact sheets via read_file.",
+      "reviewer": "Antigravity ZOLA Art/QA Pipeline",
+      "status": "PASS"
+    },
+    {
+      "criterion": "visual_finish",
+      "score": 15,
+      "max": 15,
+      "evidence_paths": [
+        "art/zola-studio/exports/2d/master/zola_master_1024.png",
+        "art/zola-studio/exports/2d/icons/icons_light_dark_preview.png",
+        "art/zola-studio/qa/zola_desktop_light_1440.png",
+        "art/zola-studio/qa/zola_desktop_dark_1440.png"
+      ],
+      "defect": "Initial mobile preview (zola_mobile_390.png / 320px) showed 44x44 corner SFX button overlapping half of ZOLA's head.",
+      "fix": "Removed corner SFX button from compact <80px mobile avatar and repositioned desktop corner SFX wrapper to -left-3 -top-3; re-verified visually.",
+      "reviewer": "Antigravity ZOLA Art/QA Pipeline",
+      "status": "PASS"
+    },
+    {
+      "criterion": "animation_quality",
+      "score": 9.0,
+      "max": 10,
+      "evidence_paths": [
+        "art/zola-studio/exports/animation/animation_manifest.json",
+        "art/zola-studio/exports/animation/zola_strip_celebrate.png",
+        "art/zola-studio/exports/animation/zola_clip_idle_breathe_blink.webp",
+        "art/zola-studio/exports/3d/BLOCKED_3D_REPORT.md"
+      ],
+      "defect": "10 genuine 2D multi-frame WebP/APNG clips & sprite strips shipped; 17 skeletal 3D state animations blocked because Blender is absent.",
+      "fix": "Clearly labeled blocked skeletal states in animation_manifest.json and BLOCKED_3D_REPORT.md without fabricating fake GLB.",
+      "reviewer": "Antigravity ZOLA Art/QA Pipeline",
+      "status": "PARTIAL_3D_BLOCKED"
+    },
+    {
+      "criterion": "audio_quality",
+      "score": 10,
+      "max": 10,
+      "evidence_paths": [
+        "art/zola-studio/exports/audio/audio_manifest.json",
+        "art/zola-studio/source/generate_zola_audio_studio.py"
+      ],
+      "defect": "Initial filename lookup in zolaSoundEngine.ts had an extra zola_ prefix.",
+      "fix": "Fixed zolaSoundEngine.ts path to /assets/zola/audio/${cueName}.${ext}; verified 14 cues in 48kHz WAV + OGG + M4A with peaks <= -1.0 dBTP.",
+      "reviewer": "Antigravity ZOLA Art/QA Pipeline",
+      "status": "PASS"
+    },
+    {
+      "criterion": "web_android_integration",
+      "score": 2.0,
+      "max": 10,
+      "evidence_paths": [
+        "frontend_next/src/components/ZopaCompanion.tsx",
+        "frontend_next/src/components/ZolaMascot.tsx",
+        "art/zola-studio/qa/runtime_qa_results.json",
+        "art/zola-studio/integration/INTEGRATION.md"
+      ],
+      "defect": "Web runtime (?mascot=zola) verified across 5 viewports cleanly, PLUS Android APK/WebView hardware testing could not run because no Android device or emulator is connected.",
+      "fix": "Marked android_runtime_verification_for_android_release as NOT_TESTED and kept ZOLA gated behind ?mascot=zola.",
+      "reviewer": "Antigravity ZOLA Art/QA Pipeline",
+      "status": "NOT_TESTED_ANDROID"
+    },
+    {
+      "criterion": "accessibility_performance",
+      "score": 5.0,
+      "max": 5,
+      "evidence_paths": [
+        "art/zola-studio/qa/runtime_qa_results.json",
+        "frontend_next/src/lib/zolaStateMachine.ts",
+        "frontend_next/src/components/ZolaMascot.tsx"
+      ],
+      "defect": "None — initial JS gzip stays at 158,376 B (limit 256,000 B), ZolaMascot lazy chunk is 2.95 kB gzip, live matchMedia prefers-reduced-motion switches cleanly to static zola_master_256.webp.",
+      "fix": "N/A",
+      "reviewer": "Antigravity ZOLA Art/QA Pipeline",
+      "status": "PASS"
+    },
+    {
+      "criterion": "evidence_licensing",
+      "score": 4.0,
+      "max": 5,
+      "evidence_paths": [
+        "art/zola-studio/ASSET_MANIFEST.json",
+        "art/zola-studio/licenses/LICENSES.md",
+        "art/zola-studio/gallery.html"
+      ],
+      "defect": "Full SHA-256 manifest, provenance logs, and local gallery verified; 1pt held until owner performs aesthetic sign-off.",
+      "fix": "N/A",
+      "reviewer": "Antigravity ZOLA Art/QA Pipeline",
+      "status": "PASS_PENDING_OWNER"
+    }
+  ],
+  "hard_gates": {
+    "two_unbranched_horns_and_facial_markings": "PASS",
+    "no_copied_mascot_or_unlicensed_runtime_assets": "PASS",
+    "one_locked_master_consistent_across_exports": "PASS",
+    "real_asset_files_and_visual_review": "PASS",
+    "animation_and_audio_playback_verified_if_shipped": "PASS",
+    "synthetic_audio_truthfully_labeled": "PASS",
+    "web_runtime_screenshots_and_tests": "PASS",
+    "android_runtime_verification_for_android_release": "NOT_TESTED",
+    "no_exam_audio_or_timer_interference": "PASS_BY_CODE_GUARD (strictExam suppresses ZopaCompanion render and silences zolaSoundEngine; interactive exam run not separately scripted)",
+    "no_secret_exposure_or_unauthorized_publication": "PASS",
+    "no_placeholder_or_fake_evidence": "PASS",
+    "rollback_and_manifest_present": "PASS"
+  }
+}

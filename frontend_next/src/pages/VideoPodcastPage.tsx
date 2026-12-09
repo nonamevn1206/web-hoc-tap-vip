@@ -827,6 +827,63 @@ const VideoStudio: React.FC = () => {
   }, [speed]);
 
   const currentSeg = activeLesson?.sentences?.[sentIdx] || null;
+  const translatedKeysRef = useRef<Set<string>>(new Set());
+  const [translatingViActive, setTranslatingViActive] = useState(false);
+
+  const requestMissingViWindow = useCallback(
+    async (forceRetryCurrent = false) => {
+      const vid = activeLesson?.video_id;
+      const list = activeLesson?.sentences || [];
+      if (!vid || list.length === 0) return;
+      if (!forceRetryCurrent && subtitleMode !== 'vi' && subtitleMode !== 'bilingual') return;
+
+      const startW = forceRetryCurrent ? sentIdx : Math.max(0, sentIdx - 2);
+      const endW = forceRetryCurrent ? sentIdx + 1 : Math.min(list.length, sentIdx + 18);
+      const batch: Array<{ idx: number; text: string }> = [];
+      for (let i = startW; i < endW; i += 1) {
+        const seg = list[i];
+        if (!seg || (seg.vi || seg.text_vi || '').trim()) continue;
+        const key = `${vid}:${seg.idx}`;
+        if (!forceRetryCurrent && translatedKeysRef.current.has(key)) continue;
+        translatedKeysRef.current.add(key);
+        batch.push({ idx: seg.idx, text: seg.text });
+      }
+      if (batch.length === 0) return;
+
+      setTranslatingViActive(true);
+      try {
+        const res = await apiPost<{
+          ok?: boolean;
+          translations?: Array<{ idx: number; vi?: string; source?: string }>;
+        }>('/api/youtube/translate-segments', { video_id: vid, items: batch });
+        const mapVi = new Map<number, string>();
+        for (const t of res?.translations || []) {
+          if (t?.vi && t.vi.trim()) mapVi.set(t.idx, t.vi.trim());
+        }
+        if (mapVi.size > 0) {
+          setActiveLesson((prev) => {
+            if (!prev || prev.video_id !== vid) return prev;
+            const nextSents = (prev.sentences || []).map((s) => {
+              const found = mapVi.get(s.idx);
+              return found ? { ...s, vi: found, text_vi: found } : s;
+            });
+            return { ...prev, sentences: nextSents, segments: nextSents };
+          });
+        } else if (forceRetryCurrent) {
+          batch.forEach((b) => translatedKeysRef.current.delete(`${vid}:${b.idx}`));
+        }
+      } catch {
+        batch.forEach((b) => translatedKeysRef.current.delete(`${vid}:${b.idx}`));
+      } finally {
+        setTranslatingViActive(false);
+      }
+    },
+    [activeLesson?.video_id, activeLesson?.sentences, sentIdx, subtitleMode]
+  );
+
+  useEffect(() => {
+    void requestMissingViWindow(false);
+  }, [requestMissingViWindow]);
 
   const playSentence = useCallback(
     (idx: number) => {
@@ -2090,9 +2147,25 @@ const VideoStudio: React.FC = () => {
                               </p>
                             )}
                             {(subtitleMode === 'vi' || subtitleMode === 'bilingual') && (
-                              <p className="text-xs italic text-slate-300">
-                                {currentVi || '(Bấm vào bất kỳ từ tiếng Anh nào để tra nghĩa, nghe UK/US và lưu SRS.)'}
-                              </p>
+                              <div className="flex flex-wrap items-center gap-2 text-xs italic text-slate-300">
+                                {currentVi ? (
+                                  <p>{currentVi}</p>
+                                ) : translatingViActive ? (
+                                  <p className="text-sky-300">Đang dịch phụ đề tiếng Việt...</p>
+                                ) : (
+                                  <>
+                                    <span>Chưa có bản dịch tiếng Việt cho câu này.</span>
+                                    <button
+                                      type="button"
+                                      data-testid="retry-translate-seg-btn"
+                                      onClick={() => void requestMissingViWindow(true)}
+                                      className="rounded-md border border-amber-400/50 bg-amber-500/15 px-2 py-0.5 text-[11px] font-bold not-italic text-amber-300 hover:bg-amber-500/25"
+                                    >
+                                      Dịch câu này
+                                    </button>
+                                  </>
+                                )}
+                              </div>
                             )}
                           </>
                         )}

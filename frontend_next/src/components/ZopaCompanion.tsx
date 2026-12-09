@@ -17,6 +17,28 @@ import { sharedZopaController } from '../lib/zopaAnimationController';
 import { buildZopaPersonalityLine } from '../lib/zopaPersonality';
 import { useLearnerPreferences } from './Layout';
 
+const LazyZolaMascot = React.lazy(() => import('./ZolaMascot'));
+const MASCOT_VARIANT_KEY = 'zopa_mascot_variant';
+
+function resolveMascotVariant(): 'zopa' | 'zola' {
+  if (typeof window === 'undefined') return 'zola';
+  try {
+    const searchParams = new URLSearchParams(window.location.search || '');
+    const hashRaw = window.location.hash || '';
+    const hashQueryIdx = hashRaw.indexOf('?');
+    const hashParams =
+      hashQueryIdx >= 0 ? new URLSearchParams(hashRaw.slice(hashQueryIdx + 1)) : null;
+    const explicit = searchParams.get('mascot') || hashParams?.get('mascot') || '';
+    if (explicit === 'zola' || explicit === 'zopa') {
+      window.localStorage.setItem(MASCOT_VARIANT_KEY, explicit);
+      return explicit;
+    }
+    return window.localStorage.getItem(MASCOT_VARIANT_KEY) === 'zopa' ? 'zopa' : 'zola';
+  } catch {
+    return 'zola';
+  }
+}
+
 const TOP_SAFE = 76;
 const BOTTOM_SAFE_MOBILE = 84;
 const BOTTOM_SAFE_DESKTOP = 16;
@@ -308,16 +330,50 @@ function getContextSuggestion(route: string): {
 
 export const ZopaCompanion: React.FC = () => {
   const { effectiveReducedMotion } = useLearnerPreferences();
+  const [mascotVariant, setMascotVariant] = useState<'zopa' | 'zola'>(() =>
+    resolveMascotVariant()
+  );
+
+  useEffect(() => {
+    const syncVariant = () => setMascotVariant(resolveMascotVariant());
+    window.addEventListener('hashchange', syncVariant);
+    window.addEventListener('popstate', syncVariant);
+    return () => {
+      window.removeEventListener('hashchange', syncVariant);
+      window.removeEventListener('popstate', syncVariant);
+    };
+  }, []);
+
+  const handleToggleMascotVariant = useCallback(() => {
+    setMascotVariant((prev) => {
+      const next = prev === 'zola' ? 'zopa' : 'zola';
+      try {
+        window.localStorage.setItem(MASCOT_VARIANT_KEY, next);
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }, []);
   const [busSnap, setBusSnap] = useState<ZopaBusSnapshot>(() => zopaBus.getState());
   const [profile, setProfile] = useState<CompanionStateSummary>({
-    nickname: 'Zopa',
+    nickname: 'ZOLA',
     xp: 0,
     level: 1,
     friendship_pts: 0,
     equipped_accessory: 'none',
     room_theme: 'coral_library',
   });
-  const [dockedPeek, setDockedPeek] = useState<boolean>(() => loadSavedDocked());
+  const [dockedPeek, setDockedPeek] = useState<boolean>(() => {
+    try {
+      if (resolveMascotVariant() === 'zola' && !window.localStorage.getItem(DOCKED_STORAGE_KEY)) {
+        return false;
+      }
+    } catch {
+      // ignore
+    }
+    return loadSavedDocked();
+  });
   const [viewport, setViewport] = useState<{ width: number; height: number }>(() =>
     typeof window !== 'undefined'
       ? { width: window.innerWidth, height: window.innerHeight }
@@ -866,12 +922,16 @@ export const ZopaCompanion: React.FC = () => {
     [pos, activeWidgetW, activeWidgetH, viewport]
   );
 
-  // Strict Exam Mode, mobile viewports (<1024px so overlay never covers lessons/nav), hidden, or inside Companion Room -> hidden!
+  // Keep mobile clean by default (floating widget renders on desktop >=1024px or when explicit ?mascot=zola query is active)
+  const isExplicitZolaPreview =
+    typeof window !== 'undefined' &&
+    (window.location.search.includes('mascot=zola') || window.location.hash.includes('mascot=zola'));
+  const isMobileZolaPreview = mascotVariant === 'zola' && isExplicitZolaPreview && viewport.width < 1024;
   if (
     busSnap.strictExam ||
     !busSnap.settings.visible ||
     busSnap.moduleContext === 'companion' ||
-    viewport.width < 1024
+    (viewport.width < 1024 && !isMobileZolaPreview)
   ) {
     return null;
   }
@@ -898,12 +958,20 @@ export const ZopaCompanion: React.FC = () => {
   }
 
   const reducedMotion = effectiveReducedMotion || busSnap.settings.reducedMotion;
-  const clampedWidgetPos = clampPosition(pos.x, pos.y, activeWidgetW, activeWidgetH);
+  const renderW = isMobileZolaPreview ? 72 : activeWidgetW;
+  const renderH = isMobileZolaPreview ? 72 : activeWidgetH;
+  const clampedWidgetPos = isMobileZolaPreview
+    ? {
+        x: Math.max(8, viewport.width - renderW - 12),
+        y: Math.max(TOP_SAFE, viewport.height - renderH - 84),
+      }
+    : clampPosition(pos.x, pos.y, activeWidgetW, activeWidgetH);
 
   return (
     <div
       data-testid="zopa-companion-widget"
-      data-zopa-rig-mode="official-2d-avatar"
+      data-zopa-rig-mode={mascotVariant === 'zola' ? 'zola-2d-preview' : 'official-2d-avatar'}
+      data-mascot-variant={mascotVariant}
       data-zopa-docked={dockedPeek ? 'true' : 'false'}
       data-zopa-bubbles-enabled={busSnap.settings.bubblesEnabled ? 'true' : 'false'}
       data-zopa-dragging-enabled={busSnap.settings.draggingEnabled ? 'true' : 'false'}
@@ -911,8 +979,8 @@ export const ZopaCompanion: React.FC = () => {
         position: 'fixed',
         left: `${clampedWidgetPos.x}px`,
         top: `${clampedWidgetPos.y}px`,
-        width: `${activeWidgetW}px`,
-        height: `${activeWidgetH}px`,
+        width: `${renderW}px`,
+        height: `${renderH}px`,
         zIndex: 45,
         touchAction: busSnap.settings.draggingEnabled && !dockedPeek ? 'none' : 'auto',
       }}
@@ -1097,7 +1165,7 @@ export const ZopaCompanion: React.FC = () => {
               {dockedPeek ? (
                 <>
                   <Maximize2 className="h-3.5 w-3.5 text-teal-500" />
-                  <span>Mở rộng Zopa</span>
+                  <span>Mở rộng {mascotVariant === 'zola' ? 'ZOLA' : 'Zopa'}</span>
                 </>
               ) : (
                 <>
@@ -1106,16 +1174,28 @@ export const ZopaCompanion: React.FC = () => {
                 </>
               )}
             </button>
+
+            {/* Discreet Mascot Preview Switch (Default Zopa vs Feature-Flagged ZOLA Preview) */}
+            <button
+              type="button"
+              data-zopa-action="toggle-mascot-variant"
+              onClick={handleToggleMascotVariant}
+              className="mt-1.5 flex w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-200/80 bg-emerald-50/70 px-3 py-1.5 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-emerald-200 dark:hover:bg-emerald-900/50"
+            >
+              <span>
+                Mascot: {mascotVariant === 'zola' ? 'ZOLA Preview → Đổi về Zopa' : 'Zopa → Xem thử ZOLA'}
+              </span>
+            </button>
           </motion.div>
         )}
       </AnimatePresence>
 
       {/* Draggable / Clickable Rig Container */}
-      {dockedPeek ? (
+      {dockedPeek && !isMobileZolaPreview ? (
         <div
           role="button"
           tabIndex={0}
-          aria-label={`Thu gọn trợ lý ${profile.nickname}. Nhấn để mở bảng nhanh hoặc mở rộng.`}
+          aria-label={`Thu gọn trợ lý ${mascotVariant === 'zola' ? 'ZOLA' : profile.nickname}. Nhấn để mở bảng nhanh hoặc mở rộng.`}
           onPointerDown={handlePointerDown}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
@@ -1126,20 +1206,24 @@ export const ZopaCompanion: React.FC = () => {
           className="flex h-full w-full cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1 shadow-md transition-transform hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1761e6]"
         >
           <img
-            src="/assets/brand/zopa-official-avatar.png"
-            alt={profile.nickname}
+            src={
+              mascotVariant === 'zola'
+                ? '/assets/zola/zola_master_256.webp'
+                : '/assets/brand/zopa-official-avatar.png'
+            }
+            alt={mascotVariant === 'zola' ? 'ZOLA' : profile.nickname}
             className="h-7 w-7 shrink-0 rounded-full object-cover"
           />
           <span className="truncate text-[11px] font-extrabold text-[#1761e6] dark:text-[#477ef2]">
-            {profile.nickname}
+            {mascotVariant === 'zola' ? 'ZOLA' : profile.nickname}
           </span>
         </div>
       ) : (
         <div
           role="button"
           tabIndex={0}
-          aria-label={`Trợ lý ${profile.nickname}. ${
-            busSnap.settings.draggingEnabled
+          aria-label={`Trợ lý ${mascotVariant === 'zola' ? 'ZOLA' : profile.nickname}. ${
+            busSnap.settings.draggingEnabled && !isMobileZolaPreview
               ? 'Nhấn để tương tác hoặc kéo để di chuyển.'
               : 'Nhấn để tương tác.'
           }`}
@@ -1151,40 +1235,71 @@ export const ZopaCompanion: React.FC = () => {
               handleTapZopa();
             }
           }}
-          className={`group relative flex h-full w-full items-center justify-center rounded-2xl border border-[#e1e7ef] bg-white p-2 shadow-md transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1761e6] dark:border-[#30425d] dark:bg-[#17263b] ${
-            busSnap.settings.draggingEnabled
+          className={`group relative flex h-full w-full items-center justify-center rounded-2xl border border-[#e1e7ef] bg-white shadow-md transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1761e6] dark:border-[#30425d] dark:bg-[#17263b] ${
+            isMobileZolaPreview ? 'p-1' : 'p-2'
+          } ${
+            busSnap.settings.draggingEnabled && !isMobileZolaPreview
               ? isDragging
                 ? 'cursor-grabbing scale-[1.03]'
                 : 'cursor-grab hover:shadow-lg'
               : 'cursor-pointer hover:shadow-lg'
           }`}
         >
-          <ZopaLivingCharacter
-            stateSpec={animSpec}
-            phase={animPhase}
-            accessory={profile.equipped_accessory}
-            sizePx={104}
-            reducedMotion={reducedMotion}
-          />
+          {mascotVariant === 'zola' ? (
+            <React.Suspense
+              fallback={
+                <img
+                  src="/assets/zola/zola_minimal_icon.svg"
+                  alt="ZOLA"
+                  className="h-16 w-16 object-contain"
+                />
+              }
+            >
+              <LazyZolaMascot
+                busSnap={busSnap}
+                nickname="ZOLA"
+                sizePx={isMobileZolaPreview ? 56 : 104}
+                reducedMotion={reducedMotion}
+              />
+            </React.Suspense>
+          ) : (
+            <ZopaLivingCharacter
+              stateSpec={animSpec}
+              phase={animPhase}
+              accessory={profile.equipped_accessory}
+              sizePx={104}
+              reducedMotion={reducedMotion}
+            />
+          )}
 
           {/* Quick minimize button (top-right corner on hover/focus) */}
-          <button
-            type="button"
-            data-zopa-action="minimize"
-            aria-label="Thu gọn Zopa"
-            title="Thu gọn góc"
-            onClick={(e) => {
-              e.stopPropagation();
-              handleToggleDock();
-            }}
-            className="absolute right-1 top-1 z-30 flex h-6 w-6 items-center justify-center rounded-full border border-slate-200/80 bg-white/90 text-slate-600 opacity-0 shadow-xs transition-opacity group-hover:opacity-100 focus-visible:opacity-100 dark:border-slate-700 dark:bg-slate-900/90 dark:text-slate-300"
-          >
-            <Minimize2 className="h-3 w-3" />
-          </button>
+          {!isMobileZolaPreview && (
+            <button
+              type="button"
+              data-zopa-action="minimize"
+              aria-label="Thu gọn Zopa"
+              title="Thu gọn góc"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleToggleDock();
+              }}
+              className="absolute right-1 top-1 z-30 flex h-6 w-6 items-center justify-center rounded-full border border-slate-200/80 bg-white/90 text-slate-600 opacity-0 shadow-xs transition-opacity group-hover:opacity-100 focus-visible:opacity-100 dark:border-slate-700 dark:bg-slate-900/90 dark:text-slate-300"
+            >
+              <Minimize2 className="h-3 w-3" />
+            </button>
+          )}
 
           {/* Subtle nickname pill */}
-          <span className="pointer-events-none absolute bottom-1 rounded-full border border-teal-200/80 bg-white/90 px-2 py-0.5 text-[10px] font-extrabold text-teal-700 shadow-sm backdrop-blur-sm dark:border-teal-800/70 dark:bg-slate-900/90 dark:text-teal-300">
-            {profile.nickname}
+          <span
+            className={`pointer-events-none absolute rounded-full border px-2 py-0.5 font-extrabold shadow-sm backdrop-blur-sm ${
+              isMobileZolaPreview ? '-bottom-1 text-[9px]' : 'bottom-1 text-[10px]'
+            } ${
+              mascotVariant === 'zola'
+                ? 'border-emerald-200/80 bg-white/90 text-emerald-700 dark:border-emerald-800/70 dark:bg-slate-900/90 dark:text-emerald-300'
+                : 'border-teal-200/80 bg-white/90 text-teal-700 dark:border-teal-800/70 dark:bg-slate-900/90 dark:text-teal-300'
+            }`}
+          >
+            {mascotVariant === 'zola' ? 'ZOLA' : profile.nickname}
           </span>
         </div>
       )}

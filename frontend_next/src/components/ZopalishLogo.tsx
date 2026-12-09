@@ -95,12 +95,12 @@ export const ZopalishLogo: React.FC<ZopalishLogoProps> = ({
       </svg>
     ) : (
       <img
-        src="/assets/brand/icon-192.png"
+        src="/assets/brand/icon-192.png?v=zola264"
         alt={variant === 'icon' ? 'Zopalish' : ''}
         width={px}
         height={px}
         style={{ width: px, height: px }}
-        className="shrink-0 rounded-xl object-cover shadow-xs ring-1 ring-sky-300/60 dark:ring-sky-500/40"
+        className="shrink-0 rounded-xl object-cover shadow-xs ring-1 ring-emerald-300/60 dark:ring-emerald-500/40"
       />
     );
 

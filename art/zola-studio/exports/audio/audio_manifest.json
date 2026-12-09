@@ -1,0 +1,296 @@
+[
+  {
+    "event": "sonic_logo",
+    "category": "fictional_character_sfx",
+    "synthetic": true,
+    "real_animal_recording": false,
+    "origin": "original procedural synthesis for Zopalish ZOLA Studio; not an animal recording",
+    "license": "Original Zopalish Studio Audio; free internal & local Zopalish runtime use",
+    "sample_rate": 48000,
+    "duration_seconds": 0.792,
+    "peak_dbfs": -10.0,
+    "default_volume": 0.45,
+    "autoplay": false,
+    "files": {
+      "wav": "wav_48k/sonic_logo.wav",
+      "ogg": "ogg/sonic_logo.ogg",
+      "m4a": "m4a/sonic_logo.m4a"
+    },
+    "sha256_wav": "538975fd6270fbf6e4e1d674f6d0a6c1b0a04422039a6e2522bb6a6e59b1c04d",
+    "sha256_ogg": "175e3530e3a36e6f727bf9fc36e579b4c9e2a819f8cb3b11b06fb718d49208bf",
+    "sha256_m4a": "6ba728b7b1677fbbfef8b36d44eabbefea11ac43b1b1c555a11f63e8dd2d1ae0"
+  },
+  {
+    "event": "greeting",
+    "category": "fictional_character_sfx",
+    "synthetic": true,
+    "real_animal_recording": false,
+    "origin": "original procedural synthesis for Zopalish ZOLA Studio; not an animal recording",
+    "license": "Original Zopalish Studio Audio; free internal & local Zopalish runtime use",
+    "sample_rate": 48000,
+    "duration_seconds": 0.448,
+    "peak_dbfs": -11.0,
+    "default_volume": 0.45,
+    "autoplay": false,
+    "files": {
+      "wav": "wav_48k/greeting.wav",
+      "ogg": "ogg/greeting.ogg",
+      "m4a": "m4a/greeting.m4a"
+    },
+    "sha256_wav": "31b4e97989395137dd0811e0fbe47057aada391b03cf0e871f50395b7dfda874",
+    "sha256_ogg": "47ea4328854dfe61b4e43873a4c3a8b10882d3ed4e4fc4df8e6182c83a32e7a0",
+    "sha256_m4a": "e275fcb6eabf38da148166b7cad94753beaf8a547eefc8912b39a9e951d5e487"
+  },
+  {
+    "event": "correct",
+    "category": "synthetic_ui_sfx",
+    "synthetic": true,
+    "real_animal_recording": false,
+    "origin": "original procedural synthesis for Zopalish ZOLA Studio; not an animal recording",
+    "license": "Original Zopalish Studio Audio; free internal & local Zopalish runtime use",
+    "sample_rate": 48000,
+    "duration_seconds": 0.438,
+    "peak_dbfs": -10.7,
+    "default_volume": 0.45,
+    "autoplay": false,
+    "files": {
+      "wav": "wav_48k/correct.wav",
+      "ogg": "ogg/correct.ogg",
+      "m4a": "m4a/correct.m4a"
+    },
+    "sha256_wav": "c827fe8f90f25fa5f6ed0d51c4c6fd08b901c4f33cdfea145916adbab1c35e52",
+    "sha256_ogg": "dae7c4b703878eedfcb5686fb28936d8980d085d570e511c14cccadd6723da97",
+    "sha256_m4a": "9ada1e4e13f1ed407cb14488082b6b28812f8eb5f41ea07df746311f1e2c4eba"
+  },
+  {
+    "event": "retry",
+    "category": "synthetic_ui_sfx",
+    "synthetic": true,
+    "real_animal_recording": false,
+    "origin": "original procedural synthesis for Zopalish ZOLA Studio; not an animal recording",
+    "license": "Original Zopalish Studio Audio; free internal & local Zopalish runtime use",
+    "sample_rate": 48000,
+    "duration_seconds": 0.518,
+    "peak_dbfs": -13.9,
+    "default_volume": 0.45,
+    "autoplay": false,
+    "files": {
+      "wav": "wav_48k/retry.wav",
+      "ogg": "ogg/retry.ogg",
+      "m4a": "m4a/retry.m4a"
+    },
+    "sha256_wav": "cd6fa72b1a3fb88aee960b338d80354eb3f5ef5b243feceb04b7b2e607d0790e",
+    "sha256_ogg": "0cba26da60eadf2488428c56f9a4a77ecbd05ed45c1562f58a32f6227027520e",
+    "sha256_m4a": "cfb2d53b356556db02e4543f23a84469ffd5d15726aa7f289a1df088c85bd998"
+  },
+  {
+    "event": "curious",
+    "category": "fictional_character_sfx",
+    "synthetic": true,
+    "real_animal_recording": false,
+    "origin": "original procedural synthesis for Zopalish ZOLA Studio; not an animal recording",
+    "license": "Original Zopalish Studio Audio; free internal & local Zopalish runtime use",
+    "sample_rate": 48000,
+    "duration_seconds": 0.418,
+    "peak_dbfs": -13.0,
+    "default_volume": 0.45,
+    "autoplay": false,
+    "files": {
+      "wav": "wav_48k/curious.wav",
+      "ogg": "ogg/curious.ogg",
+      "m4a": "m4a/curious.m4a"
+    },
+    "sha256_wav": "a3cbf49c710f373201260230eefabfe728b91357255ee54928c0aa8612bf9522",
+    "sha256_ogg": "ba359160d9f3a4c1e6e11118b04916ab2b453214bc61e1ea01232bc2fa6fc1de",
+    "sha256_m4a": "5fee59b259b5acd7fff3f86c16a01882bbbda450920665ad6a7d8c5f66cc3fd8"
+  },
+  {
+    "event": "sleepy",
+    "category": "fictional_character_sfx",
+    "synthetic": true,
+    "real_animal_recording": false,
+    "origin": "original procedural synthesis for Zopalish ZOLA Studio; not an animal recording",
+    "license": "Original Zopalish Studio Audio; free internal & local Zopalish runtime use",
+    "sample_rate": 48000,
+    "duration_seconds": 0.808,
+    "peak_dbfs": -15.2,
+    "default_volume": 0.45,
+    "autoplay": false,
+    "files": {
+      "wav": "wav_48k/sleepy.wav",
+      "ogg": "ogg/sleepy.ogg",
+      "m4a": "m4a/sleepy.m4a"
+    },
+    "sha256_wav": "96e87a7fb96cd3edbbfa4ff6cce489980c9ca37772964ae199dce690d2720754",
+    "sha256_ogg": "0656161b44526a152c2e223a8a5872be8c3a15c5e9f11c4eb8fd9e6425088777",
+    "sha256_m4a": "76de8b6cbbdefcafc159af03ea332a54a78ecbf0d5ca3c46649941ef0074cd3f"
+  },
+  {
+    "event": "achievement",
+    "category": "synthetic_ui_sfx",
+    "synthetic": true,
+    "real_animal_recording": false,
+    "origin": "original procedural synthesis for Zopalish ZOLA Studio; not an animal recording",
+    "license": "Original Zopalish Studio Audio; free internal & local Zopalish runtime use",
+    "sample_rate": 48000,
+    "duration_seconds": 0.926,
+    "peak_dbfs": -9.7,
+    "default_volume": 0.45,
+    "autoplay": false,
+    "files": {
+      "wav": "wav_48k/achievement.wav",
+      "ogg": "ogg/achievement.ogg",
+      "m4a": "m4a/achievement.m4a"
+    },
+    "sha256_wav": "5a302f40acc30508c504868a80b0e4c7bc5727aec5bb0460b187e8ef6f04a8ee",
+    "sha256_ogg": "c955885532727aa736d61fe42aac2ae77140178660ab21c884f41ecb572cc854",
+    "sha256_m4a": "a9b5cb15749b87971f4a115a3f5d1fd78b9943476a9b11561a1f6a00e2808940"
+  },
+  {
+    "event": "tap",
+    "category": "synthetic_ui_sfx",
+    "synthetic": true,
+    "real_animal_recording": false,
+    "origin": "original procedural synthesis for Zopalish ZOLA Studio; not an animal recording",
+    "license": "Original Zopalish Studio Audio; free internal & local Zopalish runtime use",
+    "sample_rate": 48000,
+    "duration_seconds": 0.139,
+    "peak_dbfs": -14.3,
+    "default_volume": 0.45,
+    "autoplay": false,
+    "files": {
+      "wav": "wav_48k/tap.wav",
+      "ogg": "ogg/tap.ogg",
+      "m4a": "m4a/tap.m4a"
+    },
+    "sha256_wav": "3c3b3470d394ca4814739dd6679343cb51297cb85ffc5fbe24fce51c0ce6f3eb",
+    "sha256_ogg": "610f8bbed89470c8d4014a8baffd177c01e432c5abaaff2b82d047a81b1a74c2",
+    "sha256_m4a": "4396e264e7501756b4efc5b940067f89f7d8070d8aaa6806e505a028977b7601"
+  },
+  {
+    "event": "mascot_chirp_fictional",
+    "category": "fictional_character_sfx",
+    "synthetic": true,
+    "real_animal_recording": false,
+    "origin": "original procedural synthesis for Zopalish ZOLA Studio; not an animal recording",
+    "license": "Original Zopalish Studio Audio; free internal & local Zopalish runtime use",
+    "sample_rate": 48000,
+    "duration_seconds": 0.568,
+    "peak_dbfs": -13.6,
+    "default_volume": 0.45,
+    "autoplay": false,
+    "files": {
+      "wav": "wav_48k/mascot_chirp_fictional.wav",
+      "ogg": "ogg/mascot_chirp_fictional.ogg",
+      "m4a": "m4a/mascot_chirp_fictional.m4a"
+    },
+    "sha256_wav": "31fd0a1c90aac0ab87c68592bc355eeb792a93d4e70e212ef21c9ac18a63b76e",
+    "sha256_ogg": "4a179135cf4fe254df007cc2f7cf4ed7039273013d9d76b4cf88279116ca5a74",
+    "sha256_m4a": "53d81e8170a5457ddaa9a2d7bf438851b91908ab0be2dcba0fafbe78d06fff2b"
+  },
+  {
+    "event": "voice_start",
+    "category": "synthetic_ui_sfx",
+    "synthetic": true,
+    "real_animal_recording": false,
+    "origin": "original procedural synthesis for Zopalish ZOLA Studio; not an animal recording",
+    "license": "Original Zopalish Studio Audio; free internal & local Zopalish runtime use",
+    "sample_rate": 48000,
+    "duration_seconds": 0.288,
+    "peak_dbfs": -13.7,
+    "default_volume": 0.45,
+    "autoplay": false,
+    "files": {
+      "wav": "wav_48k/voice_start.wav",
+      "ogg": "ogg/voice_start.ogg",
+      "m4a": "m4a/voice_start.m4a"
+    },
+    "sha256_wav": "3153a1c702347253395c84e9a5d1a302f7ab4f6c3b95be003b2d0fd567502258",
+    "sha256_ogg": "3ab2de1bfc6708aa346c2dd8b59c43672ed984379245f8882a474a921f35945b",
+    "sha256_m4a": "339e15bafd292d17c323af4fbeb38b931d813a3cc135519338632289631a8a9d"
+  },
+  {
+    "event": "voice_end",
+    "category": "synthetic_ui_sfx",
+    "synthetic": true,
+    "real_animal_recording": false,
+    "origin": "original procedural synthesis for Zopalish ZOLA Studio; not an animal recording",
+    "license": "Original Zopalish Studio Audio; free internal & local Zopalish runtime use",
+    "sample_rate": 48000,
+    "duration_seconds": 0.298,
+    "peak_dbfs": -15.1,
+    "default_volume": 0.45,
+    "autoplay": false,
+    "files": {
+      "wav": "wav_48k/voice_end.wav",
+      "ogg": "ogg/voice_end.ogg",
+      "m4a": "m4a/voice_end.m4a"
+    },
+    "sha256_wav": "be799bbce53517e784951399b3aa48f0f0a5292d6982b584bdd60d48553116db",
+    "sha256_ogg": "18ae7663ce935a59d74f4b4808579eaa72b4f24350557914fc6f17a3b9cd14f1",
+    "sha256_m4a": "e6f6f4709f0993f4fd0cd017365f7761cc2137ef30fe2afe287293762b05f544"
+  },
+  {
+    "event": "surprise",
+    "category": "fictional_character_sfx",
+    "synthetic": true,
+    "real_animal_recording": false,
+    "origin": "original procedural synthesis for Zopalish ZOLA Studio; not an animal recording",
+    "license": "Original Zopalish Studio Audio; free internal & local Zopalish runtime use",
+    "sample_rate": 48000,
+    "duration_seconds": 0.348,
+    "peak_dbfs": -12.3,
+    "default_volume": 0.45,
+    "autoplay": false,
+    "files": {
+      "wav": "wav_48k/surprise.wav",
+      "ogg": "ogg/surprise.ogg",
+      "m4a": "m4a/surprise.m4a"
+    },
+    "sha256_wav": "f1875a60eff98ba79ddb7fc47f79e26422653e44f787dfaf790ba7ec2e20059f",
+    "sha256_ogg": "3e9a7e933e00577e527a013147a86ce16a1a43f08e3cba49c05f737eb16e130c",
+    "sha256_m4a": "9de10a68d105de9567b4a327165a4402e9b2889b419fc0f94d80175c2f9d5c55"
+  },
+  {
+    "event": "transition",
+    "category": "synthetic_ui_sfx",
+    "synthetic": true,
+    "real_animal_recording": false,
+    "origin": "original procedural synthesis for Zopalish ZOLA Studio; not an animal recording",
+    "license": "Original Zopalish Studio Audio; free internal & local Zopalish runtime use",
+    "sample_rate": 48000,
+    "duration_seconds": 0.298,
+    "peak_dbfs": -15.9,
+    "default_volume": 0.45,
+    "autoplay": false,
+    "files": {
+      "wav": "wav_48k/transition.wav",
+      "ogg": "ogg/transition.ogg",
+      "m4a": "m4a/transition.m4a"
+    },
+    "sha256_wav": "e938a676195d73c14595bd398ca73c70b10c51a5163b3aaf735f6ef570bd7408",
+    "sha256_ogg": "335f9b9e67e5a42dc825dc2f99a001960f8a84f07ba70fe290d0c41d6fefdf65",
+    "sha256_m4a": "879e230cbbfcd754c72e7621ad104bc7fa5b01ad49c6c5a95c3e7024174e1424"
+  },
+  {
+    "event": "idle_hum",
+    "category": "fictional_character_sfx",
+    "synthetic": true,
+    "real_animal_recording": false,
+    "origin": "original procedural synthesis for Zopalish ZOLA Studio; not an animal recording",
+    "license": "Original Zopalish Studio Audio; free internal & local Zopalish runtime use",
+    "sample_rate": 48000,
+    "duration_seconds": 0.958,
+    "peak_dbfs": -18.5,
+    "default_volume": 0.25,
+    "autoplay": false,
+    "files": {
+      "wav": "wav_48k/idle_hum.wav",
+      "ogg": "ogg/idle_hum.ogg",
+      "m4a": "m4a/idle_hum.m4a"
+    },
+    "sha256_wav": "9b39e49f55a97a8fd16c9c001923597c3017b6f8eddaac85494834b8bde7278f",
+    "sha256_ogg": "0393b887e5c9f121731772e46e6c5a78ab9d8222013bcbf7436e91c50e6f44c8",
+    "sha256_m4a": "47cb8f8071e551a3fa6081e9725955830e9ae7024f6771dc33c2fb3e526b59d0"
+  }
+]

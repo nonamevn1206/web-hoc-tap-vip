@@ -1,0 +1,40 @@
+{
+  "home_default_desktop": {
+    "rigMode": "zola-2d-preview",
+    "variant": "zola",
+    "imgs": [
+      {
+        "src": "/assets/brand/icon-192.png?v=zola264",
+        "nw": 192
+      },
+      {
+        "src": "/assets/brand/zopa-official-cutout.png",
+        "nw": 512
+      },
+      {
+        "src": "/assets/zola/clips/zola_clip_idle_breathe_blink.webp",
+        "nw": 256
+      }
+    ],
+    "titleText": true
+  },
+  "room_front_turnaround": {
+    "angle": "front",
+    "src": "/assets/zola/turnaround/front.webp",
+    "nw": 448
+  },
+  "room_default_stage": {
+    "heading": "Phòng của ZOLA",
+    "hasStage": true,
+    "src": "/assets/zola/zola_master_512.webp",
+    "nw": 512,
+    "hasDolphinText": false
+  },
+  "mobile_default_home": {
+    "overflowX": false,
+    "hasHomeCardZola": true
+  },
+  "console_errors": [],
+  "page_errors": [],
+  "bad_responses": []
+}

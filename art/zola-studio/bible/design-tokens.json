@@ -1,0 +1,26 @@
+{
+  "schema": "zola-design-tokens-v1",
+  "working_name": "ZOLA",
+  "species": "Pseudoryx nghetinhensis (Saola)",
+  "master_concept": "concept_a_forest_scholar",
+  "owner_approved": false,
+  "palette": {
+    "coat_chestnut": "#8A5237",
+    "coat_deep_brown": "#442D28",
+    "markings_ivory": "#FFF0D8",
+    "scarf_forest": "#146B49",
+    "scarf_mint_accent": "#78CC79",
+    "clasp_amber": "#FFBE45",
+    "muzzle_espresso": "#2D1E1B",
+    "horn_slate_dark": "#3A3735",
+    "studio_bg_light": "#F7F8FA",
+    "studio_bg_dark": "#0F172A"
+  },
+  "proportions": {
+    "head_to_body_height_ratio_ex_horns": "0.39",
+    "horn_style": "two_slim_near_parallel_backward_swept_unbranched_safe_rounded_tips",
+    "stance": "compact_quadruped_cloven_hooves",
+    "safe_margin_pct": 8
+  },
+  "material_finish": "soft_matte_satin_plush_pbr_no_plastic_gloss"
+}

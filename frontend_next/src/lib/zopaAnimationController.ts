@@ -73,16 +73,16 @@ export interface ZopaAnimationStateSpec {
 }
 
 export const ZOPA_POSE_ASSETS: Record<ZopaPoseAssetKey, string> = {
-  idle_wave: '/assets/zopa/v25_6/zopa_idle_wave.png',
-  front: '/assets/zopa/v25_6/zopa_front.png',
-  encouraging: '/assets/zopa/v25_6/zopa_encouraging.png',
-  thinking: '/assets/zopa/v25_6/zopa_thinking.png',
-  celebrating: '/assets/zopa/v25_6/zopa_celebrating.png',
-  listening: '/assets/zopa/v25_6/zopa_listening.png',
-  speaking: '/assets/zopa/v25_6/zopa_speaking.png',
-  comforting: '/assets/zopa/v25_6/zopa_comforting.png',
-  sleepy: '/assets/zopa/v25_6/zopa_sleepy.png',
-  back: '/assets/zopa/v25_6/zopa_back.png',
+  idle_wave: '/assets/zola/clips/zola_clip_greeting.webp',
+  front: '/assets/zola/turnaround/front.webp',
+  encouraging: '/assets/zola/expressions/zola_expr_encouraging.webp',
+  thinking: '/assets/zola/expressions/zola_expr_thinking.webp',
+  celebrating: '/assets/zola/poses/zola_pose_celebration.webp',
+  listening: '/assets/zola/poses/zola_pose_listening.webp',
+  speaking: '/assets/zola/expressions/zola_expr_speaking.webp',
+  comforting: '/assets/zola/expressions/zola_expr_smile.webp',
+  sleepy: '/assets/zola/poses/zola_pose_resting.webp',
+  back: '/assets/zola/turnaround/back.webp',
 };
 
 const s = (
