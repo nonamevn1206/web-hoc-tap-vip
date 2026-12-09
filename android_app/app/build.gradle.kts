@@ -11,8 +11,8 @@ android {
         applicationId = "com.omnienglish.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 9
-        versionName = "2.6.8"
+        versionCode = 10
+        versionName = "2.6.9"
 
         buildConfigField(
             "String",

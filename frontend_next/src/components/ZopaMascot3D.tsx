@@ -241,7 +241,7 @@ export const ZopaMascot3D: React.FC<ZopaMascot3DProps> = ({
         renderer.setSize(w, h, false);
         renderer.outputColorSpace = THREE.SRGBColorSpace;
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        renderer.toneMappingExposure = 1.08;
+        renderer.toneMappingExposure = 0.94;
         renderer.domElement.style.width = '100%';
         renderer.domElement.style.height = '100%';
         renderer.domElement.style.display = 'block';
@@ -264,12 +264,12 @@ export const ZopaMascot3D: React.FC<ZopaMascot3DProps> = ({
         camera.position.set(0, 0.36, compact ? 3.2 : 3.55);
         camera.lookAt(0, 0.10, 0);
 
-        const hemi = new THREE.HemisphereLight(zone.hemiSky, zone.hemiGround, 1.05);
-        const keyLight = new THREE.DirectionalLight(zone.keyHex, 1.65);
+        const hemi = new THREE.HemisphereLight(zone.hemiSky, zone.hemiGround, 0.72);
+        const keyLight = new THREE.DirectionalLight(zone.keyHex, 1.25);
         keyLight.position.set(3.2, 4.6, 4.4);
-        const fillLight = new THREE.DirectionalLight(0xd1fae5, 0.65);
+        const fillLight = new THREE.DirectionalLight(0xd1fae5, 0.42);
         fillLight.position.set(-2.5, 1.5, 4.2);
-        const rimLight = new THREE.DirectionalLight(zone.rimHex, 0.95);
+        const rimLight = new THREE.DirectionalLight(zone.rimHex, 0.70);
         rimLight.position.set(-2.2, 2.6, -3.8);
         scene.add(hemi, keyLight, fillLight, rimLight);
 
@@ -296,7 +296,7 @@ export const ZopaMascot3D: React.FC<ZopaMascot3DProps> = ({
 
         // Real textured PBR 3D ZOLA Saola GLB
         const gltfLoader = new GLTFLoader();
-        const zopaGltf = await gltfLoader.loadAsync('/assets/zola/zola_saola_3d.glb?v=zola3d_rig3');
+        const zopaGltf = await gltfLoader.loadAsync('/assets/zola/zola_saola_3d.glb?v=zola3d_rig4');
         if (disposed) {
           renderer.dispose();
           return;
@@ -310,7 +310,7 @@ export const ZopaMascot3D: React.FC<ZopaMascot3DProps> = ({
           }
           const curMat = m.material as import('three').MeshStandardMaterial | undefined;
           if (curMat) {
-            curMat.envMapIntensity = 0.38;
+            curMat.envMapIntensity = 0.25;
             curMat.needsUpdate = true;
           }
         });
