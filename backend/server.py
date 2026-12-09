@@ -4796,6 +4796,119 @@ async def get_youtube_lesson_detail(vid: str, request: Request) -> dict[str, Any
     return {"lesson": lesson, "video": lesson, "segments": sentences}
 
 
+_SUBTITLE_VI_CACHE: OrderedDict[str, str] = OrderedDict()
+
+
+class SubtitleTranslateItem(BaseModel):
+    idx: int
+    text: str = Field(..., max_length=600)
+
+
+class SubtitleTranslatePayload(BaseModel):
+    video_id: str = Field(default="", max_length=80)
+    items: list[SubtitleTranslateItem] = Field(default_factory=list)
+
+
+async def _batch_translate_en_vi_gtx(texts: list[str]) -> list[str]:
+    if not texts:
+        return []
+    delim = "\n@@ZSEP@@\n"
+    joined = delim.join(t.replace("\n", " ").strip() for t in texts)
+    if len(joined) > 4200:
+        out: list[str] = []
+        mid = max(1, len(texts) // 2)
+        out.extend(await _batch_translate_en_vi_gtx(texts[:mid]))
+        out.extend(await _batch_translate_en_vi_gtx(texts[mid:]))
+        return out
+    url = "https://translate.googleapis.com/translate_a/single"
+    params = {"client": "gtx", "sl": "en", "tl": "vi", "dt": "t", "q": joined}
+    async with httpx.AsyncClient(timeout=8.0, follow_redirects=True) as client:
+        resp = await client.get(url, params=params)
+        if resp.status_code != 200:
+            raise RuntimeError(f"GTX HTTP {resp.status_code}")
+        data = resp.json()
+        raw_vi = "".join(str(part[0] or "") for part in (data[0] or []) if isinstance(part, list) and part)
+    parts = [p.strip() for p in re.split(r"\s*@@\s*ZSEP\s*@@\s*", raw_vi)]
+    if len(parts) == len(texts):
+        return parts
+    # Fallback individual fast lookup if separator shifted
+    results: list[str] = []
+    async with httpx.AsyncClient(timeout=6.0, follow_redirects=True) as client:
+        for txt in texts:
+            r = await client.get(url, params={"client": "gtx", "sl": "en", "tl": "vi", "dt": "t", "q": txt})
+            if r.status_code == 200:
+                d = r.json()
+                results.append("".join(str(part[0] or "") for part in (d[0] or []) if isinstance(part, list) and part).strip())
+            else:
+                results.append("")
+    return results
+
+
+@app.post("/api/youtube/translate-segments")
+async def translate_youtube_segments(payload: SubtitleTranslatePayload) -> dict[str, Any]:
+    items = (payload.items or [])[:25]
+    if not items:
+        return {"ok": True, "translations": []}
+
+    results: dict[int, tuple[str, str]] = {}
+    missing_idxs: list[int] = []
+    missing_texts: list[str] = []
+
+    for it in items:
+        clean = re.sub(r"\s+", " ", (it.text or "")).strip()
+        if not clean:
+            results[it.idx] = ("", "empty")
+            continue
+        cached = _SUBTITLE_VI_CACHE.get(clean)
+        if cached:
+            _SUBTITLE_VI_CACHE.move_to_end(clean)
+            results[it.idx] = (cached, "cache")
+        else:
+            missing_idxs.append(it.idx)
+            missing_texts.append(clean)
+
+    if missing_texts:
+        translated_list: list[str] = []
+        src_used = "gtx_en_vi"
+        try:
+            translated_list = await _batch_translate_en_vi_gtx(missing_texts)
+        except Exception:
+            translated_list = []
+
+        if len(translated_list) != len(missing_texts) or not any(translated_list):
+            # Local read-only SQLite vocab gloss fallback (works offline!)
+            src_used = "vocab_gloss"
+            def _gloss_batch(conn: sqlite3.Connection) -> list[str]:
+                out_g: list[str] = []
+                for sent in missing_texts:
+                    words = [w.lower() for w in re.findall(r"[A-Za-z]{3,}", sent)][:6]
+                    glosses: list[str] = []
+                    for w in words:
+                        row = conn.execute("SELECT meaning_vi FROM vocab WHERE lower(word) = ? LIMIT 1", (w,)).fetchone()
+                        if row and str(row[0] or "").strip():
+                            glosses.append(f"{w}: {str(row[0]).split(';')[0].strip()}")
+                    out_g.append(" · ".join(glosses[:3]) if glosses else "")
+                return out_g
+            try:
+                translated_list = await run_ro_db(_gloss_batch)
+            except Exception:
+                translated_list = [""] * len(missing_texts)
+
+        for idx_val, orig_txt, vi_txt in zip(missing_idxs, missing_texts, translated_list):
+            clean_vi = (vi_txt or "").strip()
+            if clean_vi and src_used == "gtx_en_vi":
+                _SUBTITLE_VI_CACHE[orig_txt] = clean_vi
+                if len(_SUBTITLE_VI_CACHE) > 8000:
+                    _SUBTITLE_VI_CACHE.popitem(last=False)
+            results[idx_val] = (clean_vi, src_used)
+
+    out_items = [
+        {"idx": it.idx, "vi": results.get(it.idx, ("", "none"))[0], "source": results.get(it.idx, ("", "none"))[1]}
+        for it in items
+    ]
+    return {"ok": True, "translations": out_items}
+
+
 @app.post("/api/youtube/import")
 @app.post("/api/youtube/create")
 async def import_youtube(payload: YoutubeImportPayload, request: Request) -> dict[str, Any]:
@@ -11558,6 +11671,7 @@ _mount_multi_dir_asset("/assets/brand", "brand", "zopalish_brand_assets", cache_
 _mount_multi_dir_asset("/assets/mascot", "mascot", "zopalish_mascot_assets", cache_control="public, max-age=86400")
 _mount_multi_dir_asset("/assets/arcade", "arcade", "zopalish_dist_arcade", cache_control="public, max-age=86400")
 _mount_multi_dir_asset("/assets/zopa", "zopa", "zopalish_dist_zopa", cache_control="public, max-age=86400")
+_mount_multi_dir_asset("/assets/zola", "zola", "zopalish_dist_zola", cache_control="public, max-age=86400")
 _mount_multi_dir_asset("/assets/real-media", "real-media", "zopalish_real_media", cache_control="public, max-age=604800")
 
 if WEB_DIR.exists():

@@ -45,7 +45,7 @@ import {
   type ZopaSettingsPatch,
 } from '../lib/zopaBus';
 
-const ZopaMascot3D = React.lazy(() => import('../components/ZopaMascot3D'));
+const ZolaRoomStage = React.lazy(() => import('../components/ZolaRoomStage'));
 
 interface CompanionAccessoryInfo {
   id: ZopaAccessoryId;
@@ -195,23 +195,23 @@ const EXPRESSION_META: Record<
 };
 
 const STUDIO_THEMES: Array<{ id: ZopaRoomThemeId; label: string }> = [
-  { id: 'aurora_lagoon', label: 'Đại dương' },
+  { id: 'aurora_lagoon', label: 'Rừng Cực Quang' },
   { id: 'study_room', label: 'Phòng học' },
   { id: 'coral_library', label: 'Thư viện' },
-  { id: 'play_reef', label: 'Khu vui chơi' },
+  { id: 'play_reef', label: 'Trảng cỏ' },
   { id: 'starlight_cove', label: 'Nghỉ ngơi' },
 ];
 
 const FRIENDSHIP_MILESTONES = [
-  { tier: 1, name: 'Bạn Mới Quen', minPts: 0, note: 'Khởi đầu hành trình dịu êm cùng Zopa' },
+  { tier: 1, name: 'Bạn Mới Quen', minPts: 0, note: 'Khởi đầu hành trình dịu êm cùng ZOLA' },
   { tier: 2, name: 'Bạn Đồng Hành', minPts: 50, note: 'Cùng nhau duy trì thói quen học nhẹ nhàng' },
-  { tier: 3, name: 'Bạn Thân Học Tập', minPts: 150, note: 'Zopa luôn hiểu nhịp học của riêng bạn' },
-  { tier: 4, name: 'Tri Kỷ Aurora', minPts: 300, note: 'Đồng hành qua hàng trăm bài học và câu chuyện' },
+  { tier: 3, name: 'Bạn Thân Học Tập', minPts: 150, note: 'ZOLA luôn hiểu nhịp học của riêng bạn' },
+  { tier: 4, name: 'Tri Kỷ Trường Sơn', minPts: 300, note: 'Đồng hành qua hàng trăm bài học và câu chuyện' },
   { tier: 5, name: 'Huyền Thoại Tri Thức', minPts: 600, note: 'Tình bạn rực sáng qua mọi cột mốc luyện tập' },
 ];
 
 const DEFAULT_ROOM_STATE: CompanionRoomState = {
-  nickname: 'Zopa',
+  nickname: 'ZOLA',
   xp: 0,
   level: 1,
   xp_in_level: 0,
@@ -469,6 +469,7 @@ export const ZopaRoomPage: React.FC = () => {
   };
 
   const reducedMotion = effectiveReducedMotion || state.settings.reducedMotion;
+  const displayNickname = !state.nickname || state.nickname === 'Zopa' ? 'ZOLA' : state.nickname;
   const xpPct = Math.min(100, Math.round((state.xp_in_level / (state.xp_for_next_level || 100)) * 100));
   const expressionLabel =
     EXPRESSION_META[previewMood]?.label || String(previewMood);
@@ -482,12 +483,12 @@ export const ZopaRoomPage: React.FC = () => {
       {/* Compact Header Bar */}
       <div className="zopa-card flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
         <div className="min-w-0">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-2.5 py-0.5 text-[11px] font-extrabold text-teal-700 dark:bg-teal-950/60 dark:text-teal-300">
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
             <Bot className="h-3.5 w-3.5" />
-            <span>Phòng Đồng Hành 3D · CC0 Mascot Studio</span>
+            <span>Phòng Đồng Hành Sao La · ZOLA Studio</span>
           </div>
           <h1 className="mt-1 text-xl font-extrabold text-slate-900 sm:text-2xl dark:text-white">
-            Phòng 3D của {state.nickname}
+            Phòng của {displayNickname}
           </h1>
         </div>
 
@@ -555,15 +556,15 @@ export const ZopaRoomPage: React.FC = () => {
                   className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                 >
                   <Pencil className="h-3 w-3" />
-                  <span>Đổi tên: {state.nickname}</span>
+                  <span>Đổi tên: {displayNickname}</span>
                 </button>
               )}
             </div>
 
-            {/* Official Zopa Chibi 3D Turnaround Camera Controls */}
+            {/* Official ZOLA Saola Turnaround Camera Controls */}
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-[11px] font-bold text-sky-800 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-200">
-                Zopa Cá Heo Chibi 3D ({ZOPA_40_ANIMATION_STATES.length} trạng thái · OWNER_ACCEPTED=0)
+              <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200">
+                ZOLA Sao La · Forest Scholar ({ZOPA_40_ANIMATION_STATES.length} trạng thái)
               </span>
               <div className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-slate-100 p-0.5 text-[11px] font-bold dark:border-slate-700 dark:bg-slate-800">
                 {CAMERA_ANGLES.map((ang) => (
@@ -595,22 +596,23 @@ export const ZopaRoomPage: React.FC = () => {
               </div>
             }
           >
-            <ZopaMascot3D
+            <ZolaRoomStage
               action={clipAction}
               expression={previewMood}
               cameraAngle={cameraAngle}
+              onCameraAngleChange={setCameraAngle}
               roomTheme={state.room_theme}
               accessory={state.equipped_accessory}
               reducedMotion={reducedMotion}
               height={390}
-              nickname={state.nickname}
+              nickname={displayNickname}
               onModelLoaded={setLoadedClips}
               onInteract={() => {
                 void handleRoomEvent(
                   'pet',
                   'happy',
                   'Wave',
-                  `${state.nickname} rất vui khi chơi cùng bạn! (+2 XP)`
+                  `${displayNickname} rất vui khi chơi cùng bạn! (+2 XP)`
                 );
               }}
             />
@@ -634,7 +636,7 @@ export const ZopaRoomPage: React.FC = () => {
                     else if (act === 'Jump' || act === 'Dance') setPreviewMood('celebrating');
                     else if (act === 'Wave') setPreviewMood('greeting');
                     else setPreviewMood('idle');
-                    setStatusNote(`Zopa đang thực hiện "${act}".`);
+                    setStatusNote(`${displayNickname} đang thực hiện "${act}".`);
                   }}
                   className={`rounded-lg border px-2.5 py-1 text-xs font-bold transition ${
                     clipAction === act
@@ -668,7 +670,7 @@ export const ZopaRoomPage: React.FC = () => {
 
           {(statusNote || loadedClips.length > 0) && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-300">
-              <span>{statusNote || `Thế giới 3D Chibi sẵn sàng · Biểu cảm: ${expressionLabel}`}</span>
+              <span>{statusNote || `Không gian Sao La ZOLA sẵn sàng · Biểu cảm: ${expressionLabel}`}</span>
               {loadedClips.length > 0 && (
                 <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
                   {loadedClips.length} trạng thái (State Machine V25.6)
@@ -724,7 +726,7 @@ export const ZopaRoomPage: React.FC = () => {
                 </span>
                 <div>
                   <div className="text-xs font-extrabold text-slate-900 dark:text-white">
-                    {state.nickname} · {expressionLabel}
+                    {displayNickname} · {expressionLabel}
                   </div>
                   <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                     {state.friendship_tier.name_vi} ({state.friendship_pts} điểm)
@@ -760,7 +762,7 @@ export const ZopaRoomPage: React.FC = () => {
               type="button"
               disabled={busy}
               onClick={() =>
-                handleRoomEvent('pet', 'happy', 'Wave', `${state.nickname} rất thích được tương tác! (+2 XP)`)
+                handleRoomEvent('pet', 'happy', 'Wave', `${displayNickname} rất thích được tương tác! (+2 XP)`)
               }
               className="flex flex-col items-center justify-center gap-1 rounded-2xl border border-rose-200/80 bg-rose-50/70 px-2 py-2 text-[11px] font-bold text-rose-700 transition hover:bg-rose-100/80 dark:border-rose-900/60 dark:bg-rose-950/35 dark:text-rose-300"
             >
@@ -771,7 +773,7 @@ export const ZopaRoomPage: React.FC = () => {
               type="button"
               disabled={busy}
               onClick={() =>
-                handleRoomEvent('bubble_pop', 'playing', 'Jump', 'Vui đùa cùng Zopa! (+3 XP)')
+                handleRoomEvent('bubble_pop', 'playing', 'Jump', `Vui đùa cùng ${displayNickname}! (+3 XP)`)
               }
               className="flex flex-col items-center justify-center gap-1 rounded-2xl border border-sky-200/80 bg-sky-50/70 px-2 py-2 text-[11px] font-bold text-sky-700 transition hover:bg-sky-100/80 dark:border-sky-900/60 dark:bg-sky-950/35 dark:text-sky-300"
             >

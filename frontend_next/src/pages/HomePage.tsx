@@ -783,7 +783,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   ]);
 
   const densityPad = ageProfile === 'preschool' ? 'p-5 sm:p-6' : 'p-4 sm:p-5';
-  const companionName = companion?.nickname || 'Zopa';
+  const companionName = !companion?.nickname || companion.nickname === 'Zopa' ? 'Sao La ZOLA' : companion.nickname;
   const rawCompanionMood = (companion?.current_mood || 'greeting').toLowerCase();
   const companionMood = MOOD_LABELS[rawCompanionMood] || 'Vui vẻ';
   const ageTrackOptions = useMemo(

@@ -1,0 +1,675 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>ZOLA Studio Kit — Interactive Review Gallery</title>
+  <style>
+    :root {
+      --bg: #F7F7F4;
+      --surface: #FFFFFF;
+      --surface-2: #EEF2EE;
+      --text: #111827;
+      --muted: #4B5563;
+      --border: #D1D5DB;
+      --accent: #208162;
+      --gold: #D97706;
+      --checker-a: #E5E7EB;
+      --checker-b: #F9FAFB;
+    }
+    body.dark {
+      --bg: #0F172A;
+      --surface: #1E293B;
+      --surface-2: #0B1220;
+      --text: #F8FAFC;
+      --muted: #CBD5E1;
+      --border: #334155;
+      --accent: #34D399;
+      --gold: #FBBF24;
+      --checker-a: #1E293B;
+      --checker-b: #0F172A;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      transition: background .2s ease, color .2s ease;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 24px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand img { width: 40px; height: 40px; }
+    .brand h1 { margin: 0; font-size: 18px; }
+    .brand p { margin: 0; font-size: 12px; color: var(--muted); }
+    .btn {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 13px;
+    }
+    main { max-width: 1320px; margin: 0 auto; padding: 24px; }
+    section { margin-bottom: 36px; }
+    h2 { margin: 0 0 12px; font-size: 20px; border-left: 4px solid var(--accent); padding-left: 10px; }
+    .notices {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .notice {
+      padding: 14px 16px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 13px;
+    }
+    .notice.warn { border-left: 4px solid #DC2626; }
+    .notice.info { border-left: 4px solid var(--gold); }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .thumb {
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      aspect-ratio: 1 / 1;
+      padding: 6px;
+    }
+    .thumb.wide { aspect-ratio: 16 / 10; }
+    .checker {
+      background-image: linear-gradient(45deg, var(--checker-a) 25%, transparent 25%),
+                        linear-gradient(-45deg, var(--checker-a) 25%, transparent 25%),
+                        linear-gradient(45deg, transparent 75%, var(--checker-a) 75%),
+                        linear-gradient(-45deg, transparent 75%, var(--checker-a) 75%);
+      background-color: var(--checker-b);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+    }
+    .thumb img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+    .strip { width: 100%; height: auto; border-radius: 6px; border: 1px solid var(--border); }
+    .meta { display: flex; flex-direction: column; font-size: 12px; }
+    .meta span { color: var(--muted); font-size: 11px; }
+    .audio-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .badge { font-size: 11px; color: var(--accent); font-weight: 700; }
+    .tags { display: flex; flex-wrap: wrap; gap: 4px; }
+    .pill {
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    audio { width: 100%; height: 34px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <img src="./exports/2d/icons/zola_minimal_icon.svg" alt="ZOLA minimal icon">
+      <div>
+        <h1>ZOLA Studio Kit — Interactive Review Gallery</h1>
+        <p>Linh vật Sao La (Pseudoryx nghetinhensis) · Concept A Forest Scholar Locked · Owner Release Gate: Pending</p>
+      </div>
+    </div>
+    <button id="themeBtn" class="btn" type="button">Đổi Light / Dark</button>
+  </header>
+
+  <main>
+    <div class="notices">
+      <div class="notice warn">
+        <strong>3D BLOCKED (Honest Report):</strong> Máy chủ build không cài đặt Blender / gltf-transform, nên bộ mesh 3D (.blend/.glb) chưa thể xuất thực địa. Không tạo GLB giả. Chi tiết tại <code>./exports/3d/BLOCKED_3D_REPORT.md</code>.
+      </div>
+      <div class="notice info">
+        <strong>ANDROID NOT_TESTED & OWNER GATE:</strong> Chưa kết nối thiết bị Android / Emulator thật nên trạng thái kiểm thử Android là <code>NOT_TESTED</code>. Bản chính thức giữ feature flag <code>?mascot=zola</code> để chủ sở hữu duyệt trước khi bật mặc định.
+      </div>
+    </div>
+
+    <section>
+      <h2>1. Concepts A / B / C & Locked Character Bible</h2>
+      <div class="grid-3">
+        <div class="card">
+          <div class="thumb checker"><img src="./concepts/concept_a_forest_scholar.png" alt="Concept A Forest Scholar"></div>
+          <div class="meta"><strong>Concept A: Forest Scholar (SELECTED — 44/45)</strong><span>Áo gile học giả rừng xanh & sừng Sao La chuẩn giải phẫu</span></div>
+        </div>
+        <div class="card">
+          <div class="thumb checker"><img src="./concepts/concept_b_explorer.png" alt="Concept B Explorer"></div>
+          <div class="meta"><strong>Concept B: Field Explorer (41.5/45)</strong><span>Khám phá rừng Trường Sơn, giữ làm phương án phụ</span></div>
+        </div>
+        <div class="card">
+          <div class="thumb checker"><img src="./exports/2d/icons/zola_minimal_icon.svg" alt="Concept C Minimal Vector SVG"></div>
+          <div class="meta"><strong>Concept C: Minimal App Icon & Badge (SVG)</strong><span>Vector đa tỷ lệ cho favicon, app badge & fallback</span></div>
+        </div>
+        <div class="card">
+          <div class="thumb checker"><img src="./bible/master_reference.png" alt="Locked Master Reference"></div>
+          <div class="meta"><strong>Locked Master 3/4 Reference</strong><span>Chuẩn màu ngọc lục bảo #208162 & trắng kem</span></div>
+        </div>
+        <div class="card">
+          <div class="thumb wide checker"><img src="./bible/model_sheet_turnaround.png" alt="4-View Model Sheet Turnaround"></div>
+          <div class="meta"><strong>4-View Orthographic Turnaround</strong><span>Front / Side / Back / 3/4 Model Sheet</span></div>
+        </div>
+        <div class="card">
+          <div class="thumb wide checker"><img src="./exports/2d/icons/icons_light_dark_preview.png" alt="Icons Light vs Dark Preview"></div>
+          <div class="meta"><strong>Icon Contrast Sheet (32/48/64/128px)</strong><span>Kiểm định tương phản Light #F7F7F4 & Dark #0F172A</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>2. 16 Expressions (Alpha PNG & WebP)</h2>
+      <div class="grid-4"><div class="card item-card">
+      <div class="thumb checker"><img src="./exports/2d/expressions/zola_expr_confused.png" alt="zola_expr_confused.png" loading="lazy"></div>
+      <div class="meta"><strong>confused</strong><span>PNG + WebP alpha</span></div>
+    </div>
+<div class="card item-card">
+      <div class="thumb checker"><img src="./exports/2d/expressions/zola_expr_curious.png" alt="zola_expr_curious.png" loading="lazy"></div>
+      <div class="meta"><strong>curious</strong><span>PNG + WebP alpha</span></div>
+    </div>
+<div class="card item-card">
+      <div class="thumb checker"><img src="./exports/2d/expressions/zola_expr_encouraging.png" alt="zola_expr_encouraging.png" loading="lazy"></div>
+      <div class="meta"><strong>encouraging</strong><span>PNG + WebP alpha</span></div>
+    </div>
+<div class="card item-card">
+      <div class="thumb checker"><img src="./exports/2d/expressions/zola_expr_excited.png" alt="zola_expr_excited.png" loading="lazy"></div>
+      <div class="meta"><strong>excited</strong><span>PNG + WebP alpha</span></div>
+    </div>
+<div class="card item-card">
+      <div class="thumb checker"><img src="./exports/2d/expressions/zola_expr_focused.png" alt="zola_expr_focused.png" loading="lazy"></div>
+      <div class="meta"><strong>focused</strong><span>PNG + WebP alpha</span></div>
+    </div>
+<div class="card item-card">
+      <div class="thumb checker"><img src="./exports/2d/expressions/zola_expr_laugh.png" alt="zola_expr_laugh.png" loading="lazy"></div>
+      <div class="meta"><strong>laugh</strong><span>PNG + WebP alpha</span></div>
+    </div>
+<div class="card item-card">
+      <div class="thumb checker"><img src="./exports/2d/expressions/zola_expr_listening.png" alt="zola_expr_listening.png" loading="lazy"></div>
+      <div class="meta"><strong>listening</strong><span>PNG + WebP alpha</span></div>
+    </div>
+<div class="card item-card">
+      <div class="thumb checker"><img src="./exports/2d/expressions/zola_expr_neutral.png" alt="zola_expr_neutral.png" loading="lazy"></div>
+      <div class="meta"><strong>neutral</strong><span>PNG + WebP alpha</span></div>
+    </div>
+<div class="card item-card">
+      <div class="thumb checker"><img src="./exports/2d/expressions/zola_expr_proud.png" alt="zola_expr_proud.png" loading="lazy"></div>
+      <div class="meta"><strong>proud</strong><span>PNG + WebP alpha</span></div>
+    </div>
+<div class="card item-card">
+      <div class="thumb checker"><img src="./exports/2d/expressions/zola_expr_sad_soft.png" alt="zola_expr_sad_soft.png" loading="lazy"></div>
+      <div class="meta"><strong>sad_soft</strong><span>PNG + WebP alpha</span></div>
+    </div>
+<div class="card item-card">
+      <div class="thumb checker"><img src="./exports/2d/expressions/zola_expr_shy.png" alt="zola_expr_shy.png" loading="lazy"></div>
+      <div class="meta"><strong>shy</strong><span>PNG + WebP alpha</span></div>
+    </div>
+<div class="card item-card">
+      <div class="thumb checker"><img src="./exports/2d/expressions/zola_expr_sleepy.png" alt="zola_expr_sleepy.png" loading="lazy"></div>
+      <div class="meta"><strong>sleepy</strong><span>PNG + WebP alpha</span></div>
+    </div>
+<div class="card item-card">
+      <div class="thumb checker"><img src="./exports/2d/expressions/zola_expr_smile.png" alt="zola_expr_smile.png" loading="lazy"></div>
+      <div class="meta"><strong>smile</strong><span>PNG + WebP alpha</span></div>
+    </div>
+<div class="card item-card">
+      <div class="thumb checker"><img src="./exports/2d/expressions/zola_expr_speaking.png" alt="zola_expr_speaking.png" loading="lazy"></div>
+      <div class="meta"><strong>speaking</strong><span>PNG + WebP alpha</span></div>
+    </div>
+<div class="card item-card">
+      <div class="thumb checker"><img src="./exports/2d/expressions/zola_expr_surprised.png" alt="zola_expr_surprised.png" loading="lazy"></div>
+      <div class="meta"><strong>surprised</strong><span>PNG + WebP alpha</span></div>
+    </div>
+<div class="card item-card">
+      <div class="thumb checker"><img src="./exports/2d/expressions/zola_expr_thinking.png" alt="zola_expr_thinking.png" loading="lazy"></div>
+      <div class="meta"><strong>thinking</strong><span>PNG + WebP alpha</span></div>
+    </div></div>
+    </section>
+
+    <section>
+      <h2>3. 11 Full-Body Poses (Alpha PNG & WebP)</h2>
+      <div class="grid-4"><div class="card item-card">
+      <div class="thumb checker"><img src="./exports/2d/poses/zola_pose_achievement.png" alt="zola_pose_achievement.png" loading="lazy"></div>
+      <div class="meta"><strong>achievement</strong><span>Full-body alpha</span></div>
+    </div>
+<div class="card item-card">
+      <div class="thumb checker"><img src="./exports/2d/poses/zola_pose_celebration.png" alt="zola_pose_celebration.png" loading="lazy"></div>
+      <div class="meta"><strong>celebration</strong><span>Full-body alpha</span></div>
+    </div>
+<div class="card item-card">
+      <div class="thumb checker"><img src="./exports/2d/poses/zola_pose_exam_focus.png" alt="zola_pose_exam_focus.png" loading="lazy"></div>
+      <div class="meta"><strong>exam_focus</strong><span>Full-body alpha</span></div>
+    </div>
+<div class="card item-card">
+      <div class="thumb checker"><img src="./exports/2d/poses/zola_pose_exploration.png" alt="zola_pose_exploration.png" loading="lazy"></div>
+      <div class="meta"><strong>exploration</strong><span>Full-body alpha</span></div>
+    </div>
+<div class="card item-card">
+      <div class="thumb checker"><img src="./exports/2d/poses/zola_pose_farewell.png" alt="zola_pose_farewell.png" loading="lazy"></div>
+      <div class="meta"><strong>farewell</strong><span>Full-body alpha</span></div>
+    </div>
+<div class="card item-card">
+      <div class="thumb checker"><img src="./exports/2d/poses/zola_pose_holding_book.png" alt="zola_pose_holding_book.png" loading="lazy"></div>
+      <div class="meta"><strong>holding_book</strong><span>Full-body alpha</span></div>
+    </div>
+<div class="card item-card">
+      <div class="thumb checker"><img src="./exports/2d/poses/zola_pose_listening.png" alt="zola_pose_listening.png" loading="lazy"></div>
+      <div class="meta"><strong>listening</strong><span>Full-body alpha</span></div>
+    </div>
+<div class="card item-card">
+      <div class="thumb checker"><img src="./exports/2d/poses/zola_pose_pointing.png" alt="zola_pose_pointing.png" loading="lazy"></div>
+      <div class="meta"><strong>pointing</strong><span>Full-body alpha</span></div>
+    </div>
+<div class="card item-card">
+      <div class="thumb checker"><img src="./exports/2d/poses/zola_pose_reading.png" alt="zola_pose_reading.png" loading="lazy"></div>
+      <div class="meta"><strong>reading</strong><span>Full-body alpha</span></div>
+    </div>
+<div class="card item-card">
+      <div class="thumb checker"><img src="./exports/2d/poses/zola_pose_resting.png" alt="zola_pose_resting.png" loading="lazy"></div>
+      <div class="meta"><strong>resting</strong><span>Full-body alpha</span></div>
+    </div>
+<div class="card item-card">
+      <div class="thumb checker"><img src="./exports/2d/poses/zola_pose_welcome.png" alt="zola_pose_welcome.png" loading="lazy"></div>
+      <div class="meta"><strong>welcome</strong><span>Full-body alpha</span></div>
+    </div></div>
+    </section>
+
+    <section>
+      <h2>4. 12 Die-Cut Stickers</h2>
+      <div class="grid-4"><div class="card item-card">
+      <div class="thumb checker"><img src="./exports/2d/stickers/zola_sticker_01_welcome.png" alt="zola_sticker_01_welcome.png" loading="lazy"></div>
+      <div class="meta"><strong>01_welcome</strong><span>Die-cut sticker</span></div>
+    </div>
+<div class="card item-card">
+      <div class="thumb checker"><img src="./exports/2d/stickers/zola_sticker_02_reading.png" alt="zola_sticker_02_reading.png" loading="lazy"></div>
+      <div class="meta"><strong>02_reading</strong><span>Die-cut sticker</span></div>
+    </div>
+<div class="card item-card">
+      <div class="thumb checker"><img src="./exports/2d/stickers/zola_sticker_03_celebration.png" alt="zola_sticker_03_celebration.png" loading="lazy"></div>
+      <div class="meta"><strong>03_celebration</strong><span>Die-cut sticker</span></div>
+    </div>
+<div class="card item-card">
+      <div class="thumb checker"><img src="./exports/2d/stickers/zola_sticker_04_achievement.png" alt="zola_sticker_04_achievement.png" loading="lazy"></div>
+      <div class="meta"><strong>04_achievement</strong><span>Die-cut sticker</span></div>
+    </div>
+<div class="card item-card">
+      <div class="thumb checker"><img src="./exports/2d/stickers/zola_sticker_05_listening.png" alt="zola_sticker_05_listening.png" loading="lazy"></div>
+      <div class="meta"><strong>05_listening</strong><span>Die-cut sticker</span></div>
+    </div>
+<div class="card item-card">
+      <div class="thumb checker"><img src="./exports/2d/stickers/zola_sticker_06_thinking.png" alt="zola_sticker_06_thinking.png" loading="lazy"></div>
+      <div class="meta"><strong>06_thinking</strong><span>Die-cut sticker</span></div>
+    </div>
+<div class="card item-card">
+      <div class="thumb checker"><img src="./exports/2d/stickers/zola_sticker_07_laugh.png" alt="zola_sticker_07_laugh.png" loading="lazy"></div>
+      <div class="meta"><strong>07_laugh</strong><span>Die-cut sticker</span></div>
+    </div>
+<div class="card item-card">
+      <div class="thumb checker"><img src="./exports/2d/stickers/zola_sticker_08_curious.png" alt="zola_sticker_08_curious.png" loading="lazy"></div>
+      <div class="meta"><strong>08_curious</strong><span>Die-cut sticker</span></div>
+    </div>
+<div class="card item-card">
+      <div class="thumb checker"><img src="./exports/2d/stickers/zola_sticker_09_sleepy.png" alt="zola_sticker_09_sleepy.png" loading="lazy"></div>
+      <div class="meta"><strong>09_sleepy</strong><span>Die-cut sticker</span></div>
+    </div>
+<div class="card item-card">
+      <div class="thumb checker"><img src="./exports/2d/stickers/zola_sticker_10_encouraging.png" alt="zola_sticker_10_encouraging.png" loading="lazy"></div>
+      <div class="meta"><strong>10_encouraging</strong><span>Die-cut sticker</span></div>
+    </div>
+<div class="card item-card">
+      <div class="thumb checker"><img src="./exports/2d/stickers/zola_sticker_11_excited.png" alt="zola_sticker_11_excited.png" loading="lazy"></div>
+      <div class="meta"><strong>11_excited</strong><span>Die-cut sticker</span></div>
+    </div>
+<div class="card item-card">
+      <div class="thumb checker"><img src="./exports/2d/stickers/zola_sticker_12_shy.png" alt="zola_sticker_12_shy.png" loading="lazy"></div>
+      <div class="meta"><strong>12_shy</strong><span>Die-cut sticker</span></div>
+    </div></div>
+    </section>
+
+    <section>
+      <h2>5. 10 Multi-Frame Animated Clips & Sprite Strips</h2>
+      <div class="grid-3"><div class="card anim-card">
+      <div class="thumb checker"><img src="./exports/animation/zola_clip_celebrate.webp" alt="zola_clip_celebrate.webp"></div>
+      <div class="meta">
+        <strong>celebrate</strong>
+        <span>WebP + APNG + frame strip</span>
+      </div>
+      <img class="strip" src="./exports/animation/zola_strip_celebrate.png" alt="strip zola_clip_celebrate.webp">
+    </div>
+<div class="card anim-card">
+      <div class="thumb checker"><img src="./exports/animation/zola_clip_curious.webp" alt="zola_clip_curious.webp"></div>
+      <div class="meta">
+        <strong>curious</strong>
+        <span>WebP + APNG + frame strip</span>
+      </div>
+      <img class="strip" src="./exports/animation/zola_strip_curious.png" alt="strip zola_clip_curious.webp">
+    </div>
+<div class="card anim-card">
+      <div class="thumb checker"><img src="./exports/animation/zola_clip_encourage.webp" alt="zola_clip_encourage.webp"></div>
+      <div class="meta">
+        <strong>encourage</strong>
+        <span>WebP + APNG + frame strip</span>
+      </div>
+      <img class="strip" src="./exports/animation/zola_strip_encourage.png" alt="strip zola_clip_encourage.webp">
+    </div>
+<div class="card anim-card">
+      <div class="thumb checker"><img src="./exports/animation/zola_clip_greeting.webp" alt="zola_clip_greeting.webp"></div>
+      <div class="meta">
+        <strong>greeting</strong>
+        <span>WebP + APNG + frame strip</span>
+      </div>
+      <img class="strip" src="./exports/animation/zola_strip_greeting.png" alt="strip zola_clip_greeting.webp">
+    </div>
+<div class="card anim-card">
+      <div class="thumb checker"><img src="./exports/animation/zola_clip_idle_breathe_blink.webp" alt="zola_clip_idle_breathe_blink.webp"></div>
+      <div class="meta">
+        <strong>idle_breathe_blink</strong>
+        <span>WebP + APNG + frame strip</span>
+      </div>
+      <img class="strip" src="./exports/animation/zola_strip_idle_breathe_blink.png" alt="strip zola_clip_idle_breathe_blink.webp">
+    </div>
+<div class="card anim-card">
+      <div class="thumb checker"><img src="./exports/animation/zola_clip_listen.webp" alt="zola_clip_listen.webp"></div>
+      <div class="meta">
+        <strong>listen</strong>
+        <span>WebP + APNG + frame strip</span>
+      </div>
+      <img class="strip" src="./exports/animation/zola_strip_listen.png" alt="strip zola_clip_listen.webp">
+    </div>
+<div class="card anim-card">
+      <div class="thumb checker"><img src="./exports/animation/zola_clip_sleepy.webp" alt="zola_clip_sleepy.webp"></div>
+      <div class="meta">
+        <strong>sleepy</strong>
+        <span>WebP + APNG + frame strip</span>
+      </div>
+      <img class="strip" src="./exports/animation/zola_strip_sleepy.png" alt="strip zola_clip_sleepy.webp">
+    </div>
+<div class="card anim-card">
+      <div class="thumb checker"><img src="./exports/animation/zola_clip_speak.webp" alt="zola_clip_speak.webp"></div>
+      <div class="meta">
+        <strong>speak</strong>
+        <span>WebP + APNG + frame strip</span>
+      </div>
+      <img class="strip" src="./exports/animation/zola_strip_speak.png" alt="strip zola_clip_speak.webp">
+    </div>
+<div class="card anim-card">
+      <div class="thumb checker"><img src="./exports/animation/zola_clip_tap_react.webp" alt="zola_clip_tap_react.webp"></div>
+      <div class="meta">
+        <strong>tap_react</strong>
+        <span>WebP + APNG + frame strip</span>
+      </div>
+      <img class="strip" src="./exports/animation/zola_strip_tap_react.png" alt="strip zola_clip_tap_react.webp">
+    </div>
+<div class="card anim-card">
+      <div class="thumb checker"><img src="./exports/animation/zola_clip_think.webp" alt="zola_clip_think.webp"></div>
+      <div class="meta">
+        <strong>think</strong>
+        <span>WebP + APNG + frame strip</span>
+      </div>
+      <img class="strip" src="./exports/animation/zola_strip_think.png" alt="strip zola_clip_think.webp">
+    </div></div>
+    </section>
+
+    <section>
+      <h2>6. 14 Original Synthetic Studio Audio Cues (48 kHz WAV / OGG / M4A)</h2>
+      <div class="grid-3"><div class="card audio-card">
+      <div class="audio-head">
+        <strong>sonic_logo</strong>
+        <span class="badge">0.79s · -10.0 dBTP</span>
+      </div>
+      <div class="tags">
+        <span class="pill">synthetic: true</span>
+        <span class="pill">real_animal_recording: false</span>
+        <span class="pill">fictional_character_sfx</span>
+      </div>
+      <audio controls preload="none">
+        <source src="./exports/audio/ogg/sonic_logo.ogg" type="audio/ogg">
+        <source src="./exports/audio/m4a/sonic_logo.m4a" type="audio/mp4">
+        <source src="./exports/audio/wav_48k/sonic_logo.wav" type="audio/wav">
+      </audio>
+    </div>
+<div class="card audio-card">
+      <div class="audio-head">
+        <strong>greeting</strong>
+        <span class="badge">0.45s · -11.0 dBTP</span>
+      </div>
+      <div class="tags">
+        <span class="pill">synthetic: true</span>
+        <span class="pill">real_animal_recording: false</span>
+        <span class="pill">fictional_character_sfx</span>
+      </div>
+      <audio controls preload="none">
+        <source src="./exports/audio/ogg/greeting.ogg" type="audio/ogg">
+        <source src="./exports/audio/m4a/greeting.m4a" type="audio/mp4">
+        <source src="./exports/audio/wav_48k/greeting.wav" type="audio/wav">
+      </audio>
+    </div>
+<div class="card audio-card">
+      <div class="audio-head">
+        <strong>correct</strong>
+        <span class="badge">0.44s · -10.7 dBTP</span>
+      </div>
+      <div class="tags">
+        <span class="pill">synthetic: true</span>
+        <span class="pill">real_animal_recording: false</span>
+        <span class="pill">synthetic_ui_sfx</span>
+      </div>
+      <audio controls preload="none">
+        <source src="./exports/audio/ogg/correct.ogg" type="audio/ogg">
+        <source src="./exports/audio/m4a/correct.m4a" type="audio/mp4">
+        <source src="./exports/audio/wav_48k/correct.wav" type="audio/wav">
+      </audio>
+    </div>
+<div class="card audio-card">
+      <div class="audio-head">
+        <strong>retry</strong>
+        <span class="badge">0.52s · -13.9 dBTP</span>
+      </div>
+      <div class="tags">
+        <span class="pill">synthetic: true</span>
+        <span class="pill">real_animal_recording: false</span>
+        <span class="pill">synthetic_ui_sfx</span>
+      </div>
+      <audio controls preload="none">
+        <source src="./exports/audio/ogg/retry.ogg" type="audio/ogg">
+        <source src="./exports/audio/m4a/retry.m4a" type="audio/mp4">
+        <source src="./exports/audio/wav_48k/retry.wav" type="audio/wav">
+      </audio>
+    </div>
+<div class="card audio-card">
+      <div class="audio-head">
+        <strong>curious</strong>
+        <span class="badge">0.42s · -13.0 dBTP</span>
+      </div>
+      <div class="tags">
+        <span class="pill">synthetic: true</span>
+        <span class="pill">real_animal_recording: false</span>
+        <span class="pill">fictional_character_sfx</span>
+      </div>
+      <audio controls preload="none">
+        <source src="./exports/audio/ogg/curious.ogg" type="audio/ogg">
+        <source src="./exports/audio/m4a/curious.m4a" type="audio/mp4">
+        <source src="./exports/audio/wav_48k/curious.wav" type="audio/wav">
+      </audio>
+    </div>
+<div class="card audio-card">
+      <div class="audio-head">
+        <strong>sleepy</strong>
+        <span class="badge">0.81s · -15.2 dBTP</span>
+      </div>
+      <div class="tags">
+        <span class="pill">synthetic: true</span>
+        <span class="pill">real_animal_recording: false</span>
+        <span class="pill">fictional_character_sfx</span>
+      </div>
+      <audio controls preload="none">
+        <source src="./exports/audio/ogg/sleepy.ogg" type="audio/ogg">
+        <source src="./exports/audio/m4a/sleepy.m4a" type="audio/mp4">
+        <source src="./exports/audio/wav_48k/sleepy.wav" type="audio/wav">
+      </audio>
+    </div>
+<div class="card audio-card">
+      <div class="audio-head">
+        <strong>achievement</strong>
+        <span class="badge">0.93s · -9.7 dBTP</span>
+      </div>
+      <div class="tags">
+        <span class="pill">synthetic: true</span>
+        <span class="pill">real_animal_recording: false</span>
+        <span class="pill">synthetic_ui_sfx</span>
+      </div>
+      <audio controls preload="none">
+        <source src="./exports/audio/ogg/achievement.ogg" type="audio/ogg">
+        <source src="./exports/audio/m4a/achievement.m4a" type="audio/mp4">
+        <source src="./exports/audio/wav_48k/achievement.wav" type="audio/wav">
+      </audio>
+    </div>
+<div class="card audio-card">
+      <div class="audio-head">
+        <strong>tap</strong>
+        <span class="badge">0.14s · -14.3 dBTP</span>
+      </div>
+      <div class="tags">
+        <span class="pill">synthetic: true</span>
+        <span class="pill">real_animal_recording: false</span>
+        <span class="pill">synthetic_ui_sfx</span>
+      </div>
+      <audio controls preload="none">
+        <source src="./exports/audio/ogg/tap.ogg" type="audio/ogg">
+        <source src="./exports/audio/m4a/tap.m4a" type="audio/mp4">
+        <source src="./exports/audio/wav_48k/tap.wav" type="audio/wav">
+      </audio>
+    </div>
+<div class="card audio-card">
+      <div class="audio-head">
+        <strong>mascot_chirp_fictional</strong>
+        <span class="badge">0.57s · -13.6 dBTP</span>
+      </div>
+      <div class="tags">
+        <span class="pill">synthetic: true</span>
+        <span class="pill">real_animal_recording: false</span>
+        <span class="pill">fictional_character_sfx</span>
+      </div>
+      <audio controls preload="none">
+        <source src="./exports/audio/ogg/mascot_chirp_fictional.ogg" type="audio/ogg">
+        <source src="./exports/audio/m4a/mascot_chirp_fictional.m4a" type="audio/mp4">
+        <source src="./exports/audio/wav_48k/mascot_chirp_fictional.wav" type="audio/wav">
+      </audio>
+    </div>
+<div class="card audio-card">
+      <div class="audio-head">
+        <strong>voice_start</strong>
+        <span class="badge">0.29s · -13.7 dBTP</span>
+      </div>
+      <div class="tags">
+        <span class="pill">synthetic: true</span>
+        <span class="pill">real_animal_recording: false</span>
+        <span class="pill">synthetic_ui_sfx</span>
+      </div>
+      <audio controls preload="none">
+        <source src="./exports/audio/ogg/voice_start.ogg" type="audio/ogg">
+        <source src="./exports/audio/m4a/voice_start.m4a" type="audio/mp4">
+        <source src="./exports/audio/wav_48k/voice_start.wav" type="audio/wav">
+      </audio>
+    </div>
+<div class="card audio-card">
+      <div class="audio-head">
+        <strong>voice_end</strong>
+        <span class="badge">0.30s · -15.1 dBTP</span>
+      </div>
+      <div class="tags">
+        <span class="pill">synthetic: true</span>
+        <span class="pill">real_animal_recording: false</span>
+        <span class="pill">synthetic_ui_sfx</span>
+      </div>
+      <audio controls preload="none">
+        <source src="./exports/audio/ogg/voice_end.ogg" type="audio/ogg">
+        <source src="./exports/audio/m4a/voice_end.m4a" type="audio/mp4">
+        <source src="./exports/audio/wav_48k/voice_end.wav" type="audio/wav">
+      </audio>
+    </div>
+<div class="card audio-card">
+      <div class="audio-head">
+        <strong>surprise</strong>
+        <span class="badge">0.35s · -12.3 dBTP</span>
+      </div>
+      <div class="tags">
+        <span class="pill">synthetic: true</span>
+        <span class="pill">real_animal_recording: false</span>
+        <span class="pill">fictional_character_sfx</span>
+      </div>
+      <audio controls preload="none">
+        <source src="./exports/audio/ogg/surprise.ogg" type="audio/ogg">
+        <source src="./exports/audio/m4a/surprise.m4a" type="audio/mp4">
+        <source src="./exports/audio/wav_48k/surprise.wav" type="audio/wav">
+      </audio>
+    </div>
+<div class="card audio-card">
+      <div class="audio-head">
+        <strong>transition</strong>
+        <span class="badge">0.30s · -15.9 dBTP</span>
+      </div>
+      <div class="tags">
+        <span class="pill">synthetic: true</span>
+        <span class="pill">real_animal_recording: false</span>
+        <span class="pill">synthetic_ui_sfx</span>
+      </div>
+      <audio controls preload="none">
+        <source src="./exports/audio/ogg/transition.ogg" type="audio/ogg">
+        <source src="./exports/audio/m4a/transition.m4a" type="audio/mp4">
+        <source src="./exports/audio/wav_48k/transition.wav" type="audio/wav">
+      </audio>
+    </div>
+<div class="card audio-card">
+      <div class="audio-head">
+        <strong>idle_hum</strong>
+        <span class="badge">0.96s · -18.5 dBTP</span>
+      </div>
+      <div class="tags">
+        <span class="pill">synthetic: true</span>
+        <span class="pill">real_animal_recording: false</span>
+        <span class="pill">fictional_character_sfx</span>
+      </div>
+      <audio controls preload="none">
+        <source src="./exports/audio/ogg/idle_hum.ogg" type="audio/ogg">
+        <source src="./exports/audio/m4a/idle_hum.m4a" type="audio/mp4">
+        <source src="./exports/audio/wav_48k/idle_hum.wav" type="audio/wav">
+      </audio>
+    </div></div>
+    </section>
+  </main>
+
+  <script>
+    const btn = document.getElementById('themeBtn');
+    btn.addEventListener('click', () => {
+      document.body.classList.toggle('dark');
+    });
+  </script>
+</body>
+</html>

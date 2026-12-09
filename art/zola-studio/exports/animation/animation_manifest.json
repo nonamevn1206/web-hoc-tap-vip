@@ -1,0 +1,271 @@
+[
+  {
+    "id": "idle_breathe_blink",
+    "state": "VERIFIED_MULTI_FRAME_2D",
+    "duration_seconds": 2.5,
+    "loop": true,
+    "transition_ms": 180,
+    "priority": 0,
+    "trigger": "ambient_idle",
+    "frame_count": 5,
+    "files": {
+      "webp": "exports/animation/zola_clip_idle_breathe_blink.webp",
+      "apng": "exports/animation/zola_clip_idle_breathe_blink.apng",
+      "frame_strip": "exports/animation/zola_strip_idle_breathe_blink.png"
+    }
+  },
+  {
+    "id": "greeting",
+    "state": "VERIFIED_MULTI_FRAME_2D",
+    "duration_seconds": 1.33,
+    "loop": false,
+    "transition_ms": 180,
+    "priority": 2,
+    "trigger": "onboarding",
+    "frame_count": 4,
+    "files": {
+      "webp": "exports/animation/zola_clip_greeting.webp",
+      "apng": "exports/animation/zola_clip_greeting.apng",
+      "frame_strip": "exports/animation/zola_strip_greeting.png"
+    }
+  },
+  {
+    "id": "celebrate",
+    "state": "VERIFIED_MULTI_FRAME_2D",
+    "duration_seconds": 1.25,
+    "loop": false,
+    "transition_ms": 180,
+    "priority": 2,
+    "trigger": "lesson_complete",
+    "frame_count": 5,
+    "files": {
+      "webp": "exports/animation/zola_clip_celebrate.webp",
+      "apng": "exports/animation/zola_clip_celebrate.apng",
+      "frame_strip": "exports/animation/zola_strip_celebrate.png"
+    }
+  },
+  {
+    "id": "think",
+    "state": "VERIFIED_MULTI_FRAME_2D",
+    "duration_seconds": 2.0,
+    "loop": true,
+    "transition_ms": 180,
+    "priority": 3,
+    "trigger": "ai_thinking",
+    "frame_count": 4,
+    "files": {
+      "webp": "exports/animation/zola_clip_think.webp",
+      "apng": "exports/animation/zola_clip_think.apng",
+      "frame_strip": "exports/animation/zola_strip_think.png"
+    }
+  },
+  {
+    "id": "listen",
+    "state": "VERIFIED_MULTI_FRAME_2D",
+    "duration_seconds": 1.5,
+    "loop": true,
+    "transition_ms": 180,
+    "priority": 3,
+    "trigger": "listening_started",
+    "frame_count": 3,
+    "files": {
+      "webp": "exports/animation/zola_clip_listen.webp",
+      "apng": "exports/animation/zola_clip_listen.apng",
+      "frame_strip": "exports/animation/zola_strip_listen.png"
+    }
+  },
+  {
+    "id": "speak",
+    "state": "VERIFIED_MULTI_FRAME_2D",
+    "duration_seconds": 1.0,
+    "loop": true,
+    "transition_ms": 180,
+    "priority": 3,
+    "trigger": "ai_speaking",
+    "frame_count": 4,
+    "files": {
+      "webp": "exports/animation/zola_clip_speak.webp",
+      "apng": "exports/animation/zola_clip_speak.apng",
+      "frame_strip": "exports/animation/zola_strip_speak.png"
+    }
+  },
+  {
+    "id": "sleepy",
+    "state": "VERIFIED_MULTI_FRAME_2D",
+    "duration_seconds": 2.0,
+    "loop": true,
+    "transition_ms": 180,
+    "priority": 0,
+    "trigger": "idle_timeout",
+    "frame_count": 4,
+    "files": {
+      "webp": "exports/animation/zola_clip_sleepy.webp",
+      "apng": "exports/animation/zola_clip_sleepy.apng",
+      "frame_strip": "exports/animation/zola_strip_sleepy.png"
+    }
+  },
+  {
+    "id": "encourage",
+    "state": "VERIFIED_MULTI_FRAME_2D",
+    "duration_seconds": 1.0,
+    "loop": false,
+    "transition_ms": 180,
+    "priority": 2,
+    "trigger": "wrong_gentle_retry",
+    "frame_count": 3,
+    "files": {
+      "webp": "exports/animation/zola_clip_encourage.webp",
+      "apng": "exports/animation/zola_clip_encourage.apng",
+      "frame_strip": "exports/animation/zola_strip_encourage.png"
+    }
+  },
+  {
+    "id": "curious",
+    "state": "VERIFIED_MULTI_FRAME_2D",
+    "duration_seconds": 1.0,
+    "loop": false,
+    "transition_ms": 180,
+    "priority": 1,
+    "trigger": "tap",
+    "frame_count": 3,
+    "files": {
+      "webp": "exports/animation/zola_clip_curious.webp",
+      "apng": "exports/animation/zola_clip_curious.apng",
+      "frame_strip": "exports/animation/zola_strip_curious.png"
+    }
+  },
+  {
+    "id": "tap_react",
+    "state": "VERIFIED_MULTI_FRAME_2D",
+    "duration_seconds": 1.0,
+    "loop": false,
+    "transition_ms": 180,
+    "priority": 1,
+    "trigger": "tap",
+    "frame_count": 4,
+    "files": {
+      "webp": "exports/animation/zola_clip_tap_react.webp",
+      "apng": "exports/animation/zola_clip_tap_react.apng",
+      "frame_strip": "exports/animation/zola_strip_tap_react.png"
+    }
+  },
+  {
+    "id": "blink",
+    "state": "BLOCKED_OR_COMPOSITED_FROM_VERIFIED_2D",
+    "fallback_clip": "idle_breathe_blink",
+    "trigger": "idle_subclip",
+    "note": "Full skeletal 3D mesh deformation clip requires Blender rig (BLOCKED); runtime falls back to verified multi-frame 2D expression/pose states."
+  },
+  {
+    "id": "breathe",
+    "state": "BLOCKED_OR_COMPOSITED_FROM_VERIFIED_2D",
+    "fallback_clip": "idle_breathe_blink",
+    "trigger": "idle_subclip",
+    "note": "Full skeletal 3D mesh deformation clip requires Blender rig (BLOCKED); runtime falls back to verified multi-frame 2D expression/pose states."
+  },
+  {
+    "id": "look_left",
+    "state": "BLOCKED_OR_COMPOSITED_FROM_VERIFIED_2D",
+    "fallback_clip": "greeting",
+    "trigger": "ui_focus",
+    "note": "Full skeletal 3D mesh deformation clip requires Blender rig (BLOCKED); runtime falls back to verified multi-frame 2D expression/pose states."
+  },
+  {
+    "id": "look_right",
+    "state": "BLOCKED_OR_COMPOSITED_FROM_VERIFIED_2D",
+    "fallback_clip": "greeting",
+    "trigger": "ui_focus",
+    "note": "Full skeletal 3D mesh deformation clip requires Blender rig (BLOCKED); runtime falls back to verified multi-frame 2D expression/pose states."
+  },
+  {
+    "id": "ear_twitch",
+    "state": "BLOCKED_OR_COMPOSITED_FROM_VERIFIED_2D",
+    "fallback_clip": "idle_breathe_blink",
+    "trigger": "ambient",
+    "note": "Full skeletal 3D mesh deformation clip requires Blender rig (BLOCKED); runtime falls back to verified multi-frame 2D expression/pose states."
+  },
+  {
+    "id": "wave_greeting",
+    "state": "BLOCKED_OR_COMPOSITED_FROM_VERIFIED_2D",
+    "fallback_clip": "greeting",
+    "trigger": "onboarding",
+    "note": "Full skeletal 3D mesh deformation clip requires Blender rig (BLOCKED); runtime falls back to verified multi-frame 2D expression/pose states."
+  },
+  {
+    "id": "nod",
+    "state": "BLOCKED_OR_COMPOSITED_FROM_VERIFIED_2D",
+    "fallback_clip": "greeting",
+    "trigger": "affirmation",
+    "note": "Full skeletal 3D mesh deformation clip requires Blender rig (BLOCKED); runtime falls back to verified multi-frame 2D expression/pose states."
+  },
+  {
+    "id": "read",
+    "state": "BLOCKED_OR_COMPOSITED_FROM_VERIFIED_2D",
+    "fallback_clip": "greeting",
+    "trigger": "reading_lesson",
+    "note": "Full skeletal 3D mesh deformation clip requires Blender rig (BLOCKED); runtime falls back to verified multi-frame 2D expression/pose states."
+  },
+  {
+    "id": "success",
+    "state": "BLOCKED_OR_COMPOSITED_FROM_VERIFIED_2D",
+    "fallback_clip": "greeting",
+    "trigger": "correct",
+    "note": "Full skeletal 3D mesh deformation clip requires Blender rig (BLOCKED); runtime falls back to verified multi-frame 2D expression/pose states."
+  },
+  {
+    "id": "surprised",
+    "state": "BLOCKED_OR_COMPOSITED_FROM_VERIFIED_2D",
+    "fallback_clip": "greeting",
+    "trigger": "streak_earned",
+    "note": "Full skeletal 3D mesh deformation clip requires Blender rig (BLOCKED); runtime falls back to verified multi-frame 2D expression/pose states."
+  },
+  {
+    "id": "sleep",
+    "state": "BLOCKED_OR_COMPOSITED_FROM_VERIFIED_2D",
+    "fallback_clip": "idle_breathe_blink",
+    "trigger": "idle_deep",
+    "note": "Full skeletal 3D mesh deformation clip requires Blender rig (BLOCKED); runtime falls back to verified multi-frame 2D expression/pose states."
+  },
+  {
+    "id": "wake",
+    "state": "BLOCKED_OR_COMPOSITED_FROM_VERIFIED_2D",
+    "fallback_clip": "greeting",
+    "trigger": "resume",
+    "note": "Full skeletal 3D mesh deformation clip requires Blender rig (BLOCKED); runtime falls back to verified multi-frame 2D expression/pose states."
+  },
+  {
+    "id": "walk",
+    "state": "BLOCKED_OR_COMPOSITED_FROM_VERIFIED_2D",
+    "fallback_clip": "greeting",
+    "trigger": "navigation_3d",
+    "note": "Full skeletal 3D mesh deformation clip requires Blender rig (BLOCKED); runtime falls back to verified multi-frame 2D expression/pose states."
+  },
+  {
+    "id": "trot",
+    "state": "BLOCKED_OR_COMPOSITED_FROM_VERIFIED_2D",
+    "fallback_clip": "greeting",
+    "trigger": "navigation_3d",
+    "note": "Full skeletal 3D mesh deformation clip requires Blender rig (BLOCKED); runtime falls back to verified multi-frame 2D expression/pose states."
+  },
+  {
+    "id": "jump",
+    "state": "BLOCKED_OR_COMPOSITED_FROM_VERIFIED_2D",
+    "fallback_clip": "greeting",
+    "trigger": "celebration_3d",
+    "note": "Full skeletal 3D mesh deformation clip requires Blender rig (BLOCKED); runtime falls back to verified multi-frame 2D expression/pose states."
+  },
+  {
+    "id": "goodbye",
+    "state": "BLOCKED_OR_COMPOSITED_FROM_VERIFIED_2D",
+    "fallback_clip": "greeting",
+    "trigger": "exit",
+    "note": "Full skeletal 3D mesh deformation clip requires Blender rig (BLOCKED); runtime falls back to verified multi-frame 2D expression/pose states."
+  },
+  {
+    "id": "loading",
+    "state": "BLOCKED_OR_COMPOSITED_FROM_VERIFIED_2D",
+    "fallback_clip": "greeting",
+    "trigger": "async_wait",
+    "note": "Full skeletal 3D mesh deformation clip requires Blender rig (BLOCKED); runtime falls back to verified multi-frame 2D expression/pose states."
+  }
+]

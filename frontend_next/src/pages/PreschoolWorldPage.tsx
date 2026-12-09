@@ -1317,7 +1317,7 @@ export const PreschoolWorldPage: React.FC = () => {
               Thế Giới Mầm Non Little Explorers
             </h1>
             <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-              Học cùng cá heo <strong>Zopa</strong> với tranh minh họa chuẩn ngữ nghĩa, giọng đọc chậm{' '}
+              Học cùng Sao La <strong>ZOLA</strong> với tranh minh họa chuẩn ngữ nghĩa, giọng đọc chậm{' '}
               <strong>0.65x</strong> phân biệt <strong>Tên chữ cái</strong> và <strong>Âm vị Phonics</strong>, tập tô đủ{' '}
               <strong>52 mặt chữ A–Z / a–z</strong>, <strong>105 truyện kể minh họa (TTS chậm)</strong>,{' '}
               <strong>bài hát thiếu nhi có giọng hát thật</strong> và <strong>giai điệu Karaoke WebAudio</strong>.

@@ -1496,17 +1496,17 @@ export const ProfileSettingsPage: React.FC<ProfileSettingsPageProps> = ({
               )}
               </div>
 
-              {/* Trợ lý cá heo Zopa Settings */}
+              {/* Trợ lý Sao La ZOLA Settings */}
               <div className="zopa-card space-y-4 p-5 sm:p-6">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <Waves className="h-5 w-5 text-teal-500" />
+                    <Waves className="h-5 w-5 text-emerald-500" />
                     <div>
                       <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
-                        Trợ lý cá heo Zopa
+                        Trợ lý Sao La ZOLA
                       </h2>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                        Tùy chỉnh hiển thị, chuyển động, âm thanh và gợi ý của bạn đồng hành Zopa.
+                        Tùy chỉnh hiển thị, chuyển động, âm thanh và gợi ý của bạn đồng hành ZOLA.
                       </p>
                     </div>
                   </div>
@@ -2076,7 +2076,7 @@ export const ProfileSettingsPage: React.FC<ProfileSettingsPageProps> = ({
                     <li>Tài khoản, phiên đăng nhập, ghi chú cá nhân và thẻ từ vựng SRS</li>
                     <li>Kết quả xếp lớp CEFR, bài thi thử và bản nháp đang làm</li>
                     <li>Hàng đợi chờ đồng bộ ngoại tuyến (<code>zopa_pending_sync_*</code>)</li>
-                    <li>Tiến trình cá heo Zopa, gói tải ngoại tuyến và media bạn tự lưu</li>
+                    <li>Tiến trình linh vật ZOLA, gói tải ngoại tuyến và media bạn tự lưu</li>
                   </ul>
                 </div>
 
