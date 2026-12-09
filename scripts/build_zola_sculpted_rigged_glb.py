@@ -196,20 +196,20 @@ def paint_pixar_fur_colors(v: np.ndarray) -> np.ndarray:
     x, y, z = v[:, 0], v[:, 1], v[:, 2]
     ax = np.abs(x)
 
-    c_coat_bright = hex_lin(204, 114, 56)   # Warm golden chestnut
-    c_coat_deep = hex_lin(142, 72, 34)      # Rich chestnut shading
-    c_cream = hex_lin(244, 224, 200)        # Soft ivory-cream belly/muzzle
-    c_tuft_white = hex_lin(252, 245, 236)   # Crisp brow & cheek speckle cream-white
-    c_blush = hex_lin(238, 126, 120)        # Rosy coral cheek blush
-    c_nose_bridge = hex_lin(96, 62, 46)     # Soft espresso muzzle bridge
-    c_mouth_in = hex_lin(132, 34, 48)       # Warm inside mouth
-    c_hoof = hex_lin(44, 34, 30)            # Dark cloven hoof
+    c_coat_bright = hex_lin(164, 86, 40)    # Rich warm Pixar chestnut
+    c_coat_deep = hex_lin(106, 50, 22)      # Deep velvety chestnut shadow
+    c_cream = hex_lin(232, 206, 178)        # Soft warm cream belly/muzzle
+    c_tuft_white = hex_lin(246, 236, 222)   # Crisp brow & cheek speckle cream-white
+    c_blush = hex_lin(218, 98, 92)          # Rosy coral cheek blush
+    c_nose_bridge = hex_lin(76, 44, 30)     # Soft espresso muzzle bridge
+    c_mouth_in = hex_lin(90, 20, 34)        # Deep warm berry inside mouth
+    c_hoof = hex_lin(38, 28, 24)            # Dark cloven hoof
 
-    # Subtle directional fur-flow strand grain (+/-5% natural texture)
+    # Subtle directional fur-flow strand grain (+/-7% natural texture)
     fur_wave = (
-        np.sin(x * 78.0 + np.cos(y * 34.0) * 1.4)
-        * np.cos(z * 72.0 + y * 28.0)
-        * 0.055
+        np.sin(x * 84.0 + np.cos(y * 36.0) * 1.4)
+        * np.cos(z * 78.0 + y * 30.0)
+        * 0.068
     )
     top_shade = smoothstep(0.35, 1.35, y)
     col = c_coat_deep * (1.0 - top_shade)[:, None] + c_coat_bright * top_shade[:, None]
@@ -385,53 +385,109 @@ def make_uv_sphere(radius: float, stacks: int = 24, slices: int = 32, scale_xyz=
     return va, na, ua, fa
 
 
-def make_pixar_eye_texture(size: int = 512) -> bytes:
-    """Crisp high-res spherical UV eye texture centered at (U=0.25 -> wait: theta=pi/2 is U=0.25!).
-    Wait: in make_uv_sphere, theta = u*2*pi -> +Z has sin(theta)=1 -> theta=pi/2 -> U=0.25, V=0.5!"""
-    img = Image.new("RGB", (size, size), (248, 245, 240))
+def make_pixar_eye_texture(size: int = 1024) -> bytes:
+    """High-res spherical UV Pixar iris texture with baked crisp dual catchlights (no floating spheres)."""
+    img = Image.new("RGB", (size, size), (242, 240, 236))
     arr = np.array(img, dtype=np.float32)
     ys, xs = np.mgrid[0:size, 0:size]
-    # Center iris at U=0.25, V=0.50 (front +Z of sphere!)
     cx, cy = size * 0.25, size * 0.50
-    dx = (xs - cx) / (size * 0.145)
-    dy = (ys - cy) / (size * 0.24)
+    dx = (xs - cx) / (size * 0.148)
+    dy = (ys - cy) / (size * 0.245)
     r = np.sqrt(dx * dx + dy * dy)
     ang = np.arctan2(dy, dx)
 
-    # Sclera subtle cool top rim shadow
-    sclera = np.array([250.0, 248.0, 244.0], dtype=np.float32)
+    # Sclera with subtle upper-eyelid ambient shadow gradient for depth
+    top_shadow = np.clip((-dy - 0.15) * 0.22, 0.0, 0.22)
+    sclera = np.array([244.0, 242.0, 238.0], dtype=np.float32) * (1.0 - top_shadow)[:, :, None]
     arr[:, :] = sclera
 
-    # Radial iris fibers: golden amber & warm chestnut gradient + bright lower crescent
-    iris_fibers = 0.5 + 0.5 * np.sin(ang * 28.0 + r * 8.0) * np.cos(ang * 11.0)
-    amber_dark = np.array([62.0, 32.0, 16.0], dtype=np.float32)
-    amber_mid = np.array([154.0, 82.0, 30.0], dtype=np.float32)
-    amber_glow = np.array([224.0, 142.0, 48.0], dtype=np.float32)
+    # Radial iris fibers: deep espresso limbal rim -> warm chestnut -> golden amber crescent
+    iris_fibers = 0.5 + 0.5 * np.sin(ang * 32.0 + r * 9.0) * np.cos(ang * 13.0)
+    amber_dark = np.array([48.0, 24.0, 12.0], dtype=np.float32)
+    amber_mid = np.array([138.0, 68.0, 24.0], dtype=np.float32)
+    amber_glow = np.array([218.0, 132.0, 38.0], dtype=np.float32)
 
-    lower_glow = np.clip((dy - 0.1) * 1.4, 0.0, 1.0) * (1.0 - smoothstep(0.65, 0.95, r))
+    lower_glow = np.clip((dy - 0.12) * 1.45, 0.0, 1.0) * (1.0 - smoothstep(0.62, 0.94, r))
     iris_col = amber_dark * (1.0 - 0.6 * iris_fibers)[:, :, None] + amber_mid * (0.6 * iris_fibers)[:, :, None]
     iris_col = iris_col * (1.0 - 0.65 * lower_glow[:, :, None]) + amber_glow * (0.65 * lower_glow[:, :, None])
 
-    # Dark limbal border ring (r ~ 0.85..1.0)
-    limbal = smoothstep(0.76, 0.90, r) * (1.0 - smoothstep(0.95, 1.03, r))
-    iris_col = iris_col * (1.0 - 0.78 * limbal[:, :, None]) + np.array([24.0, 14.0, 10.0]) * (0.78 * limbal[:, :, None])
+    limbal = smoothstep(0.74, 0.90, r) * (1.0 - smoothstep(0.96, 1.04, r))
+    iris_col = iris_col * (1.0 - 0.85 * limbal[:, :, None]) + np.array([18.0, 10.0, 8.0]) * (0.85 * limbal[:, :, None])
 
-    w_iris = 1.0 - smoothstep(0.96, 1.03, r)
+    w_iris = 1.0 - smoothstep(0.95, 1.02, r)
     arr = arr * (1.0 - w_iris[:, :, None]) + iris_col * w_iris[:, :, None]
 
-    # Deep glossy black pupil (r < 0.52)
+    # Deep glossy black pupil
     w_pupil = 1.0 - smoothstep(0.49, 0.54, r)
-    arr = arr * (1.0 - w_pupil[:, :, None]) + np.array([14.0, 10.0, 10.0]) * w_pupil[:, :, None]
+    arr = arr * (1.0 - w_pupil[:, :, None]) + np.array([10.0, 8.0, 8.0]) * w_pupil[:, :, None]
 
-    # Painted soft secondary ambient sparkle (in addition to real 3D glossy catchlights)
-    c1 = np.sqrt(((dx + 0.34) / 0.20) ** 2 + ((dy + 0.32) / 0.22) ** 2)
+    # Crisp pure-white glossy specular catchlights painted cleanly onto cornea (upper-left + lower-right)
+    c1 = np.sqrt(((dx + 0.36) / 0.22) ** 2 + ((dy + 0.34) / 0.24) ** 2)
     c2 = np.sqrt(((dx - 0.32) / 0.10) ** 2 + ((dy - 0.34) / 0.11) ** 2)
-    w_spark = np.clip(np.maximum(1.0 - smoothstep(0.6, 1.0, c1), 1.0 - smoothstep(0.6, 1.0, c2)), 0.0, 1.0)
+    w_spark = np.clip(np.maximum(1.0 - smoothstep(0.68, 0.96, c1), 1.0 - smoothstep(0.68, 0.96, c2)), 0.0, 1.0)
     arr = arr * (1.0 - w_spark[:, :, None]) + np.array([255.0, 255.0, 255.0]) * w_spark[:, :, None]
 
     buf = io.BytesIO()
     Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), mode="RGB").save(buf, format="PNG", optimize=True)
     return buf.getvalue()
+
+
+def make_tube_curve(pts: list[np.ndarray], radii: list[float], n_rad: int = 12) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Generic smooth swept 3D tube along 3D curve points."""
+    verts, tris = [], []
+    n_seg = len(pts)
+    for i in range(n_seg):
+        p = pts[i]
+        tang = pts[min(i + 1, n_seg - 1)] - pts[max(i - 1, 0)]
+        tang /= max(float(np.linalg.norm(tang)), 1e-6)
+        up = np.array([0.0, 0.0, 1.0], dtype=np.float32) if abs(float(tang[2])) < 0.9 else np.array([0.0, 1.0, 0.0], dtype=np.float32)
+        n1 = np.cross(tang, up)
+        n1 /= max(float(np.linalg.norm(n1)), 1e-6)
+        n2 = np.cross(tang, n1)
+        r = radii[i]
+        for j in range(n_rad):
+            ang = (j / n_rad) * 2.0 * math.pi
+            verts.append(p + r * (math.cos(ang) * n1 + math.sin(ang) * n2))
+    for i in range(n_seg - 1):
+        for j in range(n_rad):
+            jn = (j + 1) % n_rad
+            a, b = i * n_rad + j, i * n_rad + jn
+            c, d = (i + 1) * n_rad + j, (i + 1) * n_rad + jn
+            tris.append([a, c, b])
+            tris.append([b, c, d])
+    va = np.array(verts, dtype=np.float32)
+    fa = np.array(tris, dtype=np.int32)
+    return va, compute_normals(va, fa), fa
+
+
+def make_eyelash_arch(radius: float = 0.114) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Dark espresso upper lash eyeliner rim curving snugly along upper cornea."""
+    n_seg = 18
+    pts, radii = [], []
+    for i in range(n_seg):
+        t = i / (n_seg - 1)
+        lon = -0.82 + t * 1.64
+        lat = 0.26 + 0.18 * math.sin(t * math.pi)
+        px = math.sin(lon) * math.cos(lat) * radius * 0.99
+        py = math.sin(lat) * radius * 1.02
+        pz = math.cos(lon) * math.cos(lat) * radius * 0.80 + 0.008
+        pts.append(np.array([px, py, pz], dtype=np.float32))
+        radii.append(0.006 + 0.007 * math.sin(t * math.pi))
+    return make_tube_curve(pts, radii, n_rad=10)
+
+
+def make_smile_arch() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Crisp happy dark-espresso upper smile arch sitting cleanly over smiling mouth recess (HeadGroup local)."""
+    n_seg = 20
+    pts, radii = [], []
+    for i in range(n_seg):
+        u = (i / (n_seg - 1)) * 2.0 - 1.0  # -1..+1
+        x = u * 0.095
+        y = -0.068 + 0.024 * (u * u) - 0.008 * math.exp(-((u / 0.16) ** 2))
+        z = 0.402 - 0.068 * (u * u)
+        pts.append(np.array([x, y, z], dtype=np.float32))
+        radii.append(0.0065 * (0.65 + 0.35 * (1.0 - abs(u))))
+    return make_tube_curve(pts, radii, n_rad=8)
 
 
 def make_eyelid_cap(radius: float = 0.125, stacks: int = 16, slices: int = 24) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -465,12 +521,12 @@ def make_cupped_ear(side: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.n
     Vertex colors: rich chestnut fur outside, warm cream/blush trough inside."""
     nx, ny = 22, 26
     verts, cols, tris = [], [], []
-    c_out = hex_lin(148, 72, 32)
-    c_in = hex_lin(222, 160, 132)
-    c_rim = hex_lin(126, 58, 26)
+    c_out = hex_lin(140, 68, 30)
+    c_in = hex_lin(202, 140, 114)
+    c_rim = hex_lin(116, 52, 22)
 
-    # Outer flare tilt = -side * 0.90 rad (so with ZopaMascot3D's +0.25 rad, ears flare diagonally like reference)
-    tilt = -side * 0.90
+    # Outer flare tilt = -side * 1.05 rad for wider expressive Chibi Saola ear silhouette
+    tilt = -side * 1.05
     ct, st = math.cos(tilt), math.sin(tilt)
 
     for iy in range(ny):
@@ -538,9 +594,9 @@ def make_ringed_horn(side: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.
         n1 = np.cross(tang, up_ref)
         n1 /= max(float(np.linalg.norm(n1)), 1e-6)
         n2 = np.cross(tang, n1)
-        ring_mod = 1.0 + (0.095 * math.sin(t * 28.0) if (0.12 < t < 0.72) else 0.0)
-        r = (0.044 * (1.0 - t) + 0.008 * t) * ring_mod
-        col = c_tip * t + (c_ridge if (0.12 < t < 0.72 and math.sin(t * 28.0) < -0.2) else c_base) * (1.0 - t)
+        ring_mod = 1.0 + (0.115 * math.sin(t * 31.0) if (0.10 < t < 0.74) else 0.0)
+        r = (0.056 * (1.0 - t) + 0.010 * t) * ring_mod
+        col = c_tip * t + (c_ridge if (0.10 < t < 0.74 and math.sin(t * 31.0) < -0.2) else c_base) * (1.0 - t)
         for j in range(n_rad):
             ang = (j / n_rad) * 2.0 * math.pi
             pt = p + r * (math.cos(ang) * n1 + math.sin(ang) * n2)
@@ -572,28 +628,29 @@ def make_ringed_horn(side: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.
 
 
 def make_bandana_bib() -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """Draped emerald cloth bandana wrapping cleanly OUTSIDE NeckGroup torso/chest with front V bib."""
-    n_u, n_v = 44, 20
+    """Deep forest-emerald cloth bandana with sculpted drapery folds wrapping cleanly outside neck/chest."""
+    n_u, n_v = 56, 22
     verts, cols, tris = [], [], []
-    c_em_main = hex_lin(32, 148, 96)
-    c_em_deep = hex_lin(18, 108, 68)
-    c_trim = hex_lin(198, 244, 218)
+    c_em_main = hex_lin(27, 126, 80)
+    c_em_deep = hex_lin(14, 78, 48)
+    c_trim = hex_lin(174, 226, 200)
 
     for iv in range(n_v):
-        t = iv / (n_v - 1)  # 0 top collar -> 1 bottom edge
+        t = iv / (n_v - 1)
         for iu in range(n_u):
-            ang = -math.pi + (iu / n_u) * 2.0 * math.pi  # 0 = front +Z
+            ang = -math.pi + (iu / n_u) * 2.0 * math.pi
             front_w = max(0.0, math.cos(ang)) ** 1.65
             back_w = max(0.0, -math.cos(ang)) ** 1.4
-            y_top = 0.10 - 0.03 * math.cos(ang)
+            y_top = 0.095 - 0.03 * math.cos(ang)
             y_bot = y_top - (0.115 + 0.185 * front_w)
             y = y_top * (1.0 - t) + y_bot * t
-            # Wide enough in front/back/sides (0.242..0.325) so cloth never sinks into chest/neck skin!
-            r = (0.244 + 0.012 * t) + 0.072 * front_w * (0.35 + 0.65 * t) + 0.018 * back_w
+            fold_wave = math.cos(ang * 10.0) * 0.011 * math.sin(t * math.pi)
+            r = (0.244 + 0.012 * t) + 0.072 * front_w * (0.35 + 0.65 * t) + 0.018 * back_w + fold_wave
             x = math.sin(ang) * r
             z = math.cos(ang) * r + 0.015
             verts.append([x, y, z])
-            col = c_trim if t > 0.88 else (c_em_main * (1.0 - 0.22 * t) + c_em_deep * (0.22 * t))
+            fold_shade = 0.85 + 0.15 * math.cos(ang * 10.0)
+            col = c_trim if t > 0.90 else (c_em_main * (1.0 - 0.25 * t) + c_em_deep * (0.25 * t)) * fold_shade
             cols.append(col)
 
     for iv in range(n_v - 1):
@@ -615,15 +672,16 @@ def make_gold_leaf_badge() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     n_u, n_v = 20, 14
     verts, tris = [], []
     # Base center cleanly proud of emerald front bib in NeckGroup local coords
-    cx, cy, cz = 0.0, -0.072, 0.305
+    cx, cy, cz = 0.0, -0.076, 0.314
     for iv in range(n_v):
-        v = iv / (n_v - 1)  # 0 stem bottom -> 1 leaf tip
-        w = 0.044 * math.sin(min(1.0, math.pow(v, 0.8)) * math.pi)
+        v = iv / (n_v - 1)
+        w = 0.056 * math.sin(min(1.0, math.pow(v, 0.78)) * math.pi)
         for iu in range(n_u):
             ang = (iu / n_u) * 2.0 * math.pi
             lx = math.cos(ang) * w
-            lz = math.sin(ang) * 0.012 + (1.0 - abs(math.cos(ang))) * 0.008
-            ly = (v - 0.5) * 0.095
+            # Embossed central leaf vein ridge
+            lz = math.sin(ang) * 0.013 + (1.0 - abs(math.cos(ang))) * 0.012
+            ly = (v - 0.5) * 0.118
             # Slight joyful diagonal tilt (22 deg) & gentle forward pitch
             ca, sa = math.cos(0.38), math.sin(0.38)
             rx = lx * ca - ly * sa
@@ -694,26 +752,22 @@ def build_glb(out_paths: list[Path]) -> dict[str, Any]:
     skin_joints, skin_weights = compute_skin_weights(skin_pos)
 
     # Child meshes (in their respective bone local coordinates!)
-    # HeadGroup bind pos is (0, 0.96, 0.21)
-    # Eyes at (+-0.188, 1.070, 0.462) -> local in HeadGroup = (+-0.188, +0.110, +0.252)
-    eye_v, eye_n, eye_uv, eye_f = make_uv_sphere(0.118, stacks=22, slices=28, scale_xyz=(1.0, 1.06, 0.94))
-    eye_tex_png = make_pixar_eye_texture(512)
+    # Eyes seated snugly inside orbital sockets with baked crisp specular catchlights (NO floating spheres)
+    eye_v, eye_n, eye_uv, eye_f = make_uv_sphere(0.114, stacks=24, slices=32, scale_xyz=(0.98, 1.02, 0.80))
+    eye_tex_png = make_pixar_eye_texture(1024)
 
-    # Glossy white catchlight sparkle pearls in front of cornea
-    c1_v, c1_n, _, c1_f = make_uv_sphere(0.032, stacks=10, slices=12, scale_xyz=(1.0, 1.1, 0.45))
-    c1_v += np.array([-0.038, 0.042, 0.108], dtype=np.float32)
-    c2_v, c2_n, _, c2_f = make_uv_sphere(0.016, stacks=8, slices=10, scale_xyz=(1.0, 1.0, 0.45))
-    c2_v += np.array([0.042, -0.032, 0.106], dtype=np.float32)
-    catch_v = np.vstack([c1_v, c2_v]).astype(np.float32)
-    catch_n = np.vstack([c1_n, c2_n]).astype(np.float32)
-    catch_f = np.vstack([c1_f, c2_f + len(c1_v)]).astype(np.int32)
+    # Eyelash upper eyeliner arches
+    lash_v, lash_n, lash_f = make_eyelash_arch(radius=0.114)
+
+    # Smiling dark-espresso upper mouth arch
+    smile_v, smile_n, smile_f = make_smile_arch()
 
     # Smooth chestnut eyelid caps (rotated by ZopaMascot3D's rotation.x = -1.35 open / -0.18 closed)
-    lid_v, lid_n, lid_f = make_eyelid_cap(radius=0.125)
+    lid_v, lid_n, lid_f = make_eyelid_cap(radius=0.120)
 
-    # Nose nestled seamlessly at tip of snout
-    nose_v, nose_n, _, nose_f = make_uv_sphere(0.054, stacks=14, slices=20, scale_xyz=(1.22, 0.76, 0.84))
-    nose_v += np.array([0.0, -0.012, 0.382], dtype=np.float32)
+    # Glossy heart nose cleanly proud of muzzle front (0.21 + 0.428 = 0.638 > muzzle end 0.643-curvature)
+    nose_v, nose_n, _, nose_f = make_uv_sphere(0.058, stacks=16, slices=22, scale_xyz=(1.28, 0.78, 0.85))
+    nose_v += np.array([0.0, 0.006, 0.428], dtype=np.float32)
 
     # Ears (EarL at +0.295, +0.255, -0.04; EarR mirrored)
     ear_l_v, ear_l_n, ear_l_c, ear_l_f = make_cupped_ear(1)
@@ -743,14 +797,14 @@ def build_glb(out_paths: list[Path]) -> dict[str, Any]:
     # 6: Metallic Embossed Gold Badge (metallic 0.88, roughness 0.22)
     # 7: Emerald Scarf Tail Cloth
     materials = [
-        {"name": "ZolaFurSkin", "pbrMetallicRoughness": {"baseColorFactor": [1, 1, 1, 1], "metallicFactor": 0.0, "roughnessFactor": 0.80}, "doubleSided": True},
-        {"name": "ZolaEyeCornea", "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicFactor": 0.02, "roughnessFactor": 0.08}},
-        {"name": "ZolaCatchlight", "pbrMetallicRoughness": {"baseColorFactor": [1, 1, 1, 1], "metallicFactor": 0.0, "roughnessFactor": 0.05}, "emissiveFactor": [0.95, 0.95, 0.95]},
-        {"name": "ZolaEyelidFur", "pbrMetallicRoughness": {"baseColorFactor": [*hex_lin(168, 86, 42).tolist(), 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.78}, "doubleSided": True},
-        {"name": "ZolaGlossNose", "pbrMetallicRoughness": {"baseColorFactor": [*hex_lin(46, 32, 28).tolist(), 1.0], "metallicFactor": 0.05, "roughnessFactor": 0.16}},
-        {"name": "ZolaHornsCloth", "pbrMetallicRoughness": {"baseColorFactor": [1, 1, 1, 1], "metallicFactor": 0.02, "roughnessFactor": 0.55}, "doubleSided": True},
-        {"name": "ZolaGoldBadge", "pbrMetallicRoughness": {"baseColorFactor": [*hex_lin(246, 200, 68).tolist(), 1.0], "metallicFactor": 0.88, "roughnessFactor": 0.22}, "emissiveFactor": [0.10, 0.07, 0.01], "doubleSided": True},
-        {"name": "ZolaScarfEmerald", "pbrMetallicRoughness": {"baseColorFactor": [*hex_lin(28, 134, 86).tolist(), 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.68}, "doubleSided": True},
+        {"name": "ZolaFurSkin", "pbrMetallicRoughness": {"baseColorFactor": [1, 1, 1, 1], "metallicFactor": 0.0, "roughnessFactor": 0.84}, "doubleSided": True},
+        {"name": "ZolaEyeCornea", "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicFactor": 0.02, "roughnessFactor": 0.06}},
+        {"name": "ZolaDarkDetail", "pbrMetallicRoughness": {"baseColorFactor": [*hex_lin(35, 22, 18).tolist(), 1.0], "metallicFactor": 0.02, "roughnessFactor": 0.45}, "doubleSided": True},
+        {"name": "ZolaEyelidFur", "pbrMetallicRoughness": {"baseColorFactor": [*hex_lin(142, 72, 34).tolist(), 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.82}, "doubleSided": True},
+        {"name": "ZolaGlossNose", "pbrMetallicRoughness": {"baseColorFactor": [*hex_lin(34, 22, 20).tolist(), 1.0], "metallicFactor": 0.05, "roughnessFactor": 0.14}},
+        {"name": "ZolaHornsCloth", "pbrMetallicRoughness": {"baseColorFactor": [1, 1, 1, 1], "metallicFactor": 0.02, "roughnessFactor": 0.56}, "doubleSided": True},
+        {"name": "ZolaGoldBadge", "pbrMetallicRoughness": {"baseColorFactor": [*hex_lin(232, 176, 50).tolist(), 1.0], "metallicFactor": 0.86, "roughnessFactor": 0.24}, "emissiveFactor": [0.06, 0.04, 0.0], "doubleSided": True},
+        {"name": "ZolaScarfEmerald", "pbrMetallicRoughness": {"baseColorFactor": [*hex_lin(22, 114, 72).tolist(), 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.72}, "doubleSided": True},
     ]
 
     bin_parts: list[bytes] = []
@@ -824,7 +878,8 @@ def build_glb(out_paths: list[Path]) -> dict[str, Any]:
     })
 
     mesh_eye_id = add_static_mesh("ZolaEyeBall", eye_v, eye_n, eye_f, mat_idx=1, uv=eye_uv)
-    mesh_catch_id = add_static_mesh("ZolaEyeCatch", catch_v, catch_n, catch_f, mat_idx=2)
+    mesh_lash_id = add_static_mesh("ZolaEyelash", lash_v, lash_n, lash_f, mat_idx=2)
+    mesh_smile_id = add_static_mesh("ZolaSmileArch", smile_v, smile_n, smile_f, mat_idx=2)
     mesh_lid_id = add_static_mesh("ZolaEyelid", lid_v, lid_n, lid_f, mat_idx=3)
     mesh_nose_id = add_static_mesh("ZolaNose", nose_v, nose_n, nose_f, mat_idx=4)
     mesh_ear_l_id = add_static_mesh("ZolaEarL", ear_l_v, ear_l_n, ear_l_f, mat_idx=5, c=ear_l_c)
@@ -835,39 +890,35 @@ def build_glb(out_paths: list[Path]) -> dict[str, Any]:
     mesh_scarf_tail_id = add_static_mesh("ZolaScarfTail", tail_v, tail_n, tail_f, mat_idx=7)
     mesh_jaw_id = add_static_mesh("ZolaJawTongue", jaw_v, jaw_n, jaw_f, mat_idx=5, c=jaw_c)
 
-    # Eye PNG image BufferView
     tex_bv_idx = add_bv(eye_tex_png)
 
-    # Assemble Node Hierarchy:
-    # Node 0: ZolaRoot -> children: [1 (ZolaSkinnedMesh), 2 (BodyGroup)]
-    # Joints: 2 BodyGroup, 3 NeckGroup, 4 HeadGroup, 5 LegFL, 6 LegFR, 7 LegBL, 8 LegBR, 9 TailGroup
-    # Extra head children: 10 EarL, 11 EarR, 12 Horns, 13 Nose, 14 EyeL, 15 CatchL, 16 EyeR, 17 CatchR, 18 EyelidL, 19 EyelidR, 20 JawGroup
-    # Extra neck children: 21 Bandana, 22 GoldLeaf, 23 ScarfTail
+    # Assemble Node Hierarchy (all eye catchlights cleanly baked inside cornea texture; lashes & smile attached to HeadGroup)
     nodes = [
-        {"name": "ZolaRoot", "children": [1, 2]},                                                           # 0
-        {"name": "ZolaSkinnedMesh", "mesh": mesh_skin_id, "skin": 0},                                       # 1
-        {"name": "BodyGroup", "translation": [0.0, 0.54, -0.05], "children": [3, 5, 6, 7, 8, 9]},           # 2 (joint 0)
-        {"name": "NeckGroup", "translation": [0.0, 0.18, 0.18], "children": [4, 21, 22, 23]},               # 3 (joint 1)
-        {"name": "HeadGroup", "translation": [0.0, 0.24, 0.08], "children": [10, 11, 12, 13, 14, 16, 18, 19, 20]},  # 4 (joint 2)
-        {"name": "LegFL", "translation": [0.142, -0.07, 0.205]},                                            # 5 (joint 3)
-        {"name": "LegFR", "translation": [-0.142, -0.07, 0.205]},                                           # 6 (joint 4)
-        {"name": "LegBL", "translation": [0.155, -0.08, -0.24]},                                            # 7 (joint 5)
-        {"name": "LegBR", "translation": [-0.155, -0.08, -0.24]},                                           # 8 (joint 6)
-        {"name": "TailGroup", "translation": [0.0, 0.02, -0.39]},                                           # 9 (joint 7)
-        {"name": "EarL", "mesh": mesh_ear_l_id, "translation": [0.255, 0.185, -0.040]},                     # 10
-        {"name": "EarR", "mesh": mesh_ear_r_id, "translation": [-0.255, 0.185, -0.040]},                    # 11
-        {"name": "SaolaHorns", "mesh": mesh_horns_id},                                                      # 12
-        {"name": "SaolaNose", "mesh": mesh_nose_id},                                                        # 13
-        {"name": "EyeL", "mesh": mesh_eye_id, "translation": [0.184, 0.105, 0.222], "rotation": [0.0, 0.16, 0.0, 0.9871], "children": [15]},   # 14
-        {"name": "CatchL", "mesh": mesh_catch_id},                                                          # 15
-        {"name": "EyeR", "mesh": mesh_eye_id, "translation": [-0.184, 0.105, 0.222], "rotation": [0.0, -0.16, 0.0, 0.9871], "children": [17]}, # 16
-        {"name": "CatchR", "mesh": mesh_catch_id},                                                          # 17
-        {"name": "EyelidL", "mesh": mesh_lid_id, "translation": [0.184, 0.105, 0.222], "rotation": [0.0, 0.16, 0.0, 0.9871]},  # 18
-        {"name": "EyelidR", "mesh": mesh_lid_id, "translation": [-0.184, 0.105, 0.222], "rotation": [0.0, -0.16, 0.0, 0.9871]}, # 19
-        {"name": "JawGroup", "mesh": mesh_jaw_id, "translation": [0.0, -0.102, 0.252]},                     # 20
-        {"name": "BandanaCloth", "mesh": mesh_band_id},                                                     # 21
-        {"name": "GoldLeafBadge", "mesh": mesh_leaf_id},                                                    # 22
-        {"name": "ScarfTail", "mesh": mesh_scarf_tail_id, "translation": [0.0, 0.045, -0.270]},             # 23
+        {"name": "ZolaRoot", "children": [1, 2]},                                                                           # 0
+        {"name": "ZolaSkinnedMesh", "mesh": mesh_skin_id, "skin": 0},                                                       # 1
+        {"name": "BodyGroup", "translation": [0.0, 0.54, -0.05], "children": [3, 5, 6, 7, 8, 9]},                           # 2 (joint 0)
+        {"name": "NeckGroup", "translation": [0.0, 0.18, 0.18], "children": [4, 21, 22, 23]},                               # 3 (joint 1)
+        {"name": "HeadGroup", "translation": [0.0, 0.24, 0.08], "children": [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]},  # 4 (joint 2)
+        {"name": "LegFL", "translation": [0.142, -0.07, 0.205]},                                                            # 5 (joint 3)
+        {"name": "LegFR", "translation": [-0.142, -0.07, 0.205]},                                                           # 6 (joint 4)
+        {"name": "LegBL", "translation": [0.155, -0.08, -0.24]},                                                            # 7 (joint 5)
+        {"name": "LegBR", "translation": [-0.155, -0.08, -0.24]},                                                           # 8 (joint 6)
+        {"name": "TailGroup", "translation": [0.0, 0.02, -0.39]},                                                           # 9 (joint 7)
+        {"name": "EarL", "mesh": mesh_ear_l_id, "translation": [0.250, 0.175, -0.035]},                                     # 10
+        {"name": "EarR", "mesh": mesh_ear_r_id, "translation": [-0.250, 0.175, -0.035]},                                    # 11
+        {"name": "SaolaHorns", "mesh": mesh_horns_id},                                                                      # 12
+        {"name": "SaolaNose", "mesh": mesh_nose_id},                                                                        # 13
+        {"name": "EyeL", "mesh": mesh_eye_id, "translation": [0.180, 0.105, 0.214], "rotation": [0.0, 0.16, 0.0, 0.9871]},  # 14
+        {"name": "EyeR", "mesh": mesh_eye_id, "translation": [-0.180, 0.105, 0.214], "rotation": [0.0, -0.16, 0.0, 0.9871]}, # 15
+        {"name": "EyelashL", "mesh": mesh_lash_id, "translation": [0.180, 0.105, 0.214], "rotation": [0.0, 0.16, 0.0, 0.9871]}, # 16
+        {"name": "EyelashR", "mesh": mesh_lash_id, "translation": [-0.180, 0.105, 0.214], "rotation": [0.0, -0.16, 0.0, 0.9871]}, # 17
+        {"name": "EyelidL", "mesh": mesh_lid_id, "translation": [0.180, 0.105, 0.214], "rotation": [0.0, 0.16, 0.0, 0.9871]},  # 18
+        {"name": "EyelidR", "mesh": mesh_lid_id, "translation": [-0.180, 0.105, 0.214], "rotation": [0.0, -0.16, 0.0, 0.9871]}, # 19
+        {"name": "JawGroup", "mesh": mesh_jaw_id, "translation": [0.0, -0.102, 0.258]},                                     # 20
+        {"name": "BandanaCloth", "mesh": mesh_band_id},                                                                     # 21
+        {"name": "GoldLeafBadge", "mesh": mesh_leaf_id},                                                                    # 22
+        {"name": "ScarfTail", "mesh": mesh_scarf_tail_id, "translation": [0.0, 0.045, -0.270]},                             # 23
+        {"name": "SaolaSmileArch", "mesh": mesh_smile_id},                                                                  # 24
     ]
 
     # Inverse bind matrices (column-major 4x4 translation by -world_bind_pos) for joints [2..9]
