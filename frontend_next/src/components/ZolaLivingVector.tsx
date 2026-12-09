@@ -1,6 +1,5 @@
-import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { ZopaMascotClipAction } from './ZopaMascot3D';
-import { ZOLA_RIG_MANIFEST } from '../lib/zolaRigManifest';
 
 export interface ZolaLivingVectorProps {
   action?: ZopaMascotClipAction;
@@ -29,21 +28,31 @@ interface SpringState {
   velocity: number;
 }
 
-const RIG_ASSET_URLS = [
-  '/assets/zola/rig/rig_head.webp',
-  '/assets/zola/rig/rig_torso.webp',
-  '/assets/zola/rig/rig_ear_left.webp',
-  '/assets/zola/rig/rig_ear_right.webp',
-  '/assets/zola/rig/rig_tail.webp',
-  '/assets/zola/rig/rig_scarf_ribbon.webp',
-  '/assets/zola/rig/rig_paw_front.webp',
-  '/assets/zola/rig/rig_iris_left.webp',
-  '/assets/zola/rig/rig_iris_right.webp',
-  '/assets/zola/rig/rig_mouth_open.webp',
-  '/assets/zola/rig/rig_headphones.webp',
-  '/assets/zola/rig/rig_ball.webp',
-  '/assets/zola/duo/zola_duo_sleep.webp',
-];
+type CelStripId = 'idle' | 'dance' | 'wave' | 'read' | 'listen' | 'playball' | 'sleep';
+
+const FRAME_SIZE = 384;
+const TOTAL_FRAMES = 6;
+
+const CEL_STRIP_SRC: Record<CelStripId, string> = {
+  idle: '/assets/zola/cel/zola_cel_idle.webp',
+  dance: '/assets/zola/cel/zola_cel_dance.webp',
+  wave: '/assets/zola/cel/zola_cel_wave.webp',
+  read: '/assets/zola/cel/zola_cel_read.webp',
+  listen: '/assets/zola/cel/zola_cel_listen.webp',
+  playball: '/assets/zola/cel/zola_cel_playball.webp',
+  sleep: '/assets/zola/cel/zola_cel_sleep.webp',
+};
+
+const ALL_STRIPS: CelStripId[] = ['idle', 'dance', 'wave', 'read', 'listen', 'playball', 'sleep'];
+
+const IDLE_BREATH_SEQ = [0, 1, 2, 3, 2, 1];
+const BLINK_SINGLE_SEQ = [4, 5, 4];
+const BLINK_DOUBLE_SEQ = [4, 5, 4, 0, 4, 5, 4];
+const TALK_LIPSYNC_SEQ = [1, 2, 3, 4, 2, 3];
+const WAVE_SEQ = [0, 1, 2, 3, 4, 5, 4, 3, 2, 1];
+const DANCE_SEQ = [0, 1, 2, 3, 2, 4, 5];
+const READ_SEQ = [0, 1, 2, 3, 4, 5, 4, 2, 1];
+const LINEAR_6_SEQ = [0, 1, 2, 3, 4, 5];
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
@@ -72,42 +81,25 @@ export const ZolaLivingVector: React.FC<ZolaLivingVectorProps> = ({
   className = '',
   onInteract,
 }) => {
-  const uid = useId().replace(/:/g, '');
   const wrapRef = useRef<HTMLDivElement | null>(null);
-  const svgRef = useRef<SVGSVGElement | null>(null);
-
-  // Skeletal Multi-Bone Live2D Refs (60 FPS DOM-direct updates, zero React re-renders per frame)
-  const shadowRef = useRef<SVGEllipseElement | null>(null);
-  const rootBoneRef = useRef<SVGGElement | null>(null);
-  const tailBoneRef = useRef<SVGGElement | null>(null);
-  const scarfBoneRef = useRef<SVGGElement | null>(null);
-  const pawBoneRef = useRef<SVGGElement | null>(null);
-  const headBoneRef = useRef<SVGGElement | null>(null);
-  const earLBoneRef = useRef<SVGGElement | null>(null);
-  const earRBoneRef = useRef<SVGGElement | null>(null);
-  const irisLMoveRef = useRef<SVGGElement | null>(null);
-  const irisRMoveRef = useRef<SVGGElement | null>(null);
-  const lidLRef = useRef<SVGGElement | null>(null);
-  const lidRRef = useRef<SVGGElement | null>(null);
-  const mouthBoneRef = useRef<SVGGElement | null>(null);
-  const bookBoneRef = useRef<SVGGElement | null>(null);
-  const ballBoneRef = useRef<SVGGElement | null>(null);
-  const sleepWrapRef = useRef<HTMLDivElement | null>(null);
+  const rigRef = useRef<HTMLDivElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const shadowRef = useRef<HTMLDivElement | null>(null);
   const zzzRef = useRef<HTMLDivElement | null>(null);
+
+  const imageCacheRef = useRef<Partial<Record<CelStripId, HTMLImageElement>>>({});
+  const lastDrawnRef = useRef<{ strip: CelStripId | ''; frame: number }>({ strip: '', frame: -1 });
 
   const [petBurstCount, setPetBurstCount] = useState(0);
   const [petHearts, setPetHearts] = useState<BurstHeart[]>([]);
   const [isVisible, setIsVisible] = useState(true);
+  const [loadedTick, setLoadedTick] = useState(0);
 
   const targetLookRef = useRef({ x: 0, y: 0 });
   const lookXSpringRef = useRef<SpringState>({ value: 0, velocity: 0 });
   const lookYSpringRef = useRef<SpringState>({ value: 0, velocity: 0 });
-  const hopSpringRef = useRef<SpringState>({ value: 0, velocity: 0 });
   const squashSpringRef = useRef<SpringState>({ value: 1, velocity: 0 });
-  const headRotSpringRef = useRef<SpringState>({ value: 0, velocity: 0 });
-  const earSpringRef = useRef<SpringState>({ value: 0, velocity: 0 });
-  const tailSpringRef = useRef<SpringState>({ value: 0, velocity: 0 });
-  const pawSpringRef = useRef<SpringState>({ value: 0, velocity: 0 });
+  const hopSpringRef = useRef<SpringState>({ value: 0, velocity: 0 });
   const petMoodUntilRef = useRef(0);
 
   const exprLower = (expression || 'idle').toLowerCase();
@@ -122,27 +114,113 @@ export const ZolaLivingVector: React.FC<ZolaLivingVectorProps> = ({
       exprLower === 'lesson_complete' ||
       exprLower === 'correct' ||
       isStarMood);
-  const isWaving =
-    !strictExam &&
-    (action === 'Wave' || exprLower === 'greeting' || exprLower === 'onboarding' || exprLower === 'proud' || petBurstCount > 0);
+  const isWaving = !strictExam && (action === 'Wave' || exprLower === 'greeting' || exprLower === 'onboarding' || exprLower === 'proud');
   const isPlayBall = !strictExam && (action === 'PlayBall' || exprLower === 'playing');
   const isListening = !strictExam && (exprLower === 'listening' || accessory === 'aurora_headphones');
-  const isThinking = !strictExam && (exprLower === 'thinking' || exprLower === 'curious' || exprLower === 'confused');
-  const isEncouraging = !strictExam && (exprLower === 'encouraging' || exprLower === 'wrong');
   const isSpeaking = !strictExam && (exprLower === 'speaking' || exprLower === 'speaking_started');
 
-  const showHappySquintEyes = !strictExam && !isSleeping && (isCelebrating || petBurstCount > 0 || exprLower === 'correct');
+  const activeStrip: CelStripId = useMemo(() => {
+    if (strictExam) return 'idle';
+    if (petBurstCount > 0) return petBurstCount % 2 === 1 ? 'dance' : 'wave';
+    if (isSleeping) return 'sleep';
+    if (isPlayBall) return 'playball';
+    if (isListening) return 'listen';
+    if (isReading) return 'read';
+    if (isCelebrating) return 'dance';
+    if (isSpeaking || isWaving || exprLower === 'happy' || exprLower === 'excited' || exprLower === 'encouraging') return 'wave';
+    return 'idle';
+  }, [
+    strictExam,
+    petBurstCount,
+    isSleeping,
+    isPlayBall,
+    isListening,
+    isReading,
+    isCelebrating,
+    isSpeaking,
+    isWaving,
+    exprLower,
+  ]);
 
-  // Preload all painted rig textures once for instant switching
+  // Preload active cel strip immediately + remaining 6 strips cleanly in background
   useEffect(() => {
     if (typeof Image === 'undefined') return;
-    for (const url of RIG_ASSET_URLS) {
+    let cancelled = false;
+    const ensureStrip = (id: CelStripId) => {
+      if (imageCacheRef.current[id]) return;
       const img = new Image();
-      img.src = url;
-    }
-  }, []);
+      img.decoding = 'async';
+      img.onload = () => {
+        if (!cancelled) {
+          setLoadedTick((n) => n + 1);
+        }
+      };
+      img.src = CEL_STRIP_SRC[id];
+      imageCacheRef.current[id] = img;
+    };
 
-  // Pause loop when off-screen
+    ensureStrip(activeStrip);
+    ensureStrip('idle');
+    const timer = window.setTimeout(() => {
+      if (cancelled) return;
+      for (const id of ALL_STRIPS) {
+        ensureStrip(id);
+      }
+    }, 180);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [activeStrip]);
+
+  // Helper to paint an exact cel frame onto the unified GPU-composited canvas
+  const drawStripFrame = (stripId: CelStripId, frameIdx: number, force = false) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const img = imageCacheRef.current[stripId] || imageCacheRef.current.idle;
+    if (!img || !img.complete || img.naturalWidth === 0) return;
+    const targetStrip = imageCacheRef.current[stripId]?.complete && (imageCacheRef.current[stripId]?.naturalWidth ?? 0) > 0
+      ? stripId
+      : 'idle';
+    const clampedFrame = Math.max(0, Math.min(TOTAL_FRAMES - 1, frameIdx));
+
+    if (!force && lastDrawnRef.current.strip === targetStrip && lastDrawnRef.current.frame === clampedFrame) {
+      return;
+    }
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const drawImg = imageCacheRef.current[targetStrip]!;
+    const frameW = Math.floor(drawImg.naturalWidth / TOTAL_FRAMES) || FRAME_SIZE;
+    const frameH = drawImg.naturalHeight || FRAME_SIZE;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(
+      drawImg,
+      clampedFrame * frameW,
+      0,
+      frameW,
+      frameH,
+      0,
+      0,
+      canvas.width,
+      canvas.height
+    );
+    lastDrawnRef.current = { strip: targetStrip, frame: clampedFrame };
+    if (wrapRef.current) {
+      wrapRef.current.setAttribute('data-zola-cel', targetStrip);
+      wrapRef.current.setAttribute('data-zola-frame', String(clampedFrame));
+    }
+  };
+
+  // Paint frame 0 immediately once loaded
+  useEffect(() => {
+    drawStripFrame(activeStrip, 0, true);
+  }, [activeStrip, loadedTick]);
+
+  // Pause animation when scrolled off-screen
   useEffect(() => {
     const el = wrapRef.current;
     if (!el || typeof IntersectionObserver === 'undefined') return;
@@ -154,7 +232,7 @@ export const ZolaLivingVector: React.FC<ZolaLivingVectorProps> = ({
     return () => obs.disconnect();
   }, []);
 
-  // Global cursor / touch pointer eye-tracking
+  // Gentle cursor / touch tracking (applies cleanly to the whole unified character)
   useEffect(() => {
     if (reducedMotion || strictExam || isSleeping) {
       targetLookRef.current = { x: 0, y: 0 };
@@ -165,10 +243,10 @@ export const ZolaLivingVector: React.FC<ZolaLivingVectorProps> = ({
       if (!el) return;
       const rect = el.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
-      const cx = rect.left + rect.width * 0.45;
-      const cy = rect.top + rect.height * 0.4;
-      const dx = (e.clientX - cx) / Math.max(140, rect.width * 1.1);
-      const dy = (e.clientY - cy) / Math.max(140, rect.height * 1.1);
+      const cx = rect.left + rect.width * 0.5;
+      const cy = rect.top + rect.height * 0.48;
+      const dx = (e.clientX - cx) / Math.max(180, rect.width * 1.4);
+      const dy = (e.clientY - cy) / Math.max(180, rect.height * 1.4);
       targetLookRef.current = {
         x: clamp(dx, -1, 1),
         y: clamp(dy, -1, 1),
@@ -178,25 +256,57 @@ export const ZolaLivingVector: React.FC<ZolaLivingVectorProps> = ({
     return () => window.removeEventListener('pointermove', onMove);
   }, [reducedMotion, strictExam, isSleeping]);
 
-  // 60 FPS Multi-Bone Damped Spring Rig Loop
+  // Main 60 FPS Cel-Animation + Spring Physics Loop
   useEffect(() => {
-    const { pivots, eyes } = ZOLA_RIG_MANIFEST;
-    if (reducedMotion || !isVisible) {
-      if (rootBoneRef.current) rootBoneRef.current.setAttribute('transform', '');
-      if (headBoneRef.current) headBoneRef.current.setAttribute('transform', '');
-      if (irisLMoveRef.current) irisLMoveRef.current.setAttribute('transform', '');
-      if (irisRMoveRef.current) irisRMoveRef.current.setAttribute('transform', '');
-      if (lidLRef.current) lidLRef.current.setAttribute('transform', 'translate(0 -92)');
-      if (lidRRef.current) lidRRef.current.setAttribute('transform', 'translate(0 -98)');
+    if (reducedMotion || !isVisible || strictExam) {
+      drawStripFrame(strictExam ? 'idle' : activeStrip, 0, true);
+      if (rigRef.current) rigRef.current.style.transform = flipFacing === 'right' ? 'scaleX(-1)' : '';
       return;
     }
 
     let rafId = 0;
     let lastNow = performance.now();
-    let t = 0;
-    let nextBlinkAt = 2.0 + Math.random() * 2.2;
-    let blinkTimer = 0;
-    let doubleBlinkQueued = false;
+    let elapsed = 0;
+    let seqStep = 0;
+    let nextStepAt = 0.14;
+    let blinkQueue: number[] = [];
+    let nextBlinkAt = 2.4 + Math.random() * 2.2;
+
+    const stepInterval = (): number => {
+      if (activeStrip === 'dance') return 0.105;
+      if (isSpeaking && activeStrip === 'wave') return 0.115;
+      if (activeStrip === 'wave') return 0.12;
+      if (activeStrip === 'playball') return 0.115;
+      if (activeStrip === 'listen') return 0.125;
+      if (activeStrip === 'read') return 0.185;
+      if (activeStrip === 'sleep') return 0.24;
+      return 0.155;
+    };
+
+    const pickNextFrame = (): number => {
+      if (activeStrip === 'idle') {
+        if (blinkQueue.length > 0) {
+          return blinkQueue.shift()!;
+        }
+        seqStep = (seqStep + 1) % IDLE_BREATH_SEQ.length;
+        return IDLE_BREATH_SEQ[seqStep];
+      }
+      if (activeStrip === 'wave') {
+        const seq = isSpeaking ? TALK_LIPSYNC_SEQ : WAVE_SEQ;
+        seqStep = (seqStep + 1) % seq.length;
+        return seq[seqStep];
+      }
+      if (activeStrip === 'dance') {
+        seqStep = (seqStep + 1) % DANCE_SEQ.length;
+        return DANCE_SEQ[seqStep];
+      }
+      if (activeStrip === 'read') {
+        seqStep = (seqStep + 1) % READ_SEQ.length;
+        return READ_SEQ[seqStep];
+      }
+      seqStep = (seqStep + 1) % LINEAR_6_SEQ.length;
+      return LINEAR_6_SEQ[seqStep];
+    };
 
     const frame = (now: number) => {
       rafId = requestAnimationFrame(frame);
@@ -207,271 +317,73 @@ export const ZolaLivingVector: React.FC<ZolaLivingVectorProps> = ({
 
       const dt = Math.min(0.04, Math.max(0.001, (now - lastNow) / 1000));
       lastNow = now;
-      t += dt;
+      elapsed += dt;
 
       if (petMoodUntilRef.current > 0 && now > petMoodUntilRef.current) {
         petMoodUntilRef.current = 0;
         setPetBurstCount(0);
       }
 
-      // 1. Sleep Pose (curled full-body painted sprite with cozy chest breathing heave + Zzz)
-      if (isSleeping) {
-        const heave = Math.sin(t * 1.45);
-        const sx = 1.0 + heave * 0.02;
-        const sy = 1.0 - heave * 0.025;
-        if (sleepWrapRef.current) {
-          sleepWrapRef.current.style.transform = `scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
-        }
-        if (zzzRef.current) {
-          const zp = (t * 0.5) % 1;
-          zzzRef.current.style.transform = `translate3d(${(zp * 10).toFixed(1)}px, ${(-zp * 18).toFixed(1)}px, 0)`;
-          zzzRef.current.style.opacity = `${(1 - zp * 0.72).toFixed(2)}`;
-        }
-        return;
+      // Queue natural blinks on idle strip every 2.4 - 4.8s
+      if (activeStrip === 'idle' && elapsed >= nextBlinkAt && blinkQueue.length === 0) {
+        blinkQueue = Math.random() < 0.24 ? [...BLINK_DOUBLE_SEQ] : [...BLINK_SINGLE_SEQ];
+        nextBlinkAt = elapsed + 2.5 + Math.random() * 2.5;
       }
 
-      // 2. Eye Gaze Target (cursor / reading / live bouncing ball / thinking / micro-saccade)
-      let gxTarget = targetLookRef.current.x;
-      let gyTarget = targetLookRef.current.y;
-      if (isReading) {
-        const lineP = (t * 0.88) % 1;
-        gxTarget = lineP < 0.82 ? -0.85 + (lineP / 0.82) * 1.65 : 0.8 - ((lineP - 0.82) / 0.18) * 1.65;
-        gyTarget = 0.72 + (Math.floor(t * 0.88) % 2) * 0.14;
-      } else if (isPlayBall) {
-        const bxNorm = Math.sin(t * 3.1);
-        const byNorm = -Math.abs(Math.sin(t * 3.1));
-        gxTarget = -0.72 + bxNorm * 0.28;
-        gyTarget = 0.72 + byNorm * 0.35;
-      } else if (isThinking) {
-        gxTarget = 0.65;
-        gyTarget = -0.68;
-      } else if (flipFacing === 'left') {
-        gxTarget = -0.75;
-      } else if (flipFacing === 'right') {
-        gxTarget = 0.75;
+      // Advance cel frame cleanly at target strip cadence
+      if (elapsed >= nextStepAt) {
+        const nextIdx = pickNextFrame();
+        drawStripFrame(activeStrip, nextIdx);
+        nextStepAt = elapsed + (blinkQueue.length > 0 ? 0.085 : stepInterval());
       }
 
-      const gx = springStep(lookXSpringRef.current, clamp(gxTarget, -1, 1), 220, 21, dt);
-      const gy = springStep(lookYSpringRef.current, clamp(gyTarget, -1, 1), 220, 21, dt);
+      // Unified cohesive cursor lean + gentle spring bounce (ZERO split/detached joints!)
+      let tx = targetLookRef.current.x;
+      const ty = targetLookRef.current.y;
+      if (flipFacing === 'left') tx = -0.35;
+      else if (flipFacing === 'right') tx = 0.35;
 
-      // Subtle living saccades in Idle so eyes never feel robotic
-      const saccadeX = Math.sin(t * 1.1) * 1.2;
-      const saccadeY = Math.cos(t * 0.83) * 0.8;
-      const irisDx = gx * 19.0 + saccadeX;
-      const irisDy = gy * 14.0 + saccadeY;
-      if (irisLMoveRef.current) {
-        irisLMoveRef.current.setAttribute('transform', `translate(${(irisDx * 0.92).toFixed(2)} ${(irisDy * 0.92).toFixed(2)})`);
-      }
-      if (irisRMoveRef.current) {
-        irisRMoveRef.current.setAttribute('transform', `translate(${irisDx.toFixed(2)} ${irisDy.toFixed(2)})`);
-      }
+      const lx = springStep(lookXSpringRef.current, clamp(tx, -1, 1), 150, 19, dt);
+      const ly = springStep(lookYSpringRef.current, clamp(ty, -1, 1), 150, 19, dt);
 
-      // 3. Natural Eyelid Curtain Blinks + Half-Lid Moods
-      let blinkClose = 0;
-      if (!showHappySquintEyes && !strictExam) {
-        if (t >= nextBlinkAt) {
-          blinkTimer = 0.13;
-          doubleBlinkQueued = !doubleBlinkQueued && Math.random() < 0.25;
-          nextBlinkAt = doubleBlinkQueued ? t + 0.2 : t + 2.3 + Math.random() * 2.8;
-        }
-        if (blinkTimer > 0) {
-          blinkTimer = Math.max(0, blinkTimer - dt);
-          blinkClose = Math.sin((blinkTimer / 0.13) * Math.PI);
-        }
-      }
-      const baseClose = isReading ? 0.22 : isThinking ? 0.16 : isEncouraging ? 0.14 : 0;
-      const lidClose = Math.max(baseClose, blinkClose);
-      // Eyelid rests cleanly above eye top and slides down smoothly over full sclera
-      const lidYOffsetL = -92 + lidClose * 94;
-      const lidYOffsetR = -98 + lidClose * 100;
-      if (lidLRef.current) {
-        lidLRef.current.setAttribute('transform', `translate(0 ${lidYOffsetL.toFixed(1)}) rotate(${eyes.left.rot} ${eyes.left.cx} ${eyes.left.cy})`);
-      }
-      if (lidRRef.current) {
-        lidRRef.current.setAttribute('transform', `translate(0 ${lidYOffsetR.toFixed(1)}) rotate(${eyes.right.rot} ${eyes.right.cx} ${eyes.right.cy})`);
-      }
-
-      // 4. Body Breathing, Anticipation Crouch & Spring Bounce
-      let targetHop = Math.sin(t * 2.4) * 5.0;
-      let targetSquash = 1.0 + Math.sin(t * 2.4) * 0.012;
-      let rootTilt = Math.sin(t * 1.4) * 0.9;
-
-      if (isCelebrating) {
-        const w = Math.sin(t * 5.6);
-        const absW = Math.abs(w);
-        const anticipate = absW < 0.18 ? (0.18 - absW) * 85 : 0;
-        targetHop = -absW * 54 + anticipate;
-        targetSquash = absW < 0.2 ? 1.085 : 1.0 - absW * 0.065;
-        rootTilt = w * 4.2;
-      } else if (isWaving) {
-        targetHop = -Math.abs(Math.sin(t * 4.1)) * 22;
-        targetSquash = 1.0 - Math.abs(Math.sin(t * 4.1)) * 0.032;
-        rootTilt = Math.sin(t * 4.1) * 2.5;
-      } else if (isPlayBall) {
-        const b = Math.abs(Math.sin(t * 3.1));
-        targetHop = -b * 28;
-        targetSquash = b < 0.18 ? 1.055 : 1.0 - b * 0.035;
-        rootTilt = Math.sin(t * 3.1) * 3.0;
-      } else if (isListening) {
-        targetHop = -Math.abs(Math.sin(t * 4.8)) * 12;
-        rootTilt = Math.sin(t * 2.4) * 2.5;
-      }
-
-      const curHop = springStep(hopSpringRef.current, targetHop, 250, 16, dt);
-      const curSx = clamp(springStep(squashSpringRef.current, targetSquash, 290, 18, dt), 0.88, 1.14);
+      const curHop = springStep(hopSpringRef.current, 0, 260, 16, dt);
+      const curSx = clamp(springStep(squashSpringRef.current, 1.0, 280, 17, dt), 0.9, 1.12);
       const curSy = 1 / curSx;
-      const [rx, ry] = pivots.root;
-      if (rootBoneRef.current) {
-        rootBoneRef.current.setAttribute(
-          'transform',
-          `translate(${rx} ${(ry + curHop).toFixed(2)}) rotate(${rootTilt.toFixed(2)}) scale(${curSx.toFixed(4)} ${curSy.toFixed(4)}) translate(${-rx} ${-ry})`
-        );
+
+      const rotY = lx * 6.5;
+      const rotX = -ly * 3.5;
+      const tiltZ = lx * 2.2;
+      const mirrorX = flipFacing === 'right' ? -1 : 1;
+
+      if (rigRef.current) {
+        rigRef.current.style.transform = `perspective(700px) translate3d(0, ${curHop.toFixed(2)}px, 0) rotateY(${rotY.toFixed(2)}deg) rotateX(${rotX.toFixed(2)}deg) rotateZ(${tiltZ.toFixed(2)}deg) scale(${(mirrorX * curSx).toFixed(4)}, ${curSy.toFixed(4)})`;
       }
 
       if (shadowRef.current) {
-        const lift = clamp(-curHop / 70, -0.15, 1.0);
-        shadowRef.current.setAttribute('rx', (195 - lift * 52).toFixed(1));
-        shadowRef.current.setAttribute('opacity', clamp(0.24 - lift * 0.11, 0.08, 0.3).toFixed(2));
+        const lift = clamp(-curHop / 26, -0.1, 1.0);
+        const sScale = activeStrip === 'sleep' ? 1.24 : 1.0 - lift * 0.25;
+        const sOpacity = activeStrip === 'sleep' ? 0.32 : 0.26 - lift * 0.1;
+        shadowRef.current.style.transform = `translateX(-50%) scaleX(${sScale.toFixed(3)})`;
+        shadowRef.current.style.opacity = `${clamp(sOpacity, 0.1, 0.35).toFixed(2)}`;
       }
 
-      // 5. Independent Head Tilt & Nod (tucked behind emerald collar cleanly!)
-      let targetHeadRot = gx * 7.5 + Math.sin(t * 1.6) * 2.4;
-      let headNodY = gy * 5.0;
-      if (isThinking) {
-        targetHeadRot = -11 + Math.sin(t * 1.5) * 1.8;
-        headNodY = -4;
-      } else if (isCelebrating) {
-        targetHeadRot = Math.sin(t * 5.6) * 8.5 + gx * 4;
-        headNodY = -Math.abs(Math.sin(t * 5.6)) * 6;
-      } else if (isReading) {
-        targetHeadRot = 6.5 + gx * 3.5;
-        headNodY = 8 + Math.sin(t * 2.1) * 2.5;
-      } else if (isListening) {
-        targetHeadRot = Math.sin(t * 2.4) * 9.5;
-        headNodY = Math.abs(Math.sin(t * 4.8)) * 5;
-      } else if (isEncouraging) {
-        targetHeadRot = 6.5 + Math.sin(t * 2.0) * 1.8;
-      }
-
-      const curHeadRot = springStep(headRotSpringRef.current, targetHeadRot, 175, 13, dt);
-      const [hx, hy] = pivots.head;
-      if (headBoneRef.current) {
-        headBoneRef.current.setAttribute(
-          'transform',
-          `translate(0 ${headNodY.toFixed(2)}) rotate(${curHeadRot.toFixed(2)} ${hx} ${hy})`
-        );
-      }
-
-      // 6. Independent Ears Follow-Through & Perk (clamped cleanly +-8deg so ear root never peeks out)
-      const targetEar = clamp(
-        (isCelebrating || isWaving ? -6.5 : isEncouraging ? 6.5 : 0) + clamp(-curHop * 0.12, -4, 4) + Math.sin(t * 2.9) * 3.0,
-        -8.5,
-        8.5
-      );
-      const curEar = clamp(springStep(earSpringRef.current, targetEar, 185, 11.5, dt), -9, 9);
-      const [elx, ely] = pivots.ear_left;
-      const [erx, ery] = pivots.ear_right;
-      if (earLBoneRef.current) earLBoneRef.current.setAttribute('transform', `rotate(${curEar.toFixed(2)} ${elx} ${ely})`);
-      if (earRBoneRef.current) earRBoneRef.current.setAttribute('transform', `rotate(${(-curEar).toFixed(2)} ${erx} ${ery})`);
-
-      // 7. Continuous Expressive Tail Wag (+-16deg max) + Bandana Ribbon Flutter
-      const tailTarget = clamp(
-        Math.sin(t * (isCelebrating || isWaving || isPlayBall ? 11.0 : 3.2)) * (isCelebrating || isWaving ? 16 : 9),
-        -16,
-        16
-      );
-      const curTail = springStep(tailSpringRef.current, tailTarget, 220, 12, dt);
-      const [tx, ty] = pivots.tail;
-      const [sxP, syP] = pivots.scarf_ribbon;
-      if (tailBoneRef.current) tailBoneRef.current.setAttribute('transform', `rotate(${curTail.toFixed(2)} ${tx} ${ty})`);
-      if (scarfBoneRef.current) {
-        const scarfDeg = curTail * 0.42 - curHop * 0.14 + Math.sin(t * 4.2) * 3.2;
-        scarfBoneRef.current.setAttribute('transform', `rotate(${scarfDeg.toFixed(2)} ${sxP} ${syP})`);
-      }
-
-      // 8. Independent Front Paw Articulation (Wave / Dance / PlayBall / Think / Rest)
-      let pawTargetDeg = Math.sin(t * 2.2) * 2.4;
-      if (isWaving) {
-        pawTargetDeg = 32 + Math.sin(t * 10.2) * 14;
-      } else if (isCelebrating) {
-        pawTargetDeg = 26 + Math.sin(t * 5.6) * 20;
-      } else if (isPlayBall) {
-        pawTargetDeg = 24 + Math.sin(t * 3.1) * 16;
-      } else if (isThinking) {
-        pawTargetDeg = 36 + Math.sin(t * 1.8) * 3.5;
-      }
-      const curPaw = springStep(pawSpringRef.current, pawTargetDeg, 210, 13, dt);
-      const [px, py] = pivots.paw_front;
-      if (pawBoneRef.current) pawBoneRef.current.setAttribute('transform', `rotate(${curPaw.toFixed(2)} ${px} ${py})`);
-
-      // 9. Continuous 60 FPS Painted Mouth Rig + Smooth Opacity Blend Into Closed Smile
-      let mouthSy = 0.72 + Math.sin(t * 2.4) * 0.08;
-      let mouthSx = 0.96;
-      if (isSpeaking) {
-        const syllable = Math.sin(t * 19.0) * 0.36 + Math.sin(t * 31.0) * 0.24 + 0.62;
-        mouthSy = clamp(syllable, 0.12, 1.18);
-        mouthSx = 0.85 + Math.cos(t * 15.0) * 0.16;
-      } else if (isCelebrating || isWaving) {
-        mouthSy = 1.06 + Math.sin(t * 6.0) * 0.07;
-        mouthSx = 1.05;
-      } else if (isThinking) {
-        mouthSy = 0.28;
-        mouthSx = 0.48;
-      } else if (isEncouraging || isReading) {
-        mouthSy = 0.12;
-        mouthSx = 0.78;
-      }
-      const mouthOpacity = mouthSy < 0.35 ? clamp((mouthSy - 0.15) / 0.2, 0, 1) : 1;
-      const [mx, my] = pivots.mouth;
-      if (mouthBoneRef.current) {
-        mouthBoneRef.current.setAttribute(
-          'transform',
-          `translate(${mx} ${my}) scale(${mouthSx.toFixed(3)} ${mouthSy.toFixed(3)}) translate(${-mx} ${-my})`
-        );
-        mouthBoneRef.current.setAttribute('opacity', mouthOpacity.toFixed(2));
-      }
-
-      // 10. Animated Props (Floating Reading Storybook / Bouncing Striped Ball)
-      if (bookBoneRef.current && isReading) {
-        const bBob = Math.sin(t * 2.4) * 6;
-        const bTilt = Math.sin(t * 1.8) * 2.0;
-        bookBoneRef.current.setAttribute('transform', `translate(245 ${(690 + bBob).toFixed(1)}) rotate(${bTilt.toFixed(2)} 145 75)`);
-      }
-      if (ballBoneRef.current && isPlayBall) {
-        const bx = 250 + Math.sin(t * 3.1) * 48;
-        const by = 855 - Math.abs(Math.sin(t * 3.1)) * 115;
-        const bRot = (t * 210) % 360;
-        ballBoneRef.current.setAttribute('transform', `translate(${bx.toFixed(1)} ${by.toFixed(1)}) rotate(${bRot.toFixed(1)})`);
+      if (zzzRef.current && isSleeping) {
+        const zp = (elapsed * 0.5) % 1;
+        zzzRef.current.style.transform = `translate3d(${(zp * 10).toFixed(1)}px, ${(-zp * 18).toFixed(1)}px, 0)`;
+        zzzRef.current.style.opacity = `${(1 - zp * 0.72).toFixed(2)}`;
       }
     };
 
     rafId = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(rafId);
-  }, [
-    reducedMotion,
-    isVisible,
-    isSleeping,
-    isReading,
-    isCelebrating,
-    isWaving,
-    isPlayBall,
-    isListening,
-    isThinking,
-    isEncouraging,
-    isSpeaking,
-    showHappySquintEyes,
-    strictExam,
-    flipFacing,
-  ]);
+  }, [activeStrip, reducedMotion, isVisible, strictExam, isSpeaking, isSleeping, flipFacing]);
 
   const handleTap = () => {
     if (!interactive || strictExam) return;
-    squashSpringRef.current.value = 1.13;
+    squashSpringRef.current.value = 1.12;
     squashSpringRef.current.velocity = -1.9;
-    hopSpringRef.current.velocity = -290;
-    pawSpringRef.current.velocity = 260;
-    tailSpringRef.current.velocity = 340;
-    petMoodUntilRef.current = performance.now() + 1500;
+    hopSpringRef.current.velocity = -180;
+    petMoodUntilRef.current = performance.now() + 1550;
     setPetBurstCount((c) => c + 1);
     const id = Date.now() + Math.floor(Math.random() * 1000);
     setPetHearts((prev) => [
@@ -484,13 +396,11 @@ export const ZolaLivingVector: React.FC<ZolaLivingVectorProps> = ({
     onInteract?.();
   };
 
-  const { parts, eyes } = ZOLA_RIG_MANIFEST;
-
   return (
     <div
       ref={wrapRef}
       data-zola-cartoon="duolingo-living-vector"
-      data-zola-rig="live2d-painted-bones"
+      data-zola-cel={activeStrip}
       data-zola-action={action}
       data-zola-expression={expression}
       role="img"
@@ -499,296 +409,42 @@ export const ZolaLivingVector: React.FC<ZolaLivingVectorProps> = ({
       className={`relative inline-flex items-center justify-center select-none ${compact ? '' : 'w-full'} ${interactive && !strictExam ? 'cursor-pointer' : ''} ${className}`}
       style={size ? { width: size, height: size } : { maxWidth: 330, aspectRatio: '1 / 1' }}
     >
-      {isSleeping ? (
-        <div ref={sleepWrapRef} className="relative flex h-full w-full items-center justify-center will-change-transform" style={{ transformOrigin: '50% 88%' }}>
-          <img
-            src="/assets/zola/duo/zola_duo_sleep.webp"
-            alt={`Linh vật ${nickname} đang ngủ`}
-            draggable={false}
-            className="pointer-events-none h-full w-full object-contain drop-shadow-[0_10px_18px_rgba(6,78,59,0.24)]"
-          />
-          <div
-            ref={zzzRef}
-            aria-hidden="true"
-            className="pointer-events-none absolute top-[20%] right-[16%] z-20 flex items-end gap-0.5 font-black text-sky-600 drop-shadow-[0_1.5px_0_#ffffff]"
-          >
-            <span className="text-lg leading-none">Z</span>
-            <span className="mb-1.5 text-sm leading-none">z</span>
-            <span className="mb-3 text-[11px] leading-none">z</span>
-          </div>
-        </div>
-      ) : (
-        <svg
-          ref={svgRef}
-          viewBox="0 0 1024 1024"
-          className="h-full w-full overflow-visible drop-shadow-[0_8px_16px_rgba(6,78,59,0.18)]"
+      {/* Dynamic Contact Ground Shadow */}
+      <div
+        ref={shadowRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute bottom-[4.5%] left-1/2 h-[7%] w-[46%] rounded-full bg-emerald-950/35 blur-[4px] transition-opacity"
+        style={{ transform: 'translateX(-50%)' }}
+      />
+
+      {/* Unified High-DPI Illustrated Cel Canvas (ZERO Detached Anatomy!) */}
+      <div
+        ref={rigRef}
+        className="relative z-10 flex h-full w-full items-center justify-center will-change-transform"
+        style={{ transformOrigin: '50% 88%' }}
+      >
+        <canvas
+          ref={canvasRef}
+          width={FRAME_SIZE}
+          height={FRAME_SIZE}
+          aria-hidden="true"
+          className="pointer-events-none h-full w-full object-contain drop-shadow-[0_6px_14px_rgba(6,78,59,0.2)]"
+        />
+      </div>
+
+      {/* Crisp Sticker Mood Overlays */}
+      {isSleeping && (
+        <div
+          ref={zzzRef}
+          aria-hidden="true"
+          className="pointer-events-none absolute top-[18%] right-[16%] z-20 flex items-end gap-0.5 font-black text-sky-600 drop-shadow-[0_1.5px_0_#ffffff]"
         >
-          <defs>
-            {/* Clipped Real Eye Apertures matching artist's exact eye contour */}
-            <clipPath id={`${uid}-clip-eye-l`}>
-              <ellipse
-                cx={eyes.left.cx}
-                cy={eyes.left.cy}
-                rx={eyes.left.rx}
-                ry={eyes.left.ry}
-                transform={`rotate(${eyes.left.rot} ${eyes.left.cx} ${eyes.left.cy})`}
-              />
-            </clipPath>
-            <clipPath id={`${uid}-clip-eye-r`}>
-              <ellipse
-                cx={eyes.right.cx}
-                cy={eyes.right.cy}
-                rx={eyes.right.rx}
-                ry={eyes.right.ry}
-                transform={`rotate(${eyes.right.rot} ${eyes.right.cx} ${eyes.right.cy})`}
-              />
-            </clipPath>
-            {/* Painterly Warm Gradient Eyelids matching ZOLA's soft brow-to-lid fur tone */}
-            <linearGradient id={`${uid}-lid-grad`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#C88B5D" />
-              <stop offset="68%" stopColor="#E6BC99" />
-              <stop offset="100%" stopColor="#BC7D50" />
-            </linearGradient>
-          </defs>
-
-          {/* Dynamic Contact Ground Shadow */}
-          <ellipse ref={shadowRef} cx="500" cy="952" rx="195" ry="26" fill="#064E3B" opacity="0.24" />
-
-          {/* ================= MULTI-BONE ARTICULATED PUPPET ROOT ================= */}
-          <g ref={rootBoneRef}>
-            {/* 1. Fluffy Wagging Tail (Behind Rump) */}
-            <g ref={tailBoneRef}>
-              <image
-                href="/assets/zola/rig/rig_tail.webp"
-                x={parts.tail.x}
-                y={parts.tail.y}
-                width={parts.tail.w}
-                height={parts.tail.h}
-                style={{ pointerEvents: 'none' }}
-              />
-            </g>
-
-            {/* 2. Emerald Scarf Ribbon Flutter (Behind Collar Knot) */}
-            <g ref={scarfBoneRef}>
-              <image
-                href="/assets/zola/rig/rig_scarf_ribbon.webp"
-                x={parts.scarf_ribbon.x}
-                y={parts.scarf_ribbon.y}
-                width={parts.scarf_ribbon.w}
-                height={parts.scarf_ribbon.h}
-                style={{ pointerEvents: 'none' }}
-              />
-            </g>
-
-            {/* 3. Plump Chibi Torso + Bandana + Gold Leaf Pin */}
-            <image
-              href="/assets/zola/rig/rig_torso.webp"
-              x={parts.torso.x}
-              y={parts.torso.y}
-              width={parts.torso.w}
-              height={parts.torso.h}
-              style={{ pointerEvents: 'none' }}
-            />
-
-            {/* 4. Independent Front Left Paw (Shoulder Joint Articulation) */}
-            <g ref={pawBoneRef}>
-              <image
-                href="/assets/zola/rig/rig_paw_front.webp"
-                x={parts.paw_front.x}
-                y={parts.paw_front.y}
-                width={parts.paw_front.w}
-                height={parts.paw_front.h}
-                style={{ pointerEvents: 'none' }}
-              />
-            </g>
-
-            {/* 5. Articulated Head Hierarchy (Tucked behind Bandana Rim) */}
-            <g ref={headBoneRef}>
-              {/* Left & Right Ears Rotating Behind Head Fur */}
-              <g ref={earLBoneRef}>
-                <image
-                  href="/assets/zola/rig/rig_ear_left.webp"
-                  x={parts.ear_left.x}
-                  y={parts.ear_left.y}
-                  width={parts.ear_left.w}
-                  height={parts.ear_left.h}
-                  style={{ pointerEvents: 'none' }}
-                />
-              </g>
-              <g ref={earRBoneRef}>
-                <image
-                  href="/assets/zola/rig/rig_ear_right.webp"
-                  x={parts.ear_right.x}
-                  y={parts.ear_right.y}
-                  width={parts.ear_right.w}
-                  height={parts.ear_right.h}
-                  style={{ pointerEvents: 'none' }}
-                />
-              </g>
-
-              {/* Master Painted Head (with cleaned glowing sclera sockets & smile chin) */}
-              <image
-                href="/assets/zola/rig/rig_head.webp"
-                x={parts.head.x}
-                y={parts.head.y}
-                width={parts.head.w}
-                height={parts.head.h}
-                style={{ pointerEvents: 'none' }}
-              />
-
-              {/* Live Painted Mouth Overlay (Scaled Smoothly Around Upper Lip) */}
-              <g ref={mouthBoneRef}>
-                <image
-                  href="/assets/zola/rig/rig_mouth_open.webp"
-                  x={parts.mouth_open.x}
-                  y={parts.mouth_open.y}
-                  width={parts.mouth_open.w}
-                  height={parts.mouth_open.h}
-                  style={{ pointerEvents: 'none' }}
-                />
-              </g>
-
-              {/* Left & Right Live Glossy Eye Tracking + Painterly Curved Eyelids */}
-              {showHappySquintEyes ? (
-                <g>
-                  <ellipse
-                    cx={eyes.left.cx}
-                    cy={eyes.left.cy}
-                    rx={eyes.left.rx + 4}
-                    ry={eyes.left.ry + 4}
-                    transform={`rotate(${eyes.left.rot} ${eyes.left.cx} ${eyes.left.cy})`}
-                    fill="#E3B690"
-                  />
-                  <ellipse
-                    cx={eyes.right.cx}
-                    cy={eyes.right.cy}
-                    rx={eyes.right.rx + 4}
-                    ry={eyes.right.ry + 4}
-                    transform={`rotate(${eyes.right.rot} ${eyes.right.cx} ${eyes.right.cy})`}
-                    fill="#D6A278"
-                  />
-                  <path d="M306 392 Q336 348 366 390" fill="none" stroke="#2D160D" strokeWidth="10.5" strokeLinecap="round" />
-                  <path d="M482 404 Q520 356 558 400" fill="none" stroke="#2D160D" strokeWidth="11.5" strokeLinecap="round" />
-                </g>
-              ) : (
-                <g>
-                  {/* Left Clipped Eye Socket */}
-                  <g clipPath={`url(#${uid}-clip-eye-l)`}>
-                    <g ref={irisLMoveRef}>
-                      <image
-                        href="/assets/zola/rig/rig_iris_left.webp"
-                        x={parts.iris_left.x}
-                        y={parts.iris_left.y}
-                        width={parts.iris_left.w}
-                        height={parts.iris_left.h}
-                        style={{ pointerEvents: 'none' }}
-                      />
-                      {isStarMood && (
-                        <path
-                          d="M335 362 L341 376 L355 377 L344 386 L347 400 L335 392 L323 400 L326 386 L315 377 L329 376 Z"
-                          fill="#FEF08A"
-                        />
-                      )}
-                    </g>
-                    <g ref={lidLRef} transform={`translate(0 -92) rotate(${eyes.left.rot} ${eyes.left.cx} ${eyes.left.cy})`}>
-                      <path
-                        d={`M${eyes.left.cx - 58} ${eyes.left.cy - 54} H${eyes.left.cx + 58} V${eyes.left.cy + 34} Q${eyes.left.cx} ${eyes.left.cy + 49} ${eyes.left.cx - 58} ${eyes.left.cy + 34} Z`}
-                        fill={`url(#${uid}-lid-grad)`}
-                      />
-                      <path
-                        d={`M${eyes.left.cx - 52} ${eyes.left.cy + 34} Q${eyes.left.cx} ${eyes.left.cy + 48} ${eyes.left.cx + 52} ${eyes.left.cy + 34}`}
-                        fill="none"
-                        stroke="#2B150C"
-                        strokeWidth="8.5"
-                        strokeLinecap="round"
-                      />
-                    </g>
-                  </g>
-
-                  {/* Right Clipped Eye Socket */}
-                  <g clipPath={`url(#${uid}-clip-eye-r)`}>
-                    <g ref={irisRMoveRef}>
-                      <image
-                        href="/assets/zola/rig/rig_iris_right.webp"
-                        x={parts.iris_right.x}
-                        y={parts.iris_right.y}
-                        width={parts.iris_right.w}
-                        height={parts.iris_right.h}
-                        style={{ pointerEvents: 'none' }}
-                      />
-                      {isStarMood && (
-                        <path
-                          d="M518 370 L525 386 L542 388 L529 399 L533 415 L518 406 L503 415 L507 399 L494 388 L511 386 Z"
-                          fill="#FEF08A"
-                        />
-                      )}
-                    </g>
-                    <g ref={lidRRef} transform={`translate(0 -98) rotate(${eyes.right.rot} ${eyes.right.cx} ${eyes.right.cy})`}>
-                      <path
-                        d={`M${eyes.right.cx - 64} ${eyes.right.cy - 58} H${eyes.right.cx + 64} V${eyes.right.cy + 36} Q${eyes.right.cx} ${eyes.right.cy + 52} ${eyes.right.cx - 64} ${eyes.right.cy + 36} Z`}
-                        fill={`url(#${uid}-lid-grad)`}
-                      />
-                      <path
-                        d={`M${eyes.right.cx - 58} ${eyes.right.cy + 36} Q${eyes.right.cx} ${eyes.right.cy + 52} ${eyes.right.cx + 58} ${eyes.right.cy + 36}`}
-                        fill="none"
-                        stroke="#2B150C"
-                        strokeWidth="9"
-                        strokeLinecap="round"
-                      />
-                    </g>
-                  </g>
-                </g>
-              )}
-
-              {/* Optional Head-Mounted Painted Headphones */}
-              {isListening && (
-                <image
-                  href="/assets/zola/rig/rig_headphones.webp"
-                  x={198}
-                  y={162}
-                  width={540}
-                  height={335}
-                  style={{ pointerEvents: 'none' }}
-                />
-              )}
-            </g>
-
-            {/* 6. Animated Foreground Props (Clean Illustrated Storybook Positioned Below Bandana) */}
-            {isReading && (
-              <g ref={bookBoneRef} transform="translate(245 690)">
-                {/* Soft teal-blue hardcover & spine */}
-                <path d="M6 26 L142 52 L284 26 L284 142 L142 174 L6 142 Z" fill="#0F766E" stroke="#134E4A" strokeWidth="5" strokeLinejoin="round" />
-                <path d="M12 20 L142 44 L142 162 L12 134 Z" fill="#FEF3C7" stroke="#0F766E" strokeWidth="4" strokeLinejoin="round" />
-                <path d="M278 20 L142 44 L142 162 L278 134 Z" fill="#FFFBEB" stroke="#0F766E" strokeWidth="4" strokeLinejoin="round" />
-                <path d="M135 44 Q142 50 149 44 L149 162 Q142 168 135 162 Z" fill="#D1D5DB" opacity="0.55" />
-                {/* Printed story lines on left page */}
-                <line x1="34" y1="54" x2="118" y2="70" stroke="#F59E0B" strokeWidth="6" strokeLinecap="round" />
-                <line x1="34" y1="78" x2="112" y2="93" stroke="#94A3B8" strokeWidth="5" strokeLinecap="round" />
-                <line x1="34" y1="100" x2="116" y2="116" stroke="#94A3B8" strokeWidth="5" strokeLinecap="round" />
-                {/* Illustrated green hill & sun emblem on right page */}
-                <rect x="164" y="64" width="92" height="58" rx="10" fill="#D1FAE5" />
-                <circle cx="232" cy="82" r="10" fill="#FBBF24" />
-                <path d="M164 112 Q196 86 226 106 Q242 96 256 108 V122 H164 Z" fill="#10B981" />
-              </g>
-            )}
-
-            {isPlayBall && (
-              <g ref={ballBoneRef} transform="translate(680 780)">
-                <image
-                  href="/assets/zola/rig/rig_ball.webp"
-                  x={-88}
-                  y={-88}
-                  width={176}
-                  height={176}
-                  style={{ pointerEvents: 'none' }}
-                />
-              </g>
-            )}
-          </g>
-        </svg>
+          <span className="text-lg leading-none">Z</span>
+          <span className="mb-1.5 text-sm leading-none">z</span>
+          <span className="mb-3 text-[11px] leading-none">z</span>
+        </div>
       )}
 
-      {/* Ambient Mood Emblems */}
       {isListening && (
         <div
           aria-hidden="true"
@@ -799,7 +455,7 @@ export const ZolaLivingVector: React.FC<ZolaLivingVectorProps> = ({
         </div>
       )}
 
-      {(isCelebrating || petBurstCount > 0) && (
+      {(isCelebrating || petBurstCount > 0 || isStarMood) && (
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-20">
           <span className="absolute top-[11%] left-[14%] text-base font-black text-amber-400 drop-shadow-[0_1px_1px_rgba(0,0,0,0.2)] animate-pulse">
             ★

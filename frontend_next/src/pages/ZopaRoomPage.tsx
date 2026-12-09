@@ -794,7 +794,7 @@ export const ZopaRoomPage: React.FC = () => {
               type="button"
               disabled={busy}
               onClick={() =>
-                handleRoomEvent('music_listen', 'dancing', 'Dance', `${state.nickname} đang nhún nhảy theo nhạc! (+8 XP)`)
+                handleRoomEvent('music_listen', 'listening', 'Dance', `${state.nickname} đang đeo tai nghe nhún nhảy theo nhạc! (+8 XP)`)
               }
               className="flex flex-col items-center justify-center gap-1 rounded-2xl border border-indigo-200/80 bg-indigo-50/70 px-2 py-2 text-[11px] font-bold text-indigo-700 transition hover:bg-indigo-100/80 dark:border-indigo-900/60 dark:bg-indigo-950/35 dark:text-indigo-300"
             >

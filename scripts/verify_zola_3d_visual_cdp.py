@@ -130,36 +130,24 @@ def main() -> int:
         time.sleep(0.8)
         cdp.screenshot("zola_web_header_avatar.png")
 
-        # 2. Living 2D Live2D Rig Room verification (prove real eye pupil & head cursor tracking L vs R)
+        # 2. Unified Nano Banana Cel-Animated ZOLA Companion Room verification
         cdp.call("Page.navigate", {"url": f"http://127.0.0.1:{PORT}/#companion"})
         wait_for(cdp, "document.querySelector('[data-zopa-mascot-canvas=\"zola_saola_cartoon_2d\"]') !== null")
+        wait_for(cdp, "document.querySelector('[data-zola-cel=\"idle\"]') !== null")
         time.sleep(0.9)
-        cdp.eval_js(
-            """(() => {
-                window.dispatchEvent(new PointerEvent('pointermove', { clientX: 160, clientY: 260, bubbles: true }));
-            })()"""
-        )
-        time.sleep(0.75)
-        cdp.screenshot("zola_live2d_look_left.png")
+        cdp.screenshot("zola_cel_idle.png")
 
-        cdp.eval_js(
-            """(() => {
-                window.dispatchEvent(new PointerEvent('pointermove', { clientX: 1080, clientY: 180, bubbles: true }));
-            })()"""
-        )
-        time.sleep(0.75)
-        cdp.screenshot("zola_live2d_look_right.png")
-
-        # 3. Animated expressions / poses
-        for pose_label, fname in [
-            ("Read", "zola_cartoon_read.png"),
-            ("PlayBall", "zola_cartoon_playball.png"),
-            ("Dance", "zola_cartoon_dance.png"),
-            ("Sleep", "zola_cartoon_sleep.png"),
+        # 3. Animated cel strips: Read, PlayBall, Listen (Nghe nhạc headphones!), Dance, Sleep
+        for btn_label, fname in [
+            ("Read", "zola_cel_read.png"),
+            ("PlayBall", "zola_cel_playball.png"),
+            ("Nghe nhạc", "zola_cel_listen.png"),
+            ("Dance", "zola_cel_dance.png"),
+            ("Sleep", "zola_cel_sleep.png"),
         ]:
             cdp.eval_js(
                 f"""(() => {{
-                    const b = Array.from(document.querySelectorAll('button')).find(x => x.innerText.trim() === {json.dumps(pose_label)});
+                    const b = Array.from(document.querySelectorAll('button')).find(x => x.innerText.includes({json.dumps(btn_label)}));
                     if (b) b.click();
                 }})()"""
             )
@@ -176,12 +164,12 @@ def main() -> int:
         time.sleep(0.35)
         cdp.eval_js(
             """(() => {
-                const svg = document.querySelector('[data-zola-cartoon="duolingo-living-vector"]');
-                if (svg) svg.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+                const cel = document.querySelector('[data-zola-cartoon="duolingo-living-vector"]');
+                if (cel) cel.dispatchEvent(new MouseEvent('click', { bubbles: true }));
             })()"""
         )
         time.sleep(0.55)
-        cdp.screenshot("zola_cartoon_pet.png")
+        cdp.screenshot("zola_cel_pet.png")
 
         print("ZOLA_CARTOON_SCREENSHOTS_CAPTURED:", str(OUT_DIR))
         return 0
