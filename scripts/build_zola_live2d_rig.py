@@ -197,14 +197,14 @@ def main() -> int:
 
     parts_meta: dict[str, dict[str, int]] = {}
 
-    # 1. TAIL (extends root softly under rump contour to x=686 so no gap when wagging)
-    tail_mask = poly_mask((H, W), [(686, 540), (805, 495), (805, 645), (690, 628)], blur=3.0)
+    # 1. TAIL (extends root 26px deep under rump contour so ZERO gap when wagging +/-20deg)
+    tail_mask = poly_mask((H, W), [(676, 545), (805, 495), (805, 645), (682, 636)], blur=3.0)
     tail_layer = master.copy()
     tail_layer[:, :, 3] = (tail_layer[:, :, 3].astype(np.float32) * tail_mask).astype(np.uint8)
     parts_meta["tail"] = save_cropped_part(tail_layer, RIG_OUT_DIR / "rig_tail.webp")
 
-    # 2. SCARF RIBBON TAILS (sticking out behind right side of neck knot x >= 564)
-    ribbon_mask = poly_mask((H, W), [(562, 542), (585, 512), (682, 500), (682, 610), (576, 598), (558, 566)], blur=2.5)
+    # 2. SCARF RIBBON TAILS (extends safely behind knot x >= 554 so ZERO gap/double-tip when fluttering)
+    ribbon_mask = poly_mask((H, W), [(554, 542), (578, 510), (682, 498), (682, 612), (572, 602), (552, 566)], blur=2.5)
     ribbon_layer = master.copy()
     ribbon_layer[:, :, 3] = (ribbon_layer[:, :, 3].astype(np.float32) * ribbon_mask).astype(np.uint8)
     parts_meta["scarf_ribbon"] = save_cropped_part(ribbon_layer, RIG_OUT_DIR / "rig_scarf_ribbon.webp")
@@ -219,8 +219,8 @@ def main() -> int:
     paw_layer[:, :, 3] = (paw_layer[:, :, 3].astype(np.float32) * paw_mask).astype(np.uint8)
     parts_meta["paw_front"] = save_cropped_part(paw_layer, RIG_OUT_DIR / "rig_paw_front.webp")
 
-    # 4. EARS (left & right cupped ears with 14px roots tucked behind rig_head)
-    ear_l_mask = poly_mask((H, W), [(205, 165), (355, 250), (344, 344), (212, 315)], blur=3.0)
+    # 4. EARS (left & right cupped ears with compact roots that stay behind head at +-16deg)
+    ear_l_mask = poly_mask((H, W), [(205, 165), (305, 248), (332, 295), (324, 338), (212, 315)], blur=3.0)
     ear_l_layer = master.copy()
     ear_l_layer[:, :, 3] = (ear_l_layer[:, :, 3].astype(np.float32) * ear_l_mask).astype(np.uint8)
     parts_meta["ear_left"] = save_cropped_part(ear_l_layer, RIG_OUT_DIR / "rig_ear_left.webp")
@@ -238,10 +238,14 @@ def main() -> int:
     keep_torso = np.maximum(1.0 - neck_cut_mask, is_green.astype(np.float32))
     torso_layer[:, :, 3] = (torso_layer[:, :, 3].astype(np.float32) * keep_torso).astype(np.uint8)
 
-    # Erase protruding tail cleanly along diagonal rump curve & ribbon cleanly from torso (zero horizontal notch!)
+    # Erase protruding tail cleanly along the smooth convex rump silhouette (zero stump, zero cream under-tail, zero notch!)
     yy, xx = np.ogrid[:H, :W]
-    erase_tail_on_torso = poly_mask((H, W), [(708, 520), (805, 495), (805, 622), (724, 622)], blur=1.5) > 0.35
-    erase_ribbon_on_torso = poly_mask((H, W), [(578, 500), (685, 495), (685, 610), (582, 598)], blur=1.5) > 0.35
+    erase_tail_on_torso = poly_mask(
+        (H, W),
+        [(674, 556), (700, 570), (718, 598), (734, 632), (805, 632), (805, 485), (674, 485)],
+        blur=1.8,
+    ) > 0.35
+    erase_ribbon_on_torso = poly_mask((H, W), [(560, 500), (685, 495), (685, 615), (566, 602)], blur=1.5) > 0.35
     torso_layer[erase_tail_on_torso | erase_ribbon_on_torso, 3] = 0
 
     # Cleanly remove front paw below curved chest line so shoulder reveals a smooth curved chest when paw lifts!
@@ -259,9 +263,9 @@ def main() -> int:
     # Subtract green bandana pixels from head cleanly so bandana never moves stiffly when head tilts?
     # Wait: keeping chin tucked cleanly RIGHT AT the bandana rim (is_green pixels removed cleanly where below chin)
     head_keep = (1.0 - below_chin) * (1.0 - np.where(is_green & (yy > 530), 1.0, 0.0))
-    # Subtract left & right ears cleanly along head fur contour so ears sit cleanly BEHIND head
-    head_ear_cut_l = poly_mask((H, W), [(185, 155), (334, 240), (324, 342), (185, 325)], blur=2.2)
-    head_ear_cut_r = poly_mask((H, W), [(608, 250), (785, 165), (785, 340), (616, 360)], blur=2.2)
+    # Subtract left & right ears cleanly along head fur contour while staying clear of horns
+    head_ear_cut_l = poly_mask((H, W), [(175, 145), (318, 175), (332, 246), (322, 342), (175, 342)], blur=2.2)
+    head_ear_cut_r = poly_mask((H, W), [(602, 260), (675, 175), (795, 165), (795, 355), (612, 362)], blur=2.2)
     head_keep = head_keep * (1.0 - head_ear_cut_l) * (1.0 - head_ear_cut_r)
 
     head_layer = master.copy()
@@ -317,35 +321,21 @@ def main() -> int:
     mouth_layer[:, :, 3] = np.clip(mouth_alpha * 255.0, 0, 255).astype(np.uint8)
     parts_meta["mouth_open"] = save_cropped_part(mouth_layer, RIG_OUT_DIR / "rig_mouth_open.webp", pad=2)
 
-    # Clean warm cream muzzle fill when mouth closes (sampling pure lower cream chin, zero pink tongue bleed)
-    chin_patch = master[536:548, 402:428, :3].astype(np.float32)
-    chin_sample = np.maximum(np.median(chin_patch.reshape(-1, 3), axis=0), np.array([242.0, 228.0, 210.0]))
-    head_layer = inpaint_region(head_layer, mouth_hole, feather_px=1.0, bias_color=chin_sample, bias_weight=0.82)
+    # True warm cream-tan chin fur inpaint (no artificial bright pale square!) preserving crisp upper smile line
+    chin_patch = master[534:546, 404:434, :3].astype(np.float32)
+    chin_sample = np.median(chin_patch.reshape(-1, 3), axis=0)
+    head_layer = inpaint_region(head_layer, mouth_hole, feather_px=2.2, bias_color=chin_sample, bias_weight=0.38)
     parts_meta["head"] = save_cropped_part(head_layer, RIG_OUT_DIR / "rig_head.webp")
 
-    # 7. REAL PAINTED PROPS FROM V27.2 SPRITES
-    # Headphones (top green headband + cups from listen.webp above y=236)
+    # 7. REAL PAINTED PROPS FROM V27.2 SPRITES (headphones & ball; storybook is rendered cleanly in SVG)
     hp_im = extract_prop_clean(
         "listen",
         lambda a: (np.arange(512)[:, None] < 232) & (a[:, :, 1].astype(int) - a[:, :, 0].astype(int) > 12),
     )
     hp_im.save(RIG_OUT_DIR / "rig_headphones.webp", "WEBP", quality=92, method=6)
-
-    # Book (colorful illustrated storybook from read.webp x=130..360, y=288..472 excluding brown hooves)
-    book_im = extract_prop_clean(
-        "read",
-        lambda a: (
-            (np.arange(512)[:, None] >= 286)
-            & (np.arange(512)[:, None] <= 474)
-            & (np.arange(512)[None, :] >= 125)
-            & (np.arange(512)[None, :] <= 362)
-            & (
-                (a[:, :, 2].astype(int) >= a[:, :, 0].astype(int) - 18)
-                | (a[:, :, 1] > 185)
-            )
-        ),
-    )
-    book_im.save(RIG_OUT_DIR / "rig_book.webp", "WEBP", quality=92, method=6)
+    obsolete_book = RIG_OUT_DIR / "rig_book.webp"
+    if obsolete_book.exists():
+        obsolete_book.unlink()
 
     # Ball (circular emerald/mint beach ball from playball.webp bottom-right)
     ball_src = np.array(Image.open(DUO_DIR / "zola_duo_playball.webp").convert("RGBA"))
@@ -366,8 +356,8 @@ def main() -> int:
         "canvas": 1024,
         "pivots": {
             "root": [490, 938],
-            "tail": [712, 588],
-            "scarf_ribbon": [574, 550],
+            "tail": [704, 596],
+            "scarf_ribbon": [570, 552],
             "paw_front": [422, 722],
             "head": [456, 548],
             "ear_left": [326, 290],
@@ -391,10 +381,10 @@ def main() -> int:
     # Build Visual QA Inspection Image:
     # Left 2x4 tiles: extracted layers on emerald checkerboard
     # Right Top: Rest Composite Reassembly | Right Bottom: Articulated Pose Composite (look right, tilt +10, ears up, paw wave)
-    qa = Image.new("RGB", (1400, 780), (14, 46, 37))
+    qa = Image.new("RGB", (1660, 780), (14, 46, 37))
     qd = ImageDraw.Draw(qa)
     for gy in range(0, 780, 24):
-        for gx in range(0, 1400, 24):
+        for gx in range(0, 1660, 24):
             if ((gx // 24) + (gy // 24)) % 2 == 0:
                 qd.rectangle([gx, gy, gx + 23, gy + 23], fill=(20, 66, 53))
 
@@ -450,14 +440,18 @@ def main() -> int:
         c_im.alpha_composite(h_grp)
         return c_im
 
-    comp_rest = render_composite(0, 0, 0, 0, 0, 1.0).resize((470, 470), Image.Resampling.LANCZOS)
-    comp_pose = render_composite(14, -10, -34, -20, -14, 0.0).resize((470, 470), Image.Resampling.LANCZOS)
+    comp_rest = render_composite(0, 0, 0, 0, 0, 1.0).resize((400, 400), Image.Resampling.LANCZOS)
+    comp_pose_a = render_composite(14, -10, -34, -20, -14, 0.0).resize((400, 400), Image.Resampling.LANCZOS)
+    comp_pose_b = render_composite(-14, 9, -18, 20, 12, 0.6).resize((400, 400), Image.Resampling.LANCZOS)
 
-    qa.paste(comp_rest, (410, 150), comp_rest)
-    qd.text((430, 118), "RE-ASSEMBLED REST (OPEN MOUTH, ZERO SEAMS)", fill=(254, 240, 138))
+    qa.paste(comp_rest, (400, 160), comp_rest)
+    qd.text((415, 128), "REST (OPEN MOUTH, CLEAN RUMP)", fill=(254, 240, 138))
 
-    qa.paste(comp_pose, (905, 150), comp_pose)
-    qd.text((915, 118), "ARTICULATED BONES (LOOK RIGHT, TILT, PAW UP, SMILE)", fill=(167, 243, 208))
+    qa.paste(comp_pose_a, (820, 160), comp_pose_a)
+    qd.text((835, 128), "TAIL -20 / PAW UP / SMILE", fill=(167, 243, 208))
+
+    qa.paste(comp_pose_b, (1240, 160), comp_pose_b)
+    qd.text((1255, 128), "TAIL +20 / LOOK LEFT", fill=(167, 243, 208))
 
     qa.save(QA_CHECK_PNG, "PNG")
     print("Built all Live2D rig textures ->", RIG_OUT_DIR)

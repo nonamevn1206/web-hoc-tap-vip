@@ -7,12 +7,12 @@ export const ZOLA_RIG_MANIFEST = {
       938
     ],
     "tail": [
-      712,
-      588
+      704,
+      596
     ],
     "scarf_ribbon": [
-      574,
-      550
+      570,
+      552
     ],
     "paw_front": [
       422,
@@ -53,16 +53,16 @@ export const ZOLA_RIG_MANIFEST = {
   },
   "parts": {
     "tail": {
-      "x": 673,
-      "y": 505,
-      "w": 125,
-      "h": 147
+      "x": 665,
+      "y": 506,
+      "w": 133,
+      "h": 148
     },
     "scarf_ribbon": {
-      "x": 547,
-      "y": 498,
-      "w": 148,
-      "h": 124
+      "x": 539,
+      "y": 492,
+      "w": 157,
+      "h": 133
     },
     "paw_front": {
       "x": 344,
@@ -72,9 +72,9 @@ export const ZOLA_RIG_MANIFEST = {
     },
     "ear_left": {
       "x": 212,
-      "y": 176,
-      "w": 157,
-      "h": 182
+      "y": 178,
+      "w": 134,
+      "h": 174
     },
     "ear_right": {
       "x": 579,
@@ -84,9 +84,9 @@ export const ZOLA_RIG_MANIFEST = {
     },
     "torso": {
       "x": 336,
-      "y": 515,
+      "y": 525,
       "w": 452,
-      "h": 460
+      "h": 450
     },
     "iris_left": {
       "x": 306,
@@ -107,9 +107,9 @@ export const ZOLA_RIG_MANIFEST = {
       "h": 57
     },
     "head": {
-      "x": 226,
+      "x": 256,
       "y": 67,
-      "w": 512,
+      "w": 417,
       "h": 526
     }
   }

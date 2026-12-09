@@ -41,7 +41,6 @@ const RIG_ASSET_URLS = [
   '/assets/zola/rig/rig_iris_right.webp',
   '/assets/zola/rig/rig_mouth_open.webp',
   '/assets/zola/rig/rig_headphones.webp',
-  '/assets/zola/rig/rig_book.webp',
   '/assets/zola/rig/rig_ball.webp',
   '/assets/zola/duo/zola_duo_sleep.webp',
 ];
@@ -363,70 +362,80 @@ export const ZolaLivingVector: React.FC<ZolaLivingVectorProps> = ({
         );
       }
 
-      // 6. Independent Ears Follow-Through & Perk
-      const targetEar = (isCelebrating || isWaving ? -11 : isEncouraging ? 10 : 0) + -curHop * 0.22 + Math.sin(t * 2.9) * 4.2;
-      const curEar = springStep(earSpringRef.current, targetEar, 185, 10.5, dt);
+      // 6. Independent Ears Follow-Through & Perk (clamped cleanly +-8deg so ear root never peeks out)
+      const targetEar = clamp(
+        (isCelebrating || isWaving ? -6.5 : isEncouraging ? 6.5 : 0) + clamp(-curHop * 0.12, -4, 4) + Math.sin(t * 2.9) * 3.0,
+        -8.5,
+        8.5
+      );
+      const curEar = clamp(springStep(earSpringRef.current, targetEar, 185, 11.5, dt), -9, 9);
       const [elx, ely] = pivots.ear_left;
       const [erx, ery] = pivots.ear_right;
       if (earLBoneRef.current) earLBoneRef.current.setAttribute('transform', `rotate(${curEar.toFixed(2)} ${elx} ${ely})`);
       if (earRBoneRef.current) earRBoneRef.current.setAttribute('transform', `rotate(${(-curEar).toFixed(2)} ${erx} ${ery})`);
 
-      // 7. Continuous Expressive Tail Wag + Bandana Ribbon Flutter
-      const tailTarget = Math.sin(t * (isCelebrating || isWaving || isPlayBall ? 11.5 : 3.4)) * (isCelebrating || isWaving ? 21 : 10);
+      // 7. Continuous Expressive Tail Wag (+-16deg max) + Bandana Ribbon Flutter
+      const tailTarget = clamp(
+        Math.sin(t * (isCelebrating || isWaving || isPlayBall ? 11.0 : 3.2)) * (isCelebrating || isWaving ? 16 : 9),
+        -16,
+        16
+      );
       const curTail = springStep(tailSpringRef.current, tailTarget, 220, 12, dt);
       const [tx, ty] = pivots.tail;
       const [sxP, syP] = pivots.scarf_ribbon;
       if (tailBoneRef.current) tailBoneRef.current.setAttribute('transform', `rotate(${curTail.toFixed(2)} ${tx} ${ty})`);
       if (scarfBoneRef.current) {
-        const scarfDeg = curTail * 0.42 - curHop * 0.16 + Math.sin(t * 4.2) * 3.5;
+        const scarfDeg = curTail * 0.42 - curHop * 0.14 + Math.sin(t * 4.2) * 3.2;
         scarfBoneRef.current.setAttribute('transform', `rotate(${scarfDeg.toFixed(2)} ${sxP} ${syP})`);
       }
 
       // 8. Independent Front Paw Articulation (Wave / Dance / PlayBall / Think / Rest)
       let pawTargetDeg = Math.sin(t * 2.2) * 2.4;
       if (isWaving) {
-        pawTargetDeg = 34 + Math.sin(t * 10.2) * 16;
+        pawTargetDeg = 32 + Math.sin(t * 10.2) * 14;
       } else if (isCelebrating) {
-        pawTargetDeg = 28 + Math.sin(t * 5.6) * 22;
+        pawTargetDeg = 26 + Math.sin(t * 5.6) * 20;
       } else if (isPlayBall) {
-        pawTargetDeg = 24 + Math.sin(t * 3.1) * 18;
+        pawTargetDeg = 24 + Math.sin(t * 3.1) * 16;
       } else if (isThinking) {
-        pawTargetDeg = 38 + Math.sin(t * 1.8) * 3.5;
+        pawTargetDeg = 36 + Math.sin(t * 1.8) * 3.5;
       }
       const curPaw = springStep(pawSpringRef.current, pawTargetDeg, 210, 13, dt);
       const [px, py] = pivots.paw_front;
       if (pawBoneRef.current) pawBoneRef.current.setAttribute('transform', `rotate(${curPaw.toFixed(2)} ${px} ${py})`);
 
-      // 9. Continuous 60 FPS Painted Mouth Rig (Real Speech Lip-Sync / Laugh / Smile / Think)
+      // 9. Continuous 60 FPS Painted Mouth Rig + Smooth Opacity Blend Into Closed Smile
       let mouthSy = 0.72 + Math.sin(t * 2.4) * 0.08;
       let mouthSx = 0.96;
       if (isSpeaking) {
         const syllable = Math.sin(t * 19.0) * 0.36 + Math.sin(t * 31.0) * 0.24 + 0.62;
-        mouthSy = clamp(syllable, 0.15, 1.18);
+        mouthSy = clamp(syllable, 0.12, 1.18);
         mouthSx = 0.85 + Math.cos(t * 15.0) * 0.16;
       } else if (isCelebrating || isWaving) {
-        mouthSy = 1.08 + Math.sin(t * 6.0) * 0.07;
-        mouthSx = 1.06;
+        mouthSy = 1.06 + Math.sin(t * 6.0) * 0.07;
+        mouthSx = 1.05;
       } else if (isThinking) {
         mouthSy = 0.28;
         mouthSx = 0.48;
       } else if (isEncouraging || isReading) {
-        mouthSy = 0.2;
+        mouthSy = 0.12;
         mouthSx = 0.78;
       }
+      const mouthOpacity = mouthSy < 0.35 ? clamp((mouthSy - 0.15) / 0.2, 0, 1) : 1;
       const [mx, my] = pivots.mouth;
       if (mouthBoneRef.current) {
         mouthBoneRef.current.setAttribute(
           'transform',
           `translate(${mx} ${my}) scale(${mouthSx.toFixed(3)} ${mouthSy.toFixed(3)}) translate(${-mx} ${-my})`
         );
+        mouthBoneRef.current.setAttribute('opacity', mouthOpacity.toFixed(2));
       }
 
       // 10. Animated Props (Floating Reading Storybook / Bouncing Striped Ball)
       if (bookBoneRef.current && isReading) {
-        const bBob = Math.sin(t * 2.4) * 7;
-        const bTilt = Math.sin(t * 1.8) * 2.2;
-        bookBoneRef.current.setAttribute('transform', `translate(0 ${bBob.toFixed(1)}) rotate(${bTilt.toFixed(2)} 425 770)`);
+        const bBob = Math.sin(t * 2.4) * 6;
+        const bTilt = Math.sin(t * 1.8) * 2.0;
+        bookBoneRef.current.setAttribute('transform', `translate(245 ${(690 + bBob).toFixed(1)}) rotate(${bTilt.toFixed(2)} 145 75)`);
       }
       if (ballBoneRef.current && isPlayBall) {
         const bx = 250 + Math.sin(t * 3.1) * 48;
@@ -534,6 +543,12 @@ export const ZolaLivingVector: React.FC<ZolaLivingVectorProps> = ({
                 transform={`rotate(${eyes.right.rot} ${eyes.right.cx} ${eyes.right.cy})`}
               />
             </clipPath>
+            {/* Painterly Warm Gradient Eyelids matching ZOLA's soft brow-to-lid fur tone */}
+            <linearGradient id={`${uid}-lid-grad`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#C88B5D" />
+              <stop offset="68%" stopColor="#E6BC99" />
+              <stop offset="100%" stopColor="#BC7D50" />
+            </linearGradient>
           </defs>
 
           {/* Dynamic Contact Ground Shadow */}
@@ -633,7 +648,7 @@ export const ZolaLivingVector: React.FC<ZolaLivingVectorProps> = ({
                 />
               </g>
 
-              {/* Left & Right Live Glossy Eye Tracking + Sliding Eyelids */}
+              {/* Left & Right Live Glossy Eye Tracking + Painterly Curved Eyelids */}
               {showHappySquintEyes ? (
                 <g>
                   <ellipse
@@ -642,7 +657,7 @@ export const ZolaLivingVector: React.FC<ZolaLivingVectorProps> = ({
                     rx={eyes.left.rx + 4}
                     ry={eyes.left.ry + 4}
                     transform={`rotate(${eyes.left.rot} ${eyes.left.cx} ${eyes.left.cy})`}
-                    fill="#DF8E56"
+                    fill="#E3B690"
                   />
                   <ellipse
                     cx={eyes.right.cx}
@@ -650,10 +665,10 @@ export const ZolaLivingVector: React.FC<ZolaLivingVectorProps> = ({
                     rx={eyes.right.rx + 4}
                     ry={eyes.right.ry + 4}
                     transform={`rotate(${eyes.right.rot} ${eyes.right.cx} ${eyes.right.cy})`}
-                    fill="#C9733C"
+                    fill="#D6A278"
                   />
-                  <path d="M306 392 Q336 348 366 390" fill="none" stroke="#2D160D" strokeWidth="11" strokeLinecap="round" />
-                  <path d="M482 404 Q520 356 558 400" fill="none" stroke="#2D160D" strokeWidth="12" strokeLinecap="round" />
+                  <path d="M306 392 Q336 348 366 390" fill="none" stroke="#2D160D" strokeWidth="10.5" strokeLinecap="round" />
+                  <path d="M482 404 Q520 356 558 400" fill="none" stroke="#2D160D" strokeWidth="11.5" strokeLinecap="round" />
                 </g>
               ) : (
                 <g>
@@ -676,14 +691,15 @@ export const ZolaLivingVector: React.FC<ZolaLivingVectorProps> = ({
                       )}
                     </g>
                     <g ref={lidLRef} transform={`translate(0 -92) rotate(${eyes.left.rot} ${eyes.left.cx} ${eyes.left.cy})`}>
-                      <rect x={eyes.left.cx - 60} y={eyes.left.cy - 54} width="120" height="96" rx="18" fill="#A85B2D" />
-                      <line
-                        x1={eyes.left.cx - 56}
-                        y1={eyes.left.cy + 40}
-                        x2={eyes.left.cx + 56}
-                        y2={eyes.left.cy + 40}
+                      <path
+                        d={`M${eyes.left.cx - 58} ${eyes.left.cy - 54} H${eyes.left.cx + 58} V${eyes.left.cy + 34} Q${eyes.left.cx} ${eyes.left.cy + 49} ${eyes.left.cx - 58} ${eyes.left.cy + 34} Z`}
+                        fill={`url(#${uid}-lid-grad)`}
+                      />
+                      <path
+                        d={`M${eyes.left.cx - 52} ${eyes.left.cy + 34} Q${eyes.left.cx} ${eyes.left.cy + 48} ${eyes.left.cx + 52} ${eyes.left.cy + 34}`}
+                        fill="none"
                         stroke="#2B150C"
-                        strokeWidth="8"
+                        strokeWidth="8.5"
                         strokeLinecap="round"
                       />
                     </g>
@@ -708,12 +724,13 @@ export const ZolaLivingVector: React.FC<ZolaLivingVectorProps> = ({
                       )}
                     </g>
                     <g ref={lidRRef} transform={`translate(0 -98) rotate(${eyes.right.rot} ${eyes.right.cx} ${eyes.right.cy})`}>
-                      <rect x={eyes.right.cx - 66} y={eyes.right.cy - 58} width="132" height="102" rx="18" fill="#9E5226" />
-                      <line
-                        x1={eyes.right.cx - 62}
-                        y1={eyes.right.cy + 42}
-                        x2={eyes.right.cx + 62}
-                        y2={eyes.right.cy + 42}
+                      <path
+                        d={`M${eyes.right.cx - 64} ${eyes.right.cy - 58} H${eyes.right.cx + 64} V${eyes.right.cy + 36} Q${eyes.right.cx} ${eyes.right.cy + 52} ${eyes.right.cx - 64} ${eyes.right.cy + 36} Z`}
+                        fill={`url(#${uid}-lid-grad)`}
+                      />
+                      <path
+                        d={`M${eyes.right.cx - 58} ${eyes.right.cy + 36} Q${eyes.right.cx} ${eyes.right.cy + 52} ${eyes.right.cx + 58} ${eyes.right.cy + 36}`}
+                        fill="none"
                         stroke="#2B150C"
                         strokeWidth="9"
                         strokeLinecap="round"
@@ -736,17 +753,22 @@ export const ZolaLivingVector: React.FC<ZolaLivingVectorProps> = ({
               )}
             </g>
 
-            {/* 6. Animated Painted Foreground Props */}
+            {/* 6. Animated Foreground Props (Clean Illustrated Storybook Positioned Below Bandana) */}
             {isReading && (
-              <g ref={bookBoneRef}>
-                <image
-                  href="/assets/zola/rig/rig_book.webp"
-                  x={228}
-                  y={612}
-                  width={420}
-                  height={344}
-                  style={{ pointerEvents: 'none' }}
-                />
+              <g ref={bookBoneRef} transform="translate(245 690)">
+                {/* Soft teal-blue hardcover & spine */}
+                <path d="M6 26 L142 52 L284 26 L284 142 L142 174 L6 142 Z" fill="#0F766E" stroke="#134E4A" strokeWidth="5" strokeLinejoin="round" />
+                <path d="M12 20 L142 44 L142 162 L12 134 Z" fill="#FEF3C7" stroke="#0F766E" strokeWidth="4" strokeLinejoin="round" />
+                <path d="M278 20 L142 44 L142 162 L278 134 Z" fill="#FFFBEB" stroke="#0F766E" strokeWidth="4" strokeLinejoin="round" />
+                <path d="M135 44 Q142 50 149 44 L149 162 Q142 168 135 162 Z" fill="#D1D5DB" opacity="0.55" />
+                {/* Printed story lines on left page */}
+                <line x1="34" y1="54" x2="118" y2="70" stroke="#F59E0B" strokeWidth="6" strokeLinecap="round" />
+                <line x1="34" y1="78" x2="112" y2="93" stroke="#94A3B8" strokeWidth="5" strokeLinecap="round" />
+                <line x1="34" y1="100" x2="116" y2="116" stroke="#94A3B8" strokeWidth="5" strokeLinecap="round" />
+                {/* Illustrated green hill & sun emblem on right page */}
+                <rect x="164" y="64" width="92" height="58" rx="10" fill="#D1FAE5" />
+                <circle cx="232" cy="82" r="10" fill="#FBBF24" />
+                <path d="M164 112 Q196 86 226 106 Q242 96 256 108 V122 H164 Z" fill="#10B981" />
               </g>
             )}
 
