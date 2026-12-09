@@ -1,6 +1,6 @@
 {
   "schema": "zopalish-v25.2-ota-acceptance",
-  "generated_at_utc": "2026-12-08T17:10:33.444534+00:00",
+  "generated_at_utc": "2026-12-09T07:12:42.890759+00:00",
   "total_cases": 12,
   "passed_cases": 12,
   "failed_cases": 0,
@@ -8,7 +8,7 @@
     {
       "name": "01_signed_manifest_generation",
       "passed": true,
-      "detail": "bundle_version=ZOPALISH-V25.8.1-20261207, files=36"
+      "detail": "bundle_version=ZOPALISH-V27.0-fe4f4df09b, files=50"
     },
     {
       "name": "02_verify_authentic_manifest",
@@ -28,7 +28,7 @@
     {
       "name": "05_delta_reuses_unchanged_assets",
       "passed": true,
-      "detail": "reused=1, delta=35/36"
+      "detail": "reused=1, delta=49/50"
     },
     {
       "name": "06_resumable_sha256_atomic_stage",
@@ -53,12 +53,12 @@
     {
       "name": "10_android_watchdog_bridge_and_version",
       "passed": true,
-      "detail": "versionCode=8 / 2.5.1 + local-first zopa_bundle + 10s rollback watchdog + shouldInterceptRequest wired"
+      "detail": "versionCode=10 / 2.6.9 + local-first zopa_bundle + 10s rollback watchdog + shouldInterceptRequest wired"
     },
     {
       "name": "11_sw_and_settings_ota_panel",
       "passed": true,
-      "detail": "sw.js v25 cache + ProfileSettingsPage ZopaUpdate panel present"
+      "detail": "sw.js v25+ cache + ProfileSettingsPage ZopaUpdate panel present"
     },
     {
       "name": "12_ota_telemetry_endpoint",

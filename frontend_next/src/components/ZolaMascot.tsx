@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
 import { zopaBus, type ZopaBusSnapshot } from '../lib/zopaBus';
-import { mapBusEventToZolaState, sharedZolaStateMachine } from '../lib/zolaStateMachine';
+import { mapBusEventToZolaState, sharedZolaStateMachine, type ZolaStateId } from '../lib/zolaStateMachine';
 import { zolaSoundEngine } from '../lib/zolaSoundEngine';
+import { ZolaLivingVector } from './ZolaLivingVector';
+import type { ZopaMascotClipAction } from './ZopaMascot3D';
 
 export interface ZolaMascotProps {
   busSnap: ZopaBusSnapshot;
@@ -12,6 +14,21 @@ export interface ZolaMascotProps {
   onTap?: () => void;
 }
 
+const STATE_TO_CARTOON: Record<ZolaStateId, { action: ZopaMascotClipAction; expression: string }> = {
+  reduced_motion: { action: 'Idle', expression: 'idle' },
+  exam_mode: { action: 'Idle', expression: 'exam_mode' },
+  speaking_started: { action: 'Idle', expression: 'speaking' },
+  listening_started: { action: 'Idle', expression: 'listening' },
+  lesson_complete: { action: 'Jump', expression: 'celebrating' },
+  streak_earned: { action: 'Dance', expression: 'streak_earned' },
+  correct: { action: 'Jump', expression: 'correct' },
+  wrong: { action: 'Idle', expression: 'encouraging' },
+  onboarding: { action: 'Wave', expression: 'greeting' },
+  tap: { action: 'Wave', expression: 'happy' },
+  app_background: { action: 'Sleep', expression: 'sleeping' },
+  idle: { action: 'Idle', expression: 'idle' },
+};
+
 export const ZolaMascot: React.FC<ZolaMascotProps> = ({
   busSnap,
   nickname = 'ZOLA',
@@ -20,7 +37,6 @@ export const ZolaMascot: React.FC<ZolaMascotProps> = ({
   onTap,
 }) => {
   const rootRef = useRef<HTMLDivElement | null>(null);
-  const [isVisibleOnScreen, setIsVisibleOnScreen] = useState(true);
   const [osReducedMotion, setOsReducedMotion] = useState(() =>
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
       ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -30,7 +46,9 @@ export const ZolaMascot: React.FC<ZolaMascotProps> = ({
     typeof document !== 'undefined' ? document.visibilityState === 'hidden' : false
   );
   const [sfxEnabled, setSfxEnabled] = useState(() => zolaSoundEngine.isEnabled());
+  const [isReadingScroll, setIsReadingScroll] = useState(false);
   const prevStateRef = useRef<string>('idle');
+  const scrollTimerRef = useRef<number | null>(null);
 
   const effectiveReduced = reducedMotion || osReducedMotion;
 
@@ -53,39 +71,41 @@ export const ZolaMascot: React.FC<ZolaMascotProps> = ({
     return () => document.removeEventListener('visibilitychange', handleVisibility);
   }, []);
 
+  // Reader-awareness: when user scrolls lessons/stories, ZOLA scans eyes calmly like reading alongside
   useEffect(() => {
-    const el = rootRef.current;
-    if (!el || typeof IntersectionObserver === 'undefined') return;
-    const obs = new IntersectionObserver(
-      (entries) => {
-        const entry = entries[0];
-        if (entry) setIsVisibleOnScreen(entry.isIntersecting);
-      },
-      { threshold: 0.05 }
-    );
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, []);
+    if (effectiveReduced || busSnap.strictExam) return;
+    const onScroll = () => {
+      setIsReadingScroll(true);
+      if (scrollTimerRef.current !== null) {
+        window.clearTimeout(scrollTimerRef.current);
+      }
+      scrollTimerRef.current = window.setTimeout(() => setIsReadingScroll(false), 1600);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (scrollTimerRef.current !== null) window.clearTimeout(scrollTimerRef.current);
+    };
+  }, [effectiveReduced, busSnap.strictExam]);
 
   const zolaState = useMemo(
     () => mapBusEventToZolaState(busSnap, effectiveReduced, isBackground),
     [busSnap, effectiveReduced, isBackground]
   );
 
-  const paused = isBackground || !isVisibleOnScreen || busSnap.strictExam;
   const presentation = useMemo(
-    () => sharedZolaStateMachine.resolvePresentation(zolaState, effectiveReduced, paused),
-    [zolaState, effectiveReduced, paused]
+    () => sharedZolaStateMachine.resolvePresentation(zolaState, effectiveReduced, isBackground || busSnap.strictExam),
+    [zolaState, effectiveReduced, isBackground, busSnap.strictExam]
   );
 
   useEffect(() => {
     if (zolaState !== prevStateRef.current) {
       prevStateRef.current = zolaState;
-      if (presentation.soundCue && sfxEnabled) {
+      if (presentation.soundCue && sfxEnabled && !busSnap.strictExam) {
         zolaSoundEngine.playCue(presentation.soundCue);
       }
     }
-  }, [zolaState, presentation.soundCue, sfxEnabled]);
+  }, [zolaState, presentation.soundCue, sfxEnabled, busSnap.strictExam]);
 
   const handleSpriteTap = () => {
     zolaSoundEngine.unlock();
@@ -109,6 +129,8 @@ export const ZolaMascot: React.FC<ZolaMascotProps> = ({
     }
   };
 
+  const mapped = STATE_TO_CARTOON[presentation.state] || STATE_TO_CARTOON.idle;
+
   return (
     <div
       ref={rootRef}
@@ -117,24 +139,18 @@ export const ZolaMascot: React.FC<ZolaMascotProps> = ({
       data-zola-reduced-motion={effectiveReduced ? 'true' : 'false'}
       className="relative flex items-center justify-center select-none"
       style={{ width: sizePx, height: sizePx }}
-      onClick={handleSpriteTap}
     >
-      <img
-        src={presentation.imageSrc}
-        alt={`${nickname} — ${presentation.caption}`}
-        width={sizePx}
-        height={sizePx}
-        loading="eager"
-        decoding="async"
-        draggable={false}
-        onError={(e) => {
-          const img = e.currentTarget;
-          if (!img.dataset.fallbackUsed) {
-            img.dataset.fallbackUsed = '1';
-            img.src = '/assets/zola/zola_minimal_icon.svg';
-          }
-        }}
-        className="h-full w-full rounded-xl object-contain drop-shadow-[0_6px_14px_rgba(32,129,98,0.22)]"
+      <ZolaLivingVector
+        action={mapped.action}
+        expression={mapped.expression}
+        accessory={busSnap.aiState === 'listening' ? 'aurora_headphones' : 'aurora_scarf'}
+        compact
+        size={sizePx}
+        reducedMotion={effectiveReduced}
+        strictExam={busSnap.strictExam}
+        scanReading={isReadingScroll && presentation.state === 'idle'}
+        nickname={nickname}
+        onInteract={handleSpriteTap}
       />
 
       {!busSnap.strictExam && sizePx >= 80 && (

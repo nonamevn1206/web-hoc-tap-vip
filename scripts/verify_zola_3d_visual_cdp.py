@@ -130,32 +130,17 @@ def main() -> int:
         time.sleep(0.8)
         cdp.screenshot("zola_web_header_avatar.png")
 
-        # 2. 3D Companion Room multi-angle parity
+        # 2. Living 2D Cartoon Saola Companion Room verification
         cdp.call("Page.navigate", {"url": f"http://127.0.0.1:{PORT}/#companion"})
-        wait_for(cdp, "document.querySelector('[data-zopa-mascot-canvas=\"zola_saola_glb_3d\"]') !== null")
-        wait_for(cdp, "!document.body.innerText.includes('Đang tải không gian 3D')")
-        time.sleep(1.5)
-        cdp.screenshot("zola_3d_three_quarter.png")
+        wait_for(cdp, "document.querySelector('[data-zopa-mascot-canvas=\"zola_saola_cartoon_2d\"]') !== null")
+        time.sleep(1.0)
+        cdp.screenshot("zola_cartoon_idle.png")
 
-        for btn_label, fname in [
-            ("Chính diện", "zola_3d_front.png"),
-            ("Nghiêng", "zola_3d_side.png"),
-            ("Phía sau", "zola_3d_back.png"),
-        ]:
-            cdp.eval_js(
-                f"""(() => {{
-                    const b = Array.from(document.querySelectorAll('button')).find(x => x.innerText.includes({json.dumps(btn_label)}));
-                    if (b) b.click();
-                }})()"""
-            )
-            time.sleep(1.0)
-            cdp.screenshot(fname)
-
-        # 3. Animated Bone Poses from front view (Dance + Sleep with closed eyelids)
+        # 3. Animated expressions / poses
         for pose_label, fname in [
-            ("Chính diện", None),
-            ("Dance", "zola_3d_dance.png"),
-            ("Sleep", "zola_3d_sleep.png"),
+            ("Read", "zola_cartoon_read.png"),
+            ("Dance", "zola_cartoon_dance.png"),
+            ("Sleep", "zola_cartoon_sleep.png"),
         ]:
             cdp.eval_js(
                 f"""(() => {{
@@ -163,11 +148,27 @@ def main() -> int:
                     if (b) b.click();
                 }})()"""
             )
-            time.sleep(1.2)
-            if fname:
-                cdp.screenshot(fname)
+            time.sleep(0.9)
+            cdp.screenshot(fname)
 
-        print("ZOLA_3D_PARITY_SCREENSHOTS_CAPTURED:", str(OUT_DIR))
+        # 4. Interactive pet / tap hearts & speech bubble
+        cdp.eval_js(
+            """(() => {
+                const idleBtn = Array.from(document.querySelectorAll('button')).find(x => x.innerText.trim() === 'Idle');
+                if (idleBtn) idleBtn.click();
+            })()"""
+        )
+        time.sleep(0.35)
+        cdp.eval_js(
+            """(() => {
+                const svg = document.querySelector('[data-zola-cartoon="duolingo-living-vector"]');
+                if (svg) svg.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+            })()"""
+        )
+        time.sleep(0.55)
+        cdp.screenshot("zola_cartoon_pet.png")
+
+        print("ZOLA_CARTOON_SCREENSHOTS_CAPTURED:", str(OUT_DIR))
         return 0
     finally:
         if cdp:

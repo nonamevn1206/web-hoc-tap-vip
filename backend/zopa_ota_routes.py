@@ -77,6 +77,18 @@ def _scan_core_bundle_files() -> list[dict[str, Any]]:
             if fp.is_file() and fp.suffix.lower() in {".js", ".css"}:
                 candidates.append(fp)
 
+    brand_dir = base / "assets" / "brand"
+    if brand_dir.is_dir():
+        for fp in sorted(brand_dir.iterdir()):
+            if fp.is_file() and fp.suffix.lower() in {".png", ".ico", ".jpg", ".webp", ".svg"}:
+                candidates.append(fp)
+
+    zola_dir = base / "assets" / "zola"
+    if zola_dir.is_dir():
+        for fp in sorted(zola_dir.iterdir()):
+            if fp.is_file() and fp.name.startswith("zola_master_") and fp.suffix.lower() in {".webp", ".png"}:
+                candidates.append(fp)
+
     for fp in candidates:
         raw = fp.read_bytes()
         rel = "/" + fp.relative_to(base).as_posix()
@@ -107,13 +119,26 @@ def _canonical_sign_payload(manifest_core: dict[str, Any]) -> str:
     return hmac.new(_ota_signing_key(), canonical.encode("utf-8"), hashlib.sha256).hexdigest()
 
 
+def _compute_latest_bundle_mtime() -> float:
+    base = DIST_DIR if (DIST_DIR / "index.html").is_file() else PUBLIC_DIR
+    if not base.exists():
+        return 0.0
+    mtimes = [fp.stat().st_mtime for fp in (base / "index.html",) if fp.is_file()]
+    app_assets = base / "app-assets"
+    if app_assets.is_dir():
+        for fp in app_assets.rglob("*"):
+            if fp.is_file() and fp.suffix.lower() in {".js", ".css"}:
+                mtimes.append(fp.stat().st_mtime)
+    return max(mtimes, default=0.0)
+
+
 def build_ota_manifest(
     channel: str = "production",
     native_version_code: int = 6,
     force_refresh: bool = False,
 ) -> dict[str, Any]:
     global _CACHED_MANIFEST, _CACHED_AT
-    release_tag, build_id = _release_meta()
+    _release_tag, build_id = _release_meta()
     now = time.monotonic()
 
     with _MANIFEST_LOCK:
@@ -124,12 +149,15 @@ def build_ota_manifest(
             tree_digest = hashlib.sha256(
                 "\n".join(f"{f['path']}:{f['sha256']}" for f in files).encode("utf-8")
             ).hexdigest()
+            latest_mtime = _compute_latest_bundle_mtime()
+            bundle_version = f"ZOPALISH-V27.0-{tree_digest[:10]}"
+            bundle_seq = max(270000, int(latest_mtime) // 10)
             total_bytes = sum(int(f["bytes"]) for f in files)
             core = {
                 "schema": "zopaupdate-manifest-v25.2",
-                "bundle_version": release_tag,
+                "bundle_version": bundle_version,
                 "build_id": build_id,
-                "bundle_seq": 250850,
+                "bundle_seq": bundle_seq,
                 "channel": channel,
                 "published_at_utc": datetime.now(timezone.utc).isoformat(),
                 "trusted_origin": TRUSTED_ORIGIN,

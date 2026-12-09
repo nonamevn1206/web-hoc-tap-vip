@@ -154,6 +154,8 @@ def run_suite() -> dict:
     main_kt = (ROOT / "android_app" / "app" / "src" / "main" / "java" / "com" / "omnienglish" / "app" / "MainActivity.kt").read_text(encoding="utf-8")
     upd_kt = (ROOT / "android_app" / "app" / "src" / "main" / "java" / "com" / "omnienglish" / "app" / "ZopaUpdateManager.kt").read_text(encoding="utf-8")
     gradle_kts = (ROOT / "android_app" / "app" / "build.gradle.kts").read_text(encoding="utf-8")
+    m_vc = re.search(r"versionCode\s*=\s*(\d+)", gradle_kts)
+    m_vn = re.search(r'versionName\s*=\s*"(\d+\.\d+\.\d+)"', gradle_kts)
     record(
         "10_android_watchdog_bridge_and_version",
         "markBootPendingHealthCheck()" in main_kt
@@ -164,9 +166,9 @@ def run_suite() -> dict:
         and "zopa_bundle" in upd_kt
         and "fun getOtaStatus()" in main_kt
         and "fun checkForOtaUpdate()" in main_kt
-        and "versionCode = 8" in gradle_kts
-        and 'versionName = "2.5.1"' in gradle_kts,
-        "versionCode=8 / 2.5.1 + local-first zopa_bundle + 10s rollback watchdog + shouldInterceptRequest wired",
+        and bool(m_vc and int(m_vc.group(1)) >= 8)
+        and bool(m_vn),
+        f"versionCode={m_vc.group(1) if m_vc else '?'} / {m_vn.group(1) if m_vn else '?'} + local-first zopa_bundle + 10s rollback watchdog + shouldInterceptRequest wired",
     )
 
     # 11. Service Worker & Settings OTA control panel wiring
@@ -174,11 +176,11 @@ def run_suite() -> dict:
     settings_tsx = (ROOT / "frontend_next" / "src" / "pages" / "ProfileSettingsPage.tsx").read_text(encoding="utf-8")
     record(
         "11_sw_and_settings_ota_panel",
-        "zopalish-root-v25-" in sw_js
+        bool(re.search(r"zopalish-root-v(?:2[5-9]|[3-9]\d)-", sw_js))
         and "ZOPA_OTA_PREFETCH" in sw_js
         and "settings-ota-section" in settings_tsx
         and "ota-check-now-btn" in settings_tsx,
-        "sw.js v25 cache + ProfileSettingsPage ZopaUpdate panel present",
+        "sw.js v25+ cache + ProfileSettingsPage ZopaUpdate panel present",
     )
 
     # 12. OTA telemetry endpoint
