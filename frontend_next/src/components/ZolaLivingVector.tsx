@@ -23,11 +23,24 @@ interface BurstHeart {
   dy: number;
 }
 
+interface SpringState {
+  value: number;
+  velocity: number;
+}
+
 type EyeMode = 'open' | 'happy_arc' | 'sleep' | 'star' | 'think';
 type MouthMode = 'gentle' | 'smile_open' | 'big_laugh' | 'talk' | 'curious_o';
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
+}
+
+function springStep(state: SpringState, target: number, stiffness: number, damping: number, dt: number): number {
+  const force = (target - state.value) * stiffness;
+  state.velocity += force * dt;
+  state.velocity *= Math.exp(-damping * dt);
+  state.value += state.velocity * dt;
+  return state.value;
 }
 
 export const ZolaLivingVector: React.FC<ZolaLivingVectorProps> = ({
@@ -47,18 +60,36 @@ export const ZolaLivingVector: React.FC<ZolaLivingVectorProps> = ({
 }) => {
   const uid = useId().replace(/:/g, '');
   const svgRef = useRef<SVGSVGElement | null>(null);
+
+  // Articulated Duolingo-style 2.5D rig refs (zero React re-renders per animation frame)
+  const rigRootRef = useRef<SVGGElement | null>(null);
+  const shadowRef = useRef<SVGEllipseElement | null>(null);
+  const tailRef = useRef<SVGGElement | null>(null);
+  const footLRef = useRef<SVGGElement | null>(null);
+  const footRRef = useRef<SVGGElement | null>(null);
+  const armLRef = useRef<SVGGElement | null>(null);
+  const armRRef = useRef<SVGGElement | null>(null);
+  const scarfTailRef = useRef<SVGGElement | null>(null);
+
   const headGroupRef = useRef<SVGGElement | null>(null);
-  const bodyGroupRef = useRef<SVGGElement | null>(null);
+  const backHeadRef = useRef<SVGGElement | null>(null);
+  const facePlaneRef = useRef<SVGGElement | null>(null);
   const earLRef = useRef<SVGGElement | null>(null);
   const earRRef = useRef<SVGGElement | null>(null);
-  const tailRef = useRef<SVGGElement | null>(null);
-  const waveArmRef = useRef<SVGGElement | null>(null);
-  const scarfTailRef = useRef<SVGGElement | null>(null);
-  const ballRef = useRef<SVGGElement | null>(null);
+  const tuftRef = useRef<SVGPathElement | null>(null);
+
   const eyeLMoveRef = useRef<SVGGElement | null>(null);
   const eyeRMoveRef = useRef<SVGGElement | null>(null);
-  const blinkWrapRef = useRef<SVGGElement | null>(null);
+  const upperLidLRef = useRef<SVGRectElement | null>(null);
+  const upperLidRRef = useRef<SVGRectElement | null>(null);
+  const lowerLidLRef = useRef<SVGRectElement | null>(null);
+  const lowerLidRRef = useRef<SVGRectElement | null>(null);
+  const browLRef = useRef<SVGGElement | null>(null);
+  const browRRef = useRef<SVGGElement | null>(null);
+
+  const ballRef = useRef<SVGGElement | null>(null);
   const zzzGroupRef = useRef<SVGGElement | null>(null);
+  const bookGroupRef = useRef<SVGGElement | null>(null);
   const bookPageRef = useRef<SVGPathElement | null>(null);
 
   const [petBurstCount, setPetBurstCount] = useState(0);
@@ -67,8 +98,12 @@ export const ZolaLivingVector: React.FC<ZolaLivingVectorProps> = ({
   const [isVisible, setIsVisible] = useState(true);
 
   const targetLookRef = useRef({ x: 0, y: 0 });
-  const curLookRef = useRef({ x: 0, y: 0 });
-  const squashImpulseRef = useRef(0);
+  const gazeXSpringRef = useRef<SpringState>({ value: 0, velocity: 0 });
+  const gazeYSpringRef = useRef<SpringState>({ value: 0, velocity: 0 });
+  const hopSpringRef = useRef<SpringState>({ value: 0, velocity: 0 });
+  const squashSpringRef = useRef<SpringState>({ value: 1, velocity: 0 });
+  const earLagSpringRef = useRef<SpringState>({ value: 0, velocity: 0 });
+  const scarfLagSpringRef = useRef<SpringState>({ value: 0, velocity: 0 });
   const petMoodUntilRef = useRef(0);
 
   const exprLower = (expression || 'idle').toLowerCase();
@@ -86,6 +121,7 @@ export const ZolaLivingVector: React.FC<ZolaLivingVectorProps> = ({
   const isPlayBall = !strictExam && (action === 'PlayBall' || exprLower === 'playing');
   const isListening = !strictExam && (exprLower === 'listening' || accessory === 'aurora_headphones');
   const isThinking = !strictExam && (exprLower === 'thinking' || exprLower === 'curious');
+  const isEncouraging = !strictExam && (exprLower === 'encouraging' || exprLower === 'wrong');
   const isSpeaking = !strictExam && (exprLower === 'speaking' || exprLower === 'speaking_started');
   const isHappy =
     !strictExam &&
@@ -107,25 +143,24 @@ export const ZolaLivingVector: React.FC<ZolaLivingVectorProps> = ({
   }, [strictExam, isSleeping, exprLower, isCelebrating, petBurstCount, isThinking]);
 
   const mouthMode: MouthMode = useMemo(() => {
-    if (strictExam) return 'gentle';
-    if (isSleeping) return 'gentle';
+    if (strictExam || isSleeping) return 'gentle';
     if (isSpeaking) return 'talk';
     if (isCelebrating || exprLower === 'happy' || exprLower === 'correct' || petBurstCount > 0) return 'big_laugh';
     if (isThinking || exprLower === 'surprised') return 'curious_o';
-    if (isWaving || exprLower === 'encouraging' || exprLower === 'proud' || isPlayBall) return 'smile_open';
+    if (isWaving || isEncouraging || exprLower === 'proud' || isPlayBall) return 'smile_open';
     return 'gentle';
-  }, [strictExam, isSleeping, isSpeaking, isCelebrating, exprLower, petBurstCount, isThinking, isWaving, isPlayBall]);
+  }, [strictExam, isSleeping, isSpeaking, isCelebrating, exprLower, petBurstCount, isThinking, isWaving, isEncouraging, isPlayBall]);
 
-  // Cycle viseme frames cleanly while AI/ZOLA speaks
+  // 5-viseme speech cycling while talking
   useEffect(() => {
     if (!isSpeaking || reducedMotion || strictExam) return;
     const id = window.setInterval(() => {
-      setTalkPhase((p) => (p + 1) % 3);
-    }, 155);
+      setTalkPhase((p) => (p + 1) % 5);
+    }, 120);
     return () => window.clearInterval(id);
   }, [isSpeaking, reducedMotion, strictExam]);
 
-  // Intersection visibility so off-screen mascots pause RAF work
+  // Pause RAF when scrolled off-screen
   useEffect(() => {
     const el = svgRef.current;
     if (!el || typeof IntersectionObserver === 'undefined') return;
@@ -137,7 +172,7 @@ export const ZolaLivingVector: React.FC<ZolaLivingVectorProps> = ({
     return () => obs.disconnect();
   }, []);
 
-  // Global cursor / touch eye-tracking (subtle & natural like Duolingo web companion)
+  // Global cursor / touch eye & 2.5D head-turn tracking
   useEffect(() => {
     if (reducedMotion || strictExam || isSleeping) {
       targetLookRef.current = { x: 0, y: 0 };
@@ -150,30 +185,33 @@ export const ZolaLivingVector: React.FC<ZolaLivingVectorProps> = ({
       if (rect.width <= 0 || rect.height <= 0) return;
       const cx = rect.left + rect.width * 0.5;
       const cy = rect.top + rect.height * 0.42;
-      const dx = (e.clientX - cx) / Math.max(160, rect.width * 1.4);
-      const dy = (e.clientY - cy) / Math.max(160, rect.height * 1.4);
+      const dx = (e.clientX - cx) / Math.max(150, rect.width * 1.35);
+      const dy = (e.clientY - cy) / Math.max(150, rect.height * 1.35);
       targetLookRef.current = {
-        x: clamp(dx * 5.2, -5.2, 5.2),
-        y: clamp(dy * 4.2, -4.0, 4.0),
+        x: clamp(dx * 5.8, -5.8, 5.8),
+        y: clamp(dy * 4.2, -4.2, 4.2),
       };
     };
     window.addEventListener('pointermove', onMove, { passive: true });
     return () => window.removeEventListener('pointermove', onMove);
   }, [reducedMotion, strictExam, isSleeping]);
 
-  // Real-time Duolingo spring physics & animation loop (zero React re-renders per frame!)
+  // Duolingo-inspired damped spring + anticipation + follow-through RAF loop
   useEffect(() => {
     if (reducedMotion || !isVisible) {
       if (eyeLMoveRef.current) eyeLMoveRef.current.setAttribute('transform', 'translate(0 0)');
       if (eyeRMoveRef.current) eyeRMoveRef.current.setAttribute('transform', 'translate(0 0)');
+      if (upperLidLRef.current) upperLidLRef.current.setAttribute('height', '0');
+      if (upperLidRRef.current) upperLidRRef.current.setAttribute('height', '0');
       return;
     }
 
     let rafId = 0;
     let lastNow = performance.now();
     let t = 0;
-    let nextBlinkAt = 2.6 + Math.random() * 1.8;
-    let blinkRemaining = 0;
+    let nextBlinkAt = 2.2 + Math.random() * 2.1;
+    let blinkTimer = 0;
+    let doubleBlinkQueued = false;
 
     const frame = (now: number) => {
       rafId = requestAnimationFrame(frame);
@@ -181,628 +219,661 @@ export const ZolaLivingVector: React.FC<ZolaLivingVectorProps> = ({
         lastNow = now;
         return;
       }
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000));
+
+      const dt = Math.min(0.04, Math.max(0.001, (now - lastNow) / 1000));
       lastNow = now;
       t += dt;
 
-      // Clear temporary pet state cleanly after 1.3s
       if (petMoodUntilRef.current > 0 && now > petMoodUntilRef.current) {
         petMoodUntilRef.current = 0;
         setPetBurstCount(0);
       }
 
-      if (squashImpulseRef.current > 0) {
-        squashImpulseRef.current = Math.max(0, squashImpulseRef.current - dt * 2.3);
-      }
-      const tapPop = squashImpulseRef.current > 0 ? Math.sin(squashImpulseRef.current * Math.PI) : 0;
-
-      // 1. Eye gaze target calculation (reading scan, ball chase, thinking upward, or pointer tracking)
+      // 1. Gaze target (pointer tracking / reading scan / ball track / thinking)
       let tx = targetLookRef.current.x;
       let ty = targetLookRef.current.y;
       if (isReading) {
-        const lineProgress = (t * 0.85) % 1;
-        tx = lineProgress < 0.85 ? -4.2 + (lineProgress / 0.85) * 8.4 : 4.2 - ((lineProgress - 0.85) / 0.15) * 8.4;
-        ty = 2.8 + (Math.floor(t * 0.85) % 2) * 0.8;
+        const lineP = (t * 0.85) % 1;
+        tx = lineP < 0.82 ? -4.8 + (lineP / 0.82) * 9.6 : 4.8 - ((lineP - 0.82) / 0.18) * 9.6;
+        ty = 3.2 + (Math.floor(t * 0.85) % 2) * 0.7;
       } else if (isPlayBall) {
-        tx = Math.sin(t * 2.8) * 4.5 + 1.5;
-        ty = 1.6 - Math.abs(Math.sin(t * 2.8)) * 3.2;
+        tx = Math.sin(t * 3.1) * 5.2 + 1.5;
+        ty = 2.0 - Math.abs(Math.sin(t * 3.1)) * 4.2;
       } else if (isThinking) {
-        tx = 3.2;
-        ty = -2.8;
+        tx = 3.6;
+        ty = -3.2;
       } else if (flipFacing === 'left') {
-        tx -= 2.2;
+        tx -= 3.0;
       } else if (flipFacing === 'right') {
-        tx += 2.2;
+        tx += 3.0;
       }
 
-      const kLook = Math.min(1, dt * 12);
-      curLookRef.current.x += (clamp(tx, -5.4, 5.4) - curLookRef.current.x) * kLook;
-      curLookRef.current.y += (clamp(ty, -4.2, 4.2) - curLookRef.current.y) * kLook;
-      const lookAttr = `translate(${curLookRef.current.x.toFixed(2)} ${curLookRef.current.y.toFixed(2)})`;
-      if (eyeLMoveRef.current) eyeLMoveRef.current.setAttribute('transform', lookAttr);
-      if (eyeRMoveRef.current) eyeRMoveRef.current.setAttribute('transform', lookAttr);
+      const gx = springStep(gazeXSpringRef.current, clamp(tx, -6, 6), 190, 20, dt);
+      const gy = springStep(gazeYSpringRef.current, clamp(ty, -4.5, 4.5), 190, 20, dt);
 
-      // 2. Natural blinking every 2.8 - 4.8s
-      if (eyeMode === 'open' && !strictExam) {
+      if (eyeLMoveRef.current) eyeLMoveRef.current.setAttribute('transform', `translate(${gx.toFixed(2)} ${gy.toFixed(2)})`);
+      if (eyeRMoveRef.current) eyeRMoveRef.current.setAttribute('transform', `translate(${gx.toFixed(2)} ${gy.toFixed(2)})`);
+
+      // 2. Clipped Eyelids: snappy natural blinks + double-blinks + half-lid focus (no eyeball squashing!)
+      let blinkClose = 0;
+      if (eyeMode === 'open' || eyeMode === 'think' || eyeMode === 'star') {
         if (t >= nextBlinkAt) {
-          blinkRemaining = 0.145;
-          nextBlinkAt = t + 2.6 + Math.random() * 2.4;
+          blinkTimer = 0.135;
+          doubleBlinkQueued = !doubleBlinkQueued && Math.random() < 0.24;
+          nextBlinkAt = doubleBlinkQueued ? t + 0.22 : t + 2.4 + Math.random() * 2.8;
         }
-        let scaleY = 1.0;
-        if (blinkRemaining > 0) {
-          blinkRemaining = Math.max(0, blinkRemaining - dt);
-          const p = 1.0 - Math.abs((blinkRemaining / 0.145) * 2.0 - 1.0);
-          scaleY = Math.max(0.08, 1.0 - p * 0.92);
+        if (blinkTimer > 0) {
+          blinkTimer = Math.max(0, blinkTimer - dt);
+          blinkClose = Math.sin((blinkTimer / 0.135) * Math.PI);
         }
-        if (blinkWrapRef.current) {
-          blinkWrapRef.current.setAttribute(
-            'transform',
-            `translate(160 120) scale(1 ${scaleY.toFixed(3)}) translate(-160 -120)`
-          );
-        }
-      } else if (blinkWrapRef.current) {
-        blinkWrapRef.current.setAttribute('transform', '');
       }
 
-      // 3. Body squash-and-stretch + bounce + breath
-      let bodyTy = Math.sin(t * (isSleeping ? 1.4 : 2.3)) * (isSleeping ? 2.2 : 1.6);
-      let bodySx = 1.0 + Math.sin(t * 2.3) * 0.008;
-      let bodySy = 1.0 - Math.sin(t * 2.3) * 0.008;
-      let bodyRot = 0;
+      const focusLid = isReading ? 10 : isThinking ? 8 : isEncouraging ? 6 : 0;
+      const upperH = Math.min(48, Math.max(focusLid, blinkClose * 48));
+      const lowerH = isHappy && eyeMode === 'open' ? 7 : isEncouraging ? 5 : 0;
+
+      if (upperLidLRef.current) upperLidLRef.current.setAttribute('height', upperH.toFixed(1));
+      if (upperLidRRef.current) {
+        const rightLid = isThinking ? Math.max(2, upperH - 5) : upperH;
+        upperLidRRef.current.setAttribute('height', rightLid.toFixed(1));
+      }
+      if (lowerLidLRef.current) {
+        lowerLidLRef.current.setAttribute('y', (144 - lowerH).toFixed(1));
+        lowerLidLRef.current.setAttribute('height', lowerH.toFixed(1));
+      }
+      if (lowerLidRRef.current) {
+        lowerLidRRef.current.setAttribute('y', (144 - lowerH).toFixed(1));
+        lowerLidRRef.current.setAttribute('height', lowerH.toFixed(1));
+      }
+
+      // 3. Body bounce, anticipation crouch, squash-and-stretch with constant volume (sx * sy = 1)
+      let targetHop = Math.sin(t * (isSleeping ? 1.4 : 2.5)) * (isSleeping ? 1.4 : 2.2);
+      let targetSquash = 1.0 + Math.sin(t * (isSleeping ? 1.4 : 2.5)) * 0.012;
+      let bodyTilt = Math.sin(t * 1.4) * 1.3;
 
       if (isCelebrating) {
-        const jumpWave = Math.abs(Math.sin(t * 5.6));
-        const anticipate = jumpWave < 0.16 ? 1.0 - jumpWave * 0.5 : 0;
-        bodyTy = -jumpWave * 16 + anticipate * 4;
-        bodySx = 1.0 + (jumpWave < 0.2 ? 0.07 : -0.04 * jumpWave);
-        bodySy = 1.0 / bodySx;
-        bodyRot = Math.sin(t * 5.6) * 4.5;
-      } else if (tapPop > 0) {
-        bodyTy -= tapPop * 14;
-        bodySx = 1.0 - tapPop * 0.06;
-        bodySy = 1.0 + tapPop * 0.07;
+        const wave = Math.sin(t * 5.8);
+        const absWave = Math.abs(wave);
+        // Classic Duo anticipation dip right before each leap
+        const anticipate = absWave < 0.18 ? (0.18 - absWave) * 28 : 0;
+        targetHop = -absWave * 21 + anticipate;
+        targetSquash = absWave < 0.2 ? 1.09 : 1.0 - absWave * 0.075;
+        bodyTilt = wave * 5.5;
+      } else if (isPlayBall) {
+        const bounce = Math.abs(Math.sin(t * 3.1));
+        targetHop = -bounce * 9;
+        targetSquash = bounce < 0.18 ? 1.05 : 1.0 - bounce * 0.03;
+        bodyTilt = Math.sin(t * 3.1) * 3.5;
+      } else if (isWaving) {
+        targetHop = -Math.abs(Math.sin(t * 4.4)) * 7;
+        targetSquash = 1.0 - Math.abs(Math.sin(t * 4.4)) * 0.04;
+        bodyTilt = Math.sin(t * 4.4) * 3.2;
       } else if (isSleeping) {
-        bodyTy += 7;
-        bodySx = 1.03 + Math.sin(t * 1.4) * 0.015;
-        bodySy = 0.96 - Math.sin(t * 1.4) * 0.015;
+        targetHop = 6 + Math.sin(t * 1.4) * 1.5;
+        targetSquash = 1.035 + Math.sin(t * 1.4) * 0.016;
+        bodyTilt = 1.5;
       }
 
-      if (bodyGroupRef.current) {
-        bodyGroupRef.current.setAttribute(
+      const curHop = springStep(hopSpringRef.current, targetHop, 260, 17, dt);
+      const curSx = clamp(springStep(squashSpringRef.current, targetSquash, 290, 18, dt), 0.88, 1.14);
+      const curSy = 1 / curSx;
+
+      if (rigRootRef.current) {
+        rigRootRef.current.setAttribute(
           'transform',
-          `translate(160 ${(240 + bodyTy).toFixed(2)}) rotate(${bodyRot.toFixed(2)}) scale(${bodySx.toFixed(3)} ${bodySy.toFixed(3)}) translate(-160 -240)`
+          `translate(160 ${(264 + curHop).toFixed(2)}) rotate(${bodyTilt.toFixed(2)}) scale(${curSx.toFixed(3)} ${curSy.toFixed(3)}) translate(-160 -264)`
         );
       }
 
-      // 4. Head tilt, nod & facing angle
-      const faceYawTilt = flipFacing === 'left' ? -5 : flipFacing === 'right' ? 5 : 0;
+      // Ground contact shadow responds dynamically to jump height
+      if (shadowRef.current) {
+        const liftFactor = clamp(-curHop / 26, -0.15, 1.0);
+        const sRx = 56 - liftFactor * 16;
+        const sOp = 0.24 - liftFactor * 0.11;
+        shadowRef.current.setAttribute('rx', sRx.toFixed(1));
+        shadowRef.current.setAttribute('opacity', clamp(sOp, 0.08, 0.3).toFixed(2));
+      }
+
+      // Detached Duo-style hopping feet (hang/dangle mid-air on jump/dance!)
+      const footLift = Math.max(0, -curHop - 3) * 0.42;
+      const footLRot = isCelebrating ? Math.sin(t * 5.8) * 14 : 0;
+      const footRRot = isCelebrating ? -Math.sin(t * 5.8) * 14 : 0;
+      if (footLRef.current) {
+        footLRef.current.setAttribute('transform', `translate(0 ${(-footLift * 0.35).toFixed(1)}) rotate(${footLRot.toFixed(1)} 137 264)`);
+      }
+      if (footRRef.current) {
+        footRRef.current.setAttribute('transform', `translate(0 ${(-footLift * 0.35).toFixed(1)}) rotate(${footRRot.toFixed(1)} 183 264)`);
+      }
+
+      // 4. 2.5D Fake-3D Head Rotation + Parallax (face shifts toward gaze, back crown shifts opposite)
+      const facingBias = flipFacing === 'left' ? -1.4 : flipFacing === 'right' ? 1.4 : 0;
+      const parallaxX = gx * 1.15 + facingBias * 5.5;
+      const parallaxY = gy * 0.72;
       const headRot =
-        faceYawTilt +
+        facingBias * 3.5 +
         (isThinking
-          ? -8 + Math.sin(t * 1.5) * 1.8
-          : isWaving
-            ? Math.sin(t * 4.2) * 5.5
+          ? -9 + Math.sin(t * 1.6) * 1.8
+          : isEncouraging
+            ? 5.5 + Math.sin(t * 2.1) * 1.5
             : isCelebrating
-              ? Math.sin(t * 5.6) * 6.5
-              : isReading
-                ? Math.sin(t * 1.7) * 2.2
-                : Math.sin(t * 1.4) * 2.0);
-      const headTy = (isSleeping ? 8 : isReading ? 3 : 0) + (isCelebrating ? Math.sin(t * 5.6) * -3 : 0);
+              ? Math.sin(t * 5.8) * 7.5
+              : isWaving
+                ? -4 + Math.sin(t * 4.4) * 5
+                : isReading
+                  ? 3 + Math.sin(t * 1.7) * 1.6
+                  : Math.sin(t * 1.5) * 2.0);
+      const headDrop = isSleeping ? 9 : isReading ? 4 : 0;
+
       if (headGroupRef.current) {
         headGroupRef.current.setAttribute(
           'transform',
-          `translate(0 ${headTy.toFixed(2)}) rotate(${headRot.toFixed(2)} 160 156)`
+          `translate(0 ${headDrop.toFixed(2)}) rotate(${headRot.toFixed(2)} 160 144)`
+        );
+      }
+      if (facePlaneRef.current) {
+        facePlaneRef.current.setAttribute(
+          'transform',
+          `translate(${parallaxX.toFixed(2)} ${parallaxY.toFixed(2)})`
+        );
+      }
+      if (backHeadRef.current) {
+        backHeadRef.current.setAttribute(
+          'transform',
+          `translate(${(-parallaxX * 0.55).toFixed(2)} ${(-parallaxY * 0.45).toFixed(2)})`
         );
       }
 
-      // 5. Independent Ear twitch + Tail wag + Scarf flutter + Waving Hoof
-      const earWaveL = isSleeping ? -14 : (isCelebrating || isWaving ? 8 : 0) + Math.sin(t * 3.1) * 4.2 + tapPop * 12;
-      const earWaveR = isSleeping ? 14 : (isCelebrating || isWaving ? -8 : 0) - Math.sin(t * 3.1 + 0.6) * 4.2 - tapPop * 12;
-      if (earLRef.current) earLRef.current.setAttribute('transform', `rotate(${earWaveL.toFixed(2)} 105 90)`);
-      if (earRRef.current) earRRef.current.setAttribute('transform', `rotate(${earWaveR.toFixed(2)} 215 90)`);
+      // 5. Animated Pill Eyebrows (expressive Duolingo eyebrow acting!)
+      const browTiltL = isThinking ? -11 : isEncouraging ? 10 : isCelebrating ? -8 : 0;
+      const browTiltR = isThinking ? 3 : isEncouraging ? -10 : isCelebrating ? 8 : 0;
+      const browYL = (isCelebrating ? -6 : isThinking ? -7 : isSleeping ? 4 : -Math.max(0, -gy) * 0.4) + (isSpeaking ? -Math.sin(t * 11) * 1.2 : 0);
+      const browYR = (isCelebrating ? -6 : isThinking ? 1 : isSleeping ? 4 : -Math.max(0, -gy) * 0.4) + (isSpeaking ? -Math.sin(t * 11) * 1.2 : 0);
+      if (browLRef.current) browLRef.current.setAttribute('transform', `translate(0 ${browYL.toFixed(2)}) rotate(${browTiltL} 129 94)`);
+      if (browRRef.current) browRRef.current.setAttribute('transform', `translate(0 ${browYR.toFixed(2)}) rotate(${browTiltR} 191 94)`);
 
-      const tailAng = Math.sin(t * (isCelebrating ? 10.5 : isHappy ? 6.5 : 2.8)) * (isCelebrating ? 18 : 10);
-      if (tailRef.current) tailRef.current.setAttribute('transform', `rotate(${tailAng.toFixed(2)} 226 218)`);
+      // 6. Secondary Overlapping Action (ears, tuft, scarf tails, wagging tail lag behind primary motion!)
+      const earTarget = isSleeping ? -15 : (isCelebrating ? 10 : 0) + -curHop * 0.55 + Math.sin(t * 3.1) * 3.6;
+      const earLag = springStep(earLagSpringRef.current, earTarget, 175, 11, dt);
+      if (earLRef.current) earLRef.current.setAttribute('transform', `rotate(${(-earLag).toFixed(2)} 104 98)`);
+      if (earRRef.current) earRRef.current.setAttribute('transform', `rotate(${earLag.toFixed(2)} 216 98)`);
 
-      const scarfWave = Math.sin(t * (isCelebrating ? 8.5 : 3.2)) * (isCelebrating ? 11 : 4.5);
-      if (scarfTailRef.current) scarfTailRef.current.setAttribute('transform', `rotate(${scarfWave.toFixed(2)} 204 185)`);
-
-      if (waveArmRef.current) {
-        const waveDeg = isWaving || tapPop > 0.2 ? -32 + Math.sin(t * 9.5) * 18 : isCelebrating ? -22 + Math.sin(t * 7.5) * 14 : 0;
-        const liftY = isWaving || isCelebrating || tapPop > 0.2 ? -8 : 0;
-        waveArmRef.current.setAttribute('transform', `translate(0 ${liftY}) rotate(${waveDeg.toFixed(2)} 132 232)`);
+      if (tuftRef.current) {
+        const tuftRot = clamp(-earLag * 0.45 + Math.sin(t * 2.5) * 3, -18, 18);
+        tuftRef.current.setAttribute('transform', `rotate(${tuftRot.toFixed(2)} 160 64)`);
       }
 
+      const scarfTarget = -curHop * 0.65 + Math.sin(t * (isCelebrating ? 9.5 : 3.4)) * (isCelebrating ? 13 : 4.5);
+      const scarfLag = springStep(scarfLagSpringRef.current, scarfTarget, 150, 9.5, dt);
+      if (scarfTailRef.current) scarfTailRef.current.setAttribute('transform', `rotate(${scarfLag.toFixed(2)} 198 186)`);
+
+      const tailAng = Math.sin(t * (isCelebrating || petBurstCount > 0 ? 11.5 : isHappy ? 7.2 : 3.1)) * (isCelebrating ? 22 : 11);
+      if (tailRef.current) tailRef.current.setAttribute('transform', `rotate(${tailAng.toFixed(2)} 214 228)`);
+
+      // 7. Expressive Arms Choreography (Wave, Dance, Read-Hold, Think-Chin, Rest)
+      let armLRot = Math.sin(t * 2.3) * 3.5;
+      let armLTY = 0;
+      let armRRot = -Math.sin(t * 2.3) * 3.5;
+      let armRTY = 0;
+
+      if (isReading) {
+        armLRot = -36 + Math.sin(t * 2.2) * 3;
+        armLTY = -4;
+        armRRot = 36 - Math.sin(t * 2.2) * 3;
+        armRTY = -4;
+      } else if (isCelebrating) {
+        armLRot = 132 + Math.sin(t * 9.5) * 18;
+        armLTY = -12;
+        armRRot = -132 - Math.cos(t * 9.5) * 18;
+        armRTY = -12;
+      } else if (isWaving || petBurstCount > 0) {
+        armLRot = 136 + Math.sin(t * 10.5) * 20;
+        armLTY = -10;
+        armRRot = -16 + Math.sin(t * 4.4) * 6;
+      } else if (isThinking) {
+        armLRot = -52 + Math.sin(t * 1.8) * 4;
+        armLTY = -10;
+        armRRot = -6;
+      } else if (isPlayBall) {
+        armLRot = 26 + Math.sin(t * 3.1) * 14;
+        armRRot = -38 + Math.cos(t * 3.1) * 18;
+      } else if (isSleeping) {
+        armLRot = -12;
+        armRRot = 12;
+      }
+
+      if (armLRef.current) {
+        armLRef.current.setAttribute('transform', `translate(0 ${armLTY.toFixed(1)}) rotate(${armLRot.toFixed(2)} 114 202)`);
+      }
+      if (armRRef.current) {
+        armRRef.current.setAttribute('transform', `translate(0 ${armRTY.toFixed(1)}) rotate(${armRRot.toFixed(2)} 206 202)`);
+      }
+
+      // 8. Props motion
       if (ballRef.current && isPlayBall) {
-        const bx = Math.sin(t * 2.8) * 28;
-        const by = -Math.abs(Math.sin(t * 2.8)) * 32;
-        ballRef.current.setAttribute('transform', `translate(${bx.toFixed(1)} ${by.toFixed(1)}) rotate(${(t * 140).toFixed(1)} 256 266)`);
+        const bx = Math.sin(t * 3.1) * 34;
+        const by = -Math.abs(Math.sin(t * 3.1)) * 36;
+        ballRef.current.setAttribute('transform', `translate(${bx.toFixed(1)} ${by.toFixed(1)}) rotate(${(t * 170).toFixed(1)} 252 260)`);
       }
 
       if (zzzGroupRef.current && isSleeping) {
-        const zp = (t * 0.55) % 1;
-        zzzGroupRef.current.setAttribute(
-          'transform',
-          `translate(${(zp * 10).toFixed(1)} ${(-zp * 16).toFixed(1)})`
-        );
-        zzzGroupRef.current.setAttribute('opacity', (1 - zp * 0.7).toFixed(2));
+        const zp = (t * 0.52) % 1;
+        zzzGroupRef.current.setAttribute('transform', `translate(${(zp * 12).toFixed(1)} ${(-zp * 18).toFixed(1)})`);
+        zzzGroupRef.current.setAttribute('opacity', (1 - zp * 0.72).toFixed(2));
       }
 
+      if (bookGroupRef.current && isReading) {
+        const bob = Math.sin(t * 2.2) * 1.8;
+        bookGroupRef.current.setAttribute('transform', `translate(160 ${(244 + bob).toFixed(2)})`);
+      }
       if (bookPageRef.current && isReading) {
-        const flipW = Math.sin(t * 2.2) * 3.5;
-        bookPageRef.current.setAttribute('transform', `translate(0 ${(flipW * 0.35).toFixed(2)})`);
+        const flipY = Math.sin(t * 2.4) * 2.5;
+        bookPageRef.current.setAttribute('transform', `translate(0 ${flipY.toFixed(2)})`);
       }
     };
 
     rafId = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(rafId);
-  }, [reducedMotion, isVisible, isSleeping, isReading, isCelebrating, isWaving, isPlayBall, isThinking, isHappy, strictExam, eyeMode, flipFacing]);
+  }, [
+    reducedMotion,
+    isVisible,
+    isSleeping,
+    isReading,
+    isCelebrating,
+    isWaving,
+    isPlayBall,
+    isThinking,
+    isEncouraging,
+    isSpeaking,
+    isHappy,
+    strictExam,
+    eyeMode,
+    flipFacing,
+    petBurstCount,
+  ]);
 
   const handleTap = () => {
     if (!interactive || strictExam) return;
-    squashImpulseRef.current = 1.0;
-    petMoodUntilRef.current = performance.now() + 1350;
+    // Instant Duolingo anticipation squash + joyful spring hop!
+    squashSpringRef.current.value = 1.14;
+    squashSpringRef.current.velocity = -1.8;
+    hopSpringRef.current.velocity = -210;
+    petMoodUntilRef.current = performance.now() + 1450;
     setPetBurstCount((c) => c + 1);
     const id = Date.now() + Math.floor(Math.random() * 1000);
     setPetHearts((prev) => [
       ...prev.slice(-4),
-      { id, dx: (Math.random() - 0.5) * 76, dy: -22 - Math.random() * 26 },
+      { id, dx: (Math.random() - 0.5) * 78, dy: -22 - Math.random() * 26 },
     ]);
     window.setTimeout(() => {
       setPetHearts((prev) => prev.filter((h) => h.id !== id));
-    }, 1050);
+    }, 950);
     onInteract?.();
   };
 
-  const flipScaleX = flipFacing === 'left' ? -1 : 1;
-  const pxSize = size ?? (compact ? 94 : 290);
   const showBandana = accessory !== 'none';
+  const showHeadphones = isListening || accessory === 'aurora_headphones';
 
   return (
     <div
-      data-zola-cartoon="duolingo-living-vector"
-      data-zola-eye-mode={eyeMode}
-      data-zola-mouth-mode={mouthMode}
-      data-zola-action={action}
-      onClick={handleTap}
-      role={interactive ? 'button' : undefined}
-      tabIndex={interactive ? 0 : undefined}
-      aria-label={interactive ? `Tương tác với ${nickname}` : nickname}
-      onKeyDown={(e) => {
-        if (interactive && (e.key === 'Enter' || e.key === ' ')) {
-          e.preventDefault();
-          handleTap();
-        }
-      }}
-      className={`relative inline-flex items-center justify-center select-none ${
-        interactive && !strictExam ? 'cursor-pointer' : ''
-      } ${className}`.trim()}
-      style={{ width: pxSize, height: pxSize }}
+      className={`relative inline-flex items-center justify-center select-none ${compact ? '' : 'w-full'} ${className}`}
+      style={size ? { width: size, height: size } : undefined}
     >
       <svg
         ref={svgRef}
+        data-zola-cartoon="duolingo-living-vector"
+        data-zola-action={action}
+        data-zola-expression={expression}
+        role="img"
+        aria-label={`Linh vật ${nickname}`}
         viewBox="0 0 320 320"
-        width={pxSize}
-        height={pxSize}
-        className="overflow-visible drop-shadow-[0_10px_20px_rgba(15,23,42,0.22)]"
-        aria-hidden={!interactive}
+        onClick={handleTap}
+        className={`h-full w-full ${interactive && !strictExam ? 'cursor-pointer' : ''}`}
       >
         <defs>
-          <radialGradient id={`${uid}-fur`} cx="45%" cy="35%" r="68%">
-            <stop offset="0%" stopColor="#E18648" />
-            <stop offset="55%" stopColor="#B85C28" />
-            <stop offset="100%" stopColor="#863B16" />
-          </radialGradient>
-          <linearGradient id={`${uid}-fur-body`} x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#CA6D33" />
-            <stop offset="100%" stopColor="#8E421B" />
-          </linearGradient>
-          <radialGradient id={`${uid}-cream`} cx="50%" cy="45%" r="62%">
-            <stop offset="0%" stopColor="#FFF7EE" />
-            <stop offset="100%" stopColor="#F2DAC1" />
-          </radialGradient>
-          <linearGradient id={`${uid}-horn`} x1="0%" y1="100%" x2="0%" y2="0%">
-            <stop offset="0%" stopColor="#261B17" />
-            <stop offset="65%" stopColor="#45342C" />
-            <stop offset="100%" stopColor="#614B40" />
-          </linearGradient>
-          <radialGradient id={`${uid}-iris`} cx="48%" cy="48%" r="54%">
-            <stop offset="0%" stopColor="#2B150A" />
-            <stop offset="48%" stopColor="#7C3B14" />
-            <stop offset="82%" stopColor="#C46E22" />
-            <stop offset="100%" stopColor="#261208" />
-          </radialGradient>
-          <linearGradient id={`${uid}-bandana`} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#28A46A" />
-            <stop offset="55%" stopColor="#198251" />
-            <stop offset="100%" stopColor="#0E5936" />
-          </linearGradient>
-          <linearGradient id={`${uid}-gold`} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#FDE68A" />
-            <stop offset="45%" stopColor="#F59E0B" />
-            <stop offset="100%" stopColor="#B45309" />
-          </linearGradient>
-          <radialGradient id={`${uid}-shadow`} cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="rgba(6, 28, 22, 0.36)" />
-            <stop offset="100%" stopColor="rgba(6, 28, 22, 0)" />
-          </radialGradient>
+          {/* Clipped Eye Apertures so lids blink cleanly without squashing irises */}
+          <clipPath id={`${uid}-clip-eye-l`}>
+            <ellipse cx="131" cy="124" rx="20" ry="22" />
+          </clipPath>
+          <clipPath id={`${uid}-clip-eye-r`}>
+            <ellipse cx="189" cy="124" rx="20" ry="22" />
+          </clipPath>
         </defs>
 
-        {/* Ground Contact Shadow */}
-        <ellipse cx="160" cy="288" rx="64" ry="12" fill={`url(#${uid}-shadow)`} />
+        {/* Dynamic Ground Contact Shadow */}
+        <ellipse
+          ref={shadowRef}
+          cx="160"
+          cy="288"
+          rx="56"
+          ry="11"
+          fill="#064E3B"
+          opacity="0.22"
+        />
 
-        {/* Root Character Transform (allows clean left/right glance flip without inverting text props) */}
-        <g transform={flipScaleX < 0 ? 'translate(320 0) scale(-1 1)' : undefined}>
-          <g ref={bodyGroupRef}>
-            {/* Fluffy Cream-Tipped Tail */}
-            <g ref={tailRef}>
+        {/* ================= MAIN CHARACTER RIG (Lineless Flat-Vector Pill/Bean Style) ================= */}
+        <g ref={rigRootRef}>
+          {/* Cute Fluffy Wagging Saola Tail */}
+          <g ref={tailRef}>
+            <path
+              d="M208 224 C224 214 242 216 244 228 C245 239 228 246 210 240 Z"
+              fill="#D16E29"
+            />
+            <path
+              d="M225 220 C235 219 242 223 242 229 C241 235 232 239 224 236 Z"
+              fill="#FFF7EA"
+            />
+          </g>
+
+          {/* Detached Bouncy Pill Feet (Duo Signature!) */}
+          <g ref={footLRef}>
+            <rect x="125" y="254" width="26" height="28" rx="13" fill="#D16E29" />
+            <path d="M125 268 L151 268 L151 271 C151 278 145 282 138 282 C131 282 125 278 125 271 Z" fill="#4A332B" />
+            <ellipse cx="134" cy="274" rx="3.5" ry="1.8" fill="#7D5D50" opacity="0.6" />
+          </g>
+          <g ref={footRRef}>
+            <rect x="169" y="254" width="26" height="28" rx="13" fill="#E48138" />
+            <path d="M169 268 L195 268 L195 271 C195 278 189 282 182 282 C175 282 169 278 169 271 Z" fill="#4A332B" />
+            <ellipse cx="178" cy="274" rx="3.5" ry="1.8" fill="#7D5D50" opacity="0.6" />
+          </g>
+
+          {/* Plump Huggable Pear/Bean Torso (Pure Lineless Color Planes) */}
+          <path
+            d="M112 204 C107 240 126 264 160 264 C194 264 213 240 208 204 C204 178 186 168 160 168 C134 168 116 178 112 204 Z"
+            fill="#EE8F43"
+          />
+          {/* Rich Warm Flank Shadow Plane */}
+          <path
+            d="M196 184 C205 202 209 224 202 246 C194 257 180 263 163 264 C186 259 197 235 194 198 Z"
+            fill="#D16E29"
+            opacity="0.7"
+          />
+          {/* Soft Cream Belly Pill */}
+          <ellipse cx="160" cy="224" rx="31" ry="30" fill="#FFF7EA" />
+          <ellipse cx="160" cy="233" rx="23" ry="18" fill="#FDE6CA" opacity="0.55" />
+
+          {/* Crisp Rounded Fawn Spots on Hip */}
+          <circle cx="195" cy="214" r="4.8" fill="#FFF7EA" />
+          <circle cx="203" cy="226" r="3.5" fill="#FFF7EA" />
+          <circle cx="192" cy="231" r="3.0" fill="#FFF7EA" />
+
+          {/* Left Expressive Pill Arm */}
+          <g ref={armLRef}>
+            <rect x="96" y="190" width="26" height="44" rx="13" transform="rotate(14 109 212)" fill="#EE8F43" />
+            <circle cx="105" cy="225" r="10.5" fill="#54392F" />
+            <circle cx="102" cy="223" r="3" fill="#8C6A5B" opacity="0.55" />
+          </g>
+
+          {/* Right Expressive Pill Arm */}
+          <g ref={armRRef}>
+            <rect x="198" y="190" width="26" height="44" rx="13" transform="rotate(-14 211 212)" fill="#E48138" />
+            <circle cx="215" cy="225" r="10.5" fill="#54392F" />
+            <circle cx="212" cy="223" r="3" fill="#8C6A5B" opacity="0.55" />
+          </g>
+
+          {/* Optional Star Wand Accessory */}
+          {accessory === 'star_wand' && (
+            <g transform="translate(229 198) rotate(18)">
+              <rect x="-2.5" y="0" width="5" height="36" rx="2.5" fill="#FDE68A" />
               <path
-                d="M214 218 C236 206 248 188 238 178 C229 170 214 185 207 204 Z"
-                fill={`url(#${uid}-fur-body)`}
-                stroke="#6E2F10"
-                strokeWidth="1.5"
+                d="M0 -14 L3.5 -4 L14 -3 L6 4 L8.5 14 L0 8.5 L-8.5 14 L-6 4 L-14 -3 L-3.5 -4 Z"
+                fill="#FBBF24"
               />
-              <path
-                d="M235 182 C244 176 247 186 240 194 C234 198 228 190 235 182 Z"
-                fill="#FFF5EA"
-              />
+              <circle cx="-2" cy="-3" r="2.2" fill="#FEF9C3" />
             </g>
+          )}
 
-            {/* Back Legs */}
+          {/* Fluttering Bandana Tails & Emerald Scarf (Lineless Color Planes) */}
+          {showBandana && (
             <g>
-              <path d="M180 226 C183 252 184 268 181 278 C178 282 167 282 165 277 C163 267 166 248 164 228 Z" fill="#8C401A" />
-              <path d="M166 270 L181 270 C183 277 180 282 173 282 C167 282 164 277 166 270 Z" fill="#3B2922" />
-              <path d="M204 222 C209 248 212 266 210 277 C207 281 196 281 194 276 C192 265 194 246 190 226 Z" fill="#9E4A1E" />
-              <path d="M194 269 L210 269 C212 276 209 281 202 281 C196 281 193 276 194 269 Z" fill="#3B2922" />
-            </g>
-
-            {/* Plump Rounded Chibi Torso */}
-            <path
-              d="M114 198 C108 226 122 252 166 250 C206 248 224 226 216 196 C209 175 186 168 160 168 C134 168 119 178 114 198 Z"
-              fill={`url(#${uid}-fur-body)`}
-              stroke="#6E2F10"
-              strokeWidth="1.5"
-            />
-
-            {/* Soft Cream Belly & Chest Ruff */}
-            <path
-              d="M130 184 C126 214 138 242 158 244 C174 245 182 224 180 186 Z"
-              fill={`url(#${uid}-cream)`}
-            />
-
-            {/* Fawn Flank White Spots */}
-            <ellipse cx="192" cy="204" rx="5.5" ry="4.2" fill="#FFF4E6" opacity="0.92" />
-            <ellipse cx="204" cy="214" rx="4.2" ry="3.4" fill="#FFF4E6" opacity="0.9" />
-            <ellipse cx="187" cy="218" rx="3.8" ry="3.1" fill="#FFF4E6" opacity="0.88" />
-            <ellipse cx="199" cy="197" rx="3.0" ry="2.5" fill="#FFF4E6" opacity="0.85" />
-
-            {/* Front Right Leg */}
-            <path d="M168 226 C172 254 173 270 170 281 C167 285 156 285 154 280 C152 269 154 248 152 228 Z" fill="#AE5626" />
-            <path d="M154 273 L171 273 C172 280 169 285 162 285 C156 285 153 280 154 273 Z" fill="#3B2922" />
-
-            {/* Front Left Waving Leg */}
-            <g ref={waveArmRef}>
-              <path d="M134 224 C132 252 130 270 132 281 C135 285 146 285 148 280 C150 269 148 248 148 226 Z" fill="#BE602C" stroke="#7A3412" strokeWidth="1.1" />
-              <path d="M131 273 L148 273 C149 280 146 285 139 285 C133 285 130 280 131 273 Z" fill="#3B2922" />
-            </g>
-
-            {/* Fluttering Emerald Scarf Ribbon Tails */}
-            {showBandana && (
               <g ref={scarfTailRef}>
                 <path
-                  d="M196 178 C214 174 232 169 238 179 C228 186 212 188 198 184 Z"
-                  fill="#198251"
-                  stroke="#0C4A2D"
-                  strokeWidth="1.2"
+                  d="M192 178 C212 171 232 167 239 178 C229 186 210 189 195 185 Z"
+                  fill="#10B981"
                 />
                 <path
-                  d="M196 184 C212 187 228 194 231 203 C218 202 204 195 194 189 Z"
-                  fill="#156E44"
-                  stroke="#0C4A2D"
-                  strokeWidth="1.2"
+                  d="M193 184 C211 186 227 194 231 204 C216 203 201 196 191 189 Z"
+                  fill="#059669"
                 />
               </g>
-            )}
+              {/* Main Scarf Collar */}
+              <path
+                d="M114 173 C136 189 184 189 206 173 C209 186 196 199 160 216 C124 199 111 186 114 173 Z"
+                fill="#10B981"
+              />
+              {/* Scarf Highlight Fold */}
+              <path
+                d="M119 177 C139 190 181 190 201 177 C194 184 180 189 160 190 C140 189 126 184 119 177 Z"
+                fill="#34D399"
+                opacity="0.7"
+              />
+              {/* Mint Dashed Hem */}
+              <path
+                d="M123 185 C139 198 149 204 160 210 C171 204 181 198 197 185"
+                fill="none"
+                stroke="#A7F3D0"
+                strokeWidth="2.4"
+                strokeDasharray="5 4"
+                strokeLinecap="round"
+              />
+              {/* Gold Leaf Badge or Pearl Shell */}
+              {accessory === 'pearl_shell' ? (
+                <g transform="translate(160 198)">
+                  <circle r="10.5" fill="#FEF3C7" />
+                  <circle r="7.5" fill="#FFFBEB" />
+                  <circle cx="-2.2" cy="-2.2" r="2.6" fill="#FFFFFF" />
+                </g>
+              ) : (
+                <g transform="translate(160 198) rotate(-12)">
+                  <path d="M0 -11 C7 -5 8 5 0 11 C-8 5 -7 -5 0 -11 Z" fill="#FBBF24" />
+                  <path d="M0 -11 C4 -5 5 5 0 11 C-2 5 -2 -5 0 -11 Z" fill="#FEF08A" opacity="0.65" />
+                  <path d="M0 -6 L0 7" stroke="#FFFBEB" strokeWidth="1.4" strokeLinecap="round" />
+                </g>
+              )}
+            </g>
+          )}
 
-            {/* Draped Forest-Emerald Bandana & Gold Leaf Pin */}
-            {showBandana && (
+          {/* ================= 2.5D PARALLAX HEAD GROUP ================= */}
+          <g ref={headGroupRef}>
+            {/* Back Head Layer (Horns + Cupped Pill Ears — counter-shifts for 2.5D head turn) */}
+            <g ref={backHeadRef}>
+              {/* Twin Curved Ringed Saola Horns (No black stroke, rounded tips) */}
               <g>
                 <path
-                  d="M112 174 C132 192 188 192 206 174 C208 186 196 198 158 219 C124 199 110 187 112 174 Z"
-                  fill={`url(#${uid}-bandana)`}
-                  stroke="#0D4F30"
-                  strokeWidth="1.6"
-                  strokeLinejoin="round"
+                  d="M137 74 C129 48 119 26 109 13 C106 9 114 7 118 13 C130 28 140 48 147 72 Z"
+                  fill="#4A332B"
                 />
-                {/* Stitched Mint Hem */}
-                <path
-                  d="M119 183 C135 198 146 205 158 212 C172 205 184 196 199 183"
-                  fill="none"
-                  stroke="#A8EACB"
-                  strokeWidth="1.8"
-                  strokeDasharray="4 3"
-                  strokeLinecap="round"
-                />
-                {/* Pearl Shell or Gold Leaf Badge */}
-                {accessory === 'pearl_shell' ? (
-                  <g transform="translate(158 197)">
-                    <circle r="10.5" fill="#FFFBEB" stroke="#38BDF8" strokeWidth="1.8" />
-                    <circle cx="-2" cy="-2" r="3" fill="#FFFFFF" opacity="0.85" />
-                  </g>
-                ) : (
-                  <g transform="translate(158 197) rotate(-14)">
-                    <path
-                      d="M0 -11 C7 -5 8 5 0 11 C-8 5 -7 -5 0 -11 Z"
-                      fill={`url(#${uid}-gold)`}
-                      stroke="#92400E"
-                      strokeWidth="1.1"
-                    />
-                    <path d="M0 -7 L0 8 M0 0 L4 -3 M0 2 L-4 -1" stroke="#FFFBEB" strokeWidth="1.1" strokeLinecap="round" />
-                  </g>
-                )}
-              </g>
-            )}
-
-            {/* ================= HEAD GROUP ================= */}
-            <g ref={headGroupRef}>
-              {/* Twin Curved Ringed Saola Horns */}
-              <g>
-                {/* Left Horn */}
-                <path
-                  d="M138 72 C131 48 122 25 113 13 C111 10 117 9 120 14 C131 27 141 47 148 70 Z"
-                  fill={`url(#${uid}-horn)`}
-                  stroke="#1C120E"
-                  strokeWidth="1.2"
-                />
-                <path d="M134 57 Q139 55 144 57 M129 45 Q134 43 139 45 M124 34 Q129 32 133 34" stroke="#7A6154" strokeWidth="1.6" strokeLinecap="round" fill="none" />
-                {/* Right Horn */}
-                <path
-                  d="M182 72 C189 48 198 25 207 13 C209 10 203 9 200 14 C189 27 179 47 172 70 Z"
-                  fill={`url(#${uid}-horn)`}
-                  stroke="#1C120E"
-                  strokeWidth="1.2"
-                />
-                <path d="M176 57 Q181 55 186 57 M181 45 Q186 43 191 45 M187 34 Q191 32 196 34" stroke="#7A6154" strokeWidth="1.6" strokeLinecap="round" fill="none" />
+                <path d="M132 58 Q138 56 143 58 M126 45 Q132 43 137 45 M120 33 Q125 31 130 33" stroke="#8C6A5B" strokeWidth="2.3" strokeLinecap="round" fill="none" />
+                <path d="M183 74 C191 48 201 26 211 13 C214 9 206 7 202 13 C190 28 180 48 173 72 Z" fill="#4A332B" />
+                <path d="M177 58 Q182 56 188 58 M183 45 Q188 43 194 45 M190 33 Q195 31 200 33" stroke="#8C6A5B" strokeWidth="2.3" strokeLinecap="round" fill="none" />
               </g>
 
-              {/* Cupped Leaf Ears */}
+              {/* Soft Pill-Shaped Cupped Ears */}
               <g ref={earLRef}>
-                <path
-                  d="M108 92 C86 72 64 68 58 78 C54 88 70 112 96 112 Z"
-                  fill="#B45929"
-                  stroke="#6E2F10"
-                  strokeWidth="1.5"
-                />
-                <path
-                  d="M102 95 C87 80 71 78 67 84 C65 90 77 106 95 107 Z"
-                  fill="#F7C7AE"
-                />
-                <path d="M92 98 Q82 91 77 92" stroke="#FFF4EB" strokeWidth="2.2" strokeLinecap="round" fill="none" />
+                <path d="M104 96 C82 72 56 68 50 81 C45 94 64 118 96 115 Z" fill="#E48138" />
+                <path d="M98 98 C83 80 65 78 61 86 C58 93 72 110 93 109 Z" fill="#FFCBB5" />
+                <path d="M89 101 Q78 93 72 95" stroke="#FFF6EC" strokeWidth="2.8" strokeLinecap="round" fill="none" />
               </g>
               <g ref={earRRef}>
-                <path
-                  d="M212 92 C234 72 256 68 262 78 C266 88 250 112 224 112 Z"
-                  fill="#B45929"
-                  stroke="#6E2F10"
-                  strokeWidth="1.5"
-                />
-                <path
-                  d="M218 95 C233 80 249 78 253 84 C255 90 243 106 225 107 Z"
-                  fill="#F7C7AE"
-                />
-                <path d="M228 98 Q238 91 243 92" stroke="#FFF4EB" strokeWidth="2.2" strokeLinecap="round" fill="none" />
+                <path d="M216 96 C238 72 264 68 270 81 C275 94 256 118 224 115 Z" fill="#E48138" />
+                <path d="M222 98 C237 80 255 78 259 86 C262 93 248 110 227 109 Z" fill="#FFCBB5" />
+                <path d="M231 101 Q242 93 248 95" stroke="#FFF6EC" strokeWidth="2.8" strokeLinecap="round" fill="none" />
               </g>
 
-              {/* Optional Accessories Behind/On Crown */}
-              {accessory === 'explorer_hat' && (
-                <g transform="translate(160 56)">
-                  <ellipse cx="0" cy="8" rx="46" ry="10" fill="#B45309" stroke="#78350F" strokeWidth="1.5" />
-                  <path d="M-26 6 C-24 -14 24 -14 26 6 Z" fill="#D97706" stroke="#78350F" strokeWidth="1.5" />
-                  <rect x="-25" y="0" width="50" height="5" rx="2" fill="#10B981" />
-                </g>
-              )}
-              {accessory === 'pearl_crown' && (
-                <g transform="translate(160 56)">
-                  <path d="M-22 10 L-16 -6 L-6 3 L0 -11 L6 3 L16 -6 L22 10 Z" fill={`url(#${uid}-gold)`} stroke="#92400E" strokeWidth="1.3" />
-                  <circle cx="0" cy="-11" r="3" fill="#ECFEFF" />
-                </g>
-              )}
-              {accessory === 'scholar_bow' && (
-                <g transform="translate(198 68) rotate(18)">
-                  <path d="M0 0 C-14 -10 -18 8 0 4 C18 8 14 -10 0 0 Z" fill="#F43F5E" stroke="#9F1239" strokeWidth="1.3" />
-                  <circle r="4" fill="#FB7185" />
-                </g>
-              )}
+              {/* Fluffy Top Hair Tuft (Secondary Spring Follow-through) */}
+              <path
+                ref={tuftRef}
+                d="M148 66 C152 50 162 49 164 61 C169 52 176 56 171 67 Z"
+                fill="#F9B06B"
+              />
+            </g>
 
-              {/* Rounded Plush Chibi Head Outline */}
-              <path
-                d="M160 64 C205 64 232 94 232 128 C232 162 204 184 160 184 C116 184 88 162 88 128 C88 94 115 64 160 64 Z"
-                fill={`url(#${uid}-fur)`}
-                stroke="#6E2F10"
-                strokeWidth="1.6"
-              />
-              {/* Forehead Fur Hair Tuft */}
-              <path
-                d="M150 67 C154 55 162 54 164 64 C168 57 173 59 170 67"
-                fill="#DE8448"
-                stroke="#8A3E18"
-                strokeWidth="1.3"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-
-              {/* Warm Cream Facial Mask around Eyes, Muzzle & Chin */}
-              <path
-                d="M114 134 C110 112 122 96 142 106 C152 111 168 111 178 106 C198 96 210 112 206 134 C208 158 188 181 160 181 C132 181 112 158 114 134 Z"
-                fill={`url(#${uid}-cream)`}
-              />
-              {/* Warm Chestnut Eye-Mask Shading & Espresso Nose Bridge */}
-              <path
-                d="M150 112 C154 128 153 136 160 137 C167 136 166 128 170 112"
-                fill="#7D4325"
-                opacity="0.72"
-              />
-
-              {/* Arched White Eyebrow Tufts */}
-              <g transform={eyeMode === 'think' ? 'translate(0 -3) rotate(-6 128 95)' : undefined}>
-                <path
-                  d="M112 96 C120 88 134 89 142 96 C135 98 121 98 112 96 Z"
-                  fill="#FFF9F0"
-                />
+            {/* Optional Crown / Explorer Hat / Bow */}
+            {accessory === 'explorer_hat' && (
+              <g transform="translate(160 54)">
+                <ellipse cx="0" cy="8" rx="46" ry="10" fill="#B45309" />
+                <path d="M-26 6 C-24 -14 24 -14 26 6 Z" fill="#D97706" />
+                <rect x="-25" y="-1" width="50" height="6" rx="3" fill="#10B981" />
               </g>
-              <g transform={eyeMode === 'think' ? 'translate(0 1)' : undefined}>
-                <path
-                  d="M208 96 C200 88 186 89 178 96 C185 98 199 98 208 96 Z"
-                  fill="#FFF9F0"
-                />
+            )}
+            {accessory === 'pearl_crown' && (
+              <g transform="translate(160 54)">
+                <path d="M-22 10 L-16 -6 L-6 3 L0 -12 L6 3 L16 -6 L22 10 Z" fill="#FBBF24" />
+                <circle cx="0" cy="-12" r="3.4" fill="#FEF9C3" />
+              </g>
+            )}
+            {(accessory === 'scholar_bow' || accessory === 'scholar_ribbon') && (
+              <g transform="translate(198 67) rotate(18)">
+                <path d="M0 0 C-15 -11 -19 9 0 4 C19 9 15 -11 0 0 Z" fill="#FB7185" />
+                <circle r="4.5" fill="#F43F5E" />
+              </g>
+            )}
+
+            {/* Huggable Squircle/Pill Head Base (58% visual prominence!) */}
+            <path
+              d="M160 62 C210 62 238 92 236 128 C234 166 204 185 160 185 C116 185 86 166 84 128 C82 92 110 62 160 62 Z"
+              fill="#EE8F43"
+            />
+            {/* Flat Vector Cel Highlight on Forehead & Right Rim */}
+            <path
+              d="M114 78 C134 65 186 65 206 78 C190 73 130 73 114 78 Z"
+              fill="#F9B06B"
+              opacity="0.85"
+            />
+            {/* Warm Under-Chin Cheek Shadow Plane (No Muddy Grays) */}
+            <path
+              d="M90 144 C98 172 128 184 160 184 C192 184 222 172 230 144 C222 166 196 177 160 177 C124 177 98 166 90 144 Z"
+              fill="#D16E29"
+              opacity="0.6"
+            />
+
+            {/* ================= FACE PLANE (2.5D Shifts Toward Gaze!) ================= */}
+            <g ref={facePlaneRef}>
+              {/* Clean Duo-Style Cream Eye Mask & Muzzle */}
+              <path
+                d="M110 135 C106 108 122 93 144 103 C153 108 167 108 176 103 C198 93 214 108 210 135 C212 160 190 182 160 182 C130 182 108 160 110 135 Z"
+                fill="#FFF7EA"
+              />
+              {/* Subtle Warm Caramel Forehead Nose-Bridge */}
+              <path
+                d="M152 111 C156 127 155 135 160 136 C165 135 164 127 168 111"
+                fill="#D97834"
+                opacity="0.82"
+              />
+
+              {/* Independent Floating Pill Eyebrows (Core Emotional Acting!) */}
+              <g ref={browLRef}>
+                <rect x="115" y="90" width="26" height="8" rx="4" fill="#FFF7EA" />
+              </g>
+              <g ref={browRRef}>
+                <rect x="179" y="90" width="26" height="8" rx="4" fill="#FFF7EA" />
               </g>
 
-              {/* Rosy Coral Cheeks + 3 Crisp White Cheek Speckles Each */}
-              <ellipse
-                cx="106"
-                cy="144"
-                rx="13"
-                ry="8.5"
-                fill="#F47E78"
-                opacity={isHappy ? 0.88 : 0.62}
-              />
-              <ellipse
-                cx="214"
-                cy="144"
-                rx="13"
-                ry="8.5"
-                fill="#F47E78"
-                opacity={isHappy ? 0.88 : 0.62}
-              />
-              <circle cx="96" cy="142" r="2.6" fill="#FFF9F2" />
-              <circle cx="104" cy="149" r="2.2" fill="#FFF9F2" />
-              <circle cx="92" cy="149" r="2.0" fill="#FFF9F2" />
-              <circle cx="224" cy="142" r="2.6" fill="#FFF9F2" />
-              <circle cx="216" cy="149" r="2.2" fill="#FFF9F2" />
-              <circle cx="228" cy="149" r="2.0" fill="#FFF9F2" />
+              {/* Soft Coral Blush Pills + 3 Crisp Saola Cheek Speckles */}
+              <ellipse cx="104" cy="146" rx="13.5" ry="7.8" fill="#FF8A8A" opacity={isHappy ? 0.92 : 0.72} />
+              <ellipse cx="216" cy="146" rx="13.5" ry="7.8" fill="#FF8A8A" opacity={isHappy ? 0.92 : 0.72} />
+              <circle cx="94" cy="144" r="2.7" fill="#FFF9F0" />
+              <circle cx="102" cy="151" r="2.2" fill="#FFF9F0" />
+              <circle cx="89" cy="151" r="2.0" fill="#FFF9F0" />
+              <circle cx="226" cy="144" r="2.7" fill="#FFF9F0" />
+              <circle cx="218" cy="151" r="2.2" fill="#FFF9F0" />
+              <circle cx="231" cy="151" r="2.0" fill="#FFF9F0" />
 
-              {/* ================= EXPRESSIVE PIXAR EYES ================= */}
+              {/* ================= DUOLINGO EYES (CLIPPED LIDS + INWARD PUPILS) ================= */}
               {eyeMode === 'happy_arc' && (
-                <g fill="none" stroke="#2B1A14" strokeWidth="4.4" strokeLinecap="round">
-                  <path d="M113 125 Q128 109 143 125" />
-                  <path d="M177 125 Q192 109 207 125" />
+                <g fill="none" stroke="#3A241E" strokeWidth="5.2" strokeLinecap="round">
+                  <path d="M114 127 Q131 107 148 127" />
+                  <path d="M172 127 Q189 107 206 127" />
                 </g>
               )}
 
               {eyeMode === 'sleep' && (
-                <g fill="none" stroke="#2B1A14" strokeWidth="4" strokeLinecap="round">
-                  <path d="M112 122 Q128 134 143 122" />
-                  <path d="M177 122 Q192 134 208 122" />
+                <g fill="none" stroke="#3A241E" strokeWidth="4.6" strokeLinecap="round">
+                  <path d="M114 123 Q131 137 148 123" />
+                  <path d="M172 123 Q189 137 206 123" />
                 </g>
               )}
 
               {(eyeMode === 'open' || eyeMode === 'think' || eyeMode === 'star') && (
-                <g ref={blinkWrapRef}>
-                  {/* Left Eye */}
-                  <g>
-                    <ellipse cx="128" cy="122" rx="18" ry="19.5" fill="#FFFCF8" stroke="#3D2216" strokeWidth="1.6" />
+                <g>
+                  {/* Left Eye (Clipped Aperture) */}
+                  <g clipPath={`url(#${uid}-clip-eye-l)`}>
+                    <ellipse cx="131" cy="124" rx="20" ry="22" fill="#FFFFFF" />
                     <g ref={eyeLMoveRef}>
-                      <circle cx="129" cy="122" r="13.8" fill={`url(#${uid}-iris)`} />
-                      <circle cx="129" cy="122" r="8.2" fill="#160D09" />
+                      {/* Biased slightly inward (+2px toward nose) per Duolingo anti-creepy rule */}
+                      <circle cx="133" cy="124" r="14.5" fill="#B45309" />
+                      <circle cx="133" cy="124" r="10.8" fill="#23140E" />
                       {eyeMode === 'star' ? (
                         <path
-                          d="M129 113 L131.5 119 L137.5 119.5 L133 123.5 L134.5 129.5 L129 126 L123.5 129.5 L125 123.5 L120.5 119.5 L126.5 119 Z"
+                          d="M133 114 L135.8 120.5 L142.5 121 L137.5 125.5 L139 132 L133 128.5 L127 132 L128.5 125.5 L123.5 121 L130.2 120.5 Z"
                           fill="#FEF08A"
                         />
                       ) : (
                         <>
-                          <ellipse cx="123.5" cy="116" rx="4.2" ry="4.6" fill="#FFFFFF" />
-                          <circle cx="134.5" cy="128" r="2.0" fill="#FFFFFF" opacity="0.92" />
+                          <circle cx="127" cy="117.5" r="5.2" fill="#FFFFFF" />
+                          <circle cx="138.5" cy="130" r="2.1" fill="#FFFFFF" opacity="0.92" />
                         </>
                       )}
                     </g>
-                    {/* Glossy Upper Eyeliner Lash */}
-                    <path
-                      d="M109 118 C113 103 136 101 146 113"
-                      fill="none"
-                      stroke="#23140E"
-                      strokeWidth="3.6"
-                      strokeLinecap="round"
-                    />
+                    {/* Clipped Upper & Lower Eyelids (Flat Amber/Cream, No Outline!) */}
+                    <rect ref={upperLidLRef} x="109" y="100" width="44" height="0" fill="#EE8F43" />
+                    <rect ref={lowerLidLRef} x="109" y="144" width="44" height="0" fill="#FFF7EA" />
                   </g>
 
-                  {/* Right Eye */}
-                  <g>
-                    <ellipse cx="192" cy="122" rx="18" ry="19.5" fill="#FFFCF8" stroke="#3D2216" strokeWidth="1.6" />
+                  {/* Right Eye (Clipped Aperture) */}
+                  <g clipPath={`url(#${uid}-clip-eye-r)`}>
+                    <ellipse cx="189" cy="124" rx="20" ry="22" fill="#FFFFFF" />
                     <g ref={eyeRMoveRef}>
-                      <circle cx="191" cy="122" r="13.8" fill={`url(#${uid}-iris)`} />
-                      <circle cx="191" cy="122" r="8.2" fill="#160D09" />
+                      {/* Biased slightly inward (-2px toward nose) per Duolingo anti-creepy rule */}
+                      <circle cx="187" cy="124" r="14.5" fill="#B45309" />
+                      <circle cx="187" cy="124" r="10.8" fill="#23140E" />
                       {eyeMode === 'star' ? (
                         <path
-                          d="M191 113 L193.5 119 L199.5 119.5 L195 123.5 L196.5 129.5 L191 126 L185.5 129.5 L187 123.5 L182.5 119.5 L188.5 119 Z"
+                          d="M187 114 L189.8 120.5 L196.5 121 L191.5 125.5 L193 132 L187 128.5 L181 132 L182.5 125.5 L177.5 121 L184.2 120.5 Z"
                           fill="#FEF08A"
                         />
                       ) : (
                         <>
-                          <ellipse cx="185.5" cy="116" rx="4.2" ry="4.6" fill="#FFFFFF" />
-                          <circle cx="196.5" cy="128" r="2.0" fill="#FFFFFF" opacity="0.92" />
+                          <circle cx="181" cy="117.5" r="5.2" fill="#FFFFFF" />
+                          <circle cx="192.5" cy="130" r="2.1" fill="#FFFFFF" opacity="0.92" />
                         </>
                       )}
                     </g>
-                    <path
-                      d="M174 113 C184 101 207 103 211 118"
-                      fill="none"
-                      stroke="#23140E"
-                      strokeWidth="3.6"
-                      strokeLinecap="round"
-                    />
+                    <rect ref={upperLidRRef} x="167" y="100" width="44" height="0" fill="#EE8F43" />
+                    <rect ref={lowerLidRRef} x="167" y="144" width="44" height="0" fill="#FFF7EA" />
                   </g>
                 </g>
               )}
 
               {/* Optional Reading Glasses */}
               {accessory === 'reading_glasses' && (
-                <g fill="rgba(255,255,255,0.14)" stroke="#475569" strokeWidth="2.4">
-                  <circle cx="128" cy="122" r="22" />
-                  <circle cx="192" cy="122" r="22" />
-                  <path d="M150 122 Q160 118 170 122" fill="none" />
+                <g fill="rgba(255,255,255,0.16)" stroke="#334155" strokeWidth="3.2">
+                  <circle cx="131" cy="124" r="23" />
+                  <circle cx="189" cy="124" r="23" />
+                  <path d="M154 123 Q160 119 166 123" fill="none" />
                 </g>
               )}
 
-              {/* Optional Aurora Music Headphones */}
-              {isListening && (
-                <g>
-                  <path
-                    d="M84 118 C82 54 238 54 236 118"
-                    fill="none"
-                    stroke="#0F766E"
-                    strokeWidth="6.5"
-                    strokeLinecap="round"
-                  />
-                  <rect x="74" y="106" width="16" height="32" rx="8" fill="#14B8A6" stroke="#0F766E" strokeWidth="2" />
-                  <rect x="230" y="106" width="16" height="32" rx="8" fill="#14B8A6" stroke="#0F766E" strokeWidth="2" />
-                </g>
-              )}
-
-              {/* Glossy Wet Heart Nose */}
-              <g transform="translate(160 144)">
-                <path
-                  d="M-11 -3 C-11 -9 11 -9 11 -3 C11 3 4 8 0 8 C-4 8 -11 3 -11 -3 Z"
-                  fill="#2C1B16"
-                />
-                <ellipse cx="-3.5" cy="-3.5" rx="3.2" ry="1.6" fill="#FFFFFF" opacity="0.65" />
+              {/* Glossy Rounded Pill Nose */}
+              <g transform="translate(160 145)">
+                <path d="M-11 -3 C-11 -9 11 -9 11 -3 C11 4 4 8.5 0 8.5 C-4 8.5 -11 4 -11 -3 Z" fill="#3A241E" />
+                <ellipse cx="-3.5" cy="-3.8" rx="3.4" ry="1.6" fill="#FFFFFF" opacity="0.7" />
               </g>
 
-              {/* Muzzle Nose-to-Mouth Philtrum & Expressive Smile Visemes */}
-              <line x1="160" y1="152" x2="160" y2="157" stroke="#4D291C" strokeWidth="2.2" strokeLinecap="round" />
+              {/* Muzzle Philtrum + Dynamic Lineless Mouth & 5-Viseme Speech Rig */}
+              <line x1="160" y1="153.5" x2="160" y2="157.5" stroke="#5C3221" strokeWidth="2.4" strokeLinecap="round" />
 
               {mouthMode === 'gentle' && (
                 <path
-                  d="M148 158 Q154 163 160 157 Q166 163 172 158"
+                  d="M148 159 Q154 164 160 158 Q166 164 172 159"
                   fill="none"
-                  stroke="#4D291C"
-                  strokeWidth="2.4"
+                  stroke="#5C3221"
+                  strokeWidth="2.8"
                   strokeLinecap="round"
                 />
               )}
 
               {mouthMode === 'curious_o' && (
-                <ellipse cx="160" cy="164" rx="5.5" ry="6.2" fill="#7F1D3A" stroke="#4D291C" strokeWidth="1.8" />
+                <ellipse cx="160" cy="164" rx="5.8" ry="6.8" fill="#881337" />
               )}
 
               {(mouthMode === 'smile_open' || mouthMode === 'big_laugh') && (
@@ -810,16 +881,13 @@ export const ZolaLivingVector: React.FC<ZolaLivingVectorProps> = ({
                   <path
                     d={
                       mouthMode === 'big_laugh'
-                        ? 'M143 156 Q160 159 177 156 C176 176 144 176 143 156 Z'
-                        : 'M146 157 Q160 160 174 157 C173 172 147 172 146 157 Z'
+                        ? 'M141 157 Q160 160 179 157 C177 177 143 177 141 157 Z'
+                        : 'M145 158 Q160 160 175 158 C173 173 147 173 145 158 Z'
                     }
-                    fill="#7F1D3A"
-                    stroke="#4D291C"
-                    strokeWidth="2.0"
-                    strokeLinejoin="round"
+                    fill="#881337"
                   />
                   <path
-                    d="M151 167 C156 162 164 162 169 167 C165 173 155 173 151 167 Z"
+                    d="M150 168 C156 162 164 162 170 168 C165 174 155 174 150 168 Z"
                     fill="#FB7185"
                   />
                 </g>
@@ -828,94 +896,102 @@ export const ZolaLivingVector: React.FC<ZolaLivingVectorProps> = ({
               {mouthMode === 'talk' && (
                 <g>
                   {talkPhase === 0 && (
-                    <path
-                      d="M148 157 Q160 160 172 157 C171 171 149 171 148 157 Z"
-                      fill="#7F1D3A"
-                      stroke="#4D291C"
-                      strokeWidth="2"
-                    />
+                    <g>
+                      <path d="M146 158 Q160 161 174 158 C173 174 147 174 146 158 Z" fill="#881337" />
+                      <path d="M152 168 C157 163 163 163 168 168 C164 172 156 172 152 168 Z" fill="#FB7185" />
+                    </g>
                   )}
-                  {talkPhase === 1 && (
-                    <ellipse cx="160" cy="163" rx="6.5" ry="7.2" fill="#7F1D3A" stroke="#4D291C" strokeWidth="2" />
+                  {talkPhase === 1 && <path d="M145 159 Q160 169 175 159 C174 166 146 166 145 159 Z" fill="#881337" />}
+                  {talkPhase === 2 && <ellipse cx="160" cy="164" rx="6.2" ry="7.2" fill="#881337" />}
+                  {talkPhase === 3 && (
+                    <path d="M148 160 Q160 164 172 160" fill="none" stroke="#5C3221" strokeWidth="3.2" strokeLinecap="round" />
                   )}
-                  {talkPhase === 2 && (
-                    <path
-                      d="M150 158 Q160 165 170 158"
-                      fill="none"
-                      stroke="#4D291C"
-                      strokeWidth="2.4"
-                      strokeLinecap="round"
-                    />
+                  {talkPhase === 4 && (
+                    <path d="M148 159 Q154 164 160 158 Q166 164 172 159" fill="none" stroke="#5C3221" strokeWidth="2.8" strokeLinecap="round" />
                   )}
                 </g>
               )}
             </g>
+
+            {/* Optional Flat-Vector Aurora Headphones */}
+            {showHeadphones && (
+              <g>
+                <path
+                  d="M82 118 C80 50 240 50 238 118"
+                  fill="none"
+                  stroke="#059669"
+                  strokeWidth="7.5"
+                  strokeLinecap="round"
+                />
+                <rect x="71" y="106" width="18" height="34" rx="9" fill="#10B981" />
+                <rect x="75" y="112" width="10" height="22" rx="5" fill="#A7F3D0" />
+                <rect x="231" y="106" width="18" height="34" rx="9" fill="#10B981" />
+                <rect x="235" y="112" width="10" height="22" rx="5" fill="#A7F3D0" />
+              </g>
+            )}
           </g>
 
-          {/* Animated Props Layer (Rendered in Front of Standing Paws cleanly) */}
+          {/* Animated Foreground Props (Lineless Crisp Vector) */}
           {isReading && (
-            <g transform="translate(160 246)">
-              <path
-                d="M-42 -8 L-2 0 L-2 30 L-42 22 Z"
-                fill="#FEF9C3"
-                stroke="#0F766E"
-                strokeWidth="2.2"
-                strokeLinejoin="round"
-              />
-              <path
-                ref={bookPageRef}
-                d="M2 0 L42 -8 L42 22 L2 30 Z"
-                fill="#FFFFFF"
-                stroke="#0F766E"
-                strokeWidth="2.2"
-                strokeLinejoin="round"
-              />
-              <line x1="-34" y1="2" x2="-10" y2="7" stroke="#94A3B8" strokeWidth="2" strokeLinecap="round" />
-              <line x1="-34" y1="10" x2="-12" y2="15" stroke="#94A3B8" strokeWidth="2" strokeLinecap="round" />
-              <line x1="10" y1="6" x2="34" y2="1" stroke="#0EA5E9" strokeWidth="2" strokeLinecap="round" />
-              <line x1="10" y1="14" x2="32" y2="9" stroke="#94A3B8" strokeWidth="2" strokeLinecap="round" />
+            <g ref={bookGroupRef} transform="translate(160 244)">
+              <path d="M-42 -8 L-2 0 L-2 30 L-42 22 Z" fill="#FEF3C7" />
+              <path ref={bookPageRef} d="M2 0 L42 -8 L42 22 L2 30 Z" fill="#FFFFFF" />
+              <path d="M-44 20 L-2 29 L2 29 L44 20 L44 25 L0 34 L-44 25 Z" fill="#10B981" />
+              <line x1="-34" y1="3" x2="-10" y2="8" stroke="#F59E0B" strokeWidth="2.6" strokeLinecap="round" />
+              <line x1="-34" y1="11" x2="-12" y2="16" stroke="#CBD5E1" strokeWidth="2.4" strokeLinecap="round" />
+              <line x1="10" y1="7" x2="34" y2="2" stroke="#10B981" strokeWidth="2.6" strokeLinecap="round" />
+              <line x1="10" y1="15" x2="32" y2="10" stroke="#CBD5E1" strokeWidth="2.4" strokeLinecap="round" />
             </g>
           )}
 
           {isPlayBall && (
             <g ref={ballRef}>
-              <circle cx="256" cy="266" r="18" fill="#10B981" stroke="#065F46" strokeWidth="2" />
-              <path d="M241 258 Q256 266 271 258" fill="none" stroke="#A7F3D0" strokeWidth="3" strokeLinecap="round" />
-              <circle cx="250" cy="259" r="3.5" fill="#FFFFFF" opacity="0.7" />
+              <circle cx="252" cy="260" r="19" fill="#10B981" />
+              <path d="M236 254 Q252 264 268 254" fill="none" stroke="#A7F3D0" strokeWidth="3.5" strokeLinecap="round" />
+              <circle cx="246" cy="252" r="4.2" fill="#ECFDF5" opacity="0.85" />
             </g>
           )}
         </g>
 
-        {/* Upright Unflipped Mood Emblems */}
+        {/* Upright Emblems Outside Head Tilt */}
         {isSleeping && (
-          <g ref={zzzGroupRef} fill="#BAE6FD" fontWeight="800" fontFamily="sans-serif">
-            <text x="234" y="88" fontSize="18">Z</text>
-            <text x="250" y="68" fontSize="14">z</text>
-            <text x="262" y="52" fontSize="11">z</text>
+          <g
+            ref={zzzGroupRef}
+            fill="#0284C7"
+            stroke="#FFFFFF"
+            strokeWidth="3.2"
+            paintOrder="stroke"
+            fontWeight="900"
+            fontFamily="sans-serif"
+          >
+            <text x="234" y="88" fontSize="20">Z</text>
+            <text x="252" y="68" fontSize="15">z</text>
+            <text x="265" y="52" fontSize="11">z</text>
           </g>
         )}
 
         {isThinking && (
           <g transform="translate(248 64)">
-            <circle cx="0" cy="0" r="14" fill="#FEF08A" stroke="#F59E0B" strokeWidth="2" />
-            <path d="M-4 14 L4 14 L3 19 L-3 19 Z" fill="#94A3B8" />
-            <path d="M0 -22 L0 -17 M-16 -12 L-12 -9 M16 -12 L12 -9" stroke="#FACC15" strokeWidth="2.5" strokeLinecap="round" />
+            <circle cx="0" cy="0" r="14" fill="#FEF08A" />
+            <circle cx="0" cy="0" r="9" fill="#FDE047" />
+            <rect x="-4" y="13" width="8" height="6" rx="3" fill="#CBD5E1" />
+            <path d="M0 -22 L0 -17 M-16 -12 L-12 -9 M16 -12 L12 -9" stroke="#FACC15" strokeWidth="2.8" strokeLinecap="round" />
           </g>
         )}
 
         {isListening && (
-          <g fill="#34D399" fontWeight="900" fontSize="18">
-            <text x="58" y="84">♪</text>
+          <g fill="#34D399" fontWeight="900" fontSize="20">
+            <text x="52" y="84">♪</text>
             <text x="250" y="86">♫</text>
           </g>
         )}
 
         {isCelebrating && (
           <g>
-            <path d="M52 72 L56 80 L64 81 L58 87 L59 95 L52 91 L45 95 L46 87 L40 81 L48 80 Z" fill="#FACC15" />
-            <path d="M266 64 L269 70 L276 71 L271 76 L272 82 L266 79 L260 82 L261 76 L256 71 L263 70 Z" fill="#F472B6" />
-            <circle cx="72" cy="144" r="4" fill="#34D399" />
-            <circle cx="248" cy="152" r="4" fill="#38BDF8" />
+            <path d="M52 72 L56 80 L64 81 L58 87 L59 95 L52 91 L45 95 L46 87 L40 81 L48 80 Z" fill="#FBBF24" />
+            <path d="M266 64 L269 70 L276 71 L271 76 L272 82 L266 79 L260 82 L261 76 L256 71 L263 70 Z" fill="#FB7185" />
+            <circle cx="68" cy="146" r="5" fill="#34D399" />
+            <circle cx="252" cy="152" r="5" fill="#38BDF8" />
           </g>
         )}
       </svg>
