@@ -1,4 +1,4 @@
-"""Export studio-grade Chibi ZOLA Avatar across Web, PWA, Favicon, and Android Mipmap icons."""
+"""Export studio-grade Chibi ZOLA Avatar across Web, PWA, Favicon, and Android Mipmap + Adaptive Icons."""
 from __future__ import annotations
 
 import argparse
@@ -20,6 +20,14 @@ MIPMAPS = {
     "mipmap-xxxhdpi": 192,
 }
 
+MIPMAP_FOREGROUND = {
+    "mipmap-mdpi": 108,
+    "mipmap-hdpi": 162,
+    "mipmap-xhdpi": 216,
+    "mipmap-xxhdpi": 324,
+    "mipmap-xxxhdpi": 432,
+}
+
 
 def make_square(img: Image.Image, size: int) -> Image.Image:
     rgb = img.convert("RGBA")
@@ -39,6 +47,16 @@ def make_circle_masked(img: Image.Image, size: int) -> Image.Image:
     out = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     out.paste(sq, (0, 0), mask)
     return out
+
+
+def make_adaptive_foreground(img: Image.Image, size: int) -> Image.Image:
+    """Place square Chibi ZOLA centered inside Android 72/108 safe-zone with mint backdrop fill."""
+    safe_px = max(1, int(round(size * 0.70)))
+    fg = make_square(img, safe_px)
+    canvas = Image.new("RGBA", (size, size), (78, 197, 165, 255))
+    off = (size - safe_px) // 2
+    canvas.paste(fg, (off, off), fg)
+    return canvas
 
 
 def make_transparent_cutout(img: Image.Image, size: int = 512) -> Image.Image:
@@ -111,17 +129,46 @@ def main() -> None:
         format="ICO",
         sizes=[(16, 16), (32, 32), (48, 48)],
     )
+    make_square(img, 48).save(
+        ROOT / "frontend_next" / "public" / "favicon.ico",
+        format="ICO",
+        sizes=[(16, 16), (32, 32), (48, 48)],
+    )
 
     # Mascot 2D high-res runtime masters
     make_square(img, 512).save(ZOLA_DIR / "zola_master_512.webp", format="WEBP", quality=92, method=6)
     make_square(img, 256).save(ZOLA_DIR / "zola_master_256.webp", format="WEBP", quality=92, method=6)
 
-    # Android Launcher Mipmaps
+    # Android Launcher Mipmaps + API 26+ Adaptive Icons
     for folder, px in MIPMAPS.items():
         d = RES_DIR / folder
         if d.is_dir():
             make_square(img, px).save(d / "ic_launcher.png", format="PNG", optimize=True)
             make_circle_masked(img, px).save(d / "ic_launcher_round.png", format="PNG", optimize=True)
+            fg_px = MIPMAP_FOREGROUND[folder]
+            make_adaptive_foreground(img, fg_px).save(d / "ic_launcher_foreground.png", format="PNG", optimize=True)
+
+    values_dir = RES_DIR / "values"
+    values_dir.mkdir(parents=True, exist_ok=True)
+    (values_dir / "ic_launcher_colors.xml").write_text(
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<resources>\n'
+        '    <color name="ic_launcher_zola_bg">#4EC5A5</color>\n'
+        '</resources>\n',
+        encoding="utf-8",
+    )
+
+    anydpi_dir = RES_DIR / "mipmap-anydpi-v26"
+    anydpi_dir.mkdir(parents=True, exist_ok=True)
+    adaptive_xml = (
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
+        '    <background android:drawable="@color/ic_launcher_zola_bg" />\n'
+        '    <foreground android:drawable="@mipmap/ic_launcher_foreground" />\n'
+        '</adaptive-icon>\n'
+    )
+    (anydpi_dir / "ic_launcher.xml").write_text(adaptive_xml, encoding="utf-8")
+    (anydpi_dir / "ic_launcher_round.xml").write_text(adaptive_xml, encoding="utf-8")
 
     print("EXPORTED_CHIBI_AVATARS_OK")
 

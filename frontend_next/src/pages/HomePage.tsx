@@ -935,7 +935,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             <div className="flex items-center gap-4">
               <div className="relative flex h-[76px] w-[76px] shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--soft)] p-1.5">
                 <img
-                  src="/assets/brand/zopa-official-cutout.png?v=zola266"
+                  src="/assets/brand/zopa-official-cutout.png?v=zola268"
                   alt={`Linh vật ${companionName}`}
                   className="h-full w-full object-contain"
                 />

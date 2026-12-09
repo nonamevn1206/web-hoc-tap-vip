@@ -28,7 +28,7 @@ export interface ZopaMascot3DProps {
 const ANGLE_RADIANS: Record<ZopaMascotCameraAngle, number> = {
   front: 0,
   three_quarter: -0.45,
-  side: 1.48,
+  side: 1.38,
   back: Math.PI,
 };
 
@@ -113,9 +113,9 @@ const ZONE_CONFIGS: Record<ZopaRoomThemeId, ZoneConfig> = {
     hemiGround: 0x0f172a,
     ringHex: 0x34d399,
     props: [
-      { glb: '/assets/zopa/glb/Crystal2.glb', pos: [-1.9, -0.88, -1.1], scale: 1.1 },
-      { glb: '/assets/zopa/glb/Crystal3.glb', pos: [1.85, -0.88, -1.0], scale: 1.15 },
-      { glb: '/assets/zopa/glb/Rock_2.glb', pos: [0.0, -0.98, -1.8], scale: 1.0 },
+      { glb: '/assets/zopa/glb/Crystal2.glb', pos: [-2.35, -0.92, -1.5], scale: 0.65 },
+      { glb: '/assets/zopa/glb/Crystal3.glb', pos: [2.35, -0.92, -1.4], scale: 0.68 },
+      { glb: '/assets/zopa/glb/Rock_2.glb', pos: [0.0, -0.98, -2.0], scale: 0.85 },
     ],
     swimmers: [],
   },
@@ -241,7 +241,7 @@ export const ZopaMascot3D: React.FC<ZopaMascot3DProps> = ({
         renderer.setSize(w, h, false);
         renderer.outputColorSpace = THREE.SRGBColorSpace;
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        renderer.toneMappingExposure = 1.02;
+        renderer.toneMappingExposure = 1.08;
         renderer.domElement.style.width = '100%';
         renderer.domElement.style.height = '100%';
         renderer.domElement.style.display = 'block';
@@ -264,12 +264,12 @@ export const ZopaMascot3D: React.FC<ZopaMascot3DProps> = ({
         camera.position.set(0, 0.36, compact ? 3.2 : 3.55);
         camera.lookAt(0, 0.10, 0);
 
-        const hemi = new THREE.HemisphereLight(zone.hemiSky, zone.hemiGround, 0.95);
-        const keyLight = new THREE.DirectionalLight(zone.keyHex, 1.45);
+        const hemi = new THREE.HemisphereLight(zone.hemiSky, zone.hemiGround, 1.05);
+        const keyLight = new THREE.DirectionalLight(zone.keyHex, 1.65);
         keyLight.position.set(3.2, 4.6, 4.4);
         const fillLight = new THREE.DirectionalLight(0xd1fae5, 0.65);
         fillLight.position.set(-2.5, 1.5, 4.2);
-        const rimLight = new THREE.DirectionalLight(zone.rimHex, 0.85);
+        const rimLight = new THREE.DirectionalLight(zone.rimHex, 0.95);
         rimLight.position.set(-2.2, 2.6, -3.8);
         scene.add(hemi, keyLight, fillLight, rimLight);
 
@@ -296,7 +296,7 @@ export const ZopaMascot3D: React.FC<ZopaMascot3DProps> = ({
 
         // Real textured PBR 3D ZOLA Saola GLB
         const gltfLoader = new GLTFLoader();
-        const zopaGltf = await gltfLoader.loadAsync('/assets/zola/zola_saola_3d.glb?v=zola3d_proj4');
+        const zopaGltf = await gltfLoader.loadAsync('/assets/zola/zola_saola_3d.glb?v=zola3d_rig3');
         if (disposed) {
           renderer.dispose();
           return;
@@ -310,7 +310,7 @@ export const ZopaMascot3D: React.FC<ZopaMascot3DProps> = ({
           }
           const curMat = m.material as import('three').MeshStandardMaterial | undefined;
           if (curMat) {
-            curMat.envMapIntensity = 0.28;
+            curMat.envMapIntensity = 0.38;
             curMat.needsUpdate = true;
           }
         });
@@ -378,6 +378,8 @@ export const ZopaMascot3D: React.FC<ZopaMascot3DProps> = ({
         const nodeTail = zopaModel.getObjectByName('TailGroup');
         const nodeEyelidL = zopaModel.getObjectByName('EyelidL');
         const nodeEyelidR = zopaModel.getObjectByName('EyelidR');
+        const nodeEyeL = zopaModel.getObjectByName('EyeL');
+        const nodeEyeR = zopaModel.getObjectByName('EyeR');
         const nodeJaw = zopaModel.getObjectByName('JawGroup');
         const nodeScarfTail = zopaModel.getObjectByName('ScarfTail');
         const nodeBeachBall = zopaModel.getObjectByName('BeachBall') || playBall;
@@ -624,12 +626,15 @@ export const ZopaMascot3D: React.FC<ZopaMascot3DProps> = ({
             if (nodeLegBL) nodeLegBL.rotation.x = pranceAmp && isCelebrating ? -Math.sin(tAccum * 6.5) * (pranceAmp * 0.7) : 0;
             if (nodeLegBR) nodeLegBR.rotation.x = pranceAmp && isCelebrating ? Math.sin(tAccum * 6.5) * (pranceAmp * 0.7) : 0;
 
-            // Periodic natural eyelid blink or Sleep close
-            const blinkCycle = tAccum % 3.6;
-            const isBlink = blinkCycle > 3.44;
+            // Periodic natural eyelid blink, eye glance, or Sleep close
+            const blinkCycle = tAccum % 3.4;
+            const isBlink = blinkCycle > 3.24;
             const lidRx = isSleeping ? -0.18 : isBlink ? -0.22 : -1.35;
             if (nodeEyelidL) nodeEyelidL.rotation.x += (lidRx - nodeEyelidL.rotation.x) * Math.min(1, dt * 18);
             if (nodeEyelidR) nodeEyelidR.rotation.x += (lidRx - nodeEyelidR.rotation.x) * Math.min(1, dt * 18);
+            const lookYaw = isThinking ? 0.14 : Math.sin(tAccum * 0.75) * 0.06;
+            if (nodeEyeL) nodeEyeL.rotation.y = 0.22 + lookYaw;
+            if (nodeEyeR) nodeEyeR.rotation.y = -0.22 + lookYaw;
 
             // Live mouth jaw animation when speaking / celebrating
             if (nodeJaw) {
