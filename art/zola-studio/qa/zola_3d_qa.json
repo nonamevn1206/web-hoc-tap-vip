@@ -1,0 +1,27 @@
+{
+  "canvas_info": {
+    "hasCanvas": true,
+    "hasFallback2D": false,
+    "stillLoadingOverlay": false,
+    "rect": {
+      "w": 602,
+      "h": 388
+    }
+  },
+  "glb_statuses": [
+    {
+      "status": 200,
+      "url": "http://127.0.0.1:8792/assets/zola/zola_saola_3d.glb"
+    }
+  ],
+  "captured": [
+    "zola_3d_3q.png",
+    "zola_3d_front.png",
+    "zola_3d_side.png",
+    "zola_3d_back.png",
+    "zola_3d_dance.png"
+  ],
+  "console_errors": [],
+  "page_errors": [],
+  "bad_responses": []
+}

@@ -27,10 +27,13 @@ export interface ZopaMascot3DProps {
 
 const ANGLE_RADIANS: Record<ZopaMascotCameraAngle, number> = {
   front: 0,
-  three_quarter: -0.45,
-  side: 1.25,
+  three_quarter: -0.52,
+  side: 1.45,
   back: Math.PI,
 };
+
+// Calibrated front yaw offset if GLB model forward axis differs from +Z
+const MODEL_FRONT_YAW_OFFSET = 0;
 
 interface ZoneConfig {
   label_vi: string;
@@ -46,39 +49,39 @@ interface ZoneConfig {
 
 const ZONE_CONFIGS: Record<ZopaRoomThemeId, ZoneConfig> = {
   aurora_lagoon: {
-    label_vi: 'Đại dương Cực Quang',
-    bgGradient: 'linear-gradient(155deg, #072038 0%, #0e3a5c 48%, #1e1b4b 100%)',
+    label_vi: 'Rừng Cực Quang',
+    bgGradient: 'linear-gradient(155deg, #062c22 0%, #0e4a3b 48%, #0f172a 100%)',
     keyHex: 0xfff8ef,
-    rimHex: 0x38bdf8,
-    hemiSky: 0xe0f2fe,
-    hemiGround: 0x0f172a,
-    ringHex: 0x2dd4bf,
+    rimHex: 0x34d399,
+    hemiSky: 0xd1fae5,
+    hemiGround: 0x064e3b,
+    ringHex: 0x34d399,
     props: [
       { glb: '/assets/zopa/glb/Plant_1.glb', pos: [-2.1, -0.85, -1.2], scale: 0.9 },
       { glb: '/assets/zopa/glb/Crystal1.glb', pos: [1.9, -0.85, -1.0], scale: 1.1 },
       { glb: '/assets/zopa/glb/Rock_1.glb', pos: [-1.5, -0.95, -1.7], scale: 0.9 },
       { glb: '/assets/zopa/glb/Star.glb', pos: [1.3, -0.82, 0.7], scale: 0.7 },
     ],
-    swimmers: ['/assets/zopa/glb/BlueTang.glb', '/assets/zopa/glb/Clownfish.glb'],
+    swimmers: [],
   },
   study_room: {
-    label_vi: 'Phòng học Chibi',
-    bgGradient: 'linear-gradient(155deg, #172554 0%, #1e293b 55%, #0f172a 100%)',
+    label_vi: 'Phòng học Học Giả',
+    bgGradient: 'linear-gradient(155deg, #132a24 0%, #1e293b 55%, #0f172a 100%)',
     keyHex: 0xfff5e4,
-    rimHex: 0x60a5fa,
-    hemiSky: 0xdbeafe,
+    rimHex: 0x6ee7b7,
+    hemiSky: 0xecfdf5,
     hemiGround: 0x1e293b,
-    ringHex: 0x38bdf8,
+    ringHex: 0x10b981,
     props: [
       { glb: '/assets/zopa/glb/Bookshelf.glb', pos: [-2.1, -0.9, -1.6], scale: 0.9, rotY: 0.4 },
       { glb: '/assets/zopa/glb/Book_Open.glb', pos: [1.45, -0.6, 0.4], scale: 1.1, rotY: -0.35 },
       { glb: '/assets/zopa/glb/Book2.glb', pos: [-1.3, -0.78, 0.5], scale: 1.0 },
     ],
-    swimmers: ['/assets/zopa/glb/RoyalGramma.glb'],
+    swimmers: [],
   },
   coral_library: {
-    label_vi: 'Thư viện San Hô',
-    bgGradient: 'linear-gradient(155deg, #1e293b 0%, #312e81 52%, #78350f 100%)',
+    label_vi: 'Thư viện Trường Sơn',
+    bgGradient: 'linear-gradient(155deg, #1e293b 0%, #14352d 52%, #451a03 100%)',
     keyHex: 0xfff3e0,
     rimHex: 0xf59e0b,
     hemiSky: 0xfef3c7,
@@ -89,11 +92,11 @@ const ZONE_CONFIGS: Record<ZopaRoomThemeId, ZoneConfig> = {
       { glb: '/assets/zopa/glb/Book_Open.glb', pos: [-1.4, -0.62, 0.5], scale: 1.15, rotY: 0.4 },
       { glb: '/assets/zopa/glb/Plant_2.glb', pos: [-2.2, -0.88, -1.3], scale: 0.85 },
     ],
-    swimmers: ['/assets/zopa/glb/ButterflyFish.glb'],
+    swimmers: [],
   },
   play_reef: {
-    label_vi: 'Khu vui chơi Rạn Ngọc',
-    bgGradient: 'linear-gradient(155deg, #064e3b 0%, #0f766e 50%, #1d4ed8 100%)',
+    label_vi: 'Trảng Cỏ Xanh',
+    bgGradient: 'linear-gradient(155deg, #064e3b 0%, #047857 50%, #0f172a 100%)',
     keyHex: 0xffffff,
     rimHex: 0x34d399,
     hemiSky: 0xccfbf1,
@@ -104,22 +107,22 @@ const ZONE_CONFIGS: Record<ZopaRoomThemeId, ZoneConfig> = {
       { glb: '/assets/zopa/glb/Star.glb', pos: [1.65, -0.78, 0.4], scale: 0.95 },
       { glb: '/assets/zopa/glb/Plant_3.glb', pos: [2.1, -0.88, -1.2], scale: 0.9 },
     ],
-    swimmers: ['/assets/zopa/glb/Clownfish.glb', '/assets/zopa/glb/YellowTang.glb'],
+    swimmers: [],
   },
   starlight_cove: {
     label_vi: 'Khu nghỉ ngơi Đêm Sao',
-    bgGradient: 'linear-gradient(155deg, #090d1a 0%, #1e1b4b 54%, #3b0764 100%)',
+    bgGradient: 'linear-gradient(155deg, #090d1a 0%, #112a26 54%, #1e1b4b 100%)',
     keyHex: 0xe0e7ff,
-    rimHex: 0xa78bfa,
-    hemiSky: 0xeedeff,
+    rimHex: 0x6ee7b7,
+    hemiSky: 0xd1fae5,
     hemiGround: 0x0f172a,
-    ringHex: 0x818cf8,
+    ringHex: 0x34d399,
     props: [
       { glb: '/assets/zopa/glb/Crystal2.glb', pos: [-1.9, -0.88, -1.1], scale: 1.1 },
       { glb: '/assets/zopa/glb/Crystal3.glb', pos: [1.85, -0.88, -1.0], scale: 1.15 },
       { glb: '/assets/zopa/glb/Rock_2.glb', pos: [0.0, -0.98, -1.8], scale: 1.0 },
     ],
-    swimmers: ['/assets/zopa/glb/Manta_ray.glb'],
+    swimmers: [],
   },
 };
 
@@ -243,7 +246,7 @@ export const ZopaMascot3D: React.FC<ZopaMascot3DProps> = ({
         renderer.domElement.style.width = '100%';
         renderer.domElement.style.height = '100%';
         renderer.domElement.style.display = 'block';
-        renderer.domElement.setAttribute('data-zopa-mascot-canvas', 'zopa_volumetric_glb_3d');
+        renderer.domElement.setAttribute('data-zopa-mascot-canvas', 'zola_saola_glb_3d');
         renderer.domElement.setAttribute('data-zopa-zone', roomTheme);
         host.innerHTML = '';
         host.appendChild(renderer.domElement);
@@ -254,18 +257,18 @@ export const ZopaMascot3D: React.FC<ZopaMascot3DProps> = ({
 
         const camera = new THREE.PerspectiveCamera(36, w / h, 0.1, 80);
         camera.position.set(0, 0.55, compact ? 3.95 : 4.35);
-        camera.lookAt(0, 0.22, 0);
+        camera.lookAt(0, 0.16, 0);
 
-        const hemi = new THREE.HemisphereLight(zone.hemiSky, zone.hemiGround, 1.85);
-        const keyLight = new THREE.DirectionalLight(zone.keyHex, 2.25);
+        const hemi = new THREE.HemisphereLight(zone.hemiSky, zone.hemiGround, 1.95);
+        const keyLight = new THREE.DirectionalLight(zone.keyHex, 2.15);
         keyLight.position.set(3.2, 4.6, 4.4);
-        const fillLight = new THREE.DirectionalLight(0xe0f2fe, 1.25);
+        const fillLight = new THREE.DirectionalLight(0xd1fae5, 1.35);
         fillLight.position.set(-2.5, 1.5, 4.2);
-        const rimLight = new THREE.DirectionalLight(zone.rimHex, 1.75);
+        const rimLight = new THREE.DirectionalLight(zone.rimHex, 1.85);
         rimLight.position.set(-2.2, 2.6, -3.8);
         scene.add(hemi, keyLight, fillLight, rimLight);
 
-        // Luminous water stage pedestal ring
+        // Luminous forest stage pedestal ring + soft shadow disc
         const pedestalGeo = new THREE.RingGeometry(0.95, 1.12, 48);
         const pedestalMat = new THREE.MeshBasicMaterial({
           color: zone.ringHex,
@@ -275,37 +278,114 @@ export const ZopaMascot3D: React.FC<ZopaMascot3DProps> = ({
         });
         const pedestal = new THREE.Mesh(pedestalGeo, pedestalMat);
         pedestal.rotation.x = -Math.PI / 2;
-        pedestal.position.y = -0.98;
+        pedestal.position.y = -0.96;
         scene.add(pedestal);
 
-        // True volumetric sculpted 3D Zopa Chibi Dolphin GLB Rig
+        const shadowDisc = new THREE.Mesh(
+          new THREE.CircleGeometry(0.88, 36),
+          new THREE.MeshBasicMaterial({ color: 0x020617, transparent: true, opacity: 0.35 })
+        );
+        shadowDisc.rotation.x = -Math.PI / 2;
+        shadowDisc.position.y = -0.965;
+        scene.add(shadowDisc);
+
+        // Real textured / vertex-colored 3D ZOLA Saola GLB
         const gltfLoader = new GLTFLoader();
-        const zopaGltf = await gltfLoader.loadAsync('/assets/zopa/zopa_dolphin_3d.glb');
+        const zopaGltf = await gltfLoader.loadAsync('/assets/zola/zola_saola_3d.glb');
         if (disposed) {
           renderer.dispose();
           return;
         }
         const zopaModel = zopaGltf.scene;
-        zopaModel.scale.setScalar(compact ? 1.05 : 1.14);
+        zopaModel.traverse((obj: import('three').Object3D) => {
+          const m = obj as import('three').Mesh;
+          if (!m.isMesh || !m.geometry) return;
+          if (!m.geometry.attributes.normal) {
+            m.geometry.computeVertexNormals();
+          }
+          const hasVertColor = Boolean(m.geometry.attributes.color);
+          const curMat = m.material as import('three').MeshStandardMaterial | undefined;
+          if (!curMat || !curMat.map) {
+            m.material = new THREE.MeshStandardMaterial({
+              vertexColors: hasVertColor,
+              color: hasVertColor ? 0xffffff : 0x8c4a27,
+              roughness: 0.68,
+              metalness: 0.04,
+              side: THREE.DoubleSide,
+            });
+          } else {
+            curMat.roughness = 0.65;
+            curMat.needsUpdate = true;
+          }
+        });
+        zopaModel.rotation.y = MODEL_FRONT_YAW_OFFSET;
+        zopaModel.updateMatrixWorld(true);
+        const rawBox = new THREE.Box3().setFromObject(zopaModel);
+        const rawSize = new THREE.Vector3();
+        const rawCenter = new THREE.Vector3();
+        rawBox.getSize(rawSize);
+        rawBox.getCenter(rawCenter);
+        const targetH = compact ? 1.65 : 1.92;
+        const normScale = targetH / Math.max(0.01, rawSize.y);
+        zopaModel.scale.multiplyScalar(normScale);
+        zopaModel.updateMatrixWorld(true);
+        const scaledBox = new THREE.Box3().setFromObject(zopaModel);
+        const scaledCenter = new THREE.Vector3();
+        scaledBox.getCenter(scaledCenter);
+        zopaModel.position.set(
+          -scaledCenter.x,
+          -scaledBox.min.y - 0.96,
+          -scaledCenter.z
+        );
+        const baseModelY = zopaModel.position.y;
+
         const zopaGroup = new THREE.Group();
-        zopaGroup.position.set(0, 0.08, 0.1);
+        zopaGroup.position.set(0, 0, 0);
         zopaGroup.add(zopaModel);
         scene.add(zopaGroup);
 
-        // Bind hierarchical anatomical rig nodes from GLB
+        // Procedural 3D props (bouncy emerald play ball & study book for Read/PlayBall)
+        const playBall = new THREE.Mesh(
+          new THREE.SphereGeometry(0.22, 24, 24),
+          new THREE.MeshStandardMaterial({ color: 0x34d399, emissive: 0x065f46, emissiveIntensity: 0.35, roughness: 0.25 })
+        );
+        playBall.position.set(0.95, -0.74, 0.42);
+        playBall.visible = false;
+        scene.add(playBall);
+
+        const studyBook = new THREE.Group();
+        const cover = new THREE.Mesh(
+          new THREE.BoxGeometry(0.46, 0.05, 0.34),
+          new THREE.MeshStandardMaterial({ color: 0x1e6b52, roughness: 0.5 })
+        );
+        const pages = new THREE.Mesh(
+          new THREE.BoxGeometry(0.42, 0.06, 0.30),
+          new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.7 })
+        );
+        pages.position.y = 0.015;
+        studyBook.add(cover, pages);
+        studyBook.position.set(0.0, -0.25, 0.95);
+        studyBook.rotation.set(0.28, 0, 0);
+        studyBook.visible = false;
+        zopaGroup.add(studyBook);
+
+        // Bind optional hierarchical Saola rig nodes
         const nodeBody = zopaModel.getObjectByName('BodyGroup');
+        const nodeNeck = zopaModel.getObjectByName('NeckGroup');
         const nodeHead = zopaModel.getObjectByName('HeadGroup');
-        const nodeFinL = zopaModel.getObjectByName('FinL');
-        const nodeFinR = zopaModel.getObjectByName('FinR');
+        const nodeEarL = zopaModel.getObjectByName('EarL');
+        const nodeEarR = zopaModel.getObjectByName('EarR');
+        const nodeLegFL = zopaModel.getObjectByName('LegFL');
+        const nodeLegFR = zopaModel.getObjectByName('LegFR');
+        const nodeLegBL = zopaModel.getObjectByName('LegBL');
+        const nodeLegBR = zopaModel.getObjectByName('LegBR');
         const nodeTail = zopaModel.getObjectByName('TailGroup');
         const nodeEyelidL = zopaModel.getObjectByName('EyelidL');
         const nodeEyelidR = zopaModel.getObjectByName('EyelidR');
         const nodeJaw = zopaModel.getObjectByName('JawGroup');
-        const nodeCap = zopaModel.getObjectByName('CapGroup');
-        const nodeTassel = zopaModel.getObjectByName('Tassel');
         const nodeScarfTail = zopaModel.getObjectByName('ScarfTail');
-        const nodeBeachBall = zopaModel.getObjectByName('BeachBall');
-        const nodeBookProp = zopaModel.getObjectByName('BookProp');
+        const nodeBeachBall = zopaModel.getObjectByName('BeachBall') || playBall;
+        const nodeBookProp = zopaModel.getObjectByName('BookProp') || studyBook;
 
         // 3D Sparkle Stars (visible on celebrate/dance) & Thinking Light Bulb Orb
         const sparkleGroup = new THREE.Group();
@@ -338,14 +418,16 @@ export const ZopaMascot3D: React.FC<ZopaMascot3DProps> = ({
         bulbOrb.visible = false;
         zopaGroup.add(bulbOrb);
 
-        // Floating ambient bubbles inside Three.js scene
+        // Delicate Truong Son forest firefly motes
         const bubbleGroup = new THREE.Group();
-        const bGeo = new THREE.SphereGeometry(0.055, 12, 12);
+        const bGeo = new THREE.SphereGeometry(0.026, 10, 10);
         const bMat = new THREE.MeshStandardMaterial({
-          color: 0xe0f2fe,
+          color: 0xa7f3d0,
+          emissive: 0x34d399,
+          emissiveIntensity: 0.65,
           transparent: true,
-          opacity: 0.52,
-          roughness: 0.1,
+          opacity: 0.45,
+          roughness: 0.2,
         });
         const bubbles: Array<{ mesh: import('three').Mesh; speed: number; phase: number }> = [];
         for (let i = 0; i < 12; i++) {
@@ -494,70 +576,57 @@ export const ZopaMascot3D: React.FC<ZopaMascot3DProps> = ({
             if (ballBounceTimer > 0) {
               ballBounceTimer = Math.max(0, ballBounceTimer - dt * 1.4);
             }
-            const hoverSpeed = isCelebrating ? 4.8 : isSleeping ? 1.1 : 2.1;
-            const hoverAmp = isCelebrating ? 0.22 : isSleeping ? 0.025 : 0.075;
-            const wave = Math.sin(tAccum * hoverSpeed);
-            zopaGroup.position.y =
-              0.08 + wave * hoverAmp + (ballBounceTimer > 0 ? Math.sin(ballBounceTimer * Math.PI) * 0.26 : 0);
+            const hoverSpeed = isCelebrating ? 5.2 : isSleeping ? 1.2 : 2.1;
+            const hopOffset = isCelebrating ? Math.abs(Math.sin(tAccum * hoverSpeed)) * 0.20 : 0;
+            const breathScale = 1 + Math.sin(tAccum * 2.2) * 0.010;
+            zopaModel.position.y =
+              baseModelY +
+              hopOffset +
+              (ballBounceTimer > 0 ? Math.sin(ballBounceTimer * Math.PI) * 0.18 : 0) -
+              (isSleeping ? 0.16 : 0);
+            zopaGroup.scale.set(
+              breathScale,
+              isSleeping ? 0.90 : 1 / Math.sqrt(breathScale),
+              breathScale
+            );
 
             if (nodeBody) {
               nodeBody.rotation.z = isCelebrating
-                ? Math.sin(tAccum * 4.5) * 0.14
-                : isSleeping
-                  ? 0.08
-                  : Math.sin(tAccum * 1.3) * 0.04;
-              nodeBody.rotation.x = isReading ? 0.12 : isSleeping ? 0.14 : Math.sin(tAccum * 1.7) * 0.03;
+                ? Math.sin(tAccum * 4.5) * 0.06
+                : Math.sin(tAccum * 1.3) * 0.015;
+              nodeBody.rotation.x = isReading ? 0.06 : isSleeping ? 0.08 : Math.sin(tAccum * 1.5) * 0.015;
+            }
+            if (nodeNeck) {
+              nodeNeck.rotation.x = isReading ? 0.18 : isSleeping ? 0.28 : isWaving ? Math.sin(tAccum * 3.0) * 0.10 : Math.sin(tAccum * 1.5) * 0.03;
+              nodeNeck.rotation.y = isThinking ? -0.14 : Math.sin(tAccum * 0.8) * 0.06;
             }
             if (nodeHead) {
               nodeHead.rotation.y = isWaving
-                ? Math.sin(tAccum * 3.0) * 0.14
+                ? Math.sin(tAccum * 3.2) * 0.16
                 : isThinking
-                  ? -0.22
-                  : Math.sin(tAccum * 0.9) * 0.08;
-              nodeHead.rotation.z = isThinking ? 0.18 : isCelebrating ? Math.sin(tAccum * 5) * 0.08 : 0.02;
-              nodeHead.rotation.x = isSleeping ? 0.25 : isReading ? 0.18 : Math.sin(tAccum * 1.8) * 0.04;
+                  ? -0.18
+                  : Math.sin(tAccum * 0.95) * 0.09;
+              nodeHead.rotation.z = isThinking ? 0.14 : isCelebrating ? Math.sin(tAccum * 5.0) * 0.09 : Math.sin(tAccum * 1.1) * 0.03;
+              nodeHead.rotation.x = isSleeping ? 0.22 : isReading ? 0.16 : Math.sin(tAccum * 1.8) * 0.04;
             }
 
-            // Flippers articulation (paddle outward-up smoothly without inward clipping)
-            if (nodeFinR) {
-              if (isWaving || isCelebrating) {
-                nodeFinR.rotation.z = 0.55 + Math.sin(tAccum * 8.5) * 0.35;
-                nodeFinR.rotation.y = 0.25;
-              } else if (isReading) {
-                nodeFinR.rotation.z = -0.15;
-                nodeFinR.rotation.y = 0.55;
-              } else {
-                nodeFinR.rotation.z = -0.32 + Math.sin(tAccum * 2.2) * 0.12;
-                nodeFinR.rotation.y = -0.22;
-              }
-            }
-            if (nodeFinL) {
-              if (isThinking) {
-                nodeFinL.rotation.z = -0.42;
-                nodeFinL.rotation.y = -0.55;
-              } else if (isCelebrating) {
-                nodeFinL.rotation.z = -0.55 - Math.sin(tAccum * 8.5) * 0.35;
-                nodeFinL.rotation.y = -0.25;
-              } else if (isReading) {
-                nodeFinL.rotation.z = 0.15;
-                nodeFinL.rotation.y = -0.55;
-              } else {
-                nodeFinL.rotation.z = 0.32 - Math.sin(tAccum * 2.2) * 0.12;
-                nodeFinL.rotation.y = 0.22;
-              }
-            }
+            // Articulated ears & tail & scholar scarf
+            if (nodeEarL) nodeEarL.rotation.z = isSleeping ? -0.35 : 0.25 + Math.sin(tAccum * 3.4) * 0.08;
+            if (nodeEarR) nodeEarR.rotation.z = isSleeping ? 0.35 : -0.25 - Math.sin(tAccum * 3.4 + 0.5) * 0.08;
             if (nodeTail) {
-              nodeTail.rotation.x = -0.42 + Math.sin(tAccum * (isCelebrating ? 7.5 : 3.2)) * 0.22;
-            }
-            if (nodeTassel) {
-              nodeTassel.rotation.z = 0.18 + Math.sin(tAccum * 3.8) * 0.14;
+              nodeTail.rotation.z = Math.sin(tAccum * (isCelebrating ? 7.5 : 2.8)) * 0.18;
+              nodeTail.rotation.x = -0.18 + Math.sin(tAccum * 2.2) * 0.06;
             }
             if (nodeScarfTail) {
-              nodeScarfTail.rotation.z = -0.28 + Math.sin(tAccum * 2.8) * 0.09;
+              nodeScarfTail.rotation.x = -0.2 + Math.sin(tAccum * 3.2) * 0.08;
             }
-            if (nodeCap) {
-              nodeCap.rotation.z = -0.16 + Math.sin(tAccum * 2.1) * 0.03;
-            }
+
+            // Quadruped legs natural prance / greeting step
+            const pranceAmp = isCelebrating ? 0.28 : isWaving ? 0.14 : 0.0;
+            if (nodeLegFL) nodeLegFL.rotation.x = pranceAmp ? Math.sin(tAccum * 6.5) * pranceAmp : 0;
+            if (nodeLegFR) nodeLegFR.rotation.x = pranceAmp && isCelebrating ? -Math.sin(tAccum * 6.5) * pranceAmp : 0;
+            if (nodeLegBL) nodeLegBL.rotation.x = pranceAmp && isCelebrating ? -Math.sin(tAccum * 6.5) * (pranceAmp * 0.7) : 0;
+            if (nodeLegBR) nodeLegBR.rotation.x = pranceAmp && isCelebrating ? Math.sin(tAccum * 6.5) * (pranceAmp * 0.7) : 0;
 
             // Periodic natural eyelid blink or Sleep close
             const blinkCycle = tAccum % 3.6;
@@ -568,15 +637,14 @@ export const ZopaMascot3D: React.FC<ZopaMascot3DProps> = ({
 
             // Live mouth jaw animation when speaking / celebrating
             if (nodeJaw) {
-              const targetJaw = isSpeaking || isCelebrating ? 0.24 + Math.abs(Math.sin(tAccum * 11)) * 0.22 : 0.16;
+              const targetJaw = isSpeaking || isCelebrating ? 0.22 + Math.abs(Math.sin(tAccum * 11)) * 0.18 : 0.10;
               nodeJaw.rotation.x += (targetJaw - nodeJaw.rotation.x) * Math.min(1, dt * 14);
             }
 
-            // Bouncy BeachBall when active
+            // Bouncy PlayBall at ground height
             if (nodeBeachBall && showBall) {
-              const ballArc = Math.abs(Math.sin(tAccum * 2.4 + ballBounceTimer * 3)) * (0.28 + ballBounceTimer * 0.55);
-              nodeBeachBall.position.y = -0.52 + ballArc;
-              nodeBeachBall.position.x = 0.86 - Math.sin(tAccum * 1.1) * 0.16;
+              const ballArc = Math.abs(Math.sin(tAccum * 2.6 + ballBounceTimer * 3)) * (0.24 + ballBounceTimer * 0.45);
+              nodeBeachBall.position.y = 0.16 + ballArc;
               nodeBeachBall.rotation.y += dt * 1.8;
               nodeBeachBall.rotation.x += dt * 1.1;
             }
