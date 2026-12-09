@@ -28,31 +28,31 @@ interface SpringState {
   velocity: number;
 }
 
-type CelStripId = 'idle' | 'blink' | 'dance' | 'wave' | 'read' | 'listen' | 'playball' | 'sleep';
+type CelStripId = 'idle' | 'dance' | 'wave' | 'read' | 'listen' | 'playball' | 'sleep';
 
-interface StripMeta {
-  src: string;
-  cols: number;
-  rows: number;
-  frames: number;
-  fps: number;
-}
+const FRAME_SIZE = 384;
+const TOTAL_FRAMES = 6;
 
-const FRAME_SIZE = 320;
-const CROSS_DISSOLVE_SEC = 0.18;
-
-const CEL_STRIP_META: Record<CelStripId, StripMeta> = {
-  idle: { src: '/assets/zola/cel/zola_cel_idle.webp', cols: 6, rows: 4, frames: 24, fps: 12 },
-  blink: { src: '/assets/zola/cel/zola_cel_blink.webp', cols: 6, rows: 2, frames: 12, fps: 26 },
-  dance: { src: '/assets/zola/cel/zola_cel_dance.webp', cols: 6, rows: 4, frames: 24, fps: 22 },
-  wave: { src: '/assets/zola/cel/zola_cel_wave.webp', cols: 6, rows: 4, frames: 24, fps: 18 },
-  read: { src: '/assets/zola/cel/zola_cel_read.webp', cols: 6, rows: 4, frames: 24, fps: 13 },
-  listen: { src: '/assets/zola/cel/zola_cel_listen.webp', cols: 6, rows: 4, frames: 24, fps: 18 },
-  playball: { src: '/assets/zola/cel/zola_cel_playball.webp', cols: 6, rows: 4, frames: 24, fps: 20 },
-  sleep: { src: '/assets/zola/cel/zola_cel_sleep.webp', cols: 6, rows: 4, frames: 24, fps: 9 },
+const CEL_STRIP_SRC: Record<CelStripId, string> = {
+  idle: '/assets/zola/cel/zola_cel_idle.webp',
+  dance: '/assets/zola/cel/zola_cel_dance.webp',
+  wave: '/assets/zola/cel/zola_cel_wave.webp',
+  read: '/assets/zola/cel/zola_cel_read.webp',
+  listen: '/assets/zola/cel/zola_cel_listen.webp',
+  playball: '/assets/zola/cel/zola_cel_playball.webp',
+  sleep: '/assets/zola/cel/zola_cel_sleep.webp',
 };
 
-const ALL_STRIPS: CelStripId[] = ['idle', 'blink', 'dance', 'wave', 'read', 'listen', 'playball', 'sleep'];
+const ALL_STRIPS: CelStripId[] = ['idle', 'dance', 'wave', 'read', 'listen', 'playball', 'sleep'];
+
+const IDLE_BREATH_SEQ = [0, 1, 2, 3, 2, 1];
+const BLINK_SINGLE_SEQ = [4, 5, 4];
+const BLINK_DOUBLE_SEQ = [4, 5, 4, 0, 4, 5, 4];
+const TALK_LIPSYNC_SEQ = [1, 2, 3, 4, 2, 3];
+const WAVE_SEQ = [0, 1, 2, 3, 4, 5, 4, 3, 2, 1];
+const DANCE_SEQ = [0, 1, 2, 3, 2, 4, 5];
+const READ_SEQ = [0, 1, 2, 3, 4, 5, 4, 2, 1];
+const LINEAR_6_SEQ = [0, 1, 2, 3, 4, 5];
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
@@ -64,11 +64,6 @@ function springStep(state: SpringState, target: number, stiffness: number, dampi
   state.velocity *= Math.exp(-damping * dt);
   state.value += state.velocity * dt;
   return state.value;
-}
-
-function easeOutCubic(t: number): number {
-  const u = clamp(t, 0, 1);
-  return 1 - Math.pow(1 - u, 3);
 }
 
 export const ZolaLivingVector: React.FC<ZolaLivingVectorProps> = ({
@@ -93,10 +88,7 @@ export const ZolaLivingVector: React.FC<ZolaLivingVectorProps> = ({
   const zzzRef = useRef<HTMLDivElement | null>(null);
 
   const imageCacheRef = useRef<Partial<Record<CelStripId, HTMLImageElement>>>({});
-  const currentDrawRef = useRef<{ strip: CelStripId; frame: number }>({ strip: 'idle', frame: 0 });
-  const prevRenderedStripRef = useRef<CelStripId | null>(null);
-  const transitionRef = useRef<{ fromStrip: CelStripId; fromFrame: number; elapsed: number } | null>(null);
-  const lastPaintedKeyRef = useRef('');
+  const lastDrawnRef = useRef<{ strip: CelStripId | ''; frame: number }>({ strip: '', frame: -1 });
 
   const [petBurstCount, setPetBurstCount] = useState(0);
   const [petHearts, setPetHearts] = useState<BurstHeart[]>([]);
@@ -124,7 +116,7 @@ export const ZolaLivingVector: React.FC<ZolaLivingVectorProps> = ({
       isStarMood);
   const isWaving = !strictExam && (action === 'Wave' || exprLower === 'greeting' || exprLower === 'onboarding' || exprLower === 'proud');
   const isPlayBall = !strictExam && (action === 'PlayBall' || exprLower === 'playing');
-  const isListening = !strictExam && exprLower === 'listening';
+  const isListening = !strictExam && (exprLower === 'listening' || accessory === 'aurora_headphones');
   const isSpeaking = !strictExam && (exprLower === 'speaking' || exprLower === 'speaking_started');
 
   const activeStrip: CelStripId = useMemo(() => {
@@ -150,7 +142,7 @@ export const ZolaLivingVector: React.FC<ZolaLivingVectorProps> = ({
     exprLower,
   ]);
 
-  // Preload active cel grid + blink + remaining strips cleanly in background
+  // Preload active cel strip immediately + remaining 6 strips cleanly in background
   useEffect(() => {
     if (typeof Image === 'undefined') return;
     let cancelled = false;
@@ -163,19 +155,18 @@ export const ZolaLivingVector: React.FC<ZolaLivingVectorProps> = ({
           setLoadedTick((n) => n + 1);
         }
       };
-      img.src = CEL_STRIP_META[id].src;
+      img.src = CEL_STRIP_SRC[id];
       imageCacheRef.current[id] = img;
     };
 
     ensureStrip(activeStrip);
     ensureStrip('idle');
-    ensureStrip('blink');
     const timer = window.setTimeout(() => {
       if (cancelled) return;
       for (const id of ALL_STRIPS) {
         ensureStrip(id);
       }
-    }, 150);
+    }, 180);
 
     return () => {
       cancelled = true;
@@ -183,89 +174,53 @@ export const ZolaLivingVector: React.FC<ZolaLivingVectorProps> = ({
     };
   }, [activeStrip]);
 
-  // Helper to paint an exact 2D cel-grid cell onto the canvas at the given alpha
-  const paintGridCell = (
-    ctx: CanvasRenderingContext2D,
-    canvas: HTMLCanvasElement,
-    stripId: CelStripId,
-    frameIdx: number,
-    alpha: number
-  ): CelStripId | null => {
-    const chosen =
-      imageCacheRef.current[stripId]?.complete && (imageCacheRef.current[stripId]?.naturalWidth ?? 0) > 0
-        ? stripId
-        : imageCacheRef.current.idle?.complete && (imageCacheRef.current.idle?.naturalWidth ?? 0) > 0
-          ? 'idle'
-          : null;
-    if (!chosen) return null;
-    const img = imageCacheRef.current[chosen]!;
-    const meta = CEL_STRIP_META[chosen];
-    const clampedFrame = ((Math.floor(frameIdx) % meta.frames) + meta.frames) % meta.frames;
-    const frameW = Math.floor(img.naturalWidth / meta.cols) || FRAME_SIZE;
-    const frameH = Math.floor(img.naturalHeight / meta.rows) || FRAME_SIZE;
-    const col = clampedFrame % meta.cols;
-    const row = Math.floor(clampedFrame / meta.cols);
-    ctx.save();
-    ctx.globalAlpha = clamp(alpha, 0, 1);
-    ctx.drawImage(img, col * frameW, row * frameH, frameW, frameH, 0, 0, canvas.width, canvas.height);
-    ctx.restore();
-    return chosen;
-  };
-
-  // Paint frame immediately on initial load or when reducedMotion/strictExam applies
-  const drawStripComposite = (stripId: CelStripId, frameIdx: number, force = false) => {
+  // Helper to paint an exact cel frame onto the unified GPU-composited canvas
+  const drawStripFrame = (stripId: CelStripId, frameIdx: number, force = false) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    const img = imageCacheRef.current[stripId] || imageCacheRef.current.idle;
+    if (!img || !img.complete || img.naturalWidth === 0) return;
+    const targetStrip = imageCacheRef.current[stripId]?.complete && (imageCacheRef.current[stripId]?.naturalWidth ?? 0) > 0
+      ? stripId
+      : 'idle';
+    const clampedFrame = Math.max(0, Math.min(TOTAL_FRAMES - 1, frameIdx));
 
-    const trans = transitionRef.current;
-    const transKey = trans ? `${trans.fromStrip}:${trans.fromFrame}:${Math.round(trans.elapsed * 60)}` : '';
-    const paintKey = `${stripId}:${frameIdx}:${transKey}:${loadedTick}`;
-    if (!force && lastPaintedKeyRef.current === paintKey) {
+    if (!force && lastDrawnRef.current.strip === targetStrip && lastDrawnRef.current.frame === clampedFrame) {
       return;
     }
 
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const drawImg = imageCacheRef.current[targetStrip]!;
+    const frameW = Math.floor(drawImg.naturalWidth / TOTAL_FRAMES) || FRAME_SIZE;
+    const frameH = drawImg.naturalHeight || FRAME_SIZE;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
-
-    let paintedStrip: CelStripId | null = null;
-    if (trans && trans.elapsed < CROSS_DISSOLVE_SEC) {
-      const t = easeOutCubic(trans.elapsed / CROSS_DISSOLVE_SEC);
-      paintGridCell(ctx, canvas, trans.fromStrip, trans.fromFrame, 1 - t);
-      paintedStrip = paintGridCell(ctx, canvas, stripId, frameIdx, t);
-    } else {
-      transitionRef.current = null;
-      paintedStrip = paintGridCell(ctx, canvas, stripId, frameIdx, 1);
-    }
-
-    if (paintedStrip) {
-      lastPaintedKeyRef.current = paintKey;
-      currentDrawRef.current = { strip: paintedStrip, frame: frameIdx };
-      if (wrapRef.current) {
-        wrapRef.current.setAttribute('data-zola-cel', paintedStrip);
-        wrapRef.current.setAttribute('data-zola-frame', String(frameIdx));
-        wrapRef.current.setAttribute('data-zola-fps', String(CEL_STRIP_META[paintedStrip].fps));
-      }
+    ctx.drawImage(
+      drawImg,
+      clampedFrame * frameW,
+      0,
+      frameW,
+      frameH,
+      0,
+      0,
+      canvas.width,
+      canvas.height
+    );
+    lastDrawnRef.current = { strip: targetStrip, frame: clampedFrame };
+    if (wrapRef.current) {
+      wrapRef.current.setAttribute('data-zola-cel', targetStrip);
+      wrapRef.current.setAttribute('data-zola-frame', String(clampedFrame));
     }
   };
 
-  // Trigger smooth 180ms cross-dissolve whenever activeStrip changes
+  // Paint frame 0 immediately once loaded
   useEffect(() => {
-    const prev = prevRenderedStripRef.current;
-    if (prev && prev !== activeStrip && !reducedMotion && !strictExam) {
-      transitionRef.current = {
-        fromStrip: currentDrawRef.current.strip || prev,
-        fromFrame: currentDrawRef.current.frame || 0,
-        elapsed: 0,
-      };
-    }
-    prevRenderedStripRef.current = activeStrip;
-    drawStripComposite(activeStrip, 0, true);
-  }, [activeStrip, loadedTick, reducedMotion, strictExam]);
+    drawStripFrame(activeStrip, 0, true);
+  }, [activeStrip, loadedTick]);
 
-  // Pause RAF when scrolled off-screen
+  // Pause animation when scrolled off-screen
   useEffect(() => {
     const el = wrapRef.current;
     if (!el || typeof IntersectionObserver === 'undefined') return;
@@ -277,7 +232,7 @@ export const ZolaLivingVector: React.FC<ZolaLivingVectorProps> = ({
     return () => obs.disconnect();
   }, []);
 
-  // Gentle cursor / touch tracking (applies cleanly to unified character)
+  // Gentle cursor / touch tracking (applies cleanly to the whole unified character)
   useEffect(() => {
     if (reducedMotion || strictExam || isSleeping) {
       targetLookRef.current = { x: 0, y: 0 };
@@ -301,11 +256,10 @@ export const ZolaLivingVector: React.FC<ZolaLivingVectorProps> = ({
     return () => window.removeEventListener('pointermove', onMove);
   }, [reducedMotion, strictExam, isSleeping]);
 
-  // Main 60 FPS Continuous Phase Cel Playback + Organic Breathing + Spring Physics Loop
+  // Main 60 FPS Cel-Animation + Spring Physics Loop
   useEffect(() => {
     if (reducedMotion || !isVisible || strictExam) {
-      transitionRef.current = null;
-      drawStripComposite(strictExam ? 'idle' : activeStrip, 0, true);
+      drawStripFrame(strictExam ? 'idle' : activeStrip, 0, true);
       if (rigRef.current) rigRef.current.style.transform = flipFacing === 'right' ? 'scaleX(-1)' : '';
       return;
     }
@@ -313,9 +267,46 @@ export const ZolaLivingVector: React.FC<ZolaLivingVectorProps> = ({
     let rafId = 0;
     let lastNow = performance.now();
     let elapsed = 0;
-    let phase = 0;
-    let blinkPhase = -1;
-    let nextBlinkAt = 2.6 + Math.random() * 2.4;
+    let seqStep = 0;
+    let nextStepAt = 0.14;
+    let blinkQueue: number[] = [];
+    let nextBlinkAt = 2.4 + Math.random() * 2.2;
+
+    const stepInterval = (): number => {
+      if (activeStrip === 'dance') return 0.105;
+      if (isSpeaking && activeStrip === 'wave') return 0.115;
+      if (activeStrip === 'wave') return 0.12;
+      if (activeStrip === 'playball') return 0.115;
+      if (activeStrip === 'listen') return 0.125;
+      if (activeStrip === 'read') return 0.185;
+      if (activeStrip === 'sleep') return 0.24;
+      return 0.155;
+    };
+
+    const pickNextFrame = (): number => {
+      if (activeStrip === 'idle') {
+        if (blinkQueue.length > 0) {
+          return blinkQueue.shift()!;
+        }
+        seqStep = (seqStep + 1) % IDLE_BREATH_SEQ.length;
+        return IDLE_BREATH_SEQ[seqStep];
+      }
+      if (activeStrip === 'wave') {
+        const seq = isSpeaking ? TALK_LIPSYNC_SEQ : WAVE_SEQ;
+        seqStep = (seqStep + 1) % seq.length;
+        return seq[seqStep];
+      }
+      if (activeStrip === 'dance') {
+        seqStep = (seqStep + 1) % DANCE_SEQ.length;
+        return DANCE_SEQ[seqStep];
+      }
+      if (activeStrip === 'read') {
+        seqStep = (seqStep + 1) % READ_SEQ.length;
+        return READ_SEQ[seqStep];
+      }
+      seqStep = (seqStep + 1) % LINEAR_6_SEQ.length;
+      return LINEAR_6_SEQ[seqStep];
+    };
 
     const frame = (now: number) => {
       rafId = requestAnimationFrame(frame);
@@ -333,46 +324,20 @@ export const ZolaLivingVector: React.FC<ZolaLivingVectorProps> = ({
         setPetBurstCount(0);
       }
 
-      if (transitionRef.current) {
-        transitionRef.current.elapsed += dt;
-        if (transitionRef.current.elapsed >= CROSS_DISSOLVE_SEC) {
-          transitionRef.current = null;
-        }
+      // Queue natural blinks on idle strip every 2.4 - 4.8s
+      if (activeStrip === 'idle' && elapsed >= nextBlinkAt && blinkQueue.length === 0) {
+        blinkQueue = Math.random() < 0.24 ? [...BLINK_DOUBLE_SEQ] : [...BLINK_SINGLE_SEQ];
+        nextBlinkAt = elapsed + 2.5 + Math.random() * 2.5;
       }
 
-      // Schedule natural 12-frame smooth blink while idling
-      if (activeStrip === 'idle' && blinkPhase < 0 && elapsed >= nextBlinkAt) {
-        blinkPhase = 0;
-        nextBlinkAt = elapsed + 2.8 + Math.random() * 2.6;
+      // Advance cel frame cleanly at target strip cadence
+      if (elapsed >= nextStepAt) {
+        const nextIdx = pickNextFrame();
+        drawStripFrame(activeStrip, nextIdx);
+        nextStepAt = elapsed + (blinkQueue.length > 0 ? 0.085 : stepInterval());
       }
 
-      let renderStrip: CelStripId = activeStrip;
-      let renderFrame = 0;
-
-      if (activeStrip === 'idle' && blinkPhase >= 0) {
-        const blinkMeta = CEL_STRIP_META.blink;
-        blinkPhase += dt * blinkMeta.fps;
-        if (blinkPhase >= blinkMeta.frames) {
-          blinkPhase = -1;
-          renderStrip = 'idle';
-          const idleMeta = CEL_STRIP_META.idle;
-          phase = (phase + dt * idleMeta.fps) % idleMeta.frames;
-          renderFrame = Math.floor(phase) % idleMeta.frames;
-        } else {
-          renderStrip = 'blink';
-          renderFrame = Math.min(blinkMeta.frames - 1, Math.floor(blinkPhase));
-        }
-      } else {
-        blinkPhase = -1;
-        const meta = CEL_STRIP_META[activeStrip];
-        const effectiveFps = activeStrip === 'wave' && isSpeaking ? 22 : meta.fps;
-        phase = (phase + dt * effectiveFps) % meta.frames;
-        renderFrame = Math.floor(phase) % meta.frames;
-      }
-
-      drawStripComposite(renderStrip, renderFrame, Boolean(transitionRef.current));
-
-      // Unified 60 FPS continuous micro-breath + cursor spring + tap bounce
+      // Unified cohesive cursor lean + gentle spring bounce (ZERO split/detached joints!)
       let tx = targetLookRef.current.x;
       const ty = targetLookRef.current.y;
       if (flipFacing === 'left') tx = -0.35;
@@ -385,18 +350,13 @@ export const ZolaLivingVector: React.FC<ZolaLivingVectorProps> = ({
       const curSx = clamp(springStep(squashSpringRef.current, 1.0, 280, 17, dt), 0.9, 1.12);
       const curSy = 1 / curSx;
 
-      const breathWave = Math.sin(elapsed * 2.4);
-      const breathY = activeStrip === 'sleep' ? breathWave * 0.6 : -breathWave * 1.4;
-      const breathScaleY = 1 + breathWave * 0.009;
-      const totalY = curHop + breathY;
-
       const rotY = lx * 6.5;
       const rotX = -ly * 3.5;
       const tiltZ = lx * 2.2;
       const mirrorX = flipFacing === 'right' ? -1 : 1;
 
       if (rigRef.current) {
-        rigRef.current.style.transform = `perspective(700px) translate3d(0, ${totalY.toFixed(2)}px, 0) rotateY(${rotY.toFixed(2)}deg) rotateX(${rotX.toFixed(2)}deg) rotateZ(${tiltZ.toFixed(2)}deg) scale(${(mirrorX * curSx).toFixed(4)}, ${(curSy * breathScaleY).toFixed(4)})`;
+        rigRef.current.style.transform = `perspective(700px) translate3d(0, ${curHop.toFixed(2)}px, 0) rotateY(${rotY.toFixed(2)}deg) rotateX(${rotX.toFixed(2)}deg) rotateZ(${tiltZ.toFixed(2)}deg) scale(${(mirrorX * curSx).toFixed(4)}, ${curSy.toFixed(4)})`;
       }
 
       if (shadowRef.current) {
@@ -457,7 +417,7 @@ export const ZolaLivingVector: React.FC<ZolaLivingVectorProps> = ({
         style={{ transform: 'translateX(-50%)' }}
       />
 
-      {/* Unified High-DPI 24-FPS Optical-Flow Cel Canvas (ZERO Detached Anatomy!) */}
+      {/* Unified High-DPI Illustrated Cel Canvas (ZERO Detached Anatomy!) */}
       <div
         ref={rigRef}
         className="relative z-10 flex h-full w-full items-center justify-center will-change-transform"

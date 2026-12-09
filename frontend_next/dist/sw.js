@@ -5,7 +5,7 @@
    Prunes obsolete zopalish-root-v2 / zopalish-next-v* / zopalish-aurora-v*
    and any cached Dolphin.glb entries immediately on activate.
    ========================================================================== */
-const CACHE_NAME = 'zopalish-root-v27-6-zola-smooth-24fps';
+const CACHE_NAME = 'zopalish-root-v27-7-zola-cel-v27-5-restore';
 const ACTIVE_CACHES = new Set([CACHE_NAME]);
 const PROTECTED_PREFIXES = ['zopa-offline-', 'zopa-saved-media-', 'zopa-offline-ocr-'];
 
