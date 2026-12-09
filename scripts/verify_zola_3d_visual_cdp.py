@@ -130,16 +130,25 @@ def main() -> int:
         time.sleep(0.8)
         cdp.screenshot("zola_web_header_avatar.png")
 
-        # 2. Living 2D Cartoon Saola Companion Room verification (with cursor tracking check)
+        # 2. Living 2D Live2D Rig Room verification (prove real eye pupil & head cursor tracking L vs R)
         cdp.call("Page.navigate", {"url": f"http://127.0.0.1:{PORT}/#companion"})
         wait_for(cdp, "document.querySelector('[data-zopa-mascot-canvas=\"zola_saola_cartoon_2d\"]') !== null")
+        time.sleep(0.9)
         cdp.eval_js(
             """(() => {
-                window.dispatchEvent(new PointerEvent('pointermove', { clientX: 780, clientY: 160, bubbles: true }));
+                window.dispatchEvent(new PointerEvent('pointermove', { clientX: 160, clientY: 260, bubbles: true }));
             })()"""
         )
-        time.sleep(1.0)
-        cdp.screenshot("zola_cartoon_idle.png")
+        time.sleep(0.75)
+        cdp.screenshot("zola_live2d_look_left.png")
+
+        cdp.eval_js(
+            """(() => {
+                window.dispatchEvent(new PointerEvent('pointermove', { clientX: 1080, clientY: 180, bubbles: true }));
+            })()"""
+        )
+        time.sleep(0.75)
+        cdp.screenshot("zola_live2d_look_right.png")
 
         # 3. Animated expressions / poses
         for pose_label, fname in [
