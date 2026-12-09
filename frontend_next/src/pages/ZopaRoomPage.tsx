@@ -485,10 +485,10 @@ export const ZopaRoomPage: React.FC = () => {
         <div className="min-w-0">
           <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
             <Bot className="h-3.5 w-3.5" />
-            <span>Phòng Đồng Hành 3D · ZOLA Sao La Studio</span>
+            <span>Không gian Đồng Hành · ZOLA Hoạt Hình Tương Tác</span>
           </div>
           <h1 className="mt-1 text-xl font-extrabold text-slate-900 sm:text-2xl dark:text-white">
-            Phòng 3D của {displayNickname}
+            Không gian của {displayNickname}
           </h1>
         </div>
 
@@ -564,7 +564,7 @@ export const ZopaRoomPage: React.FC = () => {
             {/* Official ZOLA Saola Turnaround Camera Controls */}
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200">
-                ZOLA Sao La 3D · GLB Studio ({ZOPA_40_ANIMATION_STATES.length} trạng thái)
+                ZOLA Hoạt Hình Tương Tác ({ZOPA_40_ANIMATION_STATES.length} trạng thái)
               </span>
               <div className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-slate-100 p-0.5 text-[11px] font-bold dark:border-slate-700 dark:bg-slate-800">
                 {CAMERA_ANGLES.map((ang) => (

@@ -22,6 +22,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import type { AuthModalMode } from '../components/AuthModal';
+import { ZolaLivingVector } from '../components/ZolaLivingVector';
 import {
   AGE_PROFILE_META,
   useAgeProfile,
@@ -933,11 +934,13 @@ export const HomePage: React.FC<HomePageProps> = ({
       >
           <div className="relative flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div className="flex items-center gap-4">
-              <div className="relative flex h-[76px] w-[76px] shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--soft)] p-1.5">
-                <img
-                  src="/assets/brand/zopa-official-cutout.png?v=zola268"
-                  alt={`Linh vật ${companionName}`}
-                  className="h-full w-full object-contain"
+              <div className="relative flex h-[76px] w-[76px] shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--soft)] p-1">
+                <ZolaLivingVector
+                  compact
+                  size={68}
+                  expression={rawCompanionMood}
+                  interactive={false}
+                  nickname={companionName}
                 />
               </div>
               <div className="min-w-0">
