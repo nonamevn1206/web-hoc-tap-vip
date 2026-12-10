@@ -715,7 +715,7 @@ app.add_middleware(
         "https://www.zopalish.id.vn",
         *_extra_cors,
     ],
-    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$|^https://[a-z0-9-]+\.(pages\.dev|workers\.dev|hf\.space)$",
+    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

@@ -6,11 +6,10 @@
   "assets": {
     "directory": "../frontend_next/dist",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*", "/health*", "/ws/*"],
+    "run_worker_first": ["/api/*", "/health*"],
     "not_found_handling": "none"
   },
   "vars": {
-    "BACKEND_ORIGIN_URL": "https://web-hoc-tap-vip.onrender.com",
     "RENDER_ORIGIN_URL": "https://web-hoc-tap-vip.onrender.com",
     "PUBLIC_CATALOG_TTL_SECONDS": "300"
   }

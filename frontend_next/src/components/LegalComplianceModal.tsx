@@ -107,7 +107,7 @@ export const LegalComplianceModal: React.FC<LegalComplianceModalProps> = ({
                   <strong>Quyền xóa vĩnh viễn dữ liệu:</strong> Người học đã đăng nhập có thể tự xóa toàn bộ tài khoản, bài làm và dữ liệu học tập bất cứ lúc nào tại mục <em>Cá nhân → Cài đặt → Xóa vĩnh viễn tài khoản &amp; dữ liệu</em>.
                 </li>
                 <li>
-                  Hạ tầng xử lý kỹ thuật (Cloudflare Workers, Hugging Face Spaces, Turso DB) chỉ lưu dữ liệu tiến độ học gắn với mã ẩn danh.
+                  Hạ tầng xử lý kỹ thuật (Render, Cloudflare, Turso DB) chỉ lưu dữ liệu tiến độ học gắn với mã ẩn danh.
                 </li>
               </ul>
             </>

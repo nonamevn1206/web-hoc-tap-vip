@@ -2,8 +2,7 @@
 
 export interface Env {
   ASSETS: Fetcher;
-  BACKEND_ORIGIN_URL?: string;
-  RENDER_ORIGIN_URL?: string;
+  RENDER_ORIGIN_URL: string;
   PUBLIC_CATALOG_TTL_SECONDS?: string;
 }
 
@@ -30,37 +29,6 @@ const NEVER_EDGE_CACHE_PREFIXES = [
 
 const STATIC_EXT_RE = /\.(?:js|css|json|png|jpg|jpeg|webp|avif|svg|ico|woff2?|mp3|wav|mp4|webm|glb|gltf|wasm|map|apk|txt|xml)$/i;
 
-function resolveOriginBase(env: Env): string {
-  return (env.BACKEND_ORIGIN_URL || env.RENDER_ORIGIN_URL || "https://web-hoc-tap-vip.onrender.com").replace(/\/+$/, "");
-}
-
-function buildUpstreamHeaders(request: Request, url: URL): Headers {
-  const hdrs = new Headers(request.headers);
-  hdrs.delete("host");
-  hdrs.set("X-Forwarded-Host", url.host);
-  hdrs.set("X-Forwarded-Proto", "https");
-  return hdrs;
-}
-
-function wakingBackendResponse(status = 503): Response {
-  return new Response(
-    JSON.stringify({
-      ok: false,
-      waking: true,
-      detail: "Backend đang khởi động lại, vui lòng thử lại sau vài giây.",
-    }),
-    {
-      status,
-      headers: {
-        "Content-Type": "application/json; charset=utf-8",
-        "Cache-Control": "no-store",
-        "Retry-After": "5",
-        "X-Zopa-Edge": "CF-ORIGIN-WAKING",
-      },
-    }
-  );
-}
-
 function isPublicCacheableGet(request: Request, pathname: string): boolean {
   if (request.method !== "GET") return false;
   if (request.headers.get("Authorization") || request.headers.get("Cookie")?.includes("zopa_auth=")) {
@@ -76,20 +44,11 @@ export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
     const pathname = url.pathname;
-    const isWsUpgrade = request.headers.get("Upgrade")?.toLowerCase() === "websocket";
 
-    // 1. Dynamic Backend, Health & WebSocket Routes (works with both HF Spaces *.hf.space & Render)
-    if (pathname.startsWith("/api/") || pathname.startsWith("/health") || pathname.startsWith("/ws") || isWsUpgrade) {
-      const originBase = resolveOriginBase(env);
+    // 1. Dynamic Backend & API Routes
+    if (pathname.startsWith("/api/") || pathname.startsWith("/health")) {
+      const originBase = (env.RENDER_ORIGIN_URL || "https://web-hoc-tap-vip.onrender.com").replace(/\/+$/, "");
       const upstreamUrl = new URL(pathname + url.search, originBase);
-      const upstreamHeaders = buildUpstreamHeaders(request, url);
-
-      if (isWsUpgrade) {
-        return fetch(upstreamUrl.toString(), {
-          method: request.method,
-          headers: upstreamHeaders,
-        });
-      }
 
       if (isPublicCacheableGet(request, pathname)) {
         const cache = caches.default;
@@ -100,53 +59,36 @@ export default {
           hit.headers.set("X-Zopa-Edge", "CF-CACHE-HIT");
           return hit;
         }
-        try {
-          const originResp = await fetch(upstreamUrl.toString(), {
-            method: "GET",
-            headers: upstreamHeaders,
-          });
-          if (originResp.status === 200) {
-            const ttl = Math.max(60, Number(env.PUBLIC_CATALOG_TTL_SECONDS || 300));
-            const toCache = new Response(originResp.body, originResp);
-            toCache.headers.set("Cache-Control", `public, max-age=60, s-maxage=${ttl}, stale-while-revalidate=600`);
-            toCache.headers.set("X-Zopa-Edge", "CF-CACHE-MISS");
-            ctx.waitUntil(cache.put(cacheKey, toCache.clone()));
-            return toCache;
-          }
-          if (originResp.status === 502 || originResp.status === 503 || originResp.status === 504) {
-            return wakingBackendResponse(503);
-          }
-          return originResp;
-        } catch {
-          return wakingBackendResponse(503);
+        const originResp = await fetch(new Request(upstreamUrl.toString(), request));
+        if (originResp.status === 200) {
+          const ttl = Math.max(60, Number(env.PUBLIC_CATALOG_TTL_SECONDS || 300));
+          const toCache = new Response(originResp.body, originResp);
+          toCache.headers.set("Cache-Control", `public, max-age=60, s-maxage=${ttl}, stale-while-revalidate=600`);
+          toCache.headers.set("X-Zopa-Edge", "CF-CACHE-MISS");
+          ctx.waitUntil(cache.put(cacheKey, toCache.clone()));
+          return toCache;
         }
+        return originResp;
       }
 
       // Pass private/auth/write routes straight through with strict no-store guarantee
       const reqInit: RequestInit = {
         method: request.method,
-        headers: upstreamHeaders,
+        headers: request.headers,
         redirect: "manual",
       };
       if (request.method !== "GET" && request.method !== "HEAD") {
         reqInit.body = request.body;
       }
-      try {
-        const privResp = await fetch(upstreamUrl.toString(), reqInit);
-        if (privResp.status === 502 || privResp.status === 503 || privResp.status === 504) {
-          return wakingBackendResponse(503);
-        }
-        const out = new Response(privResp.body, privResp);
-        if (!out.headers.has("Cache-Control")) {
-          out.headers.set("Cache-Control", "private, no-store");
-        }
-        return out;
-      } catch {
-        return wakingBackendResponse(503);
+      const privResp = await fetch(upstreamUrl.toString(), reqInit);
+      const out = new Response(privResp.body, privResp);
+      if (!out.headers.has("Cache-Control")) {
+        out.headers.set("Cache-Control", "private, no-store");
       }
+      return out;
     }
 
-    // 2. Immutable Hashed App Assets (/app-assets/*) -> Serve Directly from Edge Assets (even if origin sleeps!)
+    // 2. Immutable Hashed App Assets (/app-assets/*) -> Serve Directly from Edge Assets (even if Render sleeps!)
     if (pathname.startsWith("/app-assets/")) {
       const assetResp = await env.ASSETS.fetch(request);
       if (assetResp.status === 404) {
@@ -169,11 +111,8 @@ export default {
         return out;
       }
       // Fallback to origin for media hosted outside frontend_next/dist (e.g. /assets/v05/ or backend /audio/)
-      const originBase = resolveOriginBase(env);
-      return fetch(new URL(pathname + url.search, originBase).toString(), {
-        method: request.method,
-        headers: buildUpstreamHeaders(request, url),
-      });
+      const originBase = (env.RENDER_ORIGIN_URL || "https://web-hoc-tap-vip.onrender.com").replace(/\/+$/, "");
+      return fetch(new URL(pathname + url.search, originBase).toString(), request);
     }
 
     // 4. UI Routes -> Immediate Edge index.html shell (Zero Render Cold Start!)
