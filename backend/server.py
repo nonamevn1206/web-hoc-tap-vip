@@ -123,6 +123,7 @@ ZOPALISH_RELEASE_TAG = os.environ.get("ZOPALISH_RELEASE_TAG", "ZOPALISH-V25.8.1-
 BUILD_ID = ZOPALISH_BUILD_ID
 CEFR_LEVELS = ("PRE-A1", "A1", "A2", "B1", "B2", "C1", "C2")
 MONETIZATION_ENABLED = os.environ.get("MONETIZATION_ENABLED", "false").lower() == "true"
+ALLOW_THIRD_PARTY_OAUTH = os.environ.get("ALLOW_THIRD_PARTY_OAUTH", "false").strip().lower() in ("1", "true", "yes")
 DB_PATH = PROJECT_ROOT / "data" / "omni_english.db"
 if os.environ.get("ZOPALISH_V09_STAGE") == "1":
     if any(os.environ.get(key) for key in ("TURSO_DATABASE_URL", "TURSO_AUTH_TOKEN", "DATABASE_URL", "GDRIVE_SERVICE_ACCOUNT_JSON")):
@@ -698,6 +699,9 @@ app.add_middleware(
     GZipMiddleware,
     minimum_size=500,
 )
+_extra_cors = [
+    o.strip() for o in os.environ.get("EXTRA_CORS_ORIGINS", "").split(",") if o.strip()
+]
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -709,6 +713,7 @@ app.add_middleware(
         "http://localhost:8080",
         "https://zopalish.id.vn",
         "https://www.zopalish.id.vn",
+        *_extra_cors,
     ],
     allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
     allow_credentials=True,
@@ -1096,12 +1101,43 @@ async def _upsert_social_user(
     return await _sanitize_user(user), token
 
 
+def _looks_like_phone(val: str) -> bool:
+    s = (val or "").strip()
+    if not s:
+        return False
+    digits = re.sub(r"\D", "", s)
+    return 8 <= len(digits) <= 15 and bool(re.match(r"^\+?[\d\s\-().]+$", s))
+
+
+def _looks_like_email(val: str) -> bool:
+    s = (val or "").strip()
+    return "@" in s and bool(re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", s))
+
+
 async def _sanitize_user(user: dict[str, Any]) -> dict[str, Any]:
+    pii_keys = (
+        "password_hash",
+        "reset_code",
+        "reset_code_exp",
+        "email",
+        "phone",
+        "google_sub",
+        "facebook_id",
+        "full_name",
+        "address",
+        "birthday",
+    )
     safe = {
         k: v
         for k, v in user.items()
-        if k not in ("password_hash", "reset_code", "reset_code_exp")
+        if k not in pii_keys
     }
+    raw_uname = str(safe.get("username") or "").strip()
+    if _looks_like_phone(raw_uname) or _looks_like_email(raw_uname):
+        safe["username"] = f"hocvien_{str(safe.get('id') or 'anon')[-4:]}"
+    raw_disp = str(safe.get("display_name") or "").strip()
+    if not raw_disp or _looks_like_phone(raw_disp) or _looks_like_email(raw_disp):
+        safe["display_name"] = "Học viên"
     safe["role"] = str(safe.get("role") or "student")
     safe["plan"] = str(safe.get("plan") or "free")
     safe["next_level_xp"] = int(safe.get("level") or 1) * 250
@@ -1633,7 +1669,7 @@ class AdminPromoEnginePayload(BaseModel):
 class LoginPayload(BaseModel):
     username: str = Field(..., min_length=1, max_length=80)
     password: str = Field(..., min_length=1, max_length=128)
-    remember: bool = True
+    remember: bool = False
 
 
 class ChangePasswordPayload(BaseModel):
@@ -1959,26 +1995,30 @@ async def get_db_proof() -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 @app.post("/api/auth/register")
 async def auth_register(payload: RegisterPayload, request: Request, response: Response) -> dict[str, Any]:
-    uname = re.sub(r"[^A-Za-z0-9_\-\.]", "", payload.username.strip().lower())
+    raw_input = payload.username.strip()
+    if _looks_like_phone(raw_input) or _looks_like_email(raw_input) or "@" in raw_input:
+        raise HTTPException(
+            status_code=400,
+            detail="Không sử dụng số điện thoại hoặc email làm tên đăng nhập. Vui lòng chọn biệt danh ẩn danh (ví dụ: hocvien_01).",
+        )
+    uname = re.sub(r"[^A-Za-z0-9_\-\.]", "", raw_input.lower())
     if len(uname) < 2 or uname == "guest":
-        raise HTTPException(status_code=400, detail="Tên đăng nhập không hợp lệ.")
-    email = payload.email.strip().lower()
-    if email and email == os.getenv("ADMIN_EMAIL", "").strip().lower():
-        raise HTTPException(status_code=409, detail="Email này đã được đăng ký.")
-    if email and not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
-        raise HTTPException(status_code=400, detail="Địa chỉ email không hợp lệ.")
+        raise HTTPException(status_code=400, detail="Biệt danh đăng nhập không hợp lệ.")
+    if _looks_like_phone(uname):
+        raise HTTPException(
+            status_code=400,
+            detail="Không sử dụng số điện thoại làm tên đăng nhập. Vui lòng chọn biệt danh ẩn danh (ví dụ: hocvien_01).",
+        )
+    # Zero-PII policy: never persist personal email or real name on account registration
+    email = ""
     existing = await cloud_db.query_one("SELECT id FROM users WHERE lower(username) = ?", (uname,))
     if existing:
-        raise HTTPException(status_code=409, detail="Tên đăng nhập đã tồn tại.")
-    if email:
-        existing_email = await cloud_db.query_one("SELECT id FROM users WHERE lower(email) = ?", (email,))
-        if existing_email:
-            raise HTTPException(status_code=409, detail="Email này đã được đăng ký.")
+        raise HTTPException(status_code=409, detail="Biệt danh đăng nhập đã tồn tại.")
 
     role = "teacher" if str(payload.role or "").strip().lower() == "teacher" else "student"
     uid = f"u_{uuid.uuid4().hex[:16]}"
     pw_hash = await _hash_password(payload.password)
-    disp = (payload.display_name or payload.username).strip()[:80]
+    disp = "Học viên"
     today = date.today().isoformat()
     raw_cefr = str(payload.cefr_level or "").strip().upper()
     init_cefr = raw_cefr if raw_cefr in CEFR_LEVELS else ""
@@ -1997,10 +2037,10 @@ async def auth_register(payload: RegisterPayload, request: Request, response: Re
     assert user is not None
     safe_user = await _sanitize_user(user)
     safe_user["is_guest"] = False
-    token = _create_jwt(uid, uname, role, remember=True)
-    refresh_token = await _issue_refresh_session(uid, _extract_jwt_jti(token), remember=True)
-    _set_auth_cookie(response, token, request, remember=True)
-    _set_refresh_cookie(response, refresh_token, request, remember=True)
+    token = _create_jwt(uid, uname, role, remember=False)
+    refresh_token = await _issue_refresh_session(uid, _extract_jwt_jti(token), remember=False)
+    _set_auth_cookie(response, token, request, remember=False)
+    _set_refresh_cookie(response, refresh_token, request, remember=False)
     guest_sid = _verify_guest_cookie(request.cookies.get(GUEST_COOKIE_NAME, ""))
     return {
         "ok": True,
@@ -2140,6 +2180,33 @@ async def auth_logout(request: Request, response: Response) -> dict[str, Any]:
             pass
     _clear_auth_cookies(response, request, set_logged_out=True)
     return {"ok": True, "auth_state": "SIGNED_OUT", "is_authenticated": False, "is_guest": False}
+
+
+@app.delete("/api/auth/me")
+async def auth_delete_own_account(request: Request, response: Response) -> dict[str, Any]:
+    _require_not_revoked_bearer(request)
+    if not getattr(getattr(request, "state", None), "is_authenticated", False):
+        raise HTTPException(status_code=401, detail="Bạn cần đăng nhập để tự xóa tài khoản và dữ liệu.")
+    uid = resolve_user_id(request)
+    if _is_guest_uid(uid) or uid == "u_admin_root":
+        raise HTTPException(status_code=400, detail="Không áp dụng xóa cho phiên khách hoặc tài khoản quản trị gốc.")
+    target = await cloud_db.query_one("SELECT id, role FROM users WHERE id = ?", (uid,))
+    if not target:
+        raise HTTPException(status_code=404, detail="Không tìm thấy tài khoản.")
+    if str(target.get("role") or "").lower() == "admin":
+        raise HTTPException(status_code=400, detail="Không thể tự xóa tài khoản quản trị viên tối cao.")
+    jti = str(getattr(getattr(request, "state", None), "token_jti", "") or "").strip()
+    exp = int(getattr(getattr(request, "state", None), "token_exp", 0) or 0)
+    if jti:
+        await _revoke_token(jti, uid, exp)
+    await cloud_db.delete_user_cascade(uid)
+    _clear_auth_cookies(response, request, set_logged_out=True)
+    return {
+        "ok": True,
+        "deleted_user_id": uid,
+        "auth_state": "SIGNED_OUT",
+        "message_vi": "Đã xóa vĩnh viễn tài khoản và toàn bộ dữ liệu học tập của bạn.",
+    }
 
 
 @app.post("/api/auth/guest")
@@ -2303,6 +2370,8 @@ async def auth_oauth_health(request: Request) -> dict[str, Any]:
 
 @app.get("/api/auth/google/start")
 async def auth_google_start(request: Request) -> RedirectResponse:
+    if not ALLOW_THIRD_PARTY_OAUTH:
+        return RedirectResponse("/?oauth_disabled=zero_pii", status_code=302)
     oauth_cfg = await _get_oauth_config()
     if not oauth_cfg.get("google_client_id_valid"):
         return RedirectResponse("/?oauth_error=google_client_misconfigured", status_code=302)
@@ -2332,6 +2401,8 @@ async def auth_google_callback(
     state: str = Query("", max_length=512),
     error: str = Query("", max_length=120),
 ) -> RedirectResponse:
+    if not ALLOW_THIRD_PARTY_OAUTH:
+        return RedirectResponse("/?oauth_disabled=zero_pii", status_code=302)
     if error:
         return RedirectResponse(f"/?oauth_error={urlencode({'e': error})[2:]}", status_code=302)
     if not code or not _verify_oauth_state(state, "google"):
@@ -2384,6 +2455,8 @@ async def auth_google_callback(
 
 @app.get("/api/auth/facebook/start")
 async def auth_facebook_start(request: Request) -> RedirectResponse:
+    if not ALLOW_THIRD_PARTY_OAUTH:
+        return RedirectResponse("/?oauth_disabled=zero_pii", status_code=302)
     oauth_cfg = await _get_oauth_config()
     app_id = oauth_cfg["facebook_app_id"]
     app_sec = oauth_cfg["facebook_app_secret"]
@@ -2409,6 +2482,8 @@ async def auth_facebook_callback(
     state: str = Query("", max_length=512),
     error: str = Query("", max_length=120),
 ) -> RedirectResponse:
+    if not ALLOW_THIRD_PARTY_OAUTH:
+        return RedirectResponse("/?oauth_disabled=zero_pii", status_code=302)
     if error:
         return RedirectResponse(f"/?oauth_error={urlencode({'e': error})[2:]}", status_code=302)
     if not code or not _verify_oauth_state(state, "facebook"):
@@ -7038,7 +7113,7 @@ async def get_placement_listening_audio(
 
 
 @app.get("/api/exams/{exam_id}")
-async def get_exam_detail(exam_id: int) -> dict[str, Any]:
+async def get_exam_detail(exam_id: int, mode: str = Query(default="strict", pattern="^(strict|practice)$")) -> dict[str, Any]:
     def _q(conn: sqlite3.Connection) -> dict[str, Any] | None:
         row = conn.execute(f"SELECT * FROM exam_sets WHERE id = ? AND {_available_exam_sql(conn)}", (exam_id,)).fetchone()
         if not row:
@@ -7087,12 +7162,107 @@ async def get_exam_detail(exam_id: int) -> dict[str, Any]:
         item["question_count"] = computed_det_q
         item["official_q_count"] = computed_det_q
         item["publishing_gate_status"] = "verified"
+        item["exam_mode"] = mode
+
+        if mode == "strict":
+            # Never expose answer keys, model answers, or practice guides to the client before submit in Strict Mode
+            if isinstance(item.get("content"), dict):
+                ct_strict = dict(item["content"])
+                for secret_k in ("model_essay", "model_answer", "outline_vi", "tips_vi", "prompt_vi"):
+                    ct_strict.pop(secret_k, None)
+                has_audio = bool(
+                    ct_strict.get("audio_url")
+                    or (isinstance(ct_strict.get("recordings"), list) and any(isinstance(rc, dict) and rc.get("url") for rc in ct_strict["recordings"]))
+                    or (isinstance(item.get("questions"), list) and any(isinstance(q, dict) and q.get("audio_url") for q in item["questions"]))
+                )
+                if has_audio:
+                    ct_strict.pop("transcript", None)
+                    ct_strict.pop("audio_script", None)
+                    if isinstance(ct_strict.get("recordings"), list):
+                        ct_strict["recordings"] = [
+                            {k: v for k, v in rc.items() if k not in ("text", "transcript")}
+                            if isinstance(rc, dict)
+                            else rc
+                            for rc in ct_strict["recordings"]
+                        ]
+                item["content"] = ct_strict
+            if isinstance(item.get("questions"), list):
+                strict_qs = []
+                for q in item["questions"]:
+                    if not isinstance(q, dict):
+                        strict_qs.append(q)
+                        continue
+                    qc = {
+                        k: v
+                        for k, v in q.items()
+                        if k not in ("answer", "correct_answer", "accepted_answers", "answer_index", "explanation_vi", "prompt_vi", "transcript")
+                    }
+                    strict_qs.append(qc)
+                item["questions"] = strict_qs
         return item
 
     exam = await run_ro_db(_q, exam_catalog=True)
     if not exam:
         raise HTTPException(status_code=404, detail="Exam set not found")
     return {"exam": exam}
+
+
+_IRREGULAR_KEYWORD_FORMS: dict[str, set[str]] = {
+    "look": {"look", "looks", "looked", "looking"},
+    "wear": {"wear", "wears", "wore", "worn", "wearing"},
+    "run": {"run", "runs", "ran", "running"},
+    "sit": {"sit", "sits", "sat", "sitting"},
+    "stand": {"stand", "stands", "stood", "standing"},
+    "hold": {"hold", "holds", "held", "holding"},
+    "drive": {"drive", "drives", "drove", "driven", "driving"},
+    "ride": {"ride", "rides", "rode", "ridden", "riding"},
+    "read": {"read", "reads", "reading"},
+    "write": {"write", "writes", "wrote", "written", "writing"},
+    "eat": {"eat", "eats", "ate", "eaten", "eating"},
+    "drink": {"drink", "drinks", "drank", "drunk", "drinking"},
+    "buy": {"buy", "buys", "bought", "buying"},
+    "bring": {"bring", "brings", "brought", "bringing"},
+    "catch": {"catch", "catches", "caught", "catching"},
+    "take": {"take", "takes", "took", "taken", "taking"},
+    "make": {"make", "makes", "made", "making"},
+    "build": {"build", "builds", "built", "building"},
+    "speak": {"speak", "speaks", "spoke", "spoken", "speaking"},
+    "sleep": {"sleep", "sleeps", "slept", "sleeping"},
+    "keep": {"keep", "keeps", "kept", "keeping"},
+    "meet": {"meet", "meets", "met", "meeting"},
+    "sort": {"sort", "sorts", "sorted", "sorting"},
+    "work": {"work", "works", "worked", "working"},
+    "study": {"study", "studies", "studied", "studying"},
+    "wait": {"wait", "waits", "waiting", "waited"},
+}
+
+
+def _token_matches_keyword(kw: str, tokens: list[str]) -> bool:
+    kw_low = kw.strip().lower()
+    if not kw_low:
+        return False
+    tok_set = set(tokens)
+    parts = [p for p in re.findall(r"[a-z0-9'-]+", kw_low) if p]
+    if not parts:
+        return False
+    for part in parts:
+        cands = {part, f"{part}s", f"{part}es", f"{part}d", f"{part}ed", f"{part}ing"}
+        if part.endswith("e") and len(part) > 2:
+            cands.update({f"{part[:-1]}ing", f"{part}d"})
+        if part.endswith("y") and len(part) > 2:
+            cands.update({f"{part[:-1]}ies", f"{part[:-1]}ied"})
+        if part.endswith("s") and len(part) > 3:
+            cands.add(part[:-1])
+        if part.endswith("es") and len(part) > 4:
+            cands.add(part[:-2])
+        if part.endswith("ing") and len(part) > 5:
+            stem = part[:-3]
+            cands.update({stem, f"{stem}e", f"{stem}s"})
+        if part in _IRREGULAR_KEYWORD_FORMS:
+            cands.update(_IRREGULAR_KEYWORD_FORMS[part])
+        if not (tok_set & cands):
+            return False
+    return True
 
 
 def _round_half_band(val: float) -> float:
@@ -7137,7 +7307,15 @@ def _grade_writing_with_rubric(
             # Fallback if caller keyed single task by "notes" or "task1"
             pass
 
-        min_words = int(q.get("min_words") or (q.get("word_range")[0] if isinstance(q.get("word_range"), list) and q.get("word_range") else 0) or (250 if "task 2" in str(q.get("part") or "").lower() else 150))
+        raw_min = q.get("min_words")
+        if raw_min is not None:
+            min_words = int(raw_min)
+        elif isinstance(q.get("word_range"), list) and q.get("word_range"):
+            min_words = int(q.get("word_range")[0] or 0)
+        elif str(exam_type or "").upper() == "TOEIC":
+            min_words = 0
+        else:
+            min_words = 250 if "task 2" in str(q.get("part") or "").lower() else 150
         words = re.findall(r"[A-Za-z0-9'-]+", text)
         wc = len(words)
         errors: list[dict[str, str]] = []
@@ -7270,7 +7448,64 @@ def _grade_writing_with_rubric(
         weighted_band = _round_half_band(float(ai_score))
 
     et_upper = exam_type.upper()
-    if et_upper == "APTIS":
+    if et_upper == "TOEIC":
+        toeic_raw_sum = 0.0
+        toeic_max_sum = 0.0
+        for q_idx, it in enumerate(item_results):
+            q_src = questions[q_idx] if q_idx < len(questions) and isinstance(questions[q_idx], dict) else {}
+            u_ans = str(it.get("user_answer") or "").strip()
+            u_low = u_ans.lower()
+            wc_item = int(it.get("word_count") or 0)
+            q_num = int(q_src.get("number") or (q_idx + 1))
+            if q_num <= 5 or str(q_src.get("item_type") or "") == "picture_sentence":
+                max_q = 3.0
+                req_kws = [str(k).strip().lower() for k in (q_src.get("keywords") or []) if str(k).strip()]
+                u_tokens = re.findall(r"[a-z0-9'-]+", u_low)
+                kw_hits = sum(1 for k in req_kws if _token_matches_keyword(k, u_tokens)) if u_ans else 0
+                if not u_ans:
+                    sc_q = 0.0
+                else:
+                    has_sent = wc_item >= 4 and bool(re.search(r"[a-zA-Z]", u_ans))
+                    err_pen = min(1.0, len([e for e in (it.get("error_feedback") or []) if isinstance(e, dict) and e.get("issue") != "none"]) * 0.4)
+                    base_q = (1.5 if kw_hits >= len(req_kws) and req_kws else (0.8 if kw_hits >= 1 else 0.4)) + (1.5 if has_sent else 0.5) - err_pen
+                    sc_q = round(max(0.0, min(3.0, base_q)), 1)
+                it["possible"] = max_q
+                it["points"] = sc_q
+                it["is_correct"] = sc_q >= 2.0
+                it["rubric"] = {"Grammar": min(3.0, round(sc_q, 1)), "Keywords": float(len(req_kws) and min(3.0, round((kw_hits / len(req_kws)) * 3.0, 1)) or sc_q)}
+                it["feedback_vi"] = f"Câu {q_num} (Picture Sentence, thang 0–3): {sc_q}/3 điểm (Ước lượng Rubric). Số từ: {wc_item} (không áp min 8 từ)."
+            elif q_num in (6, 7) or str(q_src.get("item_type") or "") == "respond_written_request":
+                max_q = 4.0
+                if not u_ans:
+                    sc_q = 0.0
+                else:
+                    sc_q = round(max(0.5, min(4.0, (float(it.get("band") or 4.5) / 9.0) * 4.0)), 1)
+                it["possible"] = max_q
+                it["points"] = sc_q
+                it["is_correct"] = sc_q >= 2.5
+                it["rubric"] = {"Quality": sc_q, "Task": 0.0 if not u_ans else min(4.0, round(3.5 if wc_item >= 35 else 2.0, 1))}
+                it["feedback_vi"] = f"Câu {q_num} (Respond to Written Request, thang 0–4): {sc_q}/4 điểm (Ước lượng Rubric). Số từ: {wc_item}."
+            else:
+                max_q = 5.0
+                if not u_ans:
+                    sc_q = 0.0
+                else:
+                    sc_q = round(max(0.5, min(5.0, (float(it.get("band") or 4.5) / 9.0) * 5.0)), 1)
+                it["possible"] = max_q
+                it["points"] = sc_q
+                it["is_correct"] = sc_q >= 3.0
+                it["rubric"] = {"Essay": sc_q, "Development": min(5.0, round(min(5.0, wc_item / 60.0), 1))}
+                it["feedback_vi"] = f"Câu {q_num} (Opinion Essay, thang 0–5): {sc_q}/5 điểm (Ước lượng Rubric). Số từ: {wc_item} (khuyến nghị ~300)."
+            toeic_raw_sum += float(it["points"])
+            toeic_max_sum += max_q
+
+        max_sc = 200.0
+        pct = toeic_raw_sum / max(1.0, toeic_max_sum)
+        conv_sc = float(int(round((pct * 200.0) / 10.0)) * 10)
+        raw_sc = round(toeic_raw_sum, 1)
+        cefr_est = "C1+" if conv_sc >= 180 else ("B2" if conv_sc >= 150 else ("B1" if conv_sc >= 110 else "A2"))
+        summary_vi = f"Điểm ước lượng Rubric TOEIC Writing (không phải điểm chính thức ETS): {int(conv_sc)}/200 (Thô {raw_sc}/{int(toeic_max_sum)}, CEFR {cefr_est})."
+    elif et_upper == "APTIS":
         max_sc = float(len(item_results) * 5)
         raw_sc = round(sum((it["band"] / 9.0) * 5.0 for it in item_results), 2)
         conv_sc = round((weighted_band / 9.0) * 50.0, 1)
@@ -7300,6 +7535,8 @@ def _grade_writing_with_rubric(
                     "word_count": it["word_count"],
                     "min_words": it["min_words"],
                     "band": it["band"],
+                    "points": it.get("points"),
+                    "possible": it.get("possible"),
                     "rubric": it["rubric"],
                     "error_feedback": it["error_feedback"],
                 }
@@ -7313,9 +7550,30 @@ def _grade_writing_with_rubric(
 async def submit_exam(exam_id: int, payload: ExamSubmitPayload, request: Request) -> dict[str, Any]:
     uid = resolve_user_id(request)
     if payload.attempt_id:
-        att = await cloud_db.query_one("SELECT user_id FROM exam_sessions WHERE attempt_id = ?", (payload.attempt_id,))
-        if att and str(att["user_id"]) != uid:
-            raise HTTPException(status_code=403, detail="Forbidden: attempt belongs to another user")
+        att = await cloud_db.query_one(
+            "SELECT user_id, status, result_json FROM exam_sessions WHERE attempt_id = ?",
+            (payload.attempt_id,),
+        )
+        if att:
+            if str(att["user_id"]) != uid:
+                raise HTTPException(status_code=403, detail="Forbidden: attempt belongs to another user")
+            if str(att.get("status") or "") == "submitted" and att.get("result_json"):
+                cached_res: Any = None
+                try:
+                    cached_res = json.loads(str(att["result_json"]))
+                except (ValueError, TypeError):
+                    cached_res = None
+                if isinstance(cached_res, dict) and cached_res.get("assessment_status"):
+                    profile_replay = await cloud_db.ensure_user(uid)
+                    weak_replay = await cloud_db.query_all("SELECT * FROM weak_topics WHERE user_id = ? ORDER BY miss_count DESC", (uid,))
+                    return {
+                        "ok": True,
+                        "idempotent_replay": True,
+                        "exam_id": exam_id,
+                        **cached_res,
+                        "weak_topics": weak_replay,
+                        "profile": {k: v for k, v in dict(profile_replay).items() if k != "password_hash"} if profile_replay else None,
+                    }
     is_writing_pair = False
 
     if exam_id == 0 and payload.merged_exam_ids:
@@ -7392,9 +7650,11 @@ async def submit_exam(exam_id: int, payload: ExamSubmitPayload, request: Request
             qid = str(q.get("id", f"q{idx + 1}"))
             user_ans = str(payload.answers.get(qid, "")).strip()
             expected = str(q.get("answer", "")).strip()
-            accepted = [str(a).strip().lower() for a in (q.get("accepted_answers") or []) if str(a).strip()]
-            is_correct = (user_ans.lower() == expected.lower() and expected != "") or (
-                bool(user_ans) and user_ans.lower() in accepted
+            norm_user = re.sub(r"\s+", " ", user_ans).strip(" .").lower()
+            norm_exp = re.sub(r"\s+", " ", expected).strip(" .").lower()
+            accepted = [re.sub(r"\s+", " ", str(a)).strip(" .").lower() for a in (q.get("accepted_answers") or []) if str(a).strip()]
+            is_correct = (norm_user == norm_exp and norm_exp != "") or (
+                bool(norm_user) and norm_user in accepted
             )
             if not is_correct and "answer_index" in q and user_ans.isdigit():
                 is_correct = int(user_ans) == int(q["answer_index"])
@@ -7458,7 +7718,11 @@ async def submit_exam(exam_id: int, payload: ExamSubmitPayload, request: Request
         rubric_feedback = graded_w["rubric_feedback"]
     else:
         raw_score = max_score = converted = None
-        assessment_status = "ungraded" if payload.notes.strip() or any(str(v).strip() for v in payload.answers.values()) else "unanswered"
+        has_any_response = bool(payload.notes.strip() or any(str(v).strip() for v in payload.answers.values()))
+        if skill.lower() == "speaking":
+            assessment_status = "pending_evaluation" if has_any_response else "ungraded_missing_recording"
+        else:
+            assessment_status = "ungraded" if has_any_response else "unanswered"
         if not is_writing_pair and skill.lower() == "writing" and exam_type == "IELTS" and payload.notes.strip() and payload.ai_score is not None:
             if not 0 <= payload.ai_score <= 9:
                 raise HTTPException(status_code=422, detail="Invalid estimated writing band")
@@ -7484,9 +7748,37 @@ async def submit_exam(exam_id: int, payload: ExamSubmitPayload, request: Request
     )
     if payload.attempt_id:
         now_sub = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        stored_result = json.dumps(
+            {
+                "exam_type": exam_type,
+                "skill": skill,
+                **assessment,
+                "item_results": item_results,
+                "rubric_feedback": rubric_feedback,
+            },
+            ensure_ascii=False,
+        )
         await cloud_db.execute(
-            "UPDATE exam_sessions SET status = 'submitted', submitted_at = ?, updated_at = ?, result_json = ? WHERE attempt_id = ? AND user_id = ?",
-            (now_sub, now_sub, json.dumps(assessment, ensure_ascii=False), payload.attempt_id, uid),
+            """
+            INSERT INTO exam_sessions(attempt_id, user_id, exam_id, merged_exam_ids_json, status, remaining_sec, started_at, submitted_at, updated_at, result_json)
+            VALUES (?, ?, ?, ?, 'submitted', 0, ?, ?, ?, ?)
+            ON CONFLICT(attempt_id) DO UPDATE SET
+                status = 'submitted',
+                submitted_at = excluded.submitted_at,
+                updated_at = excluded.updated_at,
+                result_json = excluded.result_json
+            WHERE exam_sessions.user_id = excluded.user_id
+            """,
+            (
+                payload.attempt_id,
+                uid,
+                exam_id,
+                json.dumps(payload.merged_exam_ids or []),
+                now_sub,
+                now_sub,
+                now_sub,
+                stored_result,
+            ),
         )
     mins = max(2, round(payload.duration_sec / 60))
     profile = await cloud_db.record_study_and_xp(uid, skill=f"{exam_type.lower()}_{skill.lower()}", minutes_spent=mins, xp_earned=50)
@@ -11673,6 +11965,7 @@ _mount_multi_dir_asset("/assets/arcade", "arcade", "zopalish_dist_arcade", cache
 _mount_multi_dir_asset("/assets/zopa", "zopa", "zopalish_dist_zopa", cache_control="public, max-age=86400")
 _mount_multi_dir_asset("/assets/zola", "zola", "zopalish_dist_zola", cache_control="public, max-age=86400")
 _mount_multi_dir_asset("/assets/real-media", "real-media", "zopalish_real_media", cache_control="public, max-age=604800")
+_mount_multi_dir_asset("/assets/v43-photos", "v43-photos", "zopalish_v43_photos", cache_control="public, max-age=86400")
 
 if WEB_DIR.exists():
     if not (NEXT_DIST_DIR / "index.html").is_file():

@@ -305,8 +305,13 @@ class MainActivity : AppCompatActivity() {
             displayZoomControls = false
             mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
             cacheMode = WebSettings.LOAD_DEFAULT
+            @Suppress("DEPRECATION")
+            saveFormData = false
             // Clean mobile Chrome UA (no "; wv)" token) so Google & YouTube Premium login stay active
             userAgentString = CHROME_MOBILE_UA
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            webView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         }
 
         webView.addJavascriptInterface(OmniAndroidBridge(this), "OmniAndroidBridge")

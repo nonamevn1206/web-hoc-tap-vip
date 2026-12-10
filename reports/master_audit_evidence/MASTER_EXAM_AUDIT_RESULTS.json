@@ -1,0 +1,140 @@
+{
+  "generated_at_utc": "2026-12-09T10:43:28.422851+00:00",
+  "repairs": {
+    "cambridge_simulated_upserted": 4,
+    "sequential_q_numbers_normalized": 403,
+    "toeic_writing_ets_invariants_verified": 8,
+    "aptis_reading_duration_35_fixed": 1,
+    "aptis_speaking_photo_mismatch_fixed": 1,
+    "cambridge_level_mismatch_quarantined": 33
+  },
+  "residual_active_defects_count": 0,
+  "residual_active_defects": [],
+  "families": {
+    "APTIS:grammar_vocab": {
+      "total_rows": 97,
+      "active_rows": 6,
+      "active_questions": 300,
+      "quarantined_rows": 91
+    },
+    "APTIS:listening": {
+      "total_rows": 92,
+      "quarantined_rows": 78,
+      "active_rows": 14,
+      "active_questions": 196
+    },
+    "APTIS:reading": {
+      "total_rows": 94,
+      "active_rows": 73,
+      "active_questions": 1602,
+      "quarantined_rows": 21
+    },
+    "APTIS:speaking": {
+      "total_rows": 89,
+      "active_rows": 17,
+      "active_questions": 74,
+      "quarantined_rows": 72
+    },
+    "APTIS:writing": {
+      "total_rows": 89,
+      "active_rows": 21,
+      "active_questions": 92,
+      "quarantined_rows": 68
+    },
+    "CAMBRIDGE:listening": {
+      "total_rows": 24,
+      "quarantined_rows": 24
+    },
+    "CAMBRIDGE:mixed_full": {
+      "total_rows": 69,
+      "active_rows": 14,
+      "active_questions": 164,
+      "quarantined_rows": 55
+    },
+    "CAMBRIDGE:reading": {
+      "total_rows": 6,
+      "quarantined_rows": 6
+    },
+    "CAMBRIDGE:reading_writing": {
+      "total_rows": 22,
+      "active_rows": 12,
+      "active_questions": 174,
+      "quarantined_rows": 10
+    },
+    "CAMBRIDGE:speaking": {
+      "total_rows": 15,
+      "active_rows": 6,
+      "active_questions": 13,
+      "quarantined_rows": 9
+    },
+    "IELTS:listening": {
+      "total_rows": 71,
+      "active_rows": 36,
+      "active_questions": 678,
+      "quarantined_rows": 35
+    },
+    "IELTS:mixed_full": {
+      "total_rows": 66,
+      "quarantined_rows": 45,
+      "active_rows": 21,
+      "active_questions": 318
+    },
+    "IELTS:reading": {
+      "total_rows": 117,
+      "active_rows": 59,
+      "active_questions": 2443,
+      "quarantined_rows": 58
+    },
+    "IELTS:speaking": {
+      "total_rows": 31,
+      "active_rows": 15,
+      "active_questions": 108,
+      "quarantined_rows": 16
+    },
+    "IELTS:writing": {
+      "total_rows": 48,
+      "active_rows": 30,
+      "active_questions": 47,
+      "quarantined_rows": 18
+    },
+    "SCHOOL:reading": {
+      "total_rows": 108,
+      "active_rows": 63,
+      "active_questions": 2520,
+      "quarantined_rows": 45
+    },
+    "TOEIC:listening": {
+      "total_rows": 105,
+      "active_rows": 25,
+      "active_questions": 340,
+      "quarantined_rows": 80
+    },
+    "TOEIC:mixed_full": {
+      "total_rows": 75,
+      "quarantined_rows": 54,
+      "active_rows": 21,
+      "active_questions": 510
+    },
+    "TOEIC:reading": {
+      "total_rows": 109,
+      "active_rows": 38,
+      "active_questions": 832,
+      "quarantined_rows": 71
+    },
+    "TOEIC:speaking": {
+      "total_rows": 27,
+      "active_rows": 7,
+      "active_questions": 77,
+      "quarantined_rows": 20
+    },
+    "TOEIC:writing": {
+      "total_rows": 28,
+      "active_rows": 8,
+      "active_questions": 64,
+      "quarantined_rows": 20
+    }
+  },
+  "total_active_sets": 486,
+  "total_active_questions": 10552,
+  "total_quarantined_sets": 896
+}

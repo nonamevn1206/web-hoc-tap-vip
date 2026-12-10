@@ -458,8 +458,8 @@
           <div class="p-4 rounded-2xl border border-emerald-500/35 bg-emerald-500/[0.08] space-y-3">
             <div class="flex items-center justify-between gap-3">
               <div class="min-w-0">
-                <div class="text-sm font-bold text-theme-primary truncate">${esc(user.display_name || user.username)}</div>
-                <div class="text-xs text-theme-muted truncate">${esc(user.email || user.username)} • Vai trò: <strong>${user.role === 'admin' ? 'Quản trị viên' : user.role === 'teacher' ? 'Giáo viên' : 'Học viên'}</strong></div>
+                <div class="text-sm font-bold text-theme-primary truncate">Tài khoản học viên ẩn danh</div>
+                <div class="text-xs text-theme-muted truncate">Vai trò: <strong>${user.role === 'admin' ? 'Quản trị viên' : user.role === 'teacher' ? 'Giáo viên' : 'Học viên'}</strong> • Không lưu SĐT / Email</div>
               </div>
               <button id="auth-logout-btn" type="button" class="px-3.5 py-1.5 rounded-full bg-rose-500/15 text-rose-600 border border-rose-500/30 text-xs font-bold whitespace-nowrap shrink-0">Đăng xuất</button>
             </div>
@@ -470,42 +470,20 @@
             </div>
           </div>
         ` : `
-          <div id="auth-mode-pills" class="liquid-pill-group grid grid-cols-3 w-full">
+          <div id="auth-mode-pills" class="liquid-pill-group grid grid-cols-2 w-full">
             <button id="auth-tab-login" type="button" class="liquid-pill-btn is-active text-center" data-auth-tab="login">Đăng nhập</button>
             <button id="auth-tab-register" type="button" class="liquid-pill-btn text-center" data-auth-tab="register">Đăng ký</button>
-            <button id="auth-tab-forgot" type="button" class="liquid-pill-btn text-center" data-auth-tab="forgot">Quên mật khẩu</button>
           </div>
 
-          <!-- Social OAuth 2.0 Sign-In (Google & Facebook Redirect) -->
-          <div class="space-y-2.5">
-            <div id="auth-gsi-container" class="hidden flex justify-center"></div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <button id="auth-google-btn" type="button" class="w-full py-2.5 px-3.5 rounded-xl bg-white text-slate-900 border border-slate-200 hover:border-slate-400 hover:shadow-sm flex items-center justify-center gap-2 text-xs font-semibold transition">
-                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.7-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.2 0-5.9-2.1-6.9-5H1.1v3.1C3.1 21.3 7.2 24 12 24z"/><path fill="#FBBC05" d="M5.1 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3V6.6H1.1C.4 8.2 0 10 0 12s.4 3.8 1.1 5.4l4-3.1z"/><path fill="#EA4335" d="M12 4.7c1.8 0 3.4.6 4.6 1.8l3.5-3.5C18 1.1 15.2 0 12 0 7.2 0 3.1 2.7 1.1 6.6l4 3.1c1-2.9 3.7-5 6.9-5z"/></svg>
-                <span>Tiếp tục với Google</span>
-              </button>
-              <button id="auth-facebook-btn" type="button" class="w-full py-2.5 px-3.5 rounded-xl bg-[#1877F2] hover:bg-[#166FE5] text-white border border-[#1877F2] flex items-center justify-center gap-2 text-xs font-semibold shadow-sm transition">
-                <svg class="w-4 h-4 shrink-0 fill-current" viewBox="0 0 24 24"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
-                <span>Tiếp tục với Facebook</span>
-              </button>
-            </div>
-            <div id="auth-oauth-setup-hint" class="hidden p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-[11px] text-theme-secondary space-y-1"></div>
-            <div class="flex items-center gap-2.5 text-[11px] text-theme-muted pt-0.5">
-              <div class="flex-1 h-px bg-[var(--border-glass)]"></div>
-              <span>hoặc dùng Email / Tên tài khoản</span>
-              <div class="flex-1 h-px bg-[var(--border-glass)]"></div>
-            </div>
-          </div>
-
-          <form id="auth-login-form" class="space-y-3">
+          <form id="auth-login-form" autocomplete="off" class="space-y-3">
             <div class="space-y-1">
-              <label class="text-[11px] font-semibold text-theme-muted ml-1">Email hoặc tên đăng nhập</label>
-              <input id="auth-login-user" type="text" required autocomplete="username" placeholder="vd: hocvien@gmail.com" class="studio-input w-full px-3.5 py-2.5 text-sm" />
+              <label class="text-[11px] font-semibold text-theme-muted ml-1">Biệt danh tài khoản</label>
+              <input id="auth-login-user" name="zopa_anon_alias" type="text" required autocomplete="off" placeholder="vd: hocvien_01" class="studio-input w-full px-3.5 py-2.5 text-sm" />
             </div>
             <div class="space-y-1">
               <label class="text-[11px] font-semibold text-theme-muted ml-1">Mật khẩu</label>
               <div class="relative">
-                <input id="auth-login-pass" type="password" required autocomplete="current-password" placeholder="Nhập mật khẩu" class="studio-input w-full px-3.5 py-2.5 pr-10 text-sm" />
+                <input id="auth-login-pass" name="zopa_anon_pass" type="password" required autocomplete="off" placeholder="Nhập mật khẩu" class="studio-input w-full px-3.5 py-2.5 pr-10 text-sm" />
                 <button type="button" class="auth-eye-btn absolute right-3 top-1/2 -translate-y-1/2 text-theme-muted hover:text-theme-primary" data-target="auth-login-pass" aria-label="Hiện mật khẩu">
                   <i data-lucide="eye" class="w-4 h-4"></i>
                 </button>
@@ -514,14 +492,10 @@
             <button id="auth-login-submit" type="submit" class="btn-primary-gradient w-full py-2.5 text-sm font-semibold">Đăng nhập</button>
           </form>
 
-          <form id="auth-reg-form" class="hidden space-y-3">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <input id="auth-reg-user" type="text" required autocomplete="username" placeholder="Tên tài khoản (vd: minh_ielts)" class="studio-input px-3.5 py-2 text-sm" />
-              <input id="auth-reg-name" type="text" autocomplete="name" placeholder="Họ và tên hiển thị" class="studio-input px-3.5 py-2 text-sm" />
-            </div>
-            <input id="auth-reg-email" type="email" required autocomplete="email" placeholder="Email (vd: tenban@gmail.com)" class="studio-input w-full px-3.5 py-2 text-sm" />
+          <form id="auth-reg-form" autocomplete="off" class="hidden space-y-3">
+            <input id="auth-reg-user" name="zopa_anon_alias_reg" type="text" required autocomplete="off" placeholder="Biệt danh ẩn danh (vd: hocvien_01, không dùng SĐT)" class="studio-input w-full px-3.5 py-2 text-sm" />
             <div class="relative">
-              <input id="auth-reg-pass" type="password" required minlength="6" autocomplete="new-password" placeholder="Mật khẩu (tối thiểu 6 ký tự)" class="studio-input w-full px-3.5 py-2 pr-10 text-sm" />
+              <input id="auth-reg-pass" name="zopa_anon_pass_reg" type="password" required minlength="6" autocomplete="off" placeholder="Mật khẩu (tối thiểu 6 ký tự)" class="studio-input w-full px-3.5 py-2 pr-10 text-sm" />
               <button type="button" class="auth-eye-btn absolute right-3 top-1/2 -translate-y-1/2 text-theme-muted hover:text-theme-primary" data-target="auth-reg-pass" aria-label="Hiện mật khẩu">
                 <i data-lucide="eye" class="w-4 h-4"></i>
               </button>
@@ -695,10 +669,15 @@
       const btn = document.getElementById('auth-reg-submit');
       if (btn) { btn.disabled = true; btn.textContent = 'Đang tạo tài khoản...'; }
       try {
+        const rawU = document.getElementById('auth-reg-user').value.trim();
+        const digits = rawU.replace(/\D/g, '');
+        if (rawU.includes('@') || (digits.length >= 8 && digits.length <= 15 && /^\+?[\d\s\-().]+$/.test(rawU))) {
+          throw new Error('Không dùng số điện thoại hoặc email làm tên đăng nhập.');
+        }
         const payload = {
-          username: document.getElementById('auth-reg-user').value.trim(),
-          display_name: document.getElementById('auth-reg-name').value.trim(),
-          email: document.getElementById('auth-reg-email').value.trim(),
+          username: rawU,
+          display_name: '',
+          email: '',
           password: document.getElementById('auth-reg-pass').value,
           role: document.getElementById('auth-reg-role').value,
           cefr_level: document.getElementById('auth-reg-cefr').value,

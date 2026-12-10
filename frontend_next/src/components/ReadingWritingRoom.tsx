@@ -26,6 +26,17 @@ import { zopaBus } from '../lib/zopaBus';
 import { ExamQuestionNavigatorSheet } from './ExamQuestionNavigatorSheet';
 import { GlassSegmentedControl } from './glass';
 import type { WritingStudioMode } from '../lib/writingDraftStore';
+import {
+  clearExamDraft,
+  generateAttemptId,
+  getTabInstanceId,
+  loadExamDraft,
+  makeExamDraftKey,
+  makeLegacyExamDraftKey,
+  saveExamDraftSync,
+  type ExamDraftPayload,
+} from '../lib/examDraftPersistence';
+import { unifiedPlaybackCoordinator } from '../lib/mediaController';
 import type { ExamDetail, ExamQuestion } from '../types';
 
 const LazyGuidedWritingStudio = React.lazy(() => import('./GuidedWritingStudio'));
@@ -157,6 +168,8 @@ interface GradedItem {
   word_count?: number;
   min_words?: number;
   band?: number;
+  points?: number;
+  possible?: number;
   rubric?: Record<string, number>;
   error_feedback?: ErrorFeedbackItem[];
   feedback_vi?: string;
@@ -168,6 +181,8 @@ interface RubricTaskFeedback {
   word_count?: number;
   min_words?: number;
   band?: number;
+  points?: number;
+  possible?: number;
   rubric?: Record<string, number>;
   error_feedback?: ErrorFeedbackItem[];
 }
@@ -681,7 +696,9 @@ const SvgChartView: React.FC<{ spec: unknown }> = ({ spec }) => {
   );
 };
 
-export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, onExit, onSubmitted }) => {
+export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam: initialExam, onExit, onSubmitted }) => {
+  const [liveExam, setLiveExam] = useState<ExamDetail | null>(null);
+  const exam = liveExam && liveExam.id === initialExam.id ? liveExam : initialExam;
   const examType = String(exam.exam_type || '').toUpperCase();
   const isIelts = examType === 'IELTS';
   const isToeic = examType === 'TOEIC';
@@ -693,6 +710,7 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
   const skill = String(exam.skill || '').toLowerCase();
   const content = (exam.content || {}) as Record<string, unknown>;
   const renderer = String(content.renderer || '').toLowerCase();
+  const hasVerifiedStructureAudit = String(content.audit_status || '') === 'auto_audited_structure_passed';
 
   const isAptisGrammarVocab = useMemo(() => {
     if (!isAptis) return false;
@@ -816,74 +834,68 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
     return groups;
   }, [isAptisGrammarVocab, questions]);
 
-  const draftStorageKey = `zopa_exam_draft_rw_${exam.id}`;
+  const draftStorageKey = makeExamDraftKey('rw', exam.id);
+  const legacyDraftKey = makeLegacyExamDraftKey('rw', exam.id);
+  const defaultDurationSec = Math.max(60, (exam.duration_mins || 45) * 60);
+  const initialDraft = useMemo(
+    () => loadExamDraft(draftStorageKey, legacyDraftKey),
+    [draftStorageKey, legacyDraftKey]
+  );
 
+  const attemptIdRef = useRef<string>(initialDraft?.attemptId || generateAttemptId());
   const [examMode, setExamMode] = useState<'strict' | 'practice'>('strict');
   const isStrictMode = examMode === 'strict';
 
-  const [activePartKey, setActivePartKey] = useState<string>(() => partGroups[0]?.key || '1');
-  const [activeQuestionIdx, setActiveQuestionIdx] = useState<number>(0);
-  const [restoredDraftNotice, setRestoredDraftNotice] = useState<boolean>(() => {
-    try {
-      const raw = localStorage.getItem(draftStorageKey);
-      if (raw) {
-        const parsed = JSON.parse(raw) as { answers?: Record<string, string> };
-        return Boolean(
-          parsed.answers && Object.values(parsed.answers).some((v) => String(v || '').trim().length > 0)
-        );
-      }
-    } catch {
-      // ignore
-    }
-    return false;
+  const [activePartKey, setActivePartKey] = useState<string>(() => {
+    const savedPart = initialDraft?.activePartKey;
+    if (savedPart && partGroups.some((g) => g.key === savedPart)) return savedPart;
+    return partGroups[0]?.key || '1';
   });
+  const [activeQuestionIdx, setActiveQuestionIdx] = useState<number>(() => {
+    const savedIdx = initialDraft?.activeQuestionIdx;
+    if (typeof savedIdx === 'number' && savedIdx >= 0 && savedIdx < Math.max(1, questions.length)) {
+      return savedIdx;
+    }
+    return 0;
+  });
+  const [restoredDraftNotice, setRestoredDraftNotice] = useState<boolean>(() =>
+    Boolean(
+      initialDraft?.answers && Object.values(initialDraft.answers).some((v) => String(v || '').trim().length > 0)
+    )
+  );
+  const [conflictDraft, setConflictDraft] = useState<ExamDraftPayload | null>(null);
   const [showModelGuide, setShowModelGuide] = useState<boolean>(false);
-  const [answers, setAnswers] = useState<Record<string, string>>(() => {
-    try {
-      const raw = localStorage.getItem(draftStorageKey);
-      if (raw) {
-        const parsed = JSON.parse(raw) as { answers?: Record<string, string> };
-        if (parsed.answers && typeof parsed.answers === 'object') return parsed.answers;
-      }
-    } catch {
-      // ignore draft read errors
-    }
-    return {};
-  });
+  const [answers, setAnswers] = useState<Record<string, string>>(() => initialDraft?.answers || {});
   const [reorderState, setReorderState] = useState<Record<string, string[]>>(() => {
     const init: Record<string, string[]> = {};
     questions.forEach((q, idx) => {
       const qid = String(q.id || `q${idx + 1}`);
       if (q.item_type === 'reorder' && Array.isArray(q.jumbled_sentences)) {
-        init[qid] = (q.jumbled_sentences as string[]).map((s) => sanitizeExamText(s));
+        const savedOrder = initialDraft?.reorderState?.[qid];
+        init[qid] =
+          Array.isArray(savedOrder) && savedOrder.length === q.jumbled_sentences.length
+            ? savedOrder
+            : (q.jumbled_sentences as string[]).map((s) => sanitizeExamText(s));
       }
     });
     return init;
   });
-  const [flagged, setFlagged] = useState<Record<string, boolean>>(() => {
-    try {
-      const raw = localStorage.getItem(draftStorageKey);
-      if (raw) {
-        const parsed = JSON.parse(raw) as { flagged?: Record<string, boolean> };
-        if (parsed.flagged && typeof parsed.flagged === 'object') return parsed.flagged;
-      }
-    } catch {
-      // ignore
-    }
-    return {};
-  });
+  const [flagged, setFlagged] = useState<Record<string, boolean>>(() => initialDraft?.flagged || {});
   const [lastSavedAt, setLastSavedAt] = useState<string>('');
   const [mobilePaneTab, setMobilePaneTab] = useState<'passage' | 'questions'>('passage');
   const passagePaneRef = useRef<HTMLElement | null>(null);
   const questionsPaneRef = useRef<HTMLElement | null>(null);
   const passageScrollPosRef = useRef<number>(0);
   const questionsScrollPosRef = useRef<number>(0);
+  const mixedAudioRef = useRef<HTMLAudioElement | null>(null);
   const [activeRubric, setActiveRubric] = useState<'TA' | 'CC' | 'LR' | 'GR'>('TA');
   const [highlightedWords, setHighlightedWords] = useState<Record<string, string>>({});
   const [highlightColor, setHighlightColor] = useState<'amber' | 'emerald' | 'rose'>('amber');
   const [lookupWord, setLookupWord] = useState<VocabLookupInfo | null>(null);
-  const [remainingSec, setRemainingSec] = useState<number>(() => Math.max(60, (exam.duration_mins || 45) * 60));
-  const [elapsedSec, setElapsedSec] = useState<number>(0);
+  const [remainingSec, setRemainingSec] = useState<number>(() =>
+    initialDraft?.remainingSec !== undefined ? initialDraft.remainingSec : defaultDurationSec
+  );
+  const [elapsedSec, setElapsedSec] = useState<number>(() => initialDraft?.elapsedSec ?? 0);
   const [aiEvalMap, setAiEvalMap] = useState<Record<string, AiEvalResponse>>({});
   const [aiBusyId, setAiBusyId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -899,7 +911,7 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
   const splitContainerRef = useRef<HTMLDivElement | null>(null);
   const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
-  // Enforce Strict Exam Isolation via zopaBus (hides Zopa & pauses aurora animations in strict mode)
+  // Enforce Strict Exam Isolation via zopaBus + fetch mode-scoped exam payload when toggling
   useEffect(() => {
     zopaBus.setStrictExam(isStrictMode);
     return () => {
@@ -907,20 +919,94 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
     };
   }, [isStrictMode]);
 
-  // Autosave answers & review flags locally while attempt is in progress
   useEffect(() => {
     if (result) return;
-    if (Object.keys(answers).length === 0 && Object.keys(flagged).length === 0) return;
-    try {
-      localStorage.setItem(draftStorageKey, JSON.stringify({ answers, flagged, savedAt: Date.now() }));
-      const now = new Date();
-      setLastSavedAt(
-        `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
-      );
-    } catch {
-      // ignore storage quota errors
+    if (examMode === 'practice' && (!liveExam || liveExam.exam_mode !== 'practice')) {
+      let cancelled = false;
+      void apiGet<{ exam: ExamDetail }>(`/api/exams/${exam.id}?mode=practice`)
+        .then((res) => {
+          if (!cancelled && res?.exam) setLiveExam(res.exam);
+        })
+        .catch(() => {
+          // keep current view if offline
+        });
+      return () => {
+        cancelled = true;
+      };
     }
-  }, [answers, flagged, draftStorageKey, result]);
+  }, [examMode, exam.id, liveExam, result]);
+
+  const draftSnapshotRef = useRef({
+    answers,
+    flagged,
+    reorderState,
+    activeQuestionIdx,
+    activePartKey,
+    remainingSec,
+    elapsedSec,
+  });
+  draftSnapshotRef.current = {
+    answers,
+    flagged,
+    reorderState,
+    activeQuestionIdx,
+    activePartKey,
+    remainingSec,
+    elapsedSec,
+  };
+
+  const flushDraftNow = useCallback(
+    (overrides?: Partial<typeof draftSnapshotRef.current>) => {
+      if (result) return;
+      const snap = { ...draftSnapshotRef.current, ...overrides };
+      draftSnapshotRef.current = snap;
+      const hhmm = saveExamDraftSync(draftStorageKey, {
+        attemptId: attemptIdRef.current,
+        ...snap,
+      });
+      setLastSavedAt(hhmm);
+    },
+    [draftStorageKey, result]
+  );
+
+  // Sync draft + timer before unload/pagehide/unmount and detect cross-tab conflicts
+  useEffect(() => {
+    if (result) return;
+    const handleUnload = () => flushDraftNow();
+    const handleStorage = (ev: StorageEvent) => {
+      if (ev.key !== draftStorageKey || !ev.newValue) return;
+      try {
+        const incoming = JSON.parse(ev.newValue) as ExamDraftPayload;
+        if (incoming?.tabId && incoming.tabId !== getTabInstanceId()) {
+          setConflictDraft(incoming);
+        }
+      } catch {
+        // ignore
+      }
+    };
+    window.addEventListener('beforeunload', handleUnload);
+    window.addEventListener('pagehide', handleUnload);
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      window.removeEventListener('beforeunload', handleUnload);
+      window.removeEventListener('pagehide', handleUnload);
+      window.removeEventListener('storage', handleStorage);
+    };
+  }, [draftStorageKey, flushDraftNow, result]);
+
+  useEffect(() => {
+    const unregCoord = unifiedPlaybackCoordinator.register('rw-mixed-audio', () => {
+      const a = mixedAudioRef.current;
+      if (a && !a.paused) {
+        try {
+          a.pause();
+        } catch {
+          // ignore
+        }
+      }
+    });
+    return () => unregCoord();
+  }, []);
 
   useEffect(() => {
     const onResize = () => setIsDesktop(window.innerWidth >= 1024);
@@ -959,15 +1045,23 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
   }, [isDraggingSplit]);
 
   useEffect(() => {
+    if (result) return;
     const t = window.setInterval(() => {
       setElapsedSec((p) => p + 1);
-      setRemainingSec((p) => (p > 0 ? p - 1 : 0));
+      setRemainingSec((p) => {
+        const nextRem = p > 0 ? p - 1 : 0;
+        if (nextRem % 5 === 0) {
+          flushDraftNow({ remainingSec: nextRem, elapsedSec: draftSnapshotRef.current.elapsedSec + 1 });
+        }
+        return nextRem;
+      });
     }, 1000);
     return () => {
       window.clearInterval(t);
+      flushDraftNow();
       zopaAudio.stopAll();
     };
-  }, [exam.id]);
+  }, [exam.id, result, flushDraftNow]);
 
   // Clear floating study aids whenever entering Strict mode
   useEffect(() => {
@@ -1049,9 +1143,12 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
   }, [activeGroup, partGroups.length, questions]);
 
   const activeWritingQuestion = useMemo(() => {
-    const idx = visibleIndices[0] ?? 0;
-    return questions[idx];
-  }, [visibleIndices, questions]);
+    const safeIdx =
+      activeQuestionIdx >= 0 && activeQuestionIdx < questions.length
+        ? activeQuestionIdx
+        : (visibleIndices[0] ?? 0);
+    return questions[safeIdx];
+  }, [activeQuestionIdx, visibleIndices, questions]);
 
   const cambridgePart7Storyboard = useMemo(() => {
     if (!isCambridge || activePartKey !== '7') return null;
@@ -1145,8 +1242,11 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
       const nextIdx = idx + dir;
       if (nextIdx < 0 || nextIdx >= list.length) return prev;
       [list[idx], list[nextIdx]] = [list[nextIdx], list[idx]];
-      setAnswers((aPrev) => ({ ...aPrev, [qid]: list.join('|') }));
-      return { ...prev, [qid]: list };
+      const nextAnswers = { ...draftSnapshotRef.current.answers, [qid]: list.join('|') };
+      const nextReorder = { ...prev, [qid]: list };
+      setAnswers(nextAnswers);
+      flushDraftNow({ answers: nextAnswers, reorderState: nextReorder });
+      return nextReorder;
     });
   };
 
@@ -1234,15 +1334,12 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
         notes: isWritingMode ? combinedNotes : '',
         merged_exam_ids: [],
         subset_ids: [],
-        attempt_id: '',
+        attempt_id: attemptIdRef.current,
       });
       setResult(res);
       setRestoredDraftNotice(false);
-      try {
-        localStorage.removeItem(draftStorageKey);
-      } catch {
-        // ignore
-      }
+      setConflictDraft(null);
+      clearExamDraft(draftStorageKey, legacyDraftKey);
       zopaBus.emitEvent('lesson_complete', {
         examId: exam.id,
         examType,
@@ -1283,6 +1380,7 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
       const targetPart = partKey || partGroups.find((g) => g.indices.includes(qIdx))?.key;
       if (targetPart) setActivePartKey(targetPart);
       setActiveQuestionIdx(qIdx);
+      flushDraftNow({ activeQuestionIdx: qIdx, activePartKey: targetPart || activePartKey });
       if (typeof window !== 'undefined' && window.innerWidth < 1024) {
         setMobilePaneTab('questions');
       }
@@ -1292,15 +1390,17 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
         cardRefs.current[qid]?.scrollIntoView({ behavior: 'auto', block: 'center' });
       }, 30);
     },
-    [partGroups, questions]
+    [partGroups, questions, flushDraftNow, activePartKey]
   );
 
   const handleSelectPart = (partKey: string) => {
     setActivePartKey(partKey);
     const grp = partGroups.find((g) => g.key === partKey);
+    const nextIdx = grp && grp.indices.length > 0 ? grp.indices[0] : activeQuestionIdx;
     if (grp && grp.indices.length > 0) {
-      setActiveQuestionIdx(grp.indices[0]);
+      setActiveQuestionIdx(nextIdx);
     }
+    flushDraftNow({ activePartKey: partKey, activeQuestionIdx: nextIdx });
   };
 
   const answeredCount = questions.filter((q, idx) => {
@@ -1414,13 +1514,14 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
             {tierBadge.label}
           </span>
           <span
+            data-testid="exam-verified-badge"
             className={`hidden rounded-full px-2 py-0.5 font-mono text-[10px] font-bold md:inline-flex ${
               isToeic
                 ? 'bg-white/15 text-sky-100'
                 : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
             }`}
           >
-            {verifiedQuestionCount} câu xác thực
+            {verifiedQuestionCount} câu{hasVerifiedStructureAudit ? ' · Đã kiểm tra cấu trúc' : ''}
           </span>
         </div>
 
@@ -1650,6 +1751,41 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
         </div>
       )}
 
+      {conflictDraft && !result && (
+        <div
+          data-testid="exam-draft-conflict-banner"
+          className="mx-4 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-xs text-amber-900 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-100"
+        >
+          <span className="font-semibold">
+            Phát hiện tab khác vừa cập nhật bản nháp cho đề này. Chọn giữ bài đang gõ hoặc nạp bản từ tab kia:
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setConflictDraft(null);
+                flushDraftNow();
+              }}
+              className="rounded-lg bg-amber-600 px-2.5 py-1 font-bold text-white hover:bg-amber-700"
+            >
+              Giữ bản đang gõ
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAnswers(conflictDraft.answers || {});
+                setFlagged(conflictDraft.flagged || {});
+                if (typeof conflictDraft.remainingSec === 'number') setRemainingSec(conflictDraft.remainingSec);
+                setConflictDraft(null);
+              }}
+              className="rounded-lg border border-amber-400 bg-white px-2.5 py-1 font-bold text-amber-900 hover:bg-amber-100 dark:bg-slate-900 dark:text-amber-100"
+            >
+              Nạp từ tab kia
+            </button>
+          </div>
+        </div>
+      )}
+
       {restoredDraftNotice && !result && (
         <div className="mx-4 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-200 bg-sky-50 px-4 py-2 text-xs text-sky-800 dark:border-sky-800 dark:bg-sky-950/50 dark:text-sky-200">
           <span className="font-semibold">
@@ -1697,7 +1833,9 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
                   </div>
                   <p className="text-xs text-slate-600 dark:text-slate-300">
                     {isWritingResult
-                      ? 'Xem nhận xét Rubric TA / CC / LR / GR và gợi ý sửa lỗi tiếng Việt & tiếng Anh bên dưới.'
+                      ? isToeic
+                        ? 'Xem nhận xét Rubric ước lượng theo từng phần ETS TOEIC Writing bên dưới (không phải điểm chính thức ETS).'
+                        : 'Xem nhận xét Rubric TA / CC / LR / GR và gợi ý sửa lỗi tiếng Việt & tiếng Anh bên dưới.'
                       : 'Xem giải thích chi tiết từng câu bên dưới.'}
                   </p>
                 </div>
@@ -1733,11 +1871,15 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
                         {safeDisplayText(t.part) || `Task ${ti + 1}`} · {t.word_count ?? 0}
                         {t.min_words ? `/${t.min_words}+` : ''} từ
                       </span>
-                      {t.band !== undefined && t.band !== null && (
+                      {isToeic && t.possible ? (
+                        <span className="rounded-full bg-emerald-600 px-2 py-0.5 font-mono text-[11px] font-extrabold text-white">
+                          {safeDisplayText(t.points ?? 0)}/{safeDisplayText(t.possible)}
+                        </span>
+                      ) : t.band !== undefined && t.band !== null ? (
                         <span className="rounded-full bg-emerald-600 px-2 py-0.5 font-mono text-[11px] font-extrabold text-white">
                           Band {safeDisplayText(t.band)}
                         </span>
-                      )}
+                      ) : null}
                     </div>
                     {t.rubric && typeof t.rubric === 'object' && (
                       <div className="flex flex-wrap gap-1.5 font-mono text-[11px]">
@@ -1812,6 +1954,51 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
                   <span className="text-[11px] text-slate-400">Bấm từ để tra · Shift+Click tô sáng</span>
                 )}
               </div>
+
+              {/* Mixed Full Listening Audio Bar (TOEIC/IELTS/Cambridge mixed_full) */}
+              {!isPureWriting && (() => {
+                const activePartRecs = Array.isArray(content.recordings)
+                  ? (content.recordings as Array<{ id?: string; part?: string | number; title?: string; url?: string }>)
+                  : [];
+                const activeQ = questions[activeQuestionIdx];
+                const firstPartQWithAudio = visibleIndices.map((i) => questions[i]).find((q) => Boolean(q?.audio_url));
+                const recMatch = activePartRecs.find((rc) => String(rc.part || '') === String(activePartKey));
+                const audioSrc = String(
+                  activeQ?.audio_url ||
+                    firstPartQWithAudio?.audio_url ||
+                    recMatch?.url ||
+                    content.audio_url ||
+                    ''
+                ).trim();
+                if (!audioSrc) return null;
+                return (
+                  <div
+                    data-testid="mixed-full-audio-bar"
+                    className="space-y-1.5 rounded-xl border border-indigo-200/80 bg-indigo-50/70 p-3 dark:border-indigo-900/60 dark:bg-indigo-950/35"
+                  >
+                    <div className="flex items-center justify-between gap-2 text-xs font-bold text-indigo-800 dark:text-indigo-200">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Volume2 className="h-4 w-4" />
+                        <span>{recMatch?.title ? sanitizeExamText(recMatch.title) : `Audio · ${activeGroup?.label || 'Listening'}`}</span>
+                      </span>
+                      {isStrictMode && (
+                        <span className="rounded bg-white/80 px-2 py-0.5 font-mono text-[10px] text-slate-600 dark:bg-slate-900 dark:text-slate-300">
+                          Strict · Ẩn Transcript
+                        </span>
+                      )}
+                    </div>
+                    <audio
+                      ref={mixedAudioRef}
+                      key={`${exam.id}-${activePartKey}-${audioSrc}`}
+                      controls
+                      preload="none"
+                      src={audioSrc}
+                      onPlay={() => unifiedPlaybackCoordinator.acquire('rw-mixed-audio')}
+                      className="h-9 w-full"
+                    />
+                  </div>
+                );
+              })()}
 
               {Boolean(content.title) && (
                 <h2 className="text-lg font-bold text-slate-900 dark:text-white">
@@ -1927,13 +2114,13 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
                       }
                       if (Array.isArray(activeWritingQuestion?.photos) && activeWritingQuestion.photos.length > 0) {
                         return (
-                          <div className="space-y-2">
+                          <div className="space-y-2 rounded-xl border border-slate-200/80 bg-slate-100/80 p-2 dark:border-slate-800 dark:bg-slate-900">
                             {(activeWritingQuestion.photos as Array<{ url: string; credit?: string }>).map((p, i) => (
                               <img
-                                key={i}
+                                key={`${String(activeWritingQuestion?.id || activeQuestionIdx)}-${i}-${p.url}`}
                                 src={p.url}
-                                alt={`Prompt ${i + 1}`}
-                                className="max-h-56 w-full rounded-xl object-cover"
+                                alt={`Writing Task ${Number(activeWritingQuestion?.number || activeQuestionIdx + 1)} prompt visual ${i + 1}`}
+                                className="max-h-80 w-full rounded-lg bg-slate-100/80 object-contain dark:bg-slate-900"
                               />
                             ))}
                           </div>
@@ -1960,6 +2147,35 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
 
                     return (
                       <>
+                        {isPureWriting && activeWritingQuestion && (
+                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-200/80 bg-sky-50/70 px-3 py-2 text-xs dark:border-sky-900/60 dark:bg-sky-950/35">
+                            <span data-testid="writing-active-header" className="font-extrabold text-sky-900 dark:text-sky-100">
+                              Câu {activeQuestionIdx + 1}/{questions.length}
+                              {activeWritingQuestion.part ? ` · ${sanitizeExamText(activeWritingQuestion.part)}` : ''}
+                            </span>
+                            {isToeic ? (
+                              <span className="rounded-md bg-white px-2 py-0.5 font-mono text-[11px] font-bold text-sky-700 dark:bg-slate-800 dark:text-sky-300">
+                                {activeQuestionIdx < 5
+                                  ? 'Q1–5: 8 phút chung'
+                                  : activeQuestionIdx <= 6
+                                    ? 'Email: 10 phút/câu'
+                                    : 'Opinion Essay: 30 phút'}
+                              </span>
+                            ) : Number(activeWritingQuestion.guidance_minutes || 0) > 0 ? (
+                              <span className="rounded-md bg-white px-2 py-0.5 font-mono text-[11px] font-bold text-sky-700 dark:bg-slate-800 dark:text-sky-300">
+                                Thời gian gợi ý: {Number(activeWritingQuestion.guidance_minutes)} phút
+                              </span>
+                            ) : null}
+                          </div>
+                        )}
+
+                        {Boolean((activeWritingQuestion as Record<string, unknown> | undefined)?.directions) && (
+                          <div className="rounded-xl border border-slate-200/80 bg-white px-3 py-2 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-300">
+                            <span className="font-bold text-slate-800 dark:text-slate-100">Directions: </span>
+                            {sanitizeExamText(String((activeWritingQuestion as Record<string, unknown>).directions || ''))}
+                          </div>
+                        )}
+
                         {showTopPrompt && (
                           <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-sm font-medium dark:border-slate-800 dark:bg-slate-900">
                             {topPrompt}
@@ -1989,13 +2205,14 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
                           </ul>
                         )}
 
-                        {Array.isArray(activeWritingQuestion?.keywords) && (
+                        {Array.isArray(activeWritingQuestion?.keywords) && activeWritingQuestion.keywords.length > 0 && (
                           <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-100 p-2.5 text-xs dark:bg-slate-900">
                             <span className="font-bold text-slate-700 dark:text-slate-300">Từ bắt buộc:</span>
                             {(activeWritingQuestion.keywords as string[]).map((kw) => (
                               <span
                                 key={kw}
-                                className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 font-mono font-bold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                                data-testid="toeic-keyword-chip"
+                                className="rounded-full border border-sky-200 bg-white px-2.5 py-0.5 font-mono font-bold text-slate-800 dark:border-sky-800 dark:bg-slate-800 dark:text-slate-100"
                               >
                                 {kw}
                               </span>
@@ -2003,13 +2220,42 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
                           </div>
                         )}
 
-                        {Boolean(activeWritingQuestion?.email_body) && (
-                          <div className="space-y-1 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs dark:border-slate-800 dark:bg-slate-900">
-                            <div className="font-mono text-slate-500">From: {String(activeWritingQuestion?.email_from || '')}</div>
-                            <div className="font-bold">Subject: {String(activeWritingQuestion?.email_subject || '')}</div>
-                            <p className="whitespace-pre-line pt-1 text-slate-700 dark:text-slate-200">
-                              {sanitizeExamText(activeWritingQuestion?.email_body)}
-                            </p>
+                        {Boolean(activeWritingQuestion?.email_body) && (() => {
+                          const qw = activeWritingQuestion as Record<string, unknown>;
+                          const respTasks = Array.isArray(qw.response_tasks) ? (qw.response_tasks as string[]) : [];
+                          return (
+                            <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs dark:border-slate-800 dark:bg-slate-900">
+                              <div className="space-y-0.5 border-b border-slate-200 pb-2 dark:border-slate-800">
+                                <div className="font-mono text-slate-600 dark:text-slate-400">From: {String(qw.email_from || '')}</div>
+                                {Boolean(qw.email_to) && (
+                                  <div className="font-mono text-slate-600 dark:text-slate-400">To: {String(qw.email_to || '')}</div>
+                                )}
+                                <div className="font-bold text-slate-900 dark:text-white">Subject: {String(qw.email_subject || '')}</div>
+                                {Boolean(qw.email_sent) && (
+                                  <div className="font-mono text-[11px] text-slate-500">Sent: {String(qw.email_sent || '')}</div>
+                                )}
+                              </div>
+                              <p className="whitespace-pre-line pt-1 leading-relaxed text-slate-800 dark:text-slate-200">
+                                {sanitizeExamText(activeWritingQuestion?.email_body)}
+                              </p>
+                              {respTasks.length > 0 && (
+                                <div className="mt-2 rounded-lg border border-amber-200/80 bg-amber-50/70 p-2.5 text-slate-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-100">
+                                  <div className="font-bold">Yêu cầu phản hồi:</div>
+                                  <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                                    {respTasks.map((rt, ri) => (
+                                      <li key={ri}>{sanitizeExamText(rt)}</li>
+                                    ))}
+                                  </ul>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })()}
+
+                        {canShowGuide && isPureWriting && Boolean(activeWritingQuestion?.explanation_vi) && (
+                          <div className="rounded-xl border border-indigo-200/80 bg-indigo-50/50 p-3 text-xs text-indigo-900 dark:border-indigo-900/60 dark:bg-indigo-950/20 dark:text-indigo-200">
+                            <span className="font-bold">Gợi ý Practice: </span>
+                            {sanitizeExamText(activeWritingQuestion?.explanation_vi)}
                           </div>
                         )}
 
@@ -2177,7 +2423,41 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
               </div>
             )}
 
-            {visibleIndices.map((idx, posInGroup) => {
+            {isPureWriting && questions.length > 1 && (
+              <div
+                data-testid="writing-task-tabs"
+                className="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 p-2 dark:border-slate-800 dark:bg-slate-900"
+              >
+                {questions.map((wq, wIdx) => {
+                  const wQid = String(wq.id || `q${wIdx + 1}`);
+                  const isAct = wIdx === activeQuestionIdx;
+                  const hasAns = Boolean((answers[wQid] || '').trim());
+                  const isFlg = Boolean(flagged[wQid]);
+                  return (
+                    <button
+                      key={wQid}
+                      type="button"
+                      onClick={() => scrollToQuestion(wIdx)}
+                      className={`inline-flex min-h-[34px] items-center gap-1 rounded-lg px-2.5 py-1 font-mono text-xs font-bold transition ${
+                        isAct
+                          ? 'bg-sky-600 text-white shadow-sm'
+                          : hasAns
+                            ? 'border border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
+                            : 'border border-slate-200 bg-white text-slate-700 hover:border-sky-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                      }`}
+                    >
+                      <span>Câu {wIdx + 1}</span>
+                      {isFlg && <span className="text-amber-400">⚑</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {(isPureWriting && questions.length > 1
+              ? [Math.min(Math.max(0, activeQuestionIdx), questions.length - 1)]
+              : visibleIndices
+            ).map((idx, posInGroup) => {
               const q = questions[idx];
               if (!q) return null;
               const qid = String(q.id || `q${idx + 1}`);
@@ -2192,9 +2472,16 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
               const inferredTaskLow = String(q.task_type || content.task_type || q.part || '').toLowerCase();
               const defaultIeltsMin =
                 isIelts && isWritingField ? (inferredTaskLow.includes('1') || Number(q.number) === 1 ? 150 : 250) : 0;
-              const minWords = Number(
-                q.min_words || (Array.isArray(q.word_range) ? q.word_range[0] : 0) || defaultIeltsMin
-              );
+              const rawMinWords = q.min_words;
+              const minWords =
+                rawMinWords !== undefined && rawMinWords !== null
+                  ? Number(rawMinWords)
+                  : Array.isArray(q.word_range) && q.word_range.length > 0
+                    ? Number(q.word_range[0] || 0)
+                    : isToeic
+                      ? 0
+                      : defaultIeltsMin;
+              const recommendedWords = Number((q as { recommended_words?: number }).recommended_words || 0);
               const aiRep = aiEvalMap[qid];
               const isActiveQ = activeQuestionIdx === idx;
               const cleanPrompt = sanitizeExamText(q.question || q.prompt || q.stem || '');
@@ -2277,7 +2564,11 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            setFlagged((prev) => ({ ...prev, [qid]: !prev[qid] }));
+                            setFlagged((prev) => {
+                              const nextFlagged = { ...prev, [qid]: !prev[qid] };
+                              flushDraftNow({ flagged: nextFlagged });
+                              return nextFlagged;
+                            });
                           }}
                           className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold ${
                             flagged[qid]
@@ -2298,6 +2589,19 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
                         dangerouslySetInnerHTML={{ __html: String(q.storyboard_svg) }}
                       />
                     )}
+
+                    {/* Mixed-full Part 1 / question photograph (never shown on TOEIC Part 2) */}
+                    {!isWritingField &&
+                      Boolean(q.image_url) &&
+                      !(isToeic && (String(q.part || '') === '2' || (opts.length === 3 && String(q.part || '') !== '1'))) && (
+                        <div className="rounded-xl border border-slate-200 bg-slate-100/70 p-2 dark:border-slate-800 dark:bg-slate-900">
+                          <img
+                            src={String(q.image_url)}
+                            alt={`Question ${idx + 1} reference`}
+                            className="max-h-72 w-full rounded-lg object-contain"
+                          />
+                        </div>
+                      )}
 
                     {/* Reorder Question (Aptis Reading Part 2) */}
                     {itemType === 'reorder' ? (
@@ -2341,15 +2645,34 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
                       <div className="space-y-2.5">
                         <div className="flex items-center justify-between font-mono text-xs">
                           <span className="font-bold text-slate-600 dark:text-slate-300">Bài viết của bạn</span>
-                          <span className={countWords(val) >= minWords ? 'font-bold text-emerald-600' : 'text-amber-600'}>
-                            Words: {countWords(val)} {minWords > 0 ? `(min ${minWords})` : ''}
+                          <span
+                            className={
+                              minWords > 0
+                                ? countWords(val) >= minWords
+                                  ? 'font-bold text-emerald-600'
+                                  : 'text-amber-600'
+                                : 'font-bold text-slate-600 dark:text-slate-300'
+                            }
+                          >
+                            Words: {countWords(val)}{' '}
+                            {minWords > 0
+                              ? `(min ${minWords})`
+                              : recommendedWords > 0
+                                ? `(khuyến nghị ~${recommendedWords})`
+                                : ''}
                           </span>
                         </div>
                         <textarea
-                          rows={minWords > 0 && minWords <= 30 ? 4 : 11}
+                          key={qid}
+                          rows={minWords > 0 && minWords <= 30 ? 4 : recommendedWords >= 200 ? 12 : isToeic && idx + 1 <= 5 ? 4 : 11}
                           value={val}
                           disabled={Boolean(result)}
-                          onChange={(e) => setAnswers((prev) => ({ ...prev, [qid]: e.target.value }))}
+                          onChange={(e) => {
+                            const nextVal = e.target.value;
+                            const nextAnswers = { ...draftSnapshotRef.current.answers, [qid]: nextVal };
+                            setAnswers(nextAnswers);
+                            flushDraftNow({ answers: nextAnswers });
+                          }}
                           placeholder="Nhập bài viết tiếng Anh tại đây..."
                           className="w-full rounded-lg border border-slate-300 bg-white p-3 text-sm leading-relaxed text-slate-900 focus:border-sky-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
                         />
@@ -2449,7 +2772,11 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
                                 value={opt}
                                 checked={active}
                                 disabled={Boolean(result)}
-                                onChange={() => setAnswers((prev) => ({ ...prev, [qid]: opt }))}
+                                onChange={() => {
+                                  const nextAnswers = { ...draftSnapshotRef.current.answers, [qid]: opt };
+                                  setAnswers(nextAnswers);
+                                  flushDraftNow({ answers: nextAnswers });
+                                }}
                                 className="h-4 w-4 accent-sky-600"
                               />
                               <span>{opt}</span>
@@ -2467,7 +2794,11 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
                               key={oi}
                               type="button"
                               disabled={Boolean(result)}
-                              onClick={() => setAnswers((prev) => ({ ...prev, [qid]: opt }))}
+                              onClick={() => {
+                                const nextAnswers = { ...draftSnapshotRef.current.answers, [qid]: opt };
+                                setAnswers(nextAnswers);
+                                flushDraftNow({ answers: nextAnswers });
+                              }}
                               className={`flex w-full items-start gap-2.5 rounded-lg border p-2.5 text-left text-xs sm:text-sm ${
                                 graded && isCorrectOpt
                                   ? 'border-emerald-500 bg-emerald-50 font-semibold text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200'
@@ -2491,7 +2822,11 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
                         type="text"
                         value={val}
                         disabled={Boolean(result)}
-                        onChange={(e) => setAnswers((prev) => ({ ...prev, [qid]: e.target.value }))}
+                        onChange={(e) => {
+                          const nextAnswers = { ...draftSnapshotRef.current.answers, [qid]: e.target.value };
+                          setAnswers(nextAnswers);
+                          flushDraftNow({ answers: nextAnswers });
+                        }}
                         placeholder={itemType === 'open_cloze' ? 'Điền 1 từ duy nhất...' : `Nhập đáp án (${idx + 1})...`}
                         className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-slate-900 focus:border-sky-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
                       />
@@ -2504,9 +2839,11 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam, on
                           <div className="flex flex-wrap items-center justify-between gap-2 font-bold">
                             <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300">
                               <CheckCircle2 className="h-3.5 w-3.5" />
-                              {graded.band !== undefined && graded.band !== null
-                                ? `Đánh giá Rubric · Band ${safeDisplayText(graded.band)}`
-                                : 'Đã chấm bài Writing'}
+                              {isToeic && graded.possible
+                                ? `Đánh giá Rubric (Ước lượng) · ${safeDisplayText(graded.points)}/${safeDisplayText(graded.possible)}`
+                                : graded.band !== undefined && graded.band !== null
+                                  ? `Đánh giá Rubric · Band ${safeDisplayText(graded.band)}`
+                                  : 'Đã chấm bài Writing'}
                             </span>
                             {graded.word_count !== undefined && (
                               <span className="font-mono text-[11px] text-slate-600 dark:text-slate-300">

@@ -25,7 +25,6 @@ import {
   Target,
   Trash2,
   Trophy,
-  User as UserIcon,
   UserPlus,
   Volume2,
   Waves,
@@ -217,6 +216,36 @@ export const ProfileSettingsPage: React.FC<ProfileSettingsPageProps> = ({
   // Account panel toggles
   const [accountActionMode, setAccountActionMode] = useState<'none' | 'switch' | 'change_password'>('none');
   const [accountStatusMsg, setAccountStatusMsg] = useState<string | null>(null);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+
+  const handleDeleteOwnAccount = async () => {
+    if (deleteBusy) return;
+    setDeleteBusy(true);
+    try {
+      const res = await apiDelete<{ message_vi?: string }>('/api/auth/me');
+      clearAuthSession();
+      try {
+        for (const k of Object.keys(window.localStorage)) {
+          if (k.startsWith('zopa_exam_draft_') || k.startsWith('omni_')) {
+            window.localStorage.removeItem(k);
+          }
+        }
+      } catch {
+        // ignore storage errors
+      }
+      setDeleteConfirmOpen(false);
+      setAccountActionMode('none');
+      setAccountStatusMsg(res?.message_vi || 'Đã xóa vĩnh viễn tài khoản và toàn bộ dữ liệu.');
+      onAuthChanged();
+    } catch (err) {
+      setAccountStatusMsg(
+        err instanceof Error ? err.message : 'Không thể xóa tài khoản. Vui lòng thử lại.'
+      );
+    } finally {
+      setDeleteBusy(false);
+    }
+  };
 
   // Notebook & Error Journal summary state
   const [notes, setNotes] = useState<NoteItem[]>([]);
@@ -229,8 +258,7 @@ export const ProfileSettingsPage: React.FC<ProfileSettingsPageProps> = ({
   // Achievements / Dashboard stats
   const [dash, setDash] = useState<DashboardData | null>(null);
 
-  // Strict Learner-Only Preferences (zero AI provider / API keys / storage / admin controls)
-  const [learnerDisplayName, setLearnerDisplayName] = useState('');
+  // Strict Learner-Only Preferences (zero AI provider / API keys / storage / admin controls / PII)
   const [learnerAvatar, setLearnerAvatar] = useState('owl');
   const [learnerGrade, setLearnerGrade] = useState('Đại học / IELTS / TOEIC');
   const [dailyGoal, setDailyGoal] = useState('20');
@@ -284,10 +312,6 @@ export const ProfileSettingsPage: React.FC<ProfileSettingsPageProps> = ({
   }, [initialTab]);
 
   useEffect(() => {
-    setLearnerDisplayName(user?.display_name || '');
-  }, [user?.display_name]);
-
-  useEffect(() => {
     return initAutomaticStorageCare();
   }, []);
 
@@ -336,9 +360,6 @@ export const ProfileSettingsPage: React.FC<ProfileSettingsPageProps> = ({
       apiGet<{ settings: Record<string, unknown> }>('/api/settings')
         .then((res) => {
           const s = res?.settings || {};
-          if (typeof s.display_name === 'string' && s.display_name.trim()) {
-            setLearnerDisplayName(s.display_name);
-          }
           if (typeof s.avatar === 'string' && s.avatar.trim()) {
             setLearnerAvatar(s.avatar);
           }
@@ -435,9 +456,8 @@ export const ProfileSettingsPage: React.FC<ProfileSettingsPageProps> = ({
     setPrefsSaved(false);
     setPrefsError(null);
     try {
-      // Strictly send ONLY learner-owned preference keys
+      // Strictly send ONLY non-PII learner preference keys
       await apiPost('/api/settings', {
-        display_name: learnerDisplayName.trim(),
         avatar: learnerAvatar,
         age_profile: ageProfile,
         grade: learnerGrade,
@@ -969,10 +989,10 @@ export const ProfileSettingsPage: React.FC<ProfileSettingsPageProps> = ({
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
-                    Hồ sơ Cá nhân &amp; Trải nghiệm Học tập
+                    Tùy chọn Học tập &amp; Quyền riêng tư
                   </h2>
                   <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                    Cài đặt dành riêng cho người học: hiển thị, âm thanh, mục tiêu ngày và quyền riêng tư.
+                    Cài đặt hiển thị, âm thanh, mục tiêu ngày (không lưu SĐT, email hay thông tin cá nhân).
                   </p>
                 </div>
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-indigo-50 text-xl dark:bg-indigo-950/60">
@@ -1003,47 +1023,26 @@ export const ProfileSettingsPage: React.FC<ProfileSettingsPageProps> = ({
                 </div>
               </div>
 
-              {/* Personal Profile & Avatar */}
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <label
-                    htmlFor="zopa-learner-display-name"
-                    className="mb-1 flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200"
-                  >
-                    <UserIcon className="h-3.5 w-3.5 text-indigo-500" />
-                    <span>Tên hiển thị</span>
-                  </label>
-                  <input
-                    id="zopa-learner-display-name"
-                    type="text"
-                    maxLength={80}
-                    value={learnerDisplayName}
-                    onChange={(e) => setLearnerDisplayName(e.target.value)}
-                    placeholder="Ví dụ: Minh Anh"
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold dark:border-slate-700 dark:bg-slate-800"
-                  />
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="zopa-learner-grade"
-                    className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
-                  >
-                    Cấp học / Khối lớp
-                  </label>
-                  <select
-                    id="zopa-learner-grade"
-                    value={learnerGrade}
-                    onChange={(e) => setLearnerGrade(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold dark:border-slate-700 dark:bg-slate-800"
-                  >
-                    {GRADE_OPTIONS.map((g) => (
-                      <option key={g} value={g}>
-                        {g}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+              {/* Learning Level */}
+              <div>
+                <label
+                  htmlFor="zopa-learner-grade"
+                  className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200"
+                >
+                  Cấp học / Khối lớp
+                </label>
+                <select
+                  id="zopa-learner-grade"
+                  value={learnerGrade}
+                  onChange={(e) => setLearnerGrade(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold dark:border-slate-700 dark:bg-slate-800"
+                >
+                  {GRADE_OPTIONS.map((g) => (
+                    <option key={g} value={g}>
+                      {g}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               {/* Avatar Picker */}
@@ -1396,11 +1395,11 @@ export const ProfileSettingsPage: React.FC<ProfileSettingsPageProps> = ({
                 <div className="mt-4 space-y-4">
                   <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 dark:border-emerald-900 dark:bg-emerald-950/30">
                     <p className="text-sm font-extrabold text-slate-900 dark:text-white">
-                      {user.display_name || user.username}
+                      Tài khoản học viên ẩn danh
                     </p>
                     <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
-                      @{user.username} {user.email ? `· ${user.email}` : ''} ·{' '}
-                      <span className="font-bold uppercase">{user.plan || 'free'}</span>
+                      {user.role === 'admin' ? 'Quản trị viên' : user.role === 'teacher' ? 'Giáo viên' : 'Học viên'} ·{' '}
+                      <span className="font-bold uppercase">{user.plan || 'free'}</span> · Không lưu SĐT / Email / thông tin cá nhân
                     </p>
                     <p className="mt-2 font-mono text-xs text-emerald-700 dark:text-emerald-300">
                       {user.xp ?? 0} XP · Chuỗi {user.streak_days ?? 1} ngày ·{' '}
@@ -1438,7 +1437,44 @@ export const ProfileSettingsPage: React.FC<ProfileSettingsPageProps> = ({
                       <LogOut className="h-3.5 w-3.5" />
                       <span>Đăng xuất</span>
                     </button>
+                    {user.role !== 'admin' && (
+                      <button
+                        type="button"
+                        data-testid="profile-delete-account-btn"
+                        onClick={() => setDeleteConfirmOpen((v) => !v)}
+                        className={`inline-flex items-center gap-1.5 rounded-xl border border-rose-300 bg-white px-3.5 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50 dark:border-rose-800 dark:bg-slate-900 dark:text-rose-300 ${FOCUS_RING}`}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span>Xóa vĩnh viễn tài khoản &amp; dữ liệu</span>
+                      </button>
+                    )}
                   </div>
+
+                  {deleteConfirmOpen && user.role !== 'admin' && (
+                    <div className="rounded-xl border border-rose-300 bg-rose-50/90 p-3.5 text-xs dark:border-rose-800 dark:bg-rose-950/50">
+                      <p className="font-bold text-rose-800 dark:text-rose-200">
+                        Xác nhận xóa vĩnh viễn tài khoản, tiến độ SRS, ghi chú và lịch sử bài làm? Hành động này không thể hoàn tác.
+                      </p>
+                      <div className="mt-2.5 flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          disabled={deleteBusy}
+                          onClick={() => void handleDeleteOwnAccount()}
+                          className={`inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1.5 font-bold text-white hover:bg-rose-700 disabled:opacity-60 ${FOCUS_RING}`}
+                        >
+                          {deleteBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                          <span>Tôi hiểu, xóa vĩnh viễn ngay</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeleteConfirmOpen(false)}
+                          className={`rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 ${FOCUS_RING}`}
+                        >
+                          Hủy
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
                   {accountActionMode !== 'none' && (
                     <div className="rounded-2xl border border-slate-200/80 bg-white/75 p-4 dark:border-slate-700/80 dark:bg-slate-900/60">

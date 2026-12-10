@@ -5,13 +5,10 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
-  KeyRound,
   Loader2,
   Lock,
   LogIn,
-  Mail,
   Sparkles,
-  UserCheck,
   UserPlus,
   X,
 } from 'lucide-react';
@@ -60,7 +57,7 @@ interface AuthPanelProps {
 
 export const AuthPanel: React.FC<AuthPanelProps> = ({
   initialMode = 'login',
-  googleOAuthEnabled = false,
+  googleOAuthEnabled: _googleOAuthEnabled = false,
   hasActiveUser = false,
   isGuest = false,
   onAuthSuccess,
@@ -69,28 +66,29 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({
   compact = false,
 }) => {
   const prefersReducedMotion = usePrefersReducedMotion();
-  const [mode, setMode] = useState<AuthModalMode>(initialMode);
+  const [mode, setMode] = useState<AuthModalMode>(initialMode === 'forgot' ? 'login' : initialMode);
   const [username, setUsername] = useState('');
-  const [email, setEmail] = useState('');
-  const [displayName, setDisplayName] = useState('');
   const [password, setPassword] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
-  const [resetCode, setResetCode] = useState('');
-  const [resetCodeSent, setResetCodeSent] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [remember, setRemember] = useState(true);
   const [busy, setBusy] = useState(false);
   const [guestBusy, setGuestBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
-  const [googleNotice, setGoogleNotice] = useState<string | null>(null);
+
+  const isPhoneOrEmailIdentifier = (raw: string): boolean => {
+    const s = raw.trim();
+    if (!s) return false;
+    if (s.includes('@')) return true;
+    const digits = s.replace(/\D/g, '');
+    return digits.length >= 8 && digits.length <= 15 && /^\+?[\d\s\-().]+$/.test(s);
+  };
 
   const switchMode = (next: AuthModalMode) => {
     setMode(next);
     setErrorMsg(null);
     setSuccessMsg(null);
-    setGoogleNotice(null);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -111,9 +109,9 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({
         }>('/api/auth/login', {
           username: username.trim(),
           password,
-          remember,
+          remember: false,
         });
-        setAuthSession(res.token, res.user, remember, res.refresh_token);
+        setAuthSession(res.token, res.user, false, res.refresh_token);
         const nextState: AuthState =
           res.auth_state || (res.user?.role === 'admin' ? 'ADMIN' : 'AUTHENTICATED_USER');
         setPassword('');
@@ -125,6 +123,11 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({
           message: 'Đăng nhập thành công!',
         });
       } else if (mode === 'register') {
+        if (isPhoneOrEmailIdentifier(username)) {
+          throw new Error(
+            'Không sử dụng số điện thoại hoặc email làm tên đăng nhập. Vui lòng dùng biệt danh ẩn danh (ví dụ: hocvien_01).'
+          );
+        }
         if (password.length < 6) {
           throw new Error('Mật khẩu cần ít nhất 6 ký tự.');
         }
@@ -136,13 +139,13 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({
           has_guest_progress?: boolean;
         }>('/api/auth/register', {
           username: username.trim(),
-          email: email.trim(),
+          email: '',
           password,
-          display_name: (displayName || username).trim(),
+          display_name: '',
           cefr_level: '',
           target_exam: 'IELTS',
         });
-        setAuthSession(res.token, res.user, true, res.refresh_token);
+        setAuthSession(res.token, res.user, false, res.refresh_token);
         setPassword('');
         setSuccessMsg('Đăng ký tài khoản thành công!');
         onAuthSuccess({
@@ -151,25 +154,6 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({
           hasGuestProgress: Boolean(res.has_guest_progress),
           message: 'Đăng ký tài khoản thành công!',
         });
-      } else if (mode === 'forgot') {
-        if (!resetCodeSent) {
-          const res = await apiPost<{ message_vi?: string }>('/api/auth/forgot-password', {
-            email: email.trim(),
-          });
-          setResetCodeSent(true);
-          setSuccessMsg(res.message_vi || 'Nếu email tồn tại, mã xác nhận đã được gửi.');
-        } else {
-          const res = await apiPost<{ message_vi?: string }>('/api/auth/reset-password', {
-            email: email.trim(),
-            code: resetCode.trim(),
-            new_password: newPassword,
-          });
-          setSuccessMsg(res.message_vi || 'Đặt lại mật khẩu thành công!');
-          setMode('login');
-          setResetCode('');
-          setNewPassword('');
-          setResetCodeSent(false);
-        }
       } else if (mode === 'change_password') {
         const res = await apiPost<{ token: string; message_vi?: string }>(
           '/api/auth/change-password',
@@ -179,7 +163,7 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({
           }
         );
         if (res.token) {
-          setAuthSession(res.token, undefined, remember);
+          setAuthSession(res.token, undefined, false);
         }
         setCurrentPassword('');
         setNewPassword('');
@@ -231,7 +215,6 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({
             [
               { id: 'login', label: 'Đăng nhập', icon: LogIn },
               { id: 'register', label: 'Đăng ký', icon: UserPlus },
-              { id: 'forgot', label: 'Quên MK', icon: KeyRound },
             ] as const
           ).map((t) => {
             const Icon = t.icon;
@@ -262,54 +245,27 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-3">
+      <form onSubmit={handleSubmit} autoComplete="off" className="space-y-3">
         {(mode === 'login' || mode === 'register') && (
           <div>
             <label className="mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-300">
-              {mode === 'login' ? 'Email hoặc tên đăng nhập' : 'Tên đăng nhập'}
+              {mode === 'login'
+                ? 'Biệt danh tài khoản'
+                : 'Biệt danh ẩn danh (không dùng SĐT / email)'}
             </label>
             <input
               type="text"
+              name="zopa_anon_alias"
               required
-              autoComplete="username"
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              data-lpignore="true"
+              data-1p-ignore="true"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              placeholder={mode === 'login' ? 'name@example.com hoặc minhanh99' : 'minhanh99'}
-              className="w-full rounded-xl border border-slate-200 bg-white/90 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800/90 dark:text-white"
-            />
-          </div>
-        )}
-
-        {(mode === 'register' || mode === 'forgot') && (
-          <div>
-            <label className="mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-300">
-              {mode === 'forgot' ? 'Email đăng ký' : 'Email (dùng đăng nhập & khôi phục)'}
-            </label>
-            <div className="relative">
-              <Mail className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
-              <input
-                type="email"
-                required={mode === 'forgot'}
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="hocvien@example.com"
-                className="w-full rounded-xl border border-slate-200 bg-white/90 py-2.5 pl-9 pr-3.5 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800/90 dark:text-white"
-              />
-            </div>
-          </div>
-        )}
-
-        {mode === 'register' && (
-          <div>
-            <label className="mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-300">
-              Tên hiển thị
-            </label>
-            <input
-              type="text"
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-              placeholder="Ví dụ: Minh Anh"
+              placeholder="hocvien_01"
               className="w-full rounded-xl border border-slate-200 bg-white/90 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800/90 dark:text-white"
             />
           </div>
@@ -324,8 +280,11 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({
               <Lock className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
               <input
                 type={showPassword ? 'text' : 'password'}
+                name="zopa_anon_pass"
                 required
-                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                autoComplete="off"
+                data-lpignore="true"
+                data-1p-ignore="true"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
@@ -341,28 +300,6 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({
               </button>
             </div>
           </div>
-        )}
-
-        {mode === 'forgot' && resetCodeSent && (
-          <>
-            <input
-              type="text"
-              required
-              value={resetCode}
-              onChange={(e) => setResetCode(e.target.value)}
-              placeholder="Mã xác nhận 6 chữ số từ email"
-              className="w-full rounded-xl border border-slate-200 bg-white/90 px-3.5 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800/90 dark:text-white"
-            />
-            <input
-              type="password"
-              required
-              minLength={6}
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="Mật khẩu mới (tối thiểu 6 ký tự)"
-              className="w-full rounded-xl border border-slate-200 bg-white/90 px-3.5 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800/90 dark:text-white"
-            />
-          </>
         )}
 
         {mode === 'change_password' && (
@@ -387,25 +324,10 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({
           </>
         )}
 
-        {mode === 'login' && (
-          <div className="flex items-center justify-between text-xs">
-            <label className="inline-flex cursor-pointer items-center gap-2 text-slate-600 dark:text-slate-300">
-              <input
-                type="checkbox"
-                checked={remember}
-                onChange={(e) => setRemember(e.target.checked)}
-                className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
-              />
-              <span>Ghi nhớ phiên đăng nhập</span>
-            </label>
-            <button
-              type="button"
-              onClick={() => switchMode('forgot')}
-              className="font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
-            >
-              Quên mật khẩu?
-            </button>
-          </div>
+        {mode !== 'change_password' && (
+          <p className="rounded-xl border border-slate-200/80 bg-slate-50/90 px-3 py-2 text-[11px] font-medium text-slate-600 dark:border-slate-700/80 dark:bg-slate-800/60 dark:text-slate-300">
+            Zopalish không thu thập hay lưu trữ số điện thoại, email hoặc thông tin cá nhân.
+          </p>
         )}
 
         {errorMsg && (
@@ -439,61 +361,26 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({
               ? 'Đăng nhập'
               : mode === 'register'
                 ? 'Tạo tài khoản'
-                : mode === 'forgot'
-                  ? resetCodeSent
-                    ? 'Xác nhận đặt lại mật khẩu'
-                    : 'Gửi mã khôi phục'
-                  : 'Cập nhật mật khẩu'}
+                : 'Cập nhật mật khẩu'}
           </span>
         </button>
       </form>
 
-      {mode !== 'change_password' && (
+      {mode !== 'change_password' && (!hasActiveUser || isGuest) && (
         <div className="space-y-2 border-t border-slate-200/70 pt-3 dark:border-slate-700/70">
-          {googleOAuthEnabled ? (
-            <a
-              href="/api/auth/google/start"
-              className={`inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 ${FOCUS_RING}`}
-            >
-              <UserCheck className="h-4 w-4 text-indigo-500" />
-              <span>Tiếp tục với Google</span>
-            </a>
-          ) : (
-            <button
-              type="button"
-              onClick={() =>
-                setGoogleNotice(
-                  'Đăng nhập Google cho học viên yêu cầu cấu hình GOOGLE_CLIENT_ID & GOOGLE_CLIENT_SECRET trên máy chủ Render (tách biệt hoàn toàn với Google Drive sao lưu của chủ sở hữu).'
-                )
-              }
-              className={`inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200/80 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300 ${FOCUS_RING}`}
-            >
-              <UserCheck className="h-4 w-4 text-slate-400" />
-              <span>Tiếp tục với Google (Chưa bật OAuth học viên)</span>
-            </button>
-          )}
-
-          {googleNotice && (
-            <p className="rounded-xl border border-amber-200 bg-amber-50/80 px-3 py-2 text-[11px] text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
-              {googleNotice}
-            </p>
-          )}
-
-          {(!hasActiveUser || isGuest) && (
-            <button
-              type="button"
-              disabled={busy || guestBusy}
-              onClick={() => void handleGuestMode()}
-              className={`inline-flex w-full items-center justify-center gap-2 rounded-xl border border-teal-200/80 bg-teal-50/70 px-4 py-2 text-xs font-bold text-teal-800 transition hover:bg-teal-100/80 disabled:opacity-60 dark:border-teal-800/60 dark:bg-teal-950/35 dark:text-teal-200 ${FOCUS_RING}`}
-            >
-              {guestBusy ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Sparkles className="h-3.5 w-3.5" />
-              )}
-              <span>Học thử không cần tài khoản</span>
-            </button>
-          )}
+          <button
+            type="button"
+            disabled={busy || guestBusy}
+            onClick={() => void handleGuestMode()}
+            className={`inline-flex w-full items-center justify-center gap-2 rounded-xl border border-teal-200/80 bg-teal-50/70 px-4 py-2 text-xs font-bold text-teal-800 transition hover:bg-teal-100/80 disabled:opacity-60 dark:border-teal-800/60 dark:bg-teal-950/35 dark:text-teal-200 ${FOCUS_RING}`}
+          >
+            {guestBusy ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Sparkles className="h-3.5 w-3.5" />
+            )}
+            <span>Học thử không cần tài khoản</span>
+          </button>
         </div>
       )}
 

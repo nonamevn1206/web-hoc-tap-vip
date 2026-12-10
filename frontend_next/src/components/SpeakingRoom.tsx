@@ -14,8 +14,9 @@ import {
   Square,
   Volume2,
 } from 'lucide-react';
-import { apiPost } from '../lib/api';
+import { apiGet, apiPost } from '../lib/api';
 import { zopaAudio } from '../lib/audio';
+import { generateAttemptId } from '../lib/examDraftPersistence';
 import { unifiedPlaybackCoordinator } from '../lib/mediaController';
 import { zopaBus } from '../lib/zopaBus';
 import { sanitizeExamText } from './ReadingWritingRoom';
@@ -43,7 +44,10 @@ interface RecordedEntry {
 
 const VU_BAR_COUNT = 20;
 
-export const SpeakingRoom: React.FC<SpeakingRoomProps> = ({ exam, onExit, onSubmitted }) => {
+export const SpeakingRoom: React.FC<SpeakingRoomProps> = ({ exam: initialExam, onExit, onSubmitted }) => {
+  const [liveExam, setLiveExam] = useState<ExamDetail | null>(null);
+  const exam = liveExam && liveExam.id === initialExam.id ? liveExam : initialExam;
+  const attemptIdRef = useRef<string>(generateAttemptId());
   const examType = String(exam.exam_type || '').toUpperCase();
   const isAptis = examType === 'APTIS';
   const isToeic = examType === 'TOEIC';
@@ -95,6 +99,23 @@ export const SpeakingRoom: React.FC<SpeakingRoomProps> = ({ exam, onExit, onSubm
   const [aiEvaluating, setAiEvaluating] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submittedOk, setSubmittedOk] = useState(false);
+
+  useEffect(() => {
+    if (submittedOk) return;
+    if (speakingMode === 'practice' && (!liveExam || liveExam.exam_mode !== 'practice')) {
+      let cancelled = false;
+      void apiGet<{ exam: ExamDetail }>(`/api/exams/${exam.id}?mode=practice`)
+        .then((res) => {
+          if (!cancelled && res?.exam) setLiveExam(res.exam);
+        })
+        .catch(() => {
+          // keep current view if offline
+        });
+      return () => {
+        cancelled = true;
+      };
+    }
+  }, [speakingMode, exam.id, liveExam, submittedOk]);
 
   const streamRef = useRef<MediaStream | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -516,7 +537,11 @@ export const SpeakingRoom: React.FC<SpeakingRoomProps> = ({ exam, onExit, onSubm
   };
 
   const handleSubmitAll = async () => {
-    if (submitting) return;
+    if (submitting || submittedOk) return;
+    if (Object.keys(recordings).length === 0) {
+      setErrorMessage('Bạn cần ghi âm ít nhất 1 câu trả lời trước khi nộp bài Speaking.');
+      return;
+    }
     setSubmitting(true);
     setErrorMessage('');
     try {
@@ -532,7 +557,7 @@ export const SpeakingRoom: React.FC<SpeakingRoomProps> = ({ exam, onExit, onSubm
         notes: notesArr.join('\n'),
         merged_exam_ids: [],
         subset_ids: [],
-        attempt_id: '',
+        attempt_id: attemptIdRef.current,
       });
       setSubmittedOk(true);
       zopaBus.emitEvent('lesson_complete', {
@@ -953,7 +978,13 @@ export const SpeakingRoom: React.FC<SpeakingRoomProps> = ({ exam, onExit, onSubm
                             const targetIdx = questions.findIndex((qq) =>
                               String(qq?.part || '').toLowerCase().includes(String(pt.num))
                             );
-                            setQIdx(targetIdx >= 0 ? targetIdx : Math.min(questions.length - 1, pt.num - 1));
+                            const resolved = targetIdx >= 0 ? targetIdx : Math.min(questions.length - 1, pt.num - 1);
+                            stopMediaHardware();
+                            zopaAudio.stopAll();
+                            setQIdx(resolved);
+                            const targetId = String(questions[resolved]?.id || `spk-${resolved + 1}`);
+                            setLiveTranscript(recordings[targetId]?.transcript || '');
+                            setPhase(recordings[targetId] ? 'REVIEW' : 'READY');
                           }}
                           className={`rounded-md border px-2.5 py-1 text-[11px] font-bold transition ${
                             isPartActive

@@ -1,0 +1,42 @@
+{
+  "overall_passed": true,
+  "classroom_pdf_persistence": {
+    "passed": true,
+    "classroom_id": 1,
+    "doc_id": 1,
+    "mime_type": "application/pdf",
+    "sha256_match": true,
+    "extracted_text_len": 86,
+    "chunk_count": 1
+  },
+  "ocr_fallback": {
+    "passed": true,
+    "empty_request_status": 400,
+    "text_scan_status": 200,
+    "text_scan_tokens": 8,
+    "corrupt_png_status": 200,
+    "corrupt_png_notice": "Chưa trích xuất được văn bản từ server fallback — trình duyệt dùng Tesseract.js WebAssembly để nhận diện ảnh trực tiếp."
+  },
+  "ai_evaluate_fallback": {
+    "passed": true,
+    "empty_eval_status": 200,
+    "valid_eval_status": 200,
+    "valid_eval_engine": "deterministic_rubric",
+    "valid_eval_band": 5.5
+  },
+  "media_checks": {
+    "service_waking_up_hits": [],
+    "synthetic_webaudio_labeled": true,
+    "findActiveLyricIndex_and_WordIndex": {
+      "idleAtZero": -1,
+      "introGap": -1,
+      "line0": 0,
+      "line1": 1,
+      "interGap": -1,
+      "line2": 2,
+      "seekBack": 0,
+      "wordNoTiming": -1,
+      "wordWithTiming": 1
+    }
+  }
+}

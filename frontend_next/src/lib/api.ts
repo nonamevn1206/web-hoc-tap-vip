@@ -6,11 +6,52 @@ const LAST_ACTIVE_KEY = 'omni_last_active_at';
 export const INACTIVITY_LIMIT_MS = 15 * 24 * 60 * 60 * 1000;
 let inMemoryNativeRefreshToken = '';
 
-// V26.3 Security Lock: scrub legacy plaintext refresh_token from browser storage (Web uses HttpOnly cookie; Android uses Keystore)
+const SAFE_CACHED_USER_FIELDS = [
+  'id',
+  'role',
+  'plan',
+  'cefr_level',
+  'target_exam',
+  'streak_days',
+  'xp',
+  'level',
+  'is_guest',
+  'auth_state',
+] as const;
+
+export function sanitizeCachedUser(raw: unknown): Record<string, unknown> | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const src = raw as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const key of SAFE_CACHED_USER_FIELDS) {
+    if (src[key] !== undefined) {
+      out[key] = src[key];
+    }
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+// V26.3 Security Lock & Zero-PII Policy: scrub plaintext refresh_token, remember flag, and any personal identifiers from browser storage
 try {
   if (typeof window !== 'undefined') {
     localStorage.removeItem(LEGACY_REFRESH_KEY);
     sessionStorage.removeItem(LEGACY_REFRESH_KEY);
+    localStorage.removeItem(REMEMBER_KEY);
+    for (const st of [localStorage, sessionStorage]) {
+      const rawU = st.getItem(USER_KEY);
+      if (rawU) {
+        try {
+          const cleanU = sanitizeCachedUser(JSON.parse(rawU));
+          if (cleanU) {
+            st.setItem(USER_KEY, JSON.stringify(cleanU));
+          } else {
+            st.removeItem(USER_KEY);
+          }
+        } catch {
+          st.removeItem(USER_KEY);
+        }
+      }
+    }
   }
 } catch {
   // ignore storage errors
@@ -78,11 +119,11 @@ function hydrateFromAndroidBridge(): void {
       localStorage.removeItem(LAST_ACTIVE_KEY);
       return;
     }
-    if (parsed?.token) localStorage.setItem(TOKEN_KEY, parsed.token);
+    const cleanUser = sanitizeCachedUser(parsed?.user);
+    if (parsed?.token) sessionStorage.setItem(TOKEN_KEY, parsed.token);
     if (parsed?.refreshToken) inMemoryNativeRefreshToken = parsed.refreshToken;
-    if (parsed?.user) localStorage.setItem(USER_KEY, JSON.stringify(parsed.user));
+    if (cleanUser) sessionStorage.setItem(USER_KEY, JSON.stringify(cleanUser));
     if (parsed?.token || parsed?.refreshToken) {
-      localStorage.setItem(REMEMBER_KEY, '1');
       touchSessionActivity();
     }
   } catch {
@@ -128,43 +169,46 @@ export function getRefreshToken(): string {
 export function getCachedAuthUser<T = unknown>(): T | null {
   hydrateFromAndroidBridge();
   try {
-    const raw = localStorage.getItem(USER_KEY) || sessionStorage.getItem(USER_KEY);
-    return raw ? (JSON.parse(raw) as T) : null;
+    const raw = sessionStorage.getItem(USER_KEY) || localStorage.getItem(USER_KEY);
+    if (!raw) return null;
+    const clean = sanitizeCachedUser(JSON.parse(raw));
+    return (clean as T) ?? null;
   } catch {
     return null;
   }
 }
 
-export function setAuthSession(token: string, user?: unknown, remember = true, refreshToken?: string): void {
+export function setAuthSession(token: string, user?: unknown, _remember = false, refreshToken?: string): void {
   try {
     const existingRefresh = refreshToken ?? inMemoryNativeRefreshToken;
     if (refreshToken !== undefined) {
       inMemoryNativeRefreshToken = getAndroidBridge() ? (refreshToken || '') : '';
     }
+    const cleanUser = sanitizeCachedUser(user ?? getCachedAuthUser());
     localStorage.removeItem(TOKEN_KEY);
     sessionStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
     sessionStorage.removeItem(USER_KEY);
     localStorage.removeItem(LEGACY_REFRESH_KEY);
     sessionStorage.removeItem(LEGACY_REFRESH_KEY);
+    localStorage.removeItem(REMEMBER_KEY);
     if (token) {
-      const store = remember ? localStorage : sessionStorage;
-      store.setItem(TOKEN_KEY, token);
-      localStorage.setItem(REMEMBER_KEY, remember ? '1' : '0');
-      if (user) {
-        store.setItem(USER_KEY, JSON.stringify(user));
+      // Never persist login identifiers or auth tokens in localStorage; keep ephemeral in sessionStorage
+      sessionStorage.setItem(TOKEN_KEY, token);
+      if (cleanUser) {
+        sessionStorage.setItem(USER_KEY, JSON.stringify(cleanUser));
       }
       touchSessionActivity();
       getAndroidBridge()?.saveAuthSession?.(
         JSON.stringify({
           token,
           refreshToken: existingRefresh || '',
-          user: user ?? getCachedAuthUser(),
+          user: cleanUser,
           lastActiveAt: Date.now(),
         })
       );
-    } else if (user) {
-      sessionStorage.setItem(USER_KEY, JSON.stringify(user));
+    } else if (cleanUser) {
+      sessionStorage.setItem(USER_KEY, JSON.stringify(cleanUser));
     }
   } catch {
     // Ignore storage quota / private mode failures

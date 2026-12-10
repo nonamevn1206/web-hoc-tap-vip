@@ -22,13 +22,23 @@ import {
   XCircle,
   ZoomIn,
 } from 'lucide-react';
-import { apiPost } from '../lib/api';
 import { zopaAudio } from '../lib/audio';
 import { unifiedPlaybackCoordinator, type MediaPlaybackState } from '../lib/mediaController';
 import { usePrefersReducedMotion } from '../lib/motion';
 import { zopaBus } from '../lib/zopaBus';
 import { ExamQuestionNavigatorSheet } from './ExamQuestionNavigatorSheet';
 import { resolveExamTierBadge, sanitizeExamText } from './ReadingWritingRoom';
+import { apiGet, apiPost } from '../lib/api';
+import {
+  clearExamDraft,
+  generateAttemptId,
+  getTabInstanceId,
+  loadExamDraft,
+  makeExamDraftKey,
+  makeLegacyExamDraftKey,
+  saveExamDraftSync,
+  type ExamDraftPayload,
+} from '../lib/examDraftPersistence';
 import type { AudioRecording, ExamDetail, ExamQuestion } from '../types';
 
 interface ListeningRoomProps {
@@ -234,7 +244,9 @@ function cleanPromptText(raw: string): string {
     .trim();
 }
 
-export const ListeningRoom: React.FC<ListeningRoomProps> = ({ exam, onExit, onSubmitted }) => {
+export const ListeningRoom: React.FC<ListeningRoomProps> = ({ exam: initialExam, onExit, onSubmitted }) => {
+  const [liveExam, setLiveExam] = useState<ExamDetail | null>(null);
+  const exam = liveExam && liveExam.id === initialExam.id ? liveExam : initialExam;
   const reducedMotion = usePrefersReducedMotion();
   const examType = String(exam.exam_type || '').toUpperCase();
   const isToeic = examType === 'TOEIC';
@@ -242,6 +254,7 @@ export const ListeningRoom: React.FC<ListeningRoomProps> = ({ exam, onExit, onSu
   const isCambridge = examType === 'CAMBRIDGE';
   const isIelts = examType === 'IELTS';
   const renderer = String(exam.content?.renderer || '');
+  const hasVerifiedStructureAudit = String((exam.content as Record<string, unknown> | undefined)?.audit_status || '') === 'auto_audited_structure_passed';
   const cleanTitle = useMemo(() => sanitizeExamText(exam.title), [exam.title]);
   const tierBadge = useMemo(() => resolveExamTierBadge(exam.completeness_tier), [exam.completeness_tier]);
   const cambridgeLevel = isCambridge ? resolveCambridgeLevelLabel(exam) : '';
@@ -251,13 +264,25 @@ export const ListeningRoom: React.FC<ListeningRoomProps> = ({ exam, onExit, onSu
   const verifiedQuestionCount = exam.question_count ?? questions.length;
   const maxPlays = isAptis ? 2 : Number(exam.content?.max_plays || 99);
 
-  const draftStorageKey = `zopa_exam_draft_ls_${exam.id}`;
+  const draftStorageKey = makeExamDraftKey('ls', exam.id);
+  const legacyDraftKey = makeLegacyExamDraftKey('ls', exam.id);
+  const defaultDurationSec = Math.max(60, (exam.duration_mins || 30) * 60);
+  const initialDraft = useMemo(
+    () => loadExamDraft(draftStorageKey, legacyDraftKey),
+    [draftStorageKey, legacyDraftKey]
+  );
+  const attemptIdRef = useRef<string>(initialDraft?.attemptId || generateAttemptId());
 
   const [examMode, setExamMode] = useState<'strict' | 'practice'>('strict');
   const [ieltsSoundCheckOpen, setIeltsSoundCheckOpen] = useState<boolean>(false);
   const [activeRecIdx, setActiveRecIdx] = useState<number>(0);
-  const [activePartFilter, setActivePartFilter] = useState<number | string>('all');
-  const [activeQuestionIdx, setActiveQuestionIdx] = useState<number>(0);
+  const [activePartFilter, setActivePartFilter] = useState<number | string>(
+    () => initialDraft?.activePartKey ?? 'all'
+  );
+  const [activeQuestionIdx, setActiveQuestionIdx] = useState<number>(
+    () => initialDraft?.activeQuestionIdx ?? 0
+  );
+  const [conflictDraft, setConflictDraft] = useState<ExamDraftPayload | null>(null);
   const [playsMap, setPlaysMap] = useState<Record<string, number>>({});
   const [strictPlayedOnce, setStrictPlayedOnce] = useState(false);
   const [playbackRate, setPlaybackRate] = useState<number>(1.0);
@@ -269,34 +294,14 @@ export const ListeningRoom: React.FC<ListeningRoomProps> = ({ exam, onExit, onSu
   const [audioError, setAudioError] = useState<string | null>(null);
   const [showTranscript, setShowTranscript] = useState(false);
 
-  const [answers, setAnswers] = useState<Record<string, string>>(() => {
-    try {
-      const raw = localStorage.getItem(draftStorageKey);
-      if (raw) {
-        const parsed = JSON.parse(raw) as { answers?: Record<string, string> };
-        if (parsed.answers && typeof parsed.answers === 'object') return parsed.answers;
-      }
-    } catch {
-      // ignore
-    }
-    return {};
-  });
-  const [flagged, setFlagged] = useState<Record<string, boolean>>(() => {
-    try {
-      const raw = localStorage.getItem(draftStorageKey);
-      if (raw) {
-        const parsed = JSON.parse(raw) as { flagged?: Record<string, boolean> };
-        if (parsed.flagged && typeof parsed.flagged === 'object') return parsed.flagged;
-      }
-    } catch {
-      // ignore
-    }
-    return {};
-  });
+  const [answers, setAnswers] = useState<Record<string, string>>(() => initialDraft?.answers || {});
+  const [flagged, setFlagged] = useState<Record<string, boolean>>(() => initialDraft?.flagged || {});
   const [lastSavedAt, setLastSavedAt] = useState<string>('');
   const [zoomPhoto, setZoomPhoto] = useState<{ url: string; caption: string } | null>(null);
-  const [remainingSec, setRemainingSec] = useState<number>(() => Math.max(60, (exam.duration_mins || 30) * 60));
-  const [elapsedSec, setElapsedSec] = useState<number>(0);
+  const [remainingSec, setRemainingSec] = useState<number>(() =>
+    initialDraft?.remainingSec !== undefined ? initialDraft.remainingSec : defaultDurationSec
+  );
+  const [elapsedSec, setElapsedSec] = useState<number>(() => initialDraft?.elapsedSec ?? 0);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [result, setResult] = useState<SubmitResponse | null>(null);
@@ -369,7 +374,7 @@ export const ListeningRoom: React.FC<ListeningRoomProps> = ({ exam, onExit, onSu
     }
   }, [playbackRate, isStrictMode, isPlaying]);
 
-  // Strict Exam Isolation
+  // Strict Exam Isolation + Practice payload hydration
   useEffect(() => {
     zopaBus.setStrictExam(isStrictMode);
     return () => {
@@ -377,34 +382,99 @@ export const ListeningRoom: React.FC<ListeningRoomProps> = ({ exam, onExit, onSu
     };
   }, [isStrictMode]);
 
-  // Autosave draft answers & review flags
   useEffect(() => {
     if (result) return;
-    if (Object.keys(answers).length === 0 && Object.keys(flagged).length === 0) return;
-    try {
-      localStorage.setItem(draftStorageKey, JSON.stringify({ answers, flagged, savedAt: Date.now() }));
-      const now = new Date();
-      setLastSavedAt(
-        `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
-      );
-    } catch {
-      // ignore
+    if (examMode === 'practice' && (!liveExam || liveExam.exam_mode !== 'practice')) {
+      let cancelled = false;
+      void apiGet<{ exam: ExamDetail }>(`/api/exams/${exam.id}?mode=practice`)
+        .then((res) => {
+          if (!cancelled && res?.exam) setLiveExam(res.exam);
+        })
+        .catch(() => {
+          // keep current view if offline
+        });
+      return () => {
+        cancelled = true;
+      };
     }
-  }, [answers, flagged, draftStorageKey, result]);
+  }, [examMode, exam.id, liveExam, result]);
+
+  const lsSnapshotRef = useRef({
+    answers,
+    flagged,
+    activeQuestionIdx,
+    activePartKey: String(activePartFilter),
+    remainingSec,
+    elapsedSec,
+  });
+  lsSnapshotRef.current = {
+    answers,
+    flagged,
+    activeQuestionIdx,
+    activePartKey: String(activePartFilter),
+    remainingSec,
+    elapsedSec,
+  };
+
+  const flushLsDraftNow = useCallback(
+    (overrides?: Partial<typeof lsSnapshotRef.current>) => {
+      if (result) return;
+      const snap = { ...lsSnapshotRef.current, ...overrides };
+      lsSnapshotRef.current = snap;
+      const hhmm = saveExamDraftSync(draftStorageKey, {
+        attemptId: attemptIdRef.current,
+        ...snap,
+      });
+      setLastSavedAt(hhmm);
+    },
+    [draftStorageKey, result]
+  );
 
   useEffect(() => {
+    if (result) return;
+    const handleUnload = () => flushLsDraftNow();
+    const handleStorage = (ev: StorageEvent) => {
+      if (ev.key !== draftStorageKey || !ev.newValue) return;
+      try {
+        const incoming = JSON.parse(ev.newValue) as ExamDraftPayload;
+        if (incoming?.tabId && incoming.tabId !== getTabInstanceId()) {
+          setConflictDraft(incoming);
+        }
+      } catch {
+        // ignore
+      }
+    };
+    window.addEventListener('beforeunload', handleUnload);
+    window.addEventListener('pagehide', handleUnload);
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      window.removeEventListener('beforeunload', handleUnload);
+      window.removeEventListener('pagehide', handleUnload);
+      window.removeEventListener('storage', handleStorage);
+    };
+  }, [draftStorageKey, flushLsDraftNow, result]);
+
+  useEffect(() => {
+    if (result) return;
     const timer = window.setInterval(() => {
       setElapsedSec((prev) => prev + 1);
-      setRemainingSec((prev) => (prev > 0 ? prev - 1 : 0));
+      setRemainingSec((prev) => {
+        const nextRem = prev > 0 ? prev - 1 : 0;
+        if (nextRem % 5 === 0) {
+          flushLsDraftNow({ remainingSec: nextRem, elapsedSec: lsSnapshotRef.current.elapsedSec + 1 });
+        }
+        return nextRem;
+      });
     }, 1000);
     return () => {
       window.clearInterval(timer);
+      flushLsDraftNow();
       detachAudioListeners();
       loadedRecKeyRef.current = null;
       clearSpeechFallback();
       zopaAudio.stopAll();
     };
-  }, [exam.id, clearSpeechFallback, detachAudioListeners]);
+  }, [exam.id, result, flushLsDraftNow, clearSpeechFallback, detachAudioListeners]);
 
   // Group parts for Cambridge / Aptis
   const partTabs = useMemo<Array<string | number>>(() => {
@@ -742,7 +812,9 @@ export const ListeningRoom: React.FC<ListeningRoomProps> = ({ exam, onExit, onSu
 
   const handleSelectOption = (q: ExamQuestion, qid: string, val: string) => {
     if (result) return;
-    setAnswers((prev) => ({ ...prev, [qid]: val }));
+    const nextAnswers = { ...lsSnapshotRef.current.answers, [qid]: val };
+    setAnswers(nextAnswers);
+    flushLsDraftNow({ answers: nextAnswers });
     if (isPracticeMode) {
       const opts = (q.options || q.choices || []).map((o) => sanitizeExamText(o));
       const expectedRaw = sanitizeExamText(q.answer ?? q.correct_answer ?? '').trim();
@@ -802,14 +874,11 @@ export const ListeningRoom: React.FC<ListeningRoomProps> = ({ exam, onExit, onSu
         notes: '',
         merged_exam_ids: [],
         subset_ids: [],
-        attempt_id: '',
+        attempt_id: attemptIdRef.current,
       });
       setResult(res);
-      try {
-        localStorage.removeItem(draftStorageKey);
-      } catch {
-        // ignore
-      }
+      setConflictDraft(null);
+      clearExamDraft(draftStorageKey, legacyDraftKey);
       zopaBus.emitEvent('lesson_complete', {
         examId: exam.id,
         examType,
@@ -919,7 +988,7 @@ export const ListeningRoom: React.FC<ListeningRoomProps> = ({ exam, onExit, onSu
                     : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
                 }`}
               >
-                {verifiedQuestionCount} câu xác thực
+                {verifiedQuestionCount} câu{hasVerifiedStructureAudit ? ' · Đã kiểm tra cấu trúc' : ''}
               </span>
             </div>
 
@@ -1154,6 +1223,35 @@ export const ListeningRoom: React.FC<ListeningRoomProps> = ({ exam, onExit, onSu
                 Tiếp tục làm bài
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {conflictDraft && !result && (
+        <div className="mx-1 mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-xs text-amber-900 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-100">
+          <span className="font-semibold">Phát hiện tab khác vừa cập nhật bản nháp Listening.</span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setConflictDraft(null);
+                flushLsDraftNow();
+              }}
+              className="rounded-lg bg-amber-600 px-2.5 py-1 font-bold text-white"
+            >
+              Giữ bản hiện tại
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAnswers(conflictDraft.answers || {});
+                setFlagged(conflictDraft.flagged || {});
+                setConflictDraft(null);
+              }}
+              className="rounded-lg border border-amber-400 bg-white px-2.5 py-1 font-bold text-amber-900"
+            >
+              Nạp từ tab kia
+            </button>
           </div>
         </div>
       )}
