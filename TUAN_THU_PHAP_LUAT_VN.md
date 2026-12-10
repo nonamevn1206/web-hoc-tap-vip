@@ -1,0 +1,40 @@
+# Checklist Tuân Thủ Pháp Luật Việt Nam (Tài Liệu Rà Soát Kỹ Thuật & Vận Hành)
+
+> Tài liệu này tổng hợp các biện pháp kỹ thuật đã khóa trong mã nguồn Zopalish và danh sách nghĩa vụ vận hành của chủ sở hữu nhằm phù hợp định hướng **Nghị định 13/2023/NĐ-CP** (bảo vệ dữ liệu cá nhân), **Luật Trẻ em 2016**, **Nghị định 147/2024/NĐ-CP**, **Luật Sở hữu trí tuệ**, và quy định thương mại điện tử. Đây không phải tư vấn pháp lý chính thức của luật sư; nếu mở rộng sang mô hình thu phí/doanh nghiệp, bạn nên tham vấn luật sư chuyên ngành.
+
+---
+
+## Phần A — Các Cơ Chế Tuân Thủ Đã Khóa Trong Mã Nguồn
+
+1. **Không thu thập & lưu trữ thông tin cá nhân nhạy cảm (Zero-PII):**
+   - `POST /api/auth/register` ([backend/server.py](backend/server.py)): **từ chối HTTP 400** nếu nhập số điện thoại hoặc email làm tên đăng nhập; luôn lưu `email = ""`, `display_name = "Học viên"`.
+   - `_sanitize_user`: loại bỏ hoàn toàn `email`, `phone`, `google_sub`, `facebook_id`, `full_name`, `address`, `birthday`; che biệt danh cũ nếu giống SĐT/email.
+   - `ALLOW_THIRD_PARTY_OAUTH` mặc định `false`: khóa đăng nhập Google/Facebook OAuth bên thứ ba để không kéo email/tên thật về hệ thống.
+   - `LEARNER_ALLOWED_KEYS` ([backend/admin_console_routes.py](backend/admin_console_routes.py)): không chấp nhận lưu `display_name`, `email`, `phone` qua `/api/settings`.
+   - Frontend ([api.ts](frontend_next/src/lib/api.ts), [AuthModal.tsx](frontend_next/src/components/AuthModal.tsx), [client_vault.js](web_portal/js/client_vault.js)): xóa PII khỏi `localStorage`/`sessionStorage`, mặc định không ghi nhớ phiên, tắt `autoComplete`, bỏ các ô nhập Email / Tên thật / SĐT.
+   - Android WebView ([MainActivity.kt](android_app/app/src/main/java/com/omnienglish/app/MainActivity.kt)): tắt `saveFormData` và OS Autofill.
+
+2. **Quyền tự xóa vĩnh viễn tài khoản & dữ liệu (Nghị định 13/2023/NĐ-CP):**
+   - Backend cung cấp `DELETE /api/auth/me` xóa cascade toàn bộ tài khoản, bài thi, thẻ SRS, ghi chú và thu hồi phiên đăng nhập.
+   - Người học thao tác trực tiếp tại **Cá nhân → Cài đặt → Xóa vĩnh viễn tài khoản & dữ liệu** ([ProfileSettingsPage.tsx](frontend_next/src/pages/ProfileSettingsPage.tsx)).
+
+3. **Công khai Chính sách bảo mật, Điều khoản, Miễn trừ thương hiệu & An toàn trẻ em:**
+   - Chân trang ([Layout.tsx](frontend_next/src/components/Layout.tsx)) & hộp thoại pháp lý ([LegalComplianceModal.tsx](frontend_next/src/components/LegalComplianceModal.tsx)) hiển thị 4 mục minh bạch: **Bảo mật & Dữ liệu**, **Điều khoản & Thương hiệu**, **An toàn trẻ em**, và **Bản quyền & Gỡ bỏ (24–72h)**.
+   - Khu vực Mầm non ([PreschoolWorldPage.tsx](frontend_next/src/pages/PreschoolWorldPage.tsx)) hiển thị thanh nhắc phụ huynh đồng hành và không thu thập thông tin trẻ em.
+
+4. **Công cụ làm sạch dữ liệu cá nhân cũ (nếu có DB từ bản trước):**
+   - Dùng [scripts/anonymize_legacy_user_pii.py](scripts/anonymize_legacy_user_pii.py) chạy `--dry-run` trước, sau đó `--apply` để xóa sạch email/tên/OAuth ID cũ mà **giữ nguyên 100%** lịch sử học tập (`exam_attempts`, `srs_cards`, `notes`).
+   - Nếu đang dùng Turso Cloud từ phiên bản cũ, chạy câu SQL tương đương trong Turso shell:
+     ```sql
+     UPDATE users SET email = '', display_name = 'Học viên', google_sub = '', facebook_id = '';
+     DELETE FROM app_settings WHERE lower(key) IN ('display_name', 'email', 'phone', 'full_name', 'address', 'birthday');
+     ```
+
+---
+
+## Phần B — Nghĩa Vụ Vận Hành Ngoài Mã Nguồn (Chủ Sở Hữu Tự Giữ)
+
+1. **Giữ trạng thái phi thương mại (`MONETIZATION_ENABLED=false`):** Nếu sau này thu phí/bán gói học, bắt buộc đăng ký hộ kinh doanh/doanh nghiệp, thực hiện thuế và thông báo/đăng ký website TMĐT tại Bộ Công Thương (`online.gov.vn`).
+2. **Không biến website thành Mạng xã hội / Trang TTĐT tổng hợp (Nghị định 147/2024/NĐ-CP):** Không mở diễn đàn hoặc chat công khai cho người lạ; không tự động sao chép lại báo chí Việt Nam, sách giáo khoa hoặc ngân hàng đề thương mại có bản quyền.
+3. **Trò chơi giáo dục:** Chỉ giữ mini-game luyện tiếng Anh miễn phí, không nạp tiền, không đổi thưởng.
+4. **Cập nhật kênh tiếp nhận gỡ bỏ bản quyền (Takedown):** Gắn địa chỉ liên hệ tiếp nhận phản hồi bản quyền chính thức của tên miền `zopalish.id.vn` (hoặc trang liên hệ) và phản hồi gỡ bỏ trong 24–72 giờ nếu có khiếu nại hợp lệ.

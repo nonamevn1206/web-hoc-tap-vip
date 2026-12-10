@@ -53,7 +53,6 @@ _AUDIT_TABLE_BACKEND: str | None = None
 # Strict learner-only settings allowlist
 LEARNER_ALLOWED_KEYS: frozenset[str] = frozenset(
     {
-        "display_name",
         "avatar",
         "age_profile",
         "grade",

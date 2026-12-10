@@ -1316,6 +1316,10 @@ export const PreschoolWorldPage: React.FC = () => {
             <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
               Thế Giới Mầm Non Little Explorers
             </h1>
+            <div className="inline-flex items-center gap-2 rounded-xl border border-emerald-200/80 bg-emerald-50/75 px-3 py-1.5 text-[11px] font-bold text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-200">
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+              <span>Khu vực Mầm non · Học cùng phụ huynh/người giám hộ · Không thu thập thông tin cá nhân của trẻ em.</span>
+            </div>
             <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
               Học cùng Sao La <strong>ZOLA</strong> với tranh minh họa chuẩn ngữ nghĩa, giọng đọc chậm{' '}
               <strong>0.65x</strong> phân biệt <strong>Tên chữ cái</strong> và <strong>Âm vị Phonics</strong>, tập tô đủ{' '}

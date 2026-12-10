@@ -1,0 +1,641 @@
+{
+  "local_staging_timings": {
+    "note": "LOCAL STAGING ONLY (127.0.0.1), not public Render cold-start latency",
+    "health_ms": 1569.2,
+    "cold_exams_shell_ms": 763.9,
+    "warm_exams_shell_ms": 284.8
+  },
+  "strict_mode_api_check": {
+    "passed": true,
+    "toeic_300113_keys_stripped": true,
+    "ielts_21_keys_stripped": true,
+    "mixed_300083_transcript_stripped_audio_kept": true
+  },
+  "toeic_writing_8_sets": [
+    {
+      "id": 100021,
+      "title": "Original practice 01",
+      "questions": [
+        {
+          "q": 1,
+          "header": "Câu 1/8 · Questions 1–5: Write a Sentence Based on a Picture",
+          "chips": [
+            "desks",
+            "classroom"
+          ],
+          "img": "/assets/v43-photos/school_classroom.png"
+        },
+        {
+          "q": 2,
+          "header": "Câu 2/8 · Questions 1–5: Write a Sentence Based on a Picture",
+          "chips": [
+            "brushes",
+            "canvases"
+          ],
+          "img": "/assets/v43-photos/art_studio.jpg"
+        },
+        {
+          "q": 3,
+          "header": "Câu 3/8 · Questions 1–5: Write a Sentence Based on a Picture",
+          "chips": [
+            "footbridge",
+            "walkway"
+          ],
+          "img": "/assets/v43-photos/pedestrian_bridge.jpg"
+        },
+        {
+          "q": 4,
+          "header": "Câu 4/8 · Questions 1–5: Write a Sentence Based on a Picture",
+          "chips": [
+            "lawn",
+            "park"
+          ],
+          "img": "/assets/v43-photos/garden_picnic.jpg"
+        },
+        {
+          "q": 5,
+          "header": "Câu 5/8 · Questions 1–5: Write a Sentence Based on a Picture",
+          "chips": [
+            "clinic",
+            "lighting"
+          ],
+          "img": "/assets/v43-photos/dental_clinic.jpg"
+        },
+        {
+          "q": 6,
+          "header": "Câu 6/8 · Questions 6–7: Respond to a Written Request",
+          "chips": [],
+          "img": null
+        },
+        {
+          "q": 7,
+          "header": "Câu 7/8 · Questions 6–7: Respond to a Written Request",
+          "chips": [],
+          "img": null
+        },
+        {
+          "q": 8,
+          "header": "Câu 8/8 · Question 8: Write an Opinion Essay",
+          "chips": [],
+          "img": null
+        }
+      ],
+      "unique_q1_5_photos": 5
+    },
+    {
+      "id": 100102,
+      "title": "Full 8 Tasks",
+      "questions": [
+        {
+          "q": 1,
+          "header": "Câu 1/8 · Questions 1–5: Write a Sentence Based on a Picture",
+          "chips": [
+            "drawings",
+            "desk"
+          ],
+          "img": "/assets/v43-photos/architect_desk.jpg"
+        },
+        {
+          "q": 2,
+          "header": "Câu 2/8 · Questions 1–5: Write a Sentence Based on a Picture",
+          "chips": [
+            "meeting",
+            "table"
+          ],
+          "img": "/assets/v43-photos/office_meeting.jpg"
+        },
+        {
+          "q": 3,
+          "header": "Câu 3/8 · Questions 1–5: Write a Sentence Based on a Picture",
+          "chips": [
+            "train",
+            "platform"
+          ],
+          "img": "/assets/v43-photos/train_platform.jpg"
+        },
+        {
+          "q": 4,
+          "header": "Câu 4/8 · Questions 1–5: Write a Sentence Based on a Picture",
+          "chips": [
+            "library",
+            "books"
+          ],
+          "img": "/assets/v43-photos/library_reading.jpg"
+        },
+        {
+          "q": 5,
+          "header": "Câu 5/8 · Questions 1–5: Write a Sentence Based on a Picture",
+          "chips": [
+            "laboratory",
+            "glassware"
+          ],
+          "img": "/assets/v43-photos/science_lab.jpg"
+        },
+        {
+          "q": 6,
+          "header": "Câu 6/8 · Questions 6–7: Respond to a Written Request",
+          "chips": [],
+          "img": null
+        },
+        {
+          "q": 7,
+          "header": "Câu 7/8 · Questions 6–7: Respond to a Written Request",
+          "chips": [],
+          "img": null
+        },
+        {
+          "q": 8,
+          "header": "Câu 8/8 · Question 8: Write an Opinion Essay",
+          "chips": [],
+          "img": null
+        }
+      ],
+      "unique_q1_5_photos": 5
+    },
+    {
+      "id": 300113,
+      "title": "Real Photo Set #01",
+      "questions": [
+        {
+          "q": 1,
+          "header": "Câu 1/8 · Questions 1–5: Write a Sentence Based on a Picture",
+          "chips": [
+            "meeting",
+            "table"
+          ],
+          "img": "/assets/v43-photos/office_meeting.jpg"
+        },
+        {
+          "q": 2,
+          "header": "Câu 2/8 · Questions 1–5: Write a Sentence Based on a Picture",
+          "chips": [
+            "train",
+            "platform"
+          ],
+          "img": "/assets/v43-photos/train_platform.jpg"
+        },
+        {
+          "q": 3,
+          "header": "Câu 3/8 · Questions 1–5: Write a Sentence Based on a Picture",
+          "chips": [
+            "library",
+            "books"
+          ],
+          "img": "/assets/v43-photos/library_reading.jpg"
+        },
+        {
+          "q": 4,
+          "header": "Câu 4/8 · Questions 1–5: Write a Sentence Based on a Picture",
+          "chips": [
+            "laboratory",
+            "glassware"
+          ],
+          "img": "/assets/v43-photos/science_lab.jpg"
+        },
+        {
+          "q": 5,
+          "header": "Câu 5/8 · Questions 1–5: Write a Sentence Based on a Picture",
+          "chips": [
+            "airport",
+            "terminal"
+          ],
+          "img": "/assets/v43-photos/airport_terminal.jpg"
+        },
+        {
+          "q": 6,
+          "header": "Câu 6/8 · Questions 6–7: Respond to a Written Request",
+          "chips": [],
+          "img": null
+        },
+        {
+          "q": 7,
+          "header": "Câu 7/8 · Questions 6–7: Respond to a Written Request",
+          "chips": [],
+          "img": null
+        },
+        {
+          "q": 8,
+          "header": "Câu 8/8 · Question 8: Write an Opinion Essay",
+          "chips": [],
+          "img": null
+        }
+      ],
+      "unique_q1_5_photos": 5
+    },
+    {
+      "id": 300114,
+      "title": "Real Photo Set #02",
+      "questions": [
+        {
+          "q": 1,
+          "header": "Câu 1/8 · Questions 1–5: Write a Sentence Based on a Picture",
+          "chips": [
+            "bakery",
+            "bread"
+          ],
+          "img": "/assets/v43-photos/bakery_counter.jpg"
+        },
+        {
+          "q": 2,
+          "header": "Câu 2/8 · Questions 1–5: Write a Sentence Based on a Picture",
+          "chips": [
+            "market",
+            "vegetables"
+          ],
+          "img": "/assets/v43-photos/farmers_market.jpg"
+        },
+        {
+          "q": 3,
+          "header": "Câu 3/8 · Questions 1–5: Write a Sentence Based on a Picture",
+          "chips": [
+            "bicycle",
+            "lane"
+          ],
+          "img": "/assets/v43-photos/bicycle_lane.jpg"
+        },
+        {
+          "q": 4,
+          "header": "Câu 4/8 · Questions 1–5: Write a Sentence Based on a Picture",
+          "chips": [
+            "lecture",
+            "seats"
+          ],
+          "img": "/assets/v43-photos/lecture_hall.jpg"
+        },
+        {
+          "q": 5,
+          "header": "Câu 5/8 · Questions 1–5: Write a Sentence Based on a Picture",
+          "chips": [
+            "clinic",
+            "corridor"
+          ],
+          "img": "/assets/v43-photos/hospital_clinic.jpg"
+        },
+        {
+          "q": 6,
+          "header": "Câu 6/8 · Questions 6–7: Respond to a Written Request",
+          "chips": [],
+          "img": null
+        },
+        {
+          "q": 7,
+          "header": "Câu 7/8 · Questions 6–7: Respond to a Written Request",
+          "chips": [],
+          "img": null
+        },
+        {
+          "q": 8,
+          "header": "Câu 8/8 · Question 8: Write an Opinion Essay",
+          "chips": [],
+          "img": null
+        }
+      ],
+      "unique_q1_5_photos": 5
+    },
+    {
+      "id": 300115,
+      "title": "Real Photo Set #03",
+      "questions": [
+        {
+          "q": 1,
+          "header": "Câu 1/8 · Questions 1–5: Write a Sentence Based on a Picture",
+          "chips": [
+            "crane",
+            "construction"
+          ],
+          "img": "/assets/v43-photos/construction_site.jpg"
+        },
+        {
+          "q": 2,
+          "header": "Câu 2/8 · Questions 1–5: Write a Sentence Based on a Picture",
+          "chips": [
+            "kitchen",
+            "counters"
+          ],
+          "img": "/assets/v43-photos/commercial_kitchen.jpg"
+        },
+        {
+          "q": 3,
+          "header": "Câu 3/8 · Questions 1–5: Write a Sentence Based on a Picture",
+          "chips": [
+            "greenhouse",
+            "plants"
+          ],
+          "img": "/assets/v43-photos/greenhouse_plants.jpg"
+        },
+        {
+          "q": 4,
+          "header": "Câu 4/8 · Questions 1–5: Write a Sentence Based on a Picture",
+          "chips": [
+            "containers",
+            "crane"
+          ],
+          "img": "/assets/v43-photos/cargo_harbor.jpg"
+        },
+        {
+          "q": 5,
+          "header": "Câu 5/8 · Questions 1–5: Write a Sentence Based on a Picture",
+          "chips": [
+            "gallery",
+            "artworks"
+          ],
+          "img": "/assets/v43-photos/museum_gallery.jpg"
+        },
+        {
+          "q": 6,
+          "header": "Câu 6/8 · Questions 6–7: Respond to a Written Request",
+          "chips": [],
+          "img": null
+        },
+        {
+          "q": 7,
+          "header": "Câu 7/8 · Questions 6–7: Respond to a Written Request",
+          "chips": [],
+          "img": null
+        },
+        {
+          "q": 8,
+          "header": "Câu 8/8 · Question 8: Write an Opinion Essay",
+          "chips": [],
+          "img": null
+        }
+      ],
+      "unique_q1_5_photos": 5
+    },
+    {
+      "id": 400086,
+      "title": "Real CC0 Photo #01",
+      "questions": [
+        {
+          "q": 1,
+          "header": "Câu 1/8 · Questions 1–5: Write a Sentence Based on a Picture",
+          "chips": [
+            "parcels",
+            "sorting"
+          ],
+          "img": "/assets/v43-photos/post_office.jpg"
+        },
+        {
+          "q": 2,
+          "header": "Câu 2/8 · Questions 1–5: Write a Sentence Based on a Picture",
+          "chips": [
+            "bench",
+            "trees"
+          ],
+          "img": "/assets/v43-photos/park_bench.jpg"
+        },
+        {
+          "q": 3,
+          "header": "Câu 3/8 · Questions 1–5: Write a Sentence Based on a Picture",
+          "chips": [
+            "bookstore",
+            "shelves"
+          ],
+          "img": "/assets/v43-photos/bookstore_aisle.jpg"
+        },
+        {
+          "q": 4,
+          "header": "Câu 4/8 · Questions 1–5: Write a Sentence Based on a Picture",
+          "chips": [
+            "tables",
+            "chairs"
+          ],
+          "img": "/assets/v43-photos/cafe_dining.jpg"
+        },
+        {
+          "q": 5,
+          "header": "Câu 5/8 · Questions 1–5: Write a Sentence Based on a Picture",
+          "chips": [
+            "lobby",
+            "seating"
+          ],
+          "img": "/assets/v43-photos/hotel_lobby.jpg"
+        },
+        {
+          "q": 6,
+          "header": "Câu 6/8 · Questions 6–7: Respond to a Written Request",
+          "chips": [],
+          "img": null
+        },
+        {
+          "q": 7,
+          "header": "Câu 7/8 · Questions 6–7: Respond to a Written Request",
+          "chips": [],
+          "img": null
+        },
+        {
+          "q": 8,
+          "header": "Câu 8/8 · Question 8: Write an Opinion Essay",
+          "chips": [],
+          "img": null
+        }
+      ],
+      "unique_q1_5_photos": 5
+    },
+    {
+      "id": 400087,
+      "title": "Real CC0 Photo #02",
+      "questions": [
+        {
+          "q": 1,
+          "header": "Câu 1/8 · Questions 1–5: Write a Sentence Based on a Picture",
+          "chips": [
+            "solar",
+            "panels"
+          ],
+          "img": "/assets/v43-photos/solar_panels.jpg"
+        },
+        {
+          "q": 2,
+          "header": "Câu 2/8 · Questions 1–5: Write a Sentence Based on a Picture",
+          "chips": [
+            "machinery",
+            "workshop"
+          ],
+          "img": "/assets/v43-photos/factory_floor.png"
+        },
+        {
+          "q": 3,
+          "header": "Câu 3/8 · Questions 1–5: Write a Sentence Based on a Picture",
+          "chips": [
+            "shelves",
+            "aisle"
+          ],
+          "img": "/assets/v43-photos/supermarket_aisle.jpg"
+        },
+        {
+          "q": 4,
+          "header": "Câu 4/8 · Questions 1–5: Write a Sentence Based on a Picture",
+          "chips": [
+            "pharmacy",
+            "shelves"
+          ],
+          "img": "/assets/v43-photos/pharmacy_counter.jpg"
+        },
+        {
+          "q": 5,
+          "header": "Câu 5/8 · Questions 1–5: Write a Sentence Based on a Picture",
+          "chips": [
+            "bus",
+            "street"
+          ],
+          "img": "/assets/v43-photos/city_bus.jpg"
+        },
+        {
+          "q": 6,
+          "header": "Câu 6/8 · Questions 6–7: Respond to a Written Request",
+          "chips": [],
+          "img": null
+        },
+        {
+          "q": 7,
+          "header": "Câu 7/8 · Questions 6–7: Respond to a Written Request",
+          "chips": [],
+          "img": null
+        },
+        {
+          "q": 8,
+          "header": "Câu 8/8 · Question 8: Write an Opinion Essay",
+          "chips": [],
+          "img": null
+        }
+      ],
+      "unique_q1_5_photos": 5
+    },
+    {
+      "id": 400088,
+      "title": "Real CC0 Photo #03",
+      "questions": [
+        {
+          "q": 1,
+          "header": "Câu 1/8 · Questions 1–5: Write a Sentence Based on a Picture",
+          "chips": [
+            "station",
+            "underground"
+          ],
+          "img": "/assets/v43-photos/subway_station.jpg"
+        },
+        {
+          "q": 2,
+          "header": "Câu 2/8 · Questions 1–5: Write a Sentence Based on a Picture",
+          "chips": [
+            "bridge",
+            "river"
+          ],
+          "img": "/assets/v43-photos/bridge_traffic.jpg"
+        },
+        {
+          "q": 3,
+          "header": "Câu 3/8 · Questions 1–5: Write a Sentence Based on a Picture",
+          "chips": [
+            "console",
+            "studio"
+          ],
+          "img": "/assets/v43-photos/recording_studio.jpg"
+        },
+        {
+          "q": 4,
+          "header": "Câu 4/8 · Questions 1–5: Write a Sentence Based on a Picture",
+          "chips": [
+            "workbench",
+            "tools"
+          ],
+          "img": "/assets/v43-photos/woodworking_shop.jpg"
+        },
+        {
+          "q": 5,
+          "header": "Câu 5/8 · Questions 1–5: Write a Sentence Based on a Picture",
+          "chips": [
+            "lighthouse",
+            "ocean"
+          ],
+          "img": "/assets/v43-photos/lighthouse_coast.jpg"
+        },
+        {
+          "q": 6,
+          "header": "Câu 6/8 · Questions 6–7: Respond to a Written Request",
+          "chips": [],
+          "img": null
+        },
+        {
+          "q": 7,
+          "header": "Câu 7/8 · Questions 6–7: Respond to a Written Request",
+          "chips": [],
+          "img": null
+        },
+        {
+          "q": 8,
+          "header": "Câu 8/8 · Question 8: Write an Opinion Essay",
+          "chips": [],
+          "img": null
+        }
+      ],
+      "unique_q1_5_photos": 5
+    }
+  ],
+  "reload_last_char_timer_test": {
+    "passed": true,
+    "q1_after_reload": "Colleagues sit at the meeting table!",
+    "q2_after_reload": "A train is arriving at the platform.",
+    "timer_before_reload": "59:57",
+    "timer_after_reload": "59:57"
+  },
+  "double_submit_and_grading_fixtures": {
+    "passed": true,
+    "toeic_300113_score_converted": 170.0,
+    "toeic_300113_q1_points": 3.0,
+    "double_submit_attempt_rows": 1,
+    "idempotent_replay": true,
+    "cross_user_403_guard": true,
+    "cambridge_100211_score": "6.0/6.0"
+  },
+  "multi_family_samples": [
+    {
+      "family": "CAMBRIDGE",
+      "query": "Park & Friendly Pets",
+      "rendered": true,
+      "screenshot": "sample_cambridge_starters_100211.png"
+    },
+    {
+      "family": "TOEIC",
+      "query": "Listening & Reading",
+      "rendered": true,
+      "screenshot": "sample_toeic_lr_sample.png"
+    },
+    {
+      "family": "IELTS",
+      "query": "Academic Reading",
+      "rendered": true,
+      "screenshot": "sample_ielts_reading.png"
+    },
+    {
+      "family": "APTIS",
+      "query": "Grammar & Vocabulary",
+      "rendered": true,
+      "screenshot": "sample_aptis_gv.png"
+    }
+  ],
+  "media_studio_check": {
+    "navigated": true,
+    "snippet": "Zopalish\nEnglish Studio\nTrang chủ\nHọc tập\nThư viện\nTruyện song ngữ\nMusic & Karaoke\nVideo & Podcast\nQuét tài liệu\nLuyện thi\nIELTS\nTOEIC\nAptis ESOL\nCambridge\nLớp học\nTrò chơi\nZopa AI\nĐại học & Luyện thi\nTập trung\nQuay lại\n"
+  },
+  "mobile_390x844_check": {
+    "passed": true,
+    "scrollW": 390,
+    "clientW": 390,
+    "hasMobileTabs": true
+  },
+  "screenshots": [
+    "E:\\Zopalish_ULTRA\\reports\\master_audit_evidence\\after\\a3_100021_q6_after.png",
+    "E:\\Zopalish_ULTRA\\reports\\master_audit_evidence\\after\\a4_100102_q1_after.png",
+    "E:\\Zopalish_ULTRA\\reports\\master_audit_evidence\\after\\a1_a2_300113_q1_after.png",
+    "E:\\Zopalish_ULTRA\\reports\\master_audit_evidence\\after\\a2_300113_q2_after.png",
+    "E:\\Zopalish_ULTRA\\reports\\master_audit_evidence\\after\\sample_cambridge_starters_100211.png",
+    "E:\\Zopalish_ULTRA\\reports\\master_audit_evidence\\after\\sample_toeic_lr_sample.png",
+    "E:\\Zopalish_ULTRA\\reports\\master_audit_evidence\\after\\sample_ielts_reading.png",
+    "E:\\Zopalish_ULTRA\\reports\\master_audit_evidence\\after\\sample_aptis_gv.png",
+    "E:\\Zopalish_ULTRA\\reports\\master_audit_evidence\\after\\mobile_390x844_300113_after.png"
+  ],
+  "console_errors": [],
+  "overall_passed": true
+}

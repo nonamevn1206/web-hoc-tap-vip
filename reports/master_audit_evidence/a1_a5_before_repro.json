@@ -1,0 +1,1943 @@
+{
+  "api_traces": {
+    "public_origin": "https://zopalish.id.vn",
+    "sets": [
+      {
+        "id": 100021,
+        "slug": "zopalish-master-toeic-writing-01",
+        "title": "TOEIC Writing · Original practice 01",
+        "duration_mins": 60,
+        "publishing_gate_status": "verified",
+        "completeness_tier": "skill_component",
+        "content_audit_status": null,
+        "questions": [
+          {
+            "idx": 0,
+            "id": "w1",
+            "number": 1,
+            "part": null,
+            "min_words": null,
+            "guidance_minutes": null,
+            "keywords": [
+              "cup",
+              "table"
+            ],
+            "photo_urls": [
+              "/assets/v05/photos/coffee.png"
+            ],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Write one sentence that describes the photograph using both given words. You may change their forms."
+          },
+          {
+            "idx": 1,
+            "id": "w2",
+            "number": 1,
+            "part": null,
+            "min_words": null,
+            "guidance_minutes": null,
+            "keywords": [
+              "cat",
+              "look"
+            ],
+            "photo_urls": [
+              "/assets/v05/photos/chelsea.png"
+            ],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Write one sentence that describes the photograph using both given words. You may change their forms."
+          },
+          {
+            "idx": 2,
+            "id": "w3",
+            "number": 1,
+            "part": null,
+            "min_words": null,
+            "guidance_minutes": null,
+            "keywords": [
+              "wall",
+              "brick"
+            ],
+            "photo_urls": [
+              "/assets/v05/photos/brick.png"
+            ],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Write one sentence that describes the photograph using both given words. You may change their forms."
+          },
+          {
+            "idx": 3,
+            "id": "w4",
+            "number": 1,
+            "part": null,
+            "min_words": null,
+            "guidance_minutes": null,
+            "keywords": [
+              "grass",
+              "green"
+            ],
+            "photo_urls": [
+              "/assets/v05/photos/grass.png"
+            ],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Write one sentence that describes the photograph using both given words. You may change their forms."
+          },
+          {
+            "idx": 4,
+            "id": "w5",
+            "number": 1,
+            "part": null,
+            "min_words": null,
+            "guidance_minutes": null,
+            "keywords": [
+              "wear",
+              "suit"
+            ],
+            "photo_urls": [
+              "/assets/master-practice/astronaut.png"
+            ],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Write one sentence that describes the photograph using both given words. You may change their forms."
+          },
+          {
+            "idx": 5,
+            "id": "w6",
+            "number": 2,
+            "part": null,
+            "min_words": null,
+            "guidance_minutes": null,
+            "keywords": [],
+            "photo_urls": [],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "From: Maya, Facilities Coordinator\nSubject: Meeting room reservation\nThe projector in Room 3 is being repaired. Could you suggest another room for Thursday’s st"
+          },
+          {
+            "idx": 6,
+            "id": "w7",
+            "number": 2,
+            "part": null,
+            "min_words": null,
+            "guidance_minutes": null,
+            "keywords": [],
+            "photo_urls": [],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "From: Daniel, Customer Service\nSubject: Delivery delay\nA customer needs a replacement part before Friday. Our usual supplier cannot deliver until next week. Can"
+          },
+          {
+            "idx": 7,
+            "id": "w8",
+            "number": 3,
+            "part": null,
+            "min_words": null,
+            "guidance_minutes": null,
+            "keywords": [],
+            "photo_urls": [],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Some employers let staff choose their own working hours. Others require everyone to work the same hours. Which approach do you prefer, and why? Support your opi"
+          }
+        ]
+      },
+      {
+        "id": 100102,
+        "slug": "zopalish-toeic-writing-01",
+        "title": "TOEIC Writing · Full 8 Tasks",
+        "duration_mins": 60,
+        "publishing_gate_status": "verified",
+        "completeness_tier": "skill_component",
+        "content_audit_status": null,
+        "questions": [
+          {
+            "idx": 0,
+            "id": "toeic-wr-1",
+            "number": 1,
+            "part": null,
+            "min_words": 5,
+            "guidance_minutes": 2,
+            "keywords": [
+              "cup",
+              "table"
+            ],
+            "photo_urls": [
+              "/assets/v05/photos/coffee.png"
+            ],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Write ONE sentence that is based on the picture, using the two given words or phrases."
+          },
+          {
+            "idx": 1,
+            "id": "toeic-wr-2",
+            "number": 2,
+            "part": null,
+            "min_words": 5,
+            "guidance_minutes": 2,
+            "keywords": [
+              "cat",
+              "look"
+            ],
+            "photo_urls": [
+              "/assets/v05/photos/chelsea.png"
+            ],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Write ONE sentence that describes the picture using both given words (you may change word forms)."
+          },
+          {
+            "idx": 2,
+            "id": "toeic-wr-3",
+            "number": 3,
+            "part": null,
+            "min_words": 5,
+            "guidance_minutes": 2,
+            "keywords": [
+              "wall",
+              "build"
+            ],
+            "photo_urls": [
+              "/assets/v05/photos/brick.png"
+            ],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Write ONE sentence about the surface shown, using both given words."
+          },
+          {
+            "idx": 3,
+            "id": "toeic-wr-4",
+            "number": 4,
+            "part": null,
+            "min_words": 5,
+            "guidance_minutes": 1,
+            "keywords": [
+              "green",
+              "outside"
+            ],
+            "photo_urls": [
+              "/assets/v05/photos/grass.png"
+            ],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Write ONE sentence describing the scene, using both given words."
+          },
+          {
+            "idx": 4,
+            "id": "toeic-wr-5",
+            "number": 5,
+            "part": null,
+            "min_words": 5,
+            "guidance_minutes": 1,
+            "keywords": [
+              "morning",
+              "serve"
+            ],
+            "photo_urls": [
+              "/assets/v05/photos/coffee.png"
+            ],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Write ONE sentence describing the drink in the cup, using both given words."
+          },
+          {
+            "idx": 5,
+            "id": "toeic-wr-6",
+            "number": 6,
+            "part": null,
+            "min_words": 50,
+            "guidance_minutes": 10,
+            "keywords": [],
+            "photo_urls": [],
+            "has_email_body": true,
+            "email_len": 217,
+            "prompt_head": "Reply to the customer email below as a representative of Northside Coworking. Include at least ONE question and TWO pieces of information."
+          },
+          {
+            "idx": 6,
+            "id": "toeic-wr-7",
+            "number": 7,
+            "part": null,
+            "min_words": 50,
+            "guidance_minutes": 10,
+            "keywords": [],
+            "photo_urls": [],
+            "has_email_body": true,
+            "email_len": 185,
+            "prompt_head": "Reply to the HR coordinator's message below as an employee. Ask TWO questions and make ONE request."
+          },
+          {
+            "idx": 7,
+            "id": "toeic-wr-8",
+            "number": 8,
+            "part": null,
+            "min_words": 300,
+            "guidance_minutes": 30,
+            "keywords": [],
+            "photo_urls": [],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Some employers prefer hiring candidates with broad experience across several roles, while others prefer specialists with deep skills in a single area. Which typ"
+          }
+        ]
+      },
+      {
+        "id": 300113,
+        "slug": "v42-toeic-writing-01",
+        "title": "TOEIC Writing 8-Task Real Photo Set #01",
+        "duration_mins": 60,
+        "publishing_gate_status": "verified",
+        "completeness_tier": "skill_component",
+        "content_audit_status": null,
+        "questions": [
+          {
+            "idx": 0,
+            "id": "v42-tw8-300113-q1",
+            "number": 1,
+            "part": null,
+            "min_words": 8,
+            "guidance_minutes": 2,
+            "keywords": [
+              "cat",
+              "eyes",
+              "look"
+            ],
+            "photo_urls": [
+              "/assets/v05/photos/chelsea.png"
+            ],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Picture Sentence Q1: Write one complete grammatical sentence describing Close-up portrait of a striped cat with bright green eyes looking toward the camera. usi"
+          },
+          {
+            "idx": 1,
+            "id": "v42-tw8-300113-q2",
+            "number": 2,
+            "part": null,
+            "min_words": 8,
+            "guidance_minutes": 2,
+            "keywords": [
+              "cat",
+              "eyes",
+              "look"
+            ],
+            "photo_urls": [
+              "/assets/v05/photos/chelsea.png"
+            ],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Picture Sentence Q2: Compose a sentence with 'eyes' and 'look' highlighting the main detail in the photo."
+          },
+          {
+            "idx": 2,
+            "id": "v42-tw8-300113-q3",
+            "number": 3,
+            "part": null,
+            "min_words": 8,
+            "guidance_minutes": 2,
+            "keywords": [
+              "cat",
+              "eyes",
+              "look"
+            ],
+            "photo_urls": [
+              "/assets/v05/photos/chelsea.png"
+            ],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Picture Sentence Q3: Form a descriptive sentence using a prepositional phrase and the word 'cat'."
+          },
+          {
+            "idx": 3,
+            "id": "v42-tw8-300113-q4",
+            "number": 4,
+            "part": null,
+            "min_words": 8,
+            "guidance_minutes": 2,
+            "keywords": [
+              "cat",
+              "eyes",
+              "look"
+            ],
+            "photo_urls": [
+              "/assets/v05/photos/chelsea.png"
+            ],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Picture Sentence Q4: Write a complex sentence linking 'cat' and an action or state visible in the scene."
+          },
+          {
+            "idx": 4,
+            "id": "v42-tw8-300113-q5",
+            "number": 5,
+            "part": null,
+            "min_words": 8,
+            "guidance_minutes": 2,
+            "keywords": [
+              "cat",
+              "eyes",
+              "look"
+            ],
+            "photo_urls": [
+              "/assets/v05/photos/chelsea.png"
+            ],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Picture Sentence Q5: Summarize the photo setting clearly while incorporating 'eyes' and 'look'."
+          },
+          {
+            "idx": 5,
+            "id": "v42-tw8-300113-q6",
+            "number": 6,
+            "part": null,
+            "min_words": 80,
+            "guidance_minutes": 10,
+            "keywords": [],
+            "photo_urls": [],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Email Response Q6: Reply to Ms. Tanaka's inquiry requesting updated shipping schedules and two spare-part quotes."
+          },
+          {
+            "idx": 6,
+            "id": "v42-tw8-300113-q7",
+            "number": 7,
+            "part": null,
+            "min_words": 80,
+            "guidance_minutes": 10,
+            "keywords": [],
+            "photo_urls": [],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Email Response Q7: Respond to the regional IT helpdesk email with two questions and one scheduling suggestion."
+          },
+          {
+            "idx": 7,
+            "id": "v42-tw8-300113-q8",
+            "number": 8,
+            "part": null,
+            "min_words": 250,
+            "guidance_minutes": 30,
+            "keywords": [],
+            "photo_urls": [],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Opinion Essay Q8: Do hybrid work arrangements improve employee productivity more than full-time office attendance? Support with reasons."
+          }
+        ]
+      },
+      {
+        "id": 300114,
+        "slug": "v42-toeic-writing-02",
+        "title": "TOEIC Writing 8-Task Real Photo Set #02",
+        "duration_mins": 60,
+        "publishing_gate_status": "verified",
+        "completeness_tier": "skill_component",
+        "content_audit_status": null,
+        "questions": [
+          {
+            "idx": 0,
+            "id": "v42-tw8-300114-q1",
+            "number": 1,
+            "part": null,
+            "min_words": 8,
+            "guidance_minutes": 2,
+            "keywords": [
+              "brick",
+              "wall",
+              "pattern"
+            ],
+            "photo_urls": [
+              "/assets/v05/photos/brick.png"
+            ],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Picture Sentence Q1: Write one complete grammatical sentence describing Detailed texture of weathered red-brown masonry bricks laid in overlapping rows. using '"
+          },
+          {
+            "idx": 1,
+            "id": "v42-tw8-300114-q2",
+            "number": 2,
+            "part": null,
+            "min_words": 8,
+            "guidance_minutes": 2,
+            "keywords": [
+              "brick",
+              "wall",
+              "pattern"
+            ],
+            "photo_urls": [
+              "/assets/v05/photos/brick.png"
+            ],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Picture Sentence Q2: Compose a sentence with 'wall' and 'pattern' highlighting the main detail in the photo."
+          },
+          {
+            "idx": 2,
+            "id": "v42-tw8-300114-q3",
+            "number": 3,
+            "part": null,
+            "min_words": 8,
+            "guidance_minutes": 2,
+            "keywords": [
+              "brick",
+              "wall",
+              "pattern"
+            ],
+            "photo_urls": [
+              "/assets/v05/photos/brick.png"
+            ],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Picture Sentence Q3: Form a descriptive sentence using a prepositional phrase and the word 'brick'."
+          },
+          {
+            "idx": 3,
+            "id": "v42-tw8-300114-q4",
+            "number": 4,
+            "part": null,
+            "min_words": 8,
+            "guidance_minutes": 2,
+            "keywords": [
+              "brick",
+              "wall",
+              "pattern"
+            ],
+            "photo_urls": [
+              "/assets/v05/photos/brick.png"
+            ],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Picture Sentence Q4: Write a complex sentence linking 'brick' and an action or state visible in the scene."
+          },
+          {
+            "idx": 4,
+            "id": "v42-tw8-300114-q5",
+            "number": 5,
+            "part": null,
+            "min_words": 8,
+            "guidance_minutes": 2,
+            "keywords": [
+              "brick",
+              "wall",
+              "pattern"
+            ],
+            "photo_urls": [
+              "/assets/v05/photos/brick.png"
+            ],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Picture Sentence Q5: Summarize the photo setting clearly while incorporating 'wall' and 'pattern'."
+          },
+          {
+            "idx": 5,
+            "id": "v42-tw8-300114-q6",
+            "number": 6,
+            "part": null,
+            "min_words": 80,
+            "guidance_minutes": 10,
+            "keywords": [],
+            "photo_urls": [],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Email Response Q6: Reply to Ms. Tanaka's inquiry requesting updated shipping schedules and two spare-part quotes."
+          },
+          {
+            "idx": 6,
+            "id": "v42-tw8-300114-q7",
+            "number": 7,
+            "part": null,
+            "min_words": 80,
+            "guidance_minutes": 10,
+            "keywords": [],
+            "photo_urls": [],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Email Response Q7: Respond to the regional IT helpdesk email with two questions and one scheduling suggestion."
+          },
+          {
+            "idx": 7,
+            "id": "v42-tw8-300114-q8",
+            "number": 8,
+            "part": null,
+            "min_words": 250,
+            "guidance_minutes": 30,
+            "keywords": [],
+            "photo_urls": [],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Opinion Essay Q8: Do hybrid work arrangements improve employee productivity more than full-time office attendance? Support with reasons."
+          }
+        ]
+      },
+      {
+        "id": 300115,
+        "slug": "v42-toeic-writing-03",
+        "title": "TOEIC Writing 8-Task Real Photo Set #03",
+        "duration_mins": 60,
+        "publishing_gate_status": "verified",
+        "completeness_tier": "skill_component",
+        "content_audit_status": null,
+        "questions": [
+          {
+            "idx": 0,
+            "id": "v42-tw8-300115-q1",
+            "number": 1,
+            "part": null,
+            "min_words": 8,
+            "guidance_minutes": 2,
+            "keywords": [
+              "grass",
+              "green",
+              "ground"
+            ],
+            "photo_urls": [
+              "/assets/v05/photos/grass.png"
+            ],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Picture Sentence Q1: Write one complete grammatical sentence describing Natural green grass blades and clover scattered across a landscaped lawn. using 'grass' "
+          },
+          {
+            "idx": 1,
+            "id": "v42-tw8-300115-q2",
+            "number": 2,
+            "part": null,
+            "min_words": 8,
+            "guidance_minutes": 2,
+            "keywords": [
+              "grass",
+              "green",
+              "ground"
+            ],
+            "photo_urls": [
+              "/assets/v05/photos/grass.png"
+            ],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Picture Sentence Q2: Compose a sentence with 'green' and 'ground' highlighting the main detail in the photo."
+          },
+          {
+            "idx": 2,
+            "id": "v42-tw8-300115-q3",
+            "number": 3,
+            "part": null,
+            "min_words": 8,
+            "guidance_minutes": 2,
+            "keywords": [
+              "grass",
+              "green",
+              "ground"
+            ],
+            "photo_urls": [
+              "/assets/v05/photos/grass.png"
+            ],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Picture Sentence Q3: Form a descriptive sentence using a prepositional phrase and the word 'grass'."
+          },
+          {
+            "idx": 3,
+            "id": "v42-tw8-300115-q4",
+            "number": 4,
+            "part": null,
+            "min_words": 8,
+            "guidance_minutes": 2,
+            "keywords": [
+              "grass",
+              "green",
+              "ground"
+            ],
+            "photo_urls": [
+              "/assets/v05/photos/grass.png"
+            ],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Picture Sentence Q4: Write a complex sentence linking 'grass' and an action or state visible in the scene."
+          },
+          {
+            "idx": 4,
+            "id": "v42-tw8-300115-q5",
+            "number": 5,
+            "part": null,
+            "min_words": 8,
+            "guidance_minutes": 2,
+            "keywords": [
+              "grass",
+              "green",
+              "ground"
+            ],
+            "photo_urls": [
+              "/assets/v05/photos/grass.png"
+            ],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Picture Sentence Q5: Summarize the photo setting clearly while incorporating 'green' and 'ground'."
+          },
+          {
+            "idx": 5,
+            "id": "v42-tw8-300115-q6",
+            "number": 6,
+            "part": null,
+            "min_words": 80,
+            "guidance_minutes": 10,
+            "keywords": [],
+            "photo_urls": [],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Email Response Q6: Reply to Ms. Tanaka's inquiry requesting updated shipping schedules and two spare-part quotes."
+          },
+          {
+            "idx": 6,
+            "id": "v42-tw8-300115-q7",
+            "number": 7,
+            "part": null,
+            "min_words": 80,
+            "guidance_minutes": 10,
+            "keywords": [],
+            "photo_urls": [],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Email Response Q7: Respond to the regional IT helpdesk email with two questions and one scheduling suggestion."
+          },
+          {
+            "idx": 7,
+            "id": "v42-tw8-300115-q8",
+            "number": 8,
+            "part": null,
+            "min_words": 250,
+            "guidance_minutes": 30,
+            "keywords": [],
+            "photo_urls": [],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Opinion Essay Q8: Do hybrid work arrangements improve employee productivity more than full-time office attendance? Support with reasons."
+          }
+        ]
+      },
+      {
+        "id": 400086,
+        "slug": "v43-toeic-writing-01",
+        "title": "TOEIC Writing 8-Task Real CC0 Photo #01",
+        "duration_mins": 60,
+        "publishing_gate_status": "verified",
+        "completeness_tier": "skill_component",
+        "content_audit_status": null,
+        "questions": [
+          {
+            "idx": 0,
+            "id": "v43-tw-400086-q1",
+            "number": 1,
+            "part": null,
+            "min_words": 8,
+            "guidance_minutes": null,
+            "keywords": [
+              "library",
+              "books",
+              "reading"
+            ],
+            "photo_urls": [
+              "/assets/v43-photos/library_reading.jpg"
+            ],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Picture Sentence 1: Describe 'Rows of bookshelves and reading tables inside a quiet public library.' cleanly using 'library' and 'books'."
+          },
+          {
+            "idx": 1,
+            "id": "v43-tw-400086-q2",
+            "number": 2,
+            "part": null,
+            "min_words": 8,
+            "guidance_minutes": null,
+            "keywords": [
+              "library",
+              "books",
+              "reading"
+            ],
+            "photo_urls": [
+              "/assets/v43-photos/library_reading.jpg"
+            ],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Picture Sentence 2: Compose a passive sentence featuring 'reading' visible in the photo."
+          },
+          {
+            "idx": 2,
+            "id": "v43-tw-400086-q3",
+            "number": 3,
+            "part": null,
+            "min_words": 8,
+            "guidance_minutes": null,
+            "keywords": [
+              "library",
+              "books",
+              "reading"
+            ],
+            "photo_urls": [
+              "/assets/v43-photos/library_reading.jpg"
+            ],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Picture Sentence 3: Connect 'library' with a prepositional location phrase."
+          },
+          {
+            "idx": 3,
+            "id": "v43-tw-400086-q4",
+            "number": 4,
+            "part": null,
+            "min_words": 8,
+            "guidance_minutes": null,
+            "keywords": [
+              "library",
+              "books",
+              "reading"
+            ],
+            "photo_urls": [
+              "/assets/v43-photos/library_reading.jpg"
+            ],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Picture Sentence 4: Write a complex sentence using 'although' about 'library reading'."
+          },
+          {
+            "idx": 4,
+            "id": "v43-tw-400086-q5",
+            "number": 5,
+            "part": null,
+            "min_words": 8,
+            "guidance_minutes": null,
+            "keywords": [
+              "library",
+              "books",
+              "reading"
+            ],
+            "photo_urls": [
+              "/assets/v43-photos/library_reading.jpg"
+            ],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Picture Sentence 5: Summarize key activity in the photo with 'books' and 'reading'."
+          },
+          {
+            "idx": 5,
+            "id": "v43-tw-400086-q6",
+            "number": 6,
+            "part": null,
+            "min_words": 80,
+            "guidance_minutes": null,
+            "keywords": [],
+            "photo_urls": [],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Email Reply 6: Respond to a regional warehouse schedule shift with two confirmation questions."
+          },
+          {
+            "idx": 6,
+            "id": "v43-tw-400086-q7",
+            "number": 7,
+            "part": null,
+            "min_words": 80,
+            "guidance_minutes": null,
+            "keywords": [],
+            "photo_urls": [],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Email Reply 7: Write an apology and rescheduling plan to an institutional procurement partner."
+          },
+          {
+            "idx": 7,
+            "id": "v43-tw-400086-q8",
+            "number": 8,
+            "part": null,
+            "min_words": 250,
+            "guidance_minutes": null,
+            "keywords": [],
+            "photo_urls": [],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Opinion Essay 8: Should urban employers fund commuter rail passes instead of building wider parking garages?"
+          }
+        ]
+      },
+      {
+        "id": 400087,
+        "slug": "v43-toeic-writing-02",
+        "title": "TOEIC Writing 8-Task Real CC0 Photo #02",
+        "duration_mins": 60,
+        "publishing_gate_status": "verified",
+        "completeness_tier": "skill_component",
+        "content_audit_status": null,
+        "questions": [
+          {
+            "idx": 0,
+            "id": "v43-tw-400087-q1",
+            "number": 1,
+            "part": null,
+            "min_words": 8,
+            "guidance_minutes": null,
+            "keywords": [
+              "market",
+              "vegetables",
+              "crates"
+            ],
+            "photo_urls": [
+              "/assets/v43-photos/farmers_market.jpg"
+            ],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Picture Sentence 1: Describe 'Crates of colourful fresh vegetables arranged at an open-air market stall.' cleanly using 'market' and 'vegetables'."
+          },
+          {
+            "idx": 1,
+            "id": "v43-tw-400087-q2",
+            "number": 2,
+            "part": null,
+            "min_words": 8,
+            "guidance_minutes": null,
+            "keywords": [
+              "market",
+              "vegetables",
+              "crates"
+            ],
+            "photo_urls": [
+              "/assets/v43-photos/farmers_market.jpg"
+            ],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Picture Sentence 2: Compose a passive sentence featuring 'crates' visible in the photo."
+          },
+          {
+            "idx": 2,
+            "id": "v43-tw-400087-q3",
+            "number": 3,
+            "part": null,
+            "min_words": 8,
+            "guidance_minutes": null,
+            "keywords": [
+              "market",
+              "vegetables",
+              "crates"
+            ],
+            "photo_urls": [
+              "/assets/v43-photos/farmers_market.jpg"
+            ],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Picture Sentence 3: Connect 'market' with a prepositional location phrase."
+          },
+          {
+            "idx": 3,
+            "id": "v43-tw-400087-q4",
+            "number": 4,
+            "part": null,
+            "min_words": 8,
+            "guidance_minutes": null,
+            "keywords": [
+              "market",
+              "vegetables",
+              "crates"
+            ],
+            "photo_urls": [
+              "/assets/v43-photos/farmers_market.jpg"
+            ],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Picture Sentence 4: Write a complex sentence using 'although' about 'farmers market'."
+          },
+          {
+            "idx": 4,
+            "id": "v43-tw-400087-q5",
+            "number": 5,
+            "part": null,
+            "min_words": 8,
+            "guidance_minutes": null,
+            "keywords": [
+              "market",
+              "vegetables",
+              "crates"
+            ],
+            "photo_urls": [
+              "/assets/v43-photos/farmers_market.jpg"
+            ],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Picture Sentence 5: Summarize key activity in the photo with 'vegetables' and 'crates'."
+          },
+          {
+            "idx": 5,
+            "id": "v43-tw-400087-q6",
+            "number": 6,
+            "part": null,
+            "min_words": 80,
+            "guidance_minutes": null,
+            "keywords": [],
+            "photo_urls": [],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Email Reply 6: Respond to a regional warehouse schedule shift with two confirmation questions."
+          },
+          {
+            "idx": 6,
+            "id": "v43-tw-400087-q7",
+            "number": 7,
+            "part": null,
+            "min_words": 80,
+            "guidance_minutes": null,
+            "keywords": [],
+            "photo_urls": [],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Email Reply 7: Write an apology and rescheduling plan to an institutional procurement partner."
+          },
+          {
+            "idx": 7,
+            "id": "v43-tw-400087-q8",
+            "number": 8,
+            "part": null,
+            "min_words": 250,
+            "guidance_minutes": null,
+            "keywords": [],
+            "photo_urls": [],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Opinion Essay 8: Should urban employers fund commuter rail passes instead of building wider parking garages?"
+          }
+        ]
+      },
+      {
+        "id": 400088,
+        "slug": "v43-toeic-writing-03",
+        "title": "TOEIC Writing 8-Task Real CC0 Photo #03",
+        "duration_mins": 60,
+        "publishing_gate_status": "verified",
+        "completeness_tier": "skill_component",
+        "content_audit_status": null,
+        "questions": [
+          {
+            "idx": 0,
+            "id": "v43-tw-400088-q1",
+            "number": 1,
+            "part": null,
+            "min_words": 8,
+            "guidance_minutes": null,
+            "keywords": [
+              "crane",
+              "construction",
+              "building"
+            ],
+            "photo_urls": [
+              "/assets/v43-photos/construction_site.jpg"
+            ],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Picture Sentence 1: Describe 'A tall crane rising above steel framing and scaffolding on a construction site.' cleanly using 'crane' and 'construction'."
+          },
+          {
+            "idx": 1,
+            "id": "v43-tw-400088-q2",
+            "number": 2,
+            "part": null,
+            "min_words": 8,
+            "guidance_minutes": null,
+            "keywords": [
+              "crane",
+              "construction",
+              "building"
+            ],
+            "photo_urls": [
+              "/assets/v43-photos/construction_site.jpg"
+            ],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Picture Sentence 2: Compose a passive sentence featuring 'building' visible in the photo."
+          },
+          {
+            "idx": 2,
+            "id": "v43-tw-400088-q3",
+            "number": 3,
+            "part": null,
+            "min_words": 8,
+            "guidance_minutes": null,
+            "keywords": [
+              "crane",
+              "construction",
+              "building"
+            ],
+            "photo_urls": [
+              "/assets/v43-photos/construction_site.jpg"
+            ],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Picture Sentence 3: Connect 'crane' with a prepositional location phrase."
+          },
+          {
+            "idx": 3,
+            "id": "v43-tw-400088-q4",
+            "number": 4,
+            "part": null,
+            "min_words": 8,
+            "guidance_minutes": null,
+            "keywords": [
+              "crane",
+              "construction",
+              "building"
+            ],
+            "photo_urls": [
+              "/assets/v43-photos/construction_site.jpg"
+            ],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Picture Sentence 4: Write a complex sentence using 'although' about 'construction site'."
+          },
+          {
+            "idx": 4,
+            "id": "v43-tw-400088-q5",
+            "number": 5,
+            "part": null,
+            "min_words": 8,
+            "guidance_minutes": null,
+            "keywords": [
+              "crane",
+              "construction",
+              "building"
+            ],
+            "photo_urls": [
+              "/assets/v43-photos/construction_site.jpg"
+            ],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Picture Sentence 5: Summarize key activity in the photo with 'construction' and 'building'."
+          },
+          {
+            "idx": 5,
+            "id": "v43-tw-400088-q6",
+            "number": 6,
+            "part": null,
+            "min_words": 80,
+            "guidance_minutes": null,
+            "keywords": [],
+            "photo_urls": [],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Email Reply 6: Respond to a regional warehouse schedule shift with two confirmation questions."
+          },
+          {
+            "idx": 6,
+            "id": "v43-tw-400088-q7",
+            "number": 7,
+            "part": null,
+            "min_words": 80,
+            "guidance_minutes": null,
+            "keywords": [],
+            "photo_urls": [],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Email Reply 7: Write an apology and rescheduling plan to an institutional procurement partner."
+          },
+          {
+            "idx": 7,
+            "id": "v43-tw-400088-q8",
+            "number": 8,
+            "part": null,
+            "min_words": 250,
+            "guidance_minutes": null,
+            "keywords": [],
+            "photo_urls": [],
+            "has_email_body": false,
+            "email_len": 0,
+            "prompt_head": "Opinion Essay 8: Should urban employers fund commuter rail passes instead of building wider parking garages?"
+          }
+        ]
+      }
+    ],
+    "anomalies": [
+      {
+        "exam_id": 100021,
+        "q_idx": 5,
+        "code": "A1_MISSING_EMAIL",
+        "detail": "Q6/Q7 lacks source email_body"
+      },
+      {
+        "exam_id": 100021,
+        "q_idx": 6,
+        "code": "A1_MISSING_EMAIL",
+        "detail": "Q6/Q7 lacks source email_body"
+      },
+      {
+        "exam_id": 100021,
+        "code": "A3_REPEATED_NUMBERS",
+        "detail": "numbers=[1, 1, 1, 1, 1, 2, 2, 3]"
+      },
+      {
+        "exam_id": 100102,
+        "q_idx": 0,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=5"
+      },
+      {
+        "exam_id": 100102,
+        "q_idx": 0,
+        "code": "A4_TWO_MIN_PHOTO",
+        "detail": "guidance_minutes=2 instead of 8"
+      },
+      {
+        "exam_id": 100102,
+        "q_idx": 1,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=5"
+      },
+      {
+        "exam_id": 100102,
+        "q_idx": 1,
+        "code": "A4_TWO_MIN_PHOTO",
+        "detail": "guidance_minutes=2 instead of 8"
+      },
+      {
+        "exam_id": 100102,
+        "q_idx": 2,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=5"
+      },
+      {
+        "exam_id": 100102,
+        "q_idx": 2,
+        "code": "A4_TWO_MIN_PHOTO",
+        "detail": "guidance_minutes=2 instead of 8"
+      },
+      {
+        "exam_id": 100102,
+        "q_idx": 3,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=5"
+      },
+      {
+        "exam_id": 100102,
+        "q_idx": 4,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=5"
+      },
+      {
+        "exam_id": 100102,
+        "q_idx": 5,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=50"
+      },
+      {
+        "exam_id": 100102,
+        "q_idx": 6,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=50"
+      },
+      {
+        "exam_id": 100102,
+        "code": "A2_SHARED_OR_DUPLICATE_PHOTOS",
+        "detail": "[('/assets/v05/photos/coffee.png',), ('/assets/v05/photos/chelsea.png',), ('/assets/v05/photos/brick.png',), ('/assets/v05/photos/grass.png',), ('/assets/v05/photos/coffee.png',)]"
+      },
+      {
+        "exam_id": 300113,
+        "q_idx": 0,
+        "code": "A1_KEYWORD_COUNT",
+        "detail": "expected 2 keywords, got 3: ['cat', 'eyes', 'look']"
+      },
+      {
+        "exam_id": 300113,
+        "q_idx": 0,
+        "code": "A1_PROMPT_LEAKS_SCENE",
+        "detail": "Picture Sentence Q1: Write one complete grammatical sentence describing Close-up portrait of a striped cat with bright g"
+      },
+      {
+        "exam_id": 300113,
+        "q_idx": 0,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=8"
+      },
+      {
+        "exam_id": 300113,
+        "q_idx": 0,
+        "code": "A4_TWO_MIN_PHOTO",
+        "detail": "guidance_minutes=2 instead of 8"
+      },
+      {
+        "exam_id": 300113,
+        "q_idx": 1,
+        "code": "A1_KEYWORD_COUNT",
+        "detail": "expected 2 keywords, got 3: ['cat', 'eyes', 'look']"
+      },
+      {
+        "exam_id": 300113,
+        "q_idx": 1,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=8"
+      },
+      {
+        "exam_id": 300113,
+        "q_idx": 1,
+        "code": "A4_TWO_MIN_PHOTO",
+        "detail": "guidance_minutes=2 instead of 8"
+      },
+      {
+        "exam_id": 300113,
+        "q_idx": 2,
+        "code": "A1_KEYWORD_COUNT",
+        "detail": "expected 2 keywords, got 3: ['cat', 'eyes', 'look']"
+      },
+      {
+        "exam_id": 300113,
+        "q_idx": 2,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=8"
+      },
+      {
+        "exam_id": 300113,
+        "q_idx": 2,
+        "code": "A4_TWO_MIN_PHOTO",
+        "detail": "guidance_minutes=2 instead of 8"
+      },
+      {
+        "exam_id": 300113,
+        "q_idx": 3,
+        "code": "A1_KEYWORD_COUNT",
+        "detail": "expected 2 keywords, got 3: ['cat', 'eyes', 'look']"
+      },
+      {
+        "exam_id": 300113,
+        "q_idx": 3,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=8"
+      },
+      {
+        "exam_id": 300113,
+        "q_idx": 3,
+        "code": "A4_TWO_MIN_PHOTO",
+        "detail": "guidance_minutes=2 instead of 8"
+      },
+      {
+        "exam_id": 300113,
+        "q_idx": 4,
+        "code": "A1_KEYWORD_COUNT",
+        "detail": "expected 2 keywords, got 3: ['cat', 'eyes', 'look']"
+      },
+      {
+        "exam_id": 300113,
+        "q_idx": 4,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=8"
+      },
+      {
+        "exam_id": 300113,
+        "q_idx": 4,
+        "code": "A4_TWO_MIN_PHOTO",
+        "detail": "guidance_minutes=2 instead of 8"
+      },
+      {
+        "exam_id": 300113,
+        "q_idx": 5,
+        "code": "A1_MISSING_EMAIL",
+        "detail": "Q6/Q7 lacks source email_body"
+      },
+      {
+        "exam_id": 300113,
+        "q_idx": 5,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=80"
+      },
+      {
+        "exam_id": 300113,
+        "q_idx": 6,
+        "code": "A1_MISSING_EMAIL",
+        "detail": "Q6/Q7 lacks source email_body"
+      },
+      {
+        "exam_id": 300113,
+        "q_idx": 6,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=80"
+      },
+      {
+        "exam_id": 300113,
+        "code": "A2_SHARED_OR_DUPLICATE_PHOTOS",
+        "detail": "[('/assets/v05/photos/chelsea.png',), ('/assets/v05/photos/chelsea.png',), ('/assets/v05/photos/chelsea.png',), ('/assets/v05/photos/chelsea.png',), ('/assets/v05/photos/chelsea.png',)]"
+      },
+      {
+        "exam_id": 300114,
+        "q_idx": 0,
+        "code": "A1_KEYWORD_COUNT",
+        "detail": "expected 2 keywords, got 3: ['brick', 'wall', 'pattern']"
+      },
+      {
+        "exam_id": 300114,
+        "q_idx": 0,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=8"
+      },
+      {
+        "exam_id": 300114,
+        "q_idx": 0,
+        "code": "A4_TWO_MIN_PHOTO",
+        "detail": "guidance_minutes=2 instead of 8"
+      },
+      {
+        "exam_id": 300114,
+        "q_idx": 1,
+        "code": "A1_KEYWORD_COUNT",
+        "detail": "expected 2 keywords, got 3: ['brick', 'wall', 'pattern']"
+      },
+      {
+        "exam_id": 300114,
+        "q_idx": 1,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=8"
+      },
+      {
+        "exam_id": 300114,
+        "q_idx": 1,
+        "code": "A4_TWO_MIN_PHOTO",
+        "detail": "guidance_minutes=2 instead of 8"
+      },
+      {
+        "exam_id": 300114,
+        "q_idx": 2,
+        "code": "A1_KEYWORD_COUNT",
+        "detail": "expected 2 keywords, got 3: ['brick', 'wall', 'pattern']"
+      },
+      {
+        "exam_id": 300114,
+        "q_idx": 2,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=8"
+      },
+      {
+        "exam_id": 300114,
+        "q_idx": 2,
+        "code": "A4_TWO_MIN_PHOTO",
+        "detail": "guidance_minutes=2 instead of 8"
+      },
+      {
+        "exam_id": 300114,
+        "q_idx": 3,
+        "code": "A1_KEYWORD_COUNT",
+        "detail": "expected 2 keywords, got 3: ['brick', 'wall', 'pattern']"
+      },
+      {
+        "exam_id": 300114,
+        "q_idx": 3,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=8"
+      },
+      {
+        "exam_id": 300114,
+        "q_idx": 3,
+        "code": "A4_TWO_MIN_PHOTO",
+        "detail": "guidance_minutes=2 instead of 8"
+      },
+      {
+        "exam_id": 300114,
+        "q_idx": 4,
+        "code": "A1_KEYWORD_COUNT",
+        "detail": "expected 2 keywords, got 3: ['brick', 'wall', 'pattern']"
+      },
+      {
+        "exam_id": 300114,
+        "q_idx": 4,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=8"
+      },
+      {
+        "exam_id": 300114,
+        "q_idx": 4,
+        "code": "A4_TWO_MIN_PHOTO",
+        "detail": "guidance_minutes=2 instead of 8"
+      },
+      {
+        "exam_id": 300114,
+        "q_idx": 5,
+        "code": "A1_MISSING_EMAIL",
+        "detail": "Q6/Q7 lacks source email_body"
+      },
+      {
+        "exam_id": 300114,
+        "q_idx": 5,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=80"
+      },
+      {
+        "exam_id": 300114,
+        "q_idx": 6,
+        "code": "A1_MISSING_EMAIL",
+        "detail": "Q6/Q7 lacks source email_body"
+      },
+      {
+        "exam_id": 300114,
+        "q_idx": 6,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=80"
+      },
+      {
+        "exam_id": 300114,
+        "code": "A2_SHARED_OR_DUPLICATE_PHOTOS",
+        "detail": "[('/assets/v05/photos/brick.png',), ('/assets/v05/photos/brick.png',), ('/assets/v05/photos/brick.png',), ('/assets/v05/photos/brick.png',), ('/assets/v05/photos/brick.png',)]"
+      },
+      {
+        "exam_id": 300115,
+        "q_idx": 0,
+        "code": "A1_KEYWORD_COUNT",
+        "detail": "expected 2 keywords, got 3: ['grass', 'green', 'ground']"
+      },
+      {
+        "exam_id": 300115,
+        "q_idx": 0,
+        "code": "A1_PROMPT_LEAKS_SCENE",
+        "detail": "Picture Sentence Q1: Write one complete grammatical sentence describing Natural green grass blades and clover scattered "
+      },
+      {
+        "exam_id": 300115,
+        "q_idx": 0,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=8"
+      },
+      {
+        "exam_id": 300115,
+        "q_idx": 0,
+        "code": "A4_TWO_MIN_PHOTO",
+        "detail": "guidance_minutes=2 instead of 8"
+      },
+      {
+        "exam_id": 300115,
+        "q_idx": 1,
+        "code": "A1_KEYWORD_COUNT",
+        "detail": "expected 2 keywords, got 3: ['grass', 'green', 'ground']"
+      },
+      {
+        "exam_id": 300115,
+        "q_idx": 1,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=8"
+      },
+      {
+        "exam_id": 300115,
+        "q_idx": 1,
+        "code": "A4_TWO_MIN_PHOTO",
+        "detail": "guidance_minutes=2 instead of 8"
+      },
+      {
+        "exam_id": 300115,
+        "q_idx": 2,
+        "code": "A1_KEYWORD_COUNT",
+        "detail": "expected 2 keywords, got 3: ['grass', 'green', 'ground']"
+      },
+      {
+        "exam_id": 300115,
+        "q_idx": 2,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=8"
+      },
+      {
+        "exam_id": 300115,
+        "q_idx": 2,
+        "code": "A4_TWO_MIN_PHOTO",
+        "detail": "guidance_minutes=2 instead of 8"
+      },
+      {
+        "exam_id": 300115,
+        "q_idx": 3,
+        "code": "A1_KEYWORD_COUNT",
+        "detail": "expected 2 keywords, got 3: ['grass', 'green', 'ground']"
+      },
+      {
+        "exam_id": 300115,
+        "q_idx": 3,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=8"
+      },
+      {
+        "exam_id": 300115,
+        "q_idx": 3,
+        "code": "A4_TWO_MIN_PHOTO",
+        "detail": "guidance_minutes=2 instead of 8"
+      },
+      {
+        "exam_id": 300115,
+        "q_idx": 4,
+        "code": "A1_KEYWORD_COUNT",
+        "detail": "expected 2 keywords, got 3: ['grass', 'green', 'ground']"
+      },
+      {
+        "exam_id": 300115,
+        "q_idx": 4,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=8"
+      },
+      {
+        "exam_id": 300115,
+        "q_idx": 4,
+        "code": "A4_TWO_MIN_PHOTO",
+        "detail": "guidance_minutes=2 instead of 8"
+      },
+      {
+        "exam_id": 300115,
+        "q_idx": 5,
+        "code": "A1_MISSING_EMAIL",
+        "detail": "Q6/Q7 lacks source email_body"
+      },
+      {
+        "exam_id": 300115,
+        "q_idx": 5,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=80"
+      },
+      {
+        "exam_id": 300115,
+        "q_idx": 6,
+        "code": "A1_MISSING_EMAIL",
+        "detail": "Q6/Q7 lacks source email_body"
+      },
+      {
+        "exam_id": 300115,
+        "q_idx": 6,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=80"
+      },
+      {
+        "exam_id": 300115,
+        "code": "A2_SHARED_OR_DUPLICATE_PHOTOS",
+        "detail": "[('/assets/v05/photos/grass.png',), ('/assets/v05/photos/grass.png',), ('/assets/v05/photos/grass.png',), ('/assets/v05/photos/grass.png',), ('/assets/v05/photos/grass.png',)]"
+      },
+      {
+        "exam_id": 400086,
+        "q_idx": 0,
+        "code": "A1_KEYWORD_COUNT",
+        "detail": "expected 2 keywords, got 3: ['library', 'books', 'reading']"
+      },
+      {
+        "exam_id": 400086,
+        "q_idx": 0,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=8"
+      },
+      {
+        "exam_id": 400086,
+        "q_idx": 1,
+        "code": "A1_KEYWORD_COUNT",
+        "detail": "expected 2 keywords, got 3: ['library', 'books', 'reading']"
+      },
+      {
+        "exam_id": 400086,
+        "q_idx": 1,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=8"
+      },
+      {
+        "exam_id": 400086,
+        "q_idx": 2,
+        "code": "A1_KEYWORD_COUNT",
+        "detail": "expected 2 keywords, got 3: ['library', 'books', 'reading']"
+      },
+      {
+        "exam_id": 400086,
+        "q_idx": 2,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=8"
+      },
+      {
+        "exam_id": 400086,
+        "q_idx": 3,
+        "code": "A1_KEYWORD_COUNT",
+        "detail": "expected 2 keywords, got 3: ['library', 'books', 'reading']"
+      },
+      {
+        "exam_id": 400086,
+        "q_idx": 3,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=8"
+      },
+      {
+        "exam_id": 400086,
+        "q_idx": 4,
+        "code": "A1_KEYWORD_COUNT",
+        "detail": "expected 2 keywords, got 3: ['library', 'books', 'reading']"
+      },
+      {
+        "exam_id": 400086,
+        "q_idx": 4,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=8"
+      },
+      {
+        "exam_id": 400086,
+        "q_idx": 5,
+        "code": "A1_MISSING_EMAIL",
+        "detail": "Q6/Q7 lacks source email_body"
+      },
+      {
+        "exam_id": 400086,
+        "q_idx": 5,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=80"
+      },
+      {
+        "exam_id": 400086,
+        "q_idx": 6,
+        "code": "A1_MISSING_EMAIL",
+        "detail": "Q6/Q7 lacks source email_body"
+      },
+      {
+        "exam_id": 400086,
+        "q_idx": 6,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=80"
+      },
+      {
+        "exam_id": 400086,
+        "code": "A2_SHARED_OR_DUPLICATE_PHOTOS",
+        "detail": "[('/assets/v43-photos/library_reading.jpg',), ('/assets/v43-photos/library_reading.jpg',), ('/assets/v43-photos/library_reading.jpg',), ('/assets/v43-photos/library_reading.jpg',), ('/assets/v43-photos/library_reading.jpg',)]"
+      },
+      {
+        "exam_id": 400087,
+        "q_idx": 0,
+        "code": "A1_KEYWORD_COUNT",
+        "detail": "expected 2 keywords, got 3: ['market', 'vegetables', 'crates']"
+      },
+      {
+        "exam_id": 400087,
+        "q_idx": 0,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=8"
+      },
+      {
+        "exam_id": 400087,
+        "q_idx": 1,
+        "code": "A1_KEYWORD_COUNT",
+        "detail": "expected 2 keywords, got 3: ['market', 'vegetables', 'crates']"
+      },
+      {
+        "exam_id": 400087,
+        "q_idx": 1,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=8"
+      },
+      {
+        "exam_id": 400087,
+        "q_idx": 2,
+        "code": "A1_KEYWORD_COUNT",
+        "detail": "expected 2 keywords, got 3: ['market', 'vegetables', 'crates']"
+      },
+      {
+        "exam_id": 400087,
+        "q_idx": 2,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=8"
+      },
+      {
+        "exam_id": 400087,
+        "q_idx": 3,
+        "code": "A1_KEYWORD_COUNT",
+        "detail": "expected 2 keywords, got 3: ['market', 'vegetables', 'crates']"
+      },
+      {
+        "exam_id": 400087,
+        "q_idx": 3,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=8"
+      },
+      {
+        "exam_id": 400087,
+        "q_idx": 4,
+        "code": "A1_KEYWORD_COUNT",
+        "detail": "expected 2 keywords, got 3: ['market', 'vegetables', 'crates']"
+      },
+      {
+        "exam_id": 400087,
+        "q_idx": 4,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=8"
+      },
+      {
+        "exam_id": 400087,
+        "q_idx": 5,
+        "code": "A1_MISSING_EMAIL",
+        "detail": "Q6/Q7 lacks source email_body"
+      },
+      {
+        "exam_id": 400087,
+        "q_idx": 5,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=80"
+      },
+      {
+        "exam_id": 400087,
+        "q_idx": 6,
+        "code": "A1_MISSING_EMAIL",
+        "detail": "Q6/Q7 lacks source email_body"
+      },
+      {
+        "exam_id": 400087,
+        "q_idx": 6,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=80"
+      },
+      {
+        "exam_id": 400087,
+        "code": "A2_SHARED_OR_DUPLICATE_PHOTOS",
+        "detail": "[('/assets/v43-photos/farmers_market.jpg',), ('/assets/v43-photos/farmers_market.jpg',), ('/assets/v43-photos/farmers_market.jpg',), ('/assets/v43-photos/farmers_market.jpg',), ('/assets/v43-photos/farmers_market.jpg',)]"
+      },
+      {
+        "exam_id": 400088,
+        "q_idx": 0,
+        "code": "A1_KEYWORD_COUNT",
+        "detail": "expected 2 keywords, got 3: ['crane', 'construction', 'building']"
+      },
+      {
+        "exam_id": 400088,
+        "q_idx": 0,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=8"
+      },
+      {
+        "exam_id": 400088,
+        "q_idx": 1,
+        "code": "A1_KEYWORD_COUNT",
+        "detail": "expected 2 keywords, got 3: ['crane', 'construction', 'building']"
+      },
+      {
+        "exam_id": 400088,
+        "q_idx": 1,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=8"
+      },
+      {
+        "exam_id": 400088,
+        "q_idx": 2,
+        "code": "A1_KEYWORD_COUNT",
+        "detail": "expected 2 keywords, got 3: ['crane', 'construction', 'building']"
+      },
+      {
+        "exam_id": 400088,
+        "q_idx": 2,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=8"
+      },
+      {
+        "exam_id": 400088,
+        "q_idx": 3,
+        "code": "A1_KEYWORD_COUNT",
+        "detail": "expected 2 keywords, got 3: ['crane', 'construction', 'building']"
+      },
+      {
+        "exam_id": 400088,
+        "q_idx": 3,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=8"
+      },
+      {
+        "exam_id": 400088,
+        "q_idx": 4,
+        "code": "A1_KEYWORD_COUNT",
+        "detail": "expected 2 keywords, got 3: ['crane', 'construction', 'building']"
+      },
+      {
+        "exam_id": 400088,
+        "q_idx": 4,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=8"
+      },
+      {
+        "exam_id": 400088,
+        "q_idx": 5,
+        "code": "A1_MISSING_EMAIL",
+        "detail": "Q6/Q7 lacks source email_body"
+      },
+      {
+        "exam_id": 400088,
+        "q_idx": 5,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=80"
+      },
+      {
+        "exam_id": 400088,
+        "q_idx": 6,
+        "code": "A1_MISSING_EMAIL",
+        "detail": "Q6/Q7 lacks source email_body"
+      },
+      {
+        "exam_id": 400088,
+        "q_idx": 6,
+        "code": "A4_ARTIFICIAL_MIN_WORDS",
+        "detail": "min_words=80"
+      },
+      {
+        "exam_id": 400088,
+        "code": "A2_SHARED_OR_DUPLICATE_PHOTOS",
+        "detail": "[('/assets/v43-photos/construction_site.jpg',), ('/assets/v43-photos/construction_site.jpg',), ('/assets/v43-photos/construction_site.jpg',), ('/assets/v43-photos/construction_site.jpg',), ('/assets/v43-photos/construction_site.jpg',)]"
+      }
+    ]
+  },
+  "ui_observation": {
+    "screenshots": [
+      "E:\\Zopalish_ULTRA\\reports\\master_audit_evidence\\before\\a1_a2_300113_q1_before.png",
+      "E:\\Zopalish_ULTRA\\reports\\master_audit_evidence\\before\\a2_300113_q2_before.png",
+      "E:\\Zopalish_ULTRA\\reports\\master_audit_evidence\\before\\a3_100021_q6_before.png",
+      "E:\\Zopalish_ULTRA\\reports\\master_audit_evidence\\before\\a4_100102_q1_before.png"
+    ],
+    "300113_q1": {
+      "imgs": [
+        "/assets/v05/photos/chelsea.png"
+      ],
+      "chips": [
+        "8 câu · Đã kiểm tra cấu trúc",
+        "59:59",
+        "TOEIC · ĐỀ BÀI WRITING",
+        "Thời gian gợi ý: 2 phút",
+        "cat",
+        "eyes",
+        "look",
+        "Câu 1",
+        "Câu 2",
+        "Câu 3",
+        "Câu 4",
+        "Câu 5",
+        "Câu 6",
+        "Câu 7",
+        "Câu 8",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8"
+      ],
+      "textareas": 1,
+      "hasMin8": true,
+      "hasBadge": false,
+      "bodyHead": "Thoát\nETS · TOEIC\nSpeaking & Writing\nTOEIC Writing 8-Task Real Photo Set #01\nBài thi kỹ năng chuẩn\n8 câu · Đã kiểm tra cấu trúc\nThi thật (Strict)\nLuyện tập (Practice)\n59:59\nPart 1\n·\n\nĐọc kỹ yêu cầu đề bài bên trái và soạn bài viết hoàn chỉnh ở khung bên phải.\n\nTOEIC · ĐỀ BÀI WRITING\nCâu 1/8\nThời gian gợi ý: 2 phút\nPicture Sentence Q1: Write one complete grammatical sentence describing Close-up por"
+    },
+    "300113_q2": {
+      "imgs": [
+        "/assets/v05/photos/chelsea.png"
+      ],
+      "passageHead": "TOEIC · ĐỀ BÀI WRITING\nCâu 2/8\nThời gian gợi ý: 2 phút\nPicture Sentence Q2: Compose a sentence with 'eyes' and 'look' highlighting the main detail in the photo.\nTừ bắt buộc:\ncat\neyes\nlook"
+    },
+    "100021_a3": {
+      "top_buttons": {
+        "topBtns": [
+          "Câu 1",
+          "Câu 1",
+          "Câu 1",
+          "Câu 1",
+          "Câu 1",
+          "Câu 2",
+          "Câu 2",
+          "Câu 3"
+        ]
+      },
+      "q6_left_heading": "TOEIC · ĐỀ BÀI WRITING\nCâu 2/8\nFrom: Maya, Facilities Coordinator Subject: Meeting room reservation The projector in Room 3 is being repaired. Could you suggest another room for Thursday’s staff meeting? Please tell me what equipment is available. Reply to May"
+    },
+    "100102_a4": {
+      "snippet": "Đã cập nhật tự động lên ZOPALISH-V27.0-478f92752e.\nĐóng\nThoát\nETS · TOEIC\nSpeaking & Writing\nTOEIC Writing · Full 8 Tasks\nBài thi kỹ năng chuẩn\n8 câu · Đã kiểm tra cấu trúc\nThi thật (Strict)\nLuyện tập (Practice)\n59:59\nPart 1\n·\n\nĐọc kỹ yêu cầu đề bài bên trái và soạn bài viết hoàn chỉnh ở khung bên phải.\n\nTOEIC · ĐỀ BÀI WRITING\nCâu 1/8\nThời gian gợi ý: 2 phút\nWrite ONE sentence that is based on the"
+    }
+  }
+}

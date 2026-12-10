@@ -60,6 +60,7 @@ import {
   GlassTabBar,
 } from './glass';
 import { NowPlayingBar } from './NowPlayingBar';
+import { LegalComplianceModal, type LegalTabId } from './LegalComplianceModal';
 import { ZopalishLogo } from './ZopalishLogo';
 
 export type ShellRouteId =
@@ -807,6 +808,7 @@ export const Layout: React.FC<LayoutProps> = ({
     getOsPrefersReducedTransparency()
   );
   const [cmdPaletteOpen, setCmdPaletteOpen] = useState(false);
+  const [legalModalTab, setLegalModalTab] = useState<LegalTabId | null>(null);
   const [fontScale, setFontScaleState] = useState<FontScale>(() => getStoredFontScale());
   const [fetchedUser, setFetchedUser] = useState<UserProfile | null>(null);
   const [activeNavId, setActiveNavId] = useState<string>(() =>
@@ -2277,8 +2279,53 @@ export const Layout: React.FC<LayoutProps> = ({
             {/* Main Viewport */}
             <main className="mx-auto w-full max-w-[1440px] min-w-0 flex-1 px-3.5 pb-28 pt-4 sm:px-5 lg:px-6 lg:pb-24 lg:pt-5">
               <RouteTransitionWrapper routeKey={activeRoute}>{children}</RouteTransitionWrapper>
+              {!strictExam && !distractionFree && (
+                <footer className="mt-10 border-t border-slate-200/70 pt-4 text-[11px] text-slate-500 dark:border-slate-800/80 dark:text-slate-400">
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                    <span>
+                      Zopalish · Nền tảng tự học tiếng Anh miễn phí, phi thương mại · Không thu thập SĐT, Email hay CCCD.
+                    </span>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-semibold">
+                      <button
+                        type="button"
+                        onClick={() => setLegalModalTab('privacy')}
+                        className="hover:text-indigo-600 hover:underline dark:hover:text-indigo-400"
+                      >
+                        Bảo mật &amp; Dữ liệu
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setLegalModalTab('terms')}
+                        className="hover:text-indigo-600 hover:underline dark:hover:text-indigo-400"
+                      >
+                        Điều khoản &amp; Thương hiệu
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setLegalModalTab('children')}
+                        className="hover:text-indigo-600 hover:underline dark:hover:text-indigo-400"
+                      >
+                        An toàn trẻ em
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setLegalModalTab('copyright')}
+                        className="hover:text-indigo-600 hover:underline dark:hover:text-indigo-400"
+                      >
+                        Bản quyền &amp; Gỡ bỏ
+                      </button>
+                    </div>
+                  </div>
+                </footer>
+              )}
             </main>
           </div>
+
+          <LegalComplianceModal
+            open={legalModalTab !== null}
+            initialTab={legalModalTab ?? 'privacy'}
+            onClose={() => setLegalModalTab(null)}
+          />
 
           <NowPlayingBar strictExam={strictExam} />
 
