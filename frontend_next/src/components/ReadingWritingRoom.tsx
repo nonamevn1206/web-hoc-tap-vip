@@ -12,6 +12,7 @@ import {
   Flag,
   Highlighter,
   Loader2,
+  Printer,
   RotateCcw,
   Save,
   Send,
@@ -1840,23 +1841,33 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam: in
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setResult(null);
-                  setAnswers({});
-                  setFlagged({});
-                  try {
-                    localStorage.removeItem(draftStorageKey);
-                  } catch {
-                    // ignore
-                  }
-                }}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                <span>Làm lại</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-50 dark:border-emerald-700 dark:bg-slate-800 dark:text-emerald-200"
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  <span>In / Lưu PDF</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setResult(null);
+                    setAnswers({});
+                    setFlagged({});
+                    try {
+                      localStorage.removeItem(draftStorageKey);
+                    } catch {
+                      // ignore
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  <span>Làm lại</span>
+                </button>
+              </div>
             </div>
 
             {isWritingResult && rf?.tasks && rf.tasks.length > 0 && (
@@ -2312,29 +2323,39 @@ export const ReadingWritingRoom: React.FC<ReadingWritingRoomProps> = ({ exam: in
                 </div>
               )}
 
-              {/* Reading Paragraphs */}
-              {!isWritingMode && renderer !== 'cambridge_a2_rw' && !hasAptisPeopleStimulus && displayedParagraphs.length > 0 && (
-                <div className="space-y-4 text-[15px] leading-7 text-slate-800 dark:text-slate-200">
-                  {displayedParagraphs.map((p) => (
-                    <div
-                      key={p.id}
-                      id={`evid-${p.id}`}
-                      className={`rounded-lg p-1.5 ${
-                        activeEvidenceId && activeEvidenceId === p.id
-                          ? 'bg-amber-100/70 ring-2 ring-amber-400 dark:bg-amber-950/40'
-                          : ''
-                      }`}
-                    >
-                      {p.label && (
-                        <div className="mb-1 text-xs font-extrabold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                          {p.label}
-                        </div>
-                      )}
-                      <p className="whitespace-pre-line">{renderClickableText(p.text, p.id)}</p>
-                    </div>
-                  ))}
-                </div>
-              )}
+              {/* Reading Paragraphs (hidden on TOEIC mixed_full Listening Parts 1–4 so unrelated Part 7 texts don't clutter Listening) */}
+              {!isWritingMode &&
+                renderer !== 'cambridge_a2_rw' &&
+                !hasAptisPeopleStimulus &&
+                displayedParagraphs.length > 0 &&
+                (isToeic &&
+                skill === 'mixed_full' &&
+                /\b(?:part\s*[1-4]|listening)\b/i.test(`${activePartKey} ${activeGroup?.label || ''}`) ? (
+                  <div className="rounded-xl border border-slate-200/80 bg-slate-50/90 p-3.5 text-xs leading-relaxed text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+                    Nghe kỹ đoạn ghi âm ở thanh Audio phía trên và chọn đáp án đúng tương ứng bên khung câu hỏi.
+                  </div>
+                ) : (
+                  <div className="space-y-4 text-[15px] leading-7 text-slate-800 dark:text-slate-200">
+                    {displayedParagraphs.map((p) => (
+                      <div
+                        key={p.id}
+                        id={`evid-${p.id}`}
+                        className={`rounded-lg p-1.5 ${
+                          activeEvidenceId && activeEvidenceId === p.id
+                            ? 'bg-amber-100/70 ring-2 ring-amber-400 dark:bg-amber-950/40'
+                            : ''
+                        }`}
+                      >
+                        {p.label && (
+                          <div className="mb-1 text-xs font-extrabold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                            {p.label}
+                          </div>
+                        )}
+                        <p className="whitespace-pre-line">{renderClickableText(p.text, p.id)}</p>
+                      </div>
+                    ))}
+                  </div>
+                ))}
             </section>
 
             {/* INTERACTIVE DRAGGABLE HORIZONTAL RESIZE HANDLE */}

@@ -75,8 +75,12 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from backend import ai_engine, audio_engine, auto_janitor, auto_subtitle_ai, db_registry, exam_audio_engine, exam_publishing_gate, music_stream, personalized_roadmap, phonics, placement_4skill, placement_adaptive, promo_engine, self_healing, video_exam_normalizer  # noqa: E402
+from backend import ai_engine, audio_engine, auto_janitor, auto_subtitle_ai, db_registry, exam_audio_engine, exam_publishing_gate, music_stream, personalized_roadmap, phonics, placement_4skill, placement_adaptive, promo_engine, self_healing, smart_exam_discovery, video_exam_normalizer  # noqa: E402
 from backend.cloud_user_db import cloud_db  # noqa: E402
+try:
+    from backend.nemotron_router import ai_router as _nemotron_router  # noqa: E402
+except ImportError:
+    _nemotron_router = None
 
 try:
     from backend import auto_storage_care as _auto_storage_care  # noqa: E402
@@ -6229,6 +6233,127 @@ async def list_exams(
     return JSONResponse(content=payload_out, headers={"Cache-Control": "private, no-store"})
 
 
+class StandardExamGeneratePayload(BaseModel):
+    exam_type: str = Field(default="TOEIC", max_length=24)
+    skill: str = Field(default="writing", max_length=32)
+    cefr: str = Field(default="B1", max_length=12)
+    topic: str = Field(default="", max_length=80)
+    question_count: int = Field(default=8, ge=4, le=20)
+
+
+@app.get("/api/exams/discover")
+async def discover_exams(
+    request: Request,
+    exam_type: str = Query("", max_length=24),
+    skill: str = Query("", max_length=32),
+    cefr: str = Query("", max_length=12),
+    q: str = Query("", max_length=80),
+    limit: int = Query(8, ge=1, le=24),
+) -> dict[str, Any]:
+    uid = resolve_user_id(request)
+    weak_topics = await cloud_db.query_all(
+        "SELECT tag, label_vi, miss_count FROM weak_topics WHERE user_id = ? ORDER BY miss_count DESC LIMIT 12",
+        (uid,),
+    )
+
+    def _q(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+        rows = conn.execute(
+            f"SELECT * FROM exam_sets WHERE {_available_exam_sql(conn)}"
+        ).fetchall()
+        out_rows: list[dict[str, Any]] = []
+        for r in rows:
+            d = dict(r)
+            cj = json.loads(d.pop("content_json", "{}") or "{}")
+            qj = json.loads(d.pop("questions_json", "[]") or "[]")
+            cj_dict = cj if isinstance(cj, dict) else {}
+            d["part"] = str(d.get("part") or cj_dict.get("part") or "")
+            d["cefr_level"] = str(d.get("cefr_level") or cj_dict.get("cefr") or "")
+            d["review_state"] = str(d.get("review_state") or "verified")
+            d["completeness_tier"] = exam_publishing_gate.classify_completeness_tier(
+                str(d.get("exam_type") or ""),
+                str(d.get("skill") or ""),
+                str(d.get("title") or ""),
+                cj_dict,
+                qj if isinstance(qj, list) else [],
+            )
+            d["question_count"] = len(qj) if isinstance(qj, list) else 0
+            out_rows.append(d)
+        return out_rows
+
+    all_rows = await run_ro_db(_q, exam_catalog=True)
+    discovered = smart_exam_discovery.discover_standard_exams(
+        all_rows,
+        weak_topics=weak_topics,
+        exam_type=exam_type,
+        skill=skill,
+        cefr=cefr,
+        query=q,
+        limit=limit,
+    )
+    return {"ok": True, "recommended": discovered, "total_candidates": len(all_rows)}
+
+
+@app.post("/api/exams/generate-standard")
+async def generate_standard_exam_route(payload: StandardExamGeneratePayload, request: Request) -> dict[str, Any]:
+    resolve_user_id(request)
+    try:
+        exam = await smart_exam_discovery.generate_and_register_standard_exam(
+            exam_type=payload.exam_type,
+            skill=payload.skill,
+            cefr=payload.cefr,
+            topic=payload.topic,
+            question_count=payload.question_count,
+            ai_router=_nemotron_router,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    return {
+        "ok": True,
+        "exam": _apply_exam_mode_filter(exam, "strict"),
+        "gate": {
+            "passed": True,
+            "audit_status": "auto_audited_structure_passed",
+            "source_provenance": "original_simulation",
+        },
+    }
+
+
+def _apply_exam_mode_filter(item: dict[str, Any], mode: str) -> dict[str, Any]:
+    out = dict(item)
+    out["exam_mode"] = mode
+    if mode == "strict":
+        if isinstance(out.get("content"), dict):
+            ct_strict = dict(out["content"])
+            for secret_k in ("model_essay", "model_answer", "outline_vi", "tips_vi", "prompt_vi"):
+                ct_strict.pop(secret_k, None)
+            has_audio = bool(
+                ct_strict.get("audio_url")
+                or (isinstance(ct_strict.get("recordings"), list) and any(isinstance(rc, dict) and rc.get("url") for rc in ct_strict["recordings"]))
+                or (isinstance(out.get("questions"), list) and any(isinstance(q, dict) and q.get("audio_url") for q in out["questions"]))
+            )
+            if has_audio:
+                ct_strict.pop("transcript", None)
+                ct_strict.pop("audio_script", None)
+                if isinstance(ct_strict.get("recordings"), list):
+                    ct_strict["recordings"] = [
+                        {k: v for k, v in rc.items() if k not in ("text", "transcript")} if isinstance(rc, dict) else rc
+                        for rc in ct_strict["recordings"]
+                    ]
+            out["content"] = ct_strict
+        if isinstance(out.get("questions"), list):
+            out["questions"] = [
+                {
+                    k: v
+                    for k, v in q.items()
+                    if k not in ("answer", "correct_answer", "accepted_answers", "answer_index", "explanation_vi", "prompt_vi", "transcript")
+                }
+                if isinstance(q, dict)
+                else q
+                for q in out["questions"]
+            ]
+    return out
+
+
 @app.get("/api/exams/drill/{tag:path}")
 async def get_weak_topic_drill(tag: str, request: Request) -> dict[str, Any]:
     uid = resolve_user_id(request)
@@ -7114,6 +7239,12 @@ async def get_placement_listening_audio(
 
 @app.get("/api/exams/{exam_id}")
 async def get_exam_detail(exam_id: int, mode: str = Query(default="strict", pattern="^(strict|practice)$")) -> dict[str, Any]:
+    if exam_id < 0:
+        gen_exam = smart_exam_discovery.get_generated_exam(exam_id)
+        if not gen_exam:
+            raise HTTPException(status_code=404, detail="Generated exam set expired or not found")
+        return {"exam": _apply_exam_mode_filter(gen_exam, mode)}
+
     def _q(conn: sqlite3.Connection) -> dict[str, Any] | None:
         row = conn.execute(f"SELECT * FROM exam_sets WHERE id = ? AND {_available_exam_sql(conn)}", (exam_id,)).fetchone()
         if not row:
@@ -7162,44 +7293,7 @@ async def get_exam_detail(exam_id: int, mode: str = Query(default="strict", patt
         item["question_count"] = computed_det_q
         item["official_q_count"] = computed_det_q
         item["publishing_gate_status"] = "verified"
-        item["exam_mode"] = mode
-
-        if mode == "strict":
-            # Never expose answer keys, model answers, or practice guides to the client before submit in Strict Mode
-            if isinstance(item.get("content"), dict):
-                ct_strict = dict(item["content"])
-                for secret_k in ("model_essay", "model_answer", "outline_vi", "tips_vi", "prompt_vi"):
-                    ct_strict.pop(secret_k, None)
-                has_audio = bool(
-                    ct_strict.get("audio_url")
-                    or (isinstance(ct_strict.get("recordings"), list) and any(isinstance(rc, dict) and rc.get("url") for rc in ct_strict["recordings"]))
-                    or (isinstance(item.get("questions"), list) and any(isinstance(q, dict) and q.get("audio_url") for q in item["questions"]))
-                )
-                if has_audio:
-                    ct_strict.pop("transcript", None)
-                    ct_strict.pop("audio_script", None)
-                    if isinstance(ct_strict.get("recordings"), list):
-                        ct_strict["recordings"] = [
-                            {k: v for k, v in rc.items() if k not in ("text", "transcript")}
-                            if isinstance(rc, dict)
-                            else rc
-                            for rc in ct_strict["recordings"]
-                        ]
-                item["content"] = ct_strict
-            if isinstance(item.get("questions"), list):
-                strict_qs = []
-                for q in item["questions"]:
-                    if not isinstance(q, dict):
-                        strict_qs.append(q)
-                        continue
-                    qc = {
-                        k: v
-                        for k, v in q.items()
-                        if k not in ("answer", "correct_answer", "accepted_answers", "answer_index", "explanation_vi", "prompt_vi", "transcript")
-                    }
-                    strict_qs.append(qc)
-                item["questions"] = strict_qs
-        return item
+        return _apply_exam_mode_filter(item, mode)
 
     exam = await run_ro_db(_q, exam_catalog=True)
     if not exam:
@@ -7604,6 +7698,15 @@ async def submit_exam(exam_id: int, payload: ExamSubmitPayload, request: Request
                 questions.append(qc)
         skill = "mixed_full" if len(skills_set) > 1 else str(parts[0]["skill"])
         exam_type = str(parts[0]["exam_type"])
+    elif exam_id < 0:
+        gen_exam = smart_exam_discovery.get_generated_exam(exam_id)
+        if not gen_exam:
+            raise HTTPException(status_code=404, detail="Generated exam set expired or not found")
+        questions = gen_exam.get("questions") or []
+        skill = str(gen_exam.get("skill") or "reading")
+        exam_type = str(gen_exam.get("exam_type") or "TOEIC")
+        renderer_val = str((gen_exam.get("content") or {}).get("renderer") or "")
+        is_writing_pair = renderer_val in ("ielts_writing_pair", "aptis_writing_fields", "toeic_writing_fields", "recorded_productive_practice", "toeic_writing_8", "toeic_speaking_11")
     else:
         def _q(conn: sqlite3.Connection) -> dict[str, Any] | None:
             r = conn.execute("SELECT * FROM exam_sets WHERE id = ?", (exam_id,)).fetchone()
