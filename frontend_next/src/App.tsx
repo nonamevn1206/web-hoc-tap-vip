@@ -1,9 +1,11 @@
 import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { Loader2, Sparkles } from 'lucide-react';
+import { AppErrorBoundary } from './components/AppErrorBoundary';
 import type { AuthModalMode } from './components/AuthModal';
 import { Layout } from './components/Layout';
 import { apiGet, apiPost, clearAuthSession, getAuthToken, getCachedAuthUser, getRefreshToken, setAuthSession, subscribeUnauthorized, touchSessionActivity, tryRefreshSession } from './lib/api';
 import { zopaAudio } from './lib/audio';
+import { loadWithRetry } from './lib/chunkRecovery';
 import { RouteTransitionWrapper } from './lib/motion';
 import { zopaBus } from './lib/zopaBus';
 import { initZopaUpdate, subscribeOtaStatus } from './lib/zopaUpdate';
@@ -15,8 +17,14 @@ function lazyPage<P extends object>(
   namedKey: string
 ): React.LazyExoticComponent<React.ComponentType<P>> {
   return lazy(async () => {
-    const mod = await loader();
-    const Comp = (mod.default || mod[namedKey]) as React.ComponentType<P>;
+    const mod = await loadWithRetry(loader);
+    if (!mod) {
+      throw new Error(`Failed to fetch dynamically imported module: ${namedKey}`);
+    }
+    const Comp = (mod.default || mod[namedKey]) as React.ComponentType<P> | undefined;
+    if (!Comp) {
+      throw new Error(`Missing component export: ${namedKey}`);
+    }
     return { default: Comp };
   });
 }
@@ -717,44 +725,52 @@ export const App: React.FC = () => {
           </div>
         )}
 
-        <Suspense
-          fallback={
-            <div className="flex items-center justify-center gap-2 py-20 text-sm text-slate-500 dark:text-slate-400">
-              <Loader2 className="h-5 w-5 animate-spin text-indigo-500" />
-              <span>Đang tải phân hệ...</span>
-            </div>
-          }
-        >
-          <RouteTransitionWrapper routeKey={route}>{renderPage()}</RouteTransitionWrapper>
-        </Suspense>
+        <AppErrorBoundary scope="route" resetKey={route} onGoHome={() => navigate('home')}>
+          <Suspense
+            fallback={
+              <div className="flex items-center justify-center gap-2 py-20 text-sm text-slate-500 dark:text-slate-400">
+                <Loader2 className="h-5 w-5 animate-spin text-indigo-500" />
+                <span>Đang tải phân hệ...</span>
+              </div>
+            }
+          >
+            <RouteTransitionWrapper routeKey={route}>{renderPage()}</RouteTransitionWrapper>
+          </Suspense>
+        </AppErrorBoundary>
 
         {searchOpen && (
-          <Suspense fallback={null}>
-            <SearchModal
-              open={searchOpen}
-              onClose={() => setSearchOpen(false)}
-              preferredAccent={accent}
-            />
-          </Suspense>
+          <AppErrorBoundary scope="widget" silent>
+            <Suspense fallback={null}>
+              <SearchModal
+                open={searchOpen}
+                onClose={() => setSearchOpen(false)}
+                preferredAccent={accent}
+              />
+            </Suspense>
+          </AppErrorBoundary>
         )}
       </Layout>
       {authModalOpen && (
-        <Suspense fallback={null}>
-          <AuthModal
-            open={authModalOpen}
-            initialMode={authModalMode}
-            googleOAuthEnabled={googleOAuthEnabled}
-            hasActiveUser={Boolean(user && authState !== 'SIGNED_OUT')}
-            isGuest={authState === 'GUEST'}
-            onAuthSuccess={handleAuthSuccess}
-            onContinueAsGuest={handleEnterGuest}
-            onClose={() => setAuthModalOpen(false)}
-          />
-        </Suspense>
+        <AppErrorBoundary scope="widget" silent>
+          <Suspense fallback={null}>
+            <AuthModal
+              open={authModalOpen}
+              initialMode={authModalMode}
+              googleOAuthEnabled={googleOAuthEnabled}
+              hasActiveUser={Boolean(user && authState !== 'SIGNED_OUT')}
+              isGuest={authState === 'GUEST'}
+              onAuthSuccess={handleAuthSuccess}
+              onContinueAsGuest={handleEnterGuest}
+              onClose={() => setAuthModalOpen(false)}
+            />
+          </Suspense>
+        </AppErrorBoundary>
       )}
-      <Suspense fallback={null}>
-        <ZopaCompanion />
-      </Suspense>
+      <AppErrorBoundary scope="widget" silent>
+        <Suspense fallback={null}>
+          <ZopaCompanion />
+        </Suspense>
+      </AppErrorBoundary>
     </div>
   );
 };

@@ -160,6 +160,17 @@ export default {
       return out;
     }
 
+    // 2b. Service Worker & Web Manifest -> Never edge-cache so browsers get newest chunk maps immediately
+    if (pathname === "/sw.js" || pathname === "/manifest.json") {
+      const swResp = await env.ASSETS.fetch(request);
+      if (swResp.status === 200) {
+        const swOut = new Response(swResp.body, swResp);
+        swOut.headers.set("Cache-Control", "no-cache, no-store, must-revalidate");
+        swOut.headers.set("X-Zopa-Edge", "CF-NO-STORE-SW");
+        return swOut;
+      }
+    }
+
     // 3. Static Asset Files (never return index.html for missing .js/.mp3/.glb/.json files)
     if (STATIC_EXT_RE.test(pathname)) {
       const staticResp = await env.ASSETS.fetch(request);
@@ -178,11 +189,11 @@ export default {
       });
     }
 
-    // 4. UI Routes -> Immediate Edge index.html shell (Zero Render Cold Start!)
+    // 4. UI Routes -> Immediate Edge index.html shell (Zero Render Cold Start, never stale HTML!)
     const indexUrl = new URL("/index.html", url.origin);
     const indexResp = await env.ASSETS.fetch(new Request(indexUrl.toString(), request));
     const uiOut = new Response(indexResp.body, indexResp);
-    uiOut.headers.set("Cache-Control", "public, max-age=60, must-revalidate");
+    uiOut.headers.set("Cache-Control", "no-cache, no-store, must-revalidate");
     uiOut.headers.set("X-Zopa-Edge", "CF-STATIC-SHELL");
     return uiOut;
   },
