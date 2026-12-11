@@ -18,25 +18,140 @@
     />
     <script>
       (function () {
-        var t = localStorage.getItem('zopa_next_theme') || 'light';
+        var t = 'light';
+        try {
+          t = localStorage.getItem('zopa_next_theme') || 'light';
+        } catch (e) {}
         if (t === 'dark') document.documentElement.classList.add('dark');
+
+        var BUILD_CACHE_PREFIXES = ['zopalish-root-', 'zopalish-next-', 'zopalish-aurora-'];
+        var RECOVER_COOLDOWN_MS = 15000;
+        var RECOVER_KEY = 'zopa_chunk_recover_ts';
+
+        function purgeBuildCachesOnly() {
+          if (!('caches' in window)) return Promise.resolve();
+          return caches
+            .keys()
+            .then(function (keys) {
+              return Promise.all(
+                keys
+                  .filter(function (k) {
+                    return BUILD_CACHE_PREFIXES.some(function (p) {
+                      return k.indexOf(p) === 0;
+                    });
+                  })
+                  .map(function (k) {
+                    return caches.delete(k);
+                  })
+              );
+            })
+            .catch(function () {});
+        }
+
+        function updateSwIfAny() {
+          if (!('serviceWorker' in navigator)) return Promise.resolve();
+          return navigator.serviceWorker
+            .getRegistrations()
+            .then(function (regs) {
+              return Promise.all(
+                regs.map(function (r) {
+                  return r.update().catch(function () {});
+                })
+              );
+            })
+            .catch(function () {});
+        }
+
+        window.__zopaRecoverBuildCache = function (reason, force) {
+          try {
+            var now = Date.now();
+            var last = Number(sessionStorage.getItem(RECOVER_KEY) || '0');
+            if (!force && last && now - last < RECOVER_COOLDOWN_MS) {
+              return false;
+            }
+            sessionStorage.setItem(RECOVER_KEY, String(now));
+          } catch (e) {}
+          Promise.all([purgeBuildCachesOnly(), updateSwIfAny()]).finally(function () {
+            window.location.reload();
+          });
+          return true;
+        };
+
+        window.addEventListener(
+          'error',
+          function (ev) {
+            var target = ev && ev.target;
+            if (!target || target === window) return;
+            var src = (target.src || target.href || '').toString();
+            if (src.indexOf('/app-assets/') !== -1) {
+              window.__zopaRecoverBuildCache('entry-asset-error', false);
+            }
+          },
+          true
+        );
+
+        setTimeout(function () {
+          if (window.__ZOPA_APP_READY__) return;
+          var reloaded = window.__zopaRecoverBuildCache('boot-timeout', false);
+          if (reloaded) return;
+          var rootEl = document.getElementById('root');
+          if (!rootEl) return;
+          var isDark = document.documentElement.classList.contains('dark');
+          rootEl.innerHTML =
+            '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;font-family:system-ui,-apple-system,sans-serif;">' +
+            '<div style="max-width:440px;width:100%;border-radius:20px;padding:24px;border:1px solid ' +
+            (isDark ? 'rgba(148,163,184,0.22)' : 'rgba(99,102,241,0.2)') +
+            ';background:' +
+            (isDark ? 'rgba(15,23,42,0.92)' : '#FFFFFF') +
+            ';color:' +
+            (isDark ? '#F1F5F9' : '#1E293B') +
+            ';box-shadow:0 18px 40px rgba(0,0,0,0.18);">' +
+            '<h2 style="margin:0 0 8px;font-size:18px;font-weight:800;">Zopalish vừa cập nhật phiên bản mới</h2>' +
+            '<p style="margin:0 0 16px;font-size:14px;line-height:1.5;opacity:0.85;">Bộ nhớ đệm cũ trên trình duyệt chưa khớp với bản mới nhất nên trang chưa thể hiển thị. Nhấn nút bên dưới để làm mới sạch sẽ.</p>' +
+            '<button id="zopa-boot-recover-btn" type="button" style="width:100%;padding:11px 16px;border:0;border-radius:12px;background:#4F46E5;color:#FFFFFF;font-weight:700;font-size:14px;cursor:pointer;">Tải lại &amp; làm mới bộ nhớ đệm</button>' +
+            '</div></div>';
+          var btn = document.getElementById('zopa-boot-recover-btn');
+          if (btn) {
+            btn.addEventListener('click', function () {
+              try {
+                sessionStorage.removeItem(RECOVER_KEY);
+              } catch (e) {}
+              window.__zopaRecoverBuildCache('manual-boot-timeout', true);
+            });
+          }
+        }, 6000);
+
         if ('serviceWorker' in navigator) {
           window.addEventListener('load', function () {
-            navigator.serviceWorker.getRegistrations().then(function (regs) {
-              regs.forEach(function (reg) {
-                if (reg.scope && reg.scope.indexOf('/next') !== -1) {
-                  reg.unregister().catch(function () {});
+            navigator.serviceWorker
+              .getRegistrations()
+              .then(function (regs) {
+                regs.forEach(function (reg) {
+                  if (reg.scope && reg.scope.indexOf('/next') !== -1) {
+                    reg.unregister().catch(function () {});
+                  }
+                });
+              })
+              .catch(function () {});
+            navigator.serviceWorker
+              .register('/sw.js', { scope: '/', updateViaCache: 'none' })
+              .then(function (reg) {
+                if (reg && typeof reg.update === 'function') {
+                  reg.update().catch(function () {});
                 }
-              });
-            }).catch(function () {});
-            navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {});
+              })
+              .catch(function () {});
           });
         }
       })();
     </script>
   </head>
   <body class="font-sans antialiased bg-[#F5F7FC] text-[#202C49] dark:bg-[#0F172A] dark:text-[#F1F5F9] selection:bg-indigo-500/20">
-    <div id="root"></div>
+    <div id="root">
+      <div class="flex min-h-screen items-center justify-center p-6 text-sm font-semibold text-slate-500 dark:text-slate-300">
+        Đang mở Zopalish...
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
