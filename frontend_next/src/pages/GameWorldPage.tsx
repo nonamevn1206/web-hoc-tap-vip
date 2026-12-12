@@ -36,12 +36,12 @@ const GENRE_FILTERS: Array<{ id: string; label: string }> = [
   { id: 'ALL', label: 'Tất cả (19 game)' },
   { id: 'FAVORITES', label: 'Đã lưu' },
   { id: 'KID_SAFE', label: 'An toàn (6+)' },
-  { id: 'Word Puzzle', label: 'Wordle Vocab' },
+  { id: 'Word Puzzle', label: '5-Letter Vocab' },
   { id: 'Match-3 Puzzle', label: 'Match-3 Reef' },
   { id: 'Arcade Bubble', label: 'Bubble Words' },
   { id: 'Word-Gate Flyer', label: 'Word-Gate Flyer' },
   { id: 'Dino Runner', label: 'Dino Runner' },
-  { id: 'Classic Tetris', label: 'Classic Tetris' },
+  { id: 'Classic Block Puzzle', label: 'Block Puzzle' },
   { id: 'Retro Racing', label: 'Retro Racing' },
   { id: 'Tower Platformer', label: 'Tower Platformer' },
   { id: 'Action Roguelite', label: 'Action Roguelite' },
@@ -66,9 +66,10 @@ export const GameWorldPage: React.FC<GameWorldPageProps> = ({ accent, onNavigate
   const [loadError, setLoadError] = useState<string>('');
   const [activeGameId, setActiveGameId] = useState<string>('');
   const [featuredIdx, setFeaturedIdx] = useState<number>(0);
-  const [genreFilter, setGenreFilter] = useState<string>('ALL');
+  const [genreFilter, setGenreFilter] = useState<string>('KID_SAFE');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [learningMode, setLearningMode] = useState<ZopaLearningMode>('LEARNING');
+  const [pendingAgeConfirmGame, setPendingAgeConfirmGame] = useState<V25GameCatalogItem | null>(null);
 
   const [favorites, setFavorites] = useState<string[]>(() => {
     try {
@@ -127,7 +128,13 @@ export const GameWorldPage: React.FC<GameWorldPageProps> = ({ accent, onNavigate
     });
   };
 
-  const launchGame = (gid: string) => {
+  const launchGame = (gid: string, bypassAgeGate = false) => {
+    const target = games.find((g) => g.id === gid);
+    if (target && !target.kid_safe && !bypassAgeGate) {
+      setPendingAgeConfirmGame(target);
+      return;
+    }
+    setPendingAgeConfirmGame(null);
     setLastPlayedId(gid);
     try {
       localStorage.setItem(LAST_PLAYED_KEY, gid);
@@ -178,6 +185,39 @@ export const GameWorldPage: React.FC<GameWorldPageProps> = ({ accent, onNavigate
 
   return (
     <div className="space-y-5 pb-8" data-testid="v25-game-world-launcher">
+      {pendingAgeConfirmGame && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Xác nhận độ tuổi 12+"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-amber-400/50 bg-white p-5 shadow-2xl dark:border-amber-700/60 dark:bg-slate-900">
+            <h3 className="text-base font-black text-slate-900 dark:text-white">
+              Xác nhận độ tuổi ({pendingAgeConfirmGame.age_group})
+            </h3>
+            <p className="mt-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+              Bài luyện tương tác <strong>{pendingAgeConfirmGame.title}</strong> thuộc nhóm <strong>12+ (Teen / Adult)</strong> với chủ đề hành động giả tưởng. Xác nhận bạn từ 12 tuổi trở lên hoặc đang học cùng phụ huynh.
+            </p>
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setPendingAgeConfirmGame(null)}
+                className="rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+              >
+                Quay lại mục 6+
+              </button>
+              <button
+                type="button"
+                onClick={() => launchGame(pendingAgeConfirmGame.id, true)}
+                className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-extrabold text-white hover:bg-emerald-500"
+              >
+                Tôi từ 12+ · Tiếp tục
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {/* P01 Editorial Featured Hero */}
       {loading ? (
         <div className="flex min-h-[240px] items-center justify-center gap-2 rounded-3xl border border-slate-800 bg-[#0d111a] text-sm text-slate-300">

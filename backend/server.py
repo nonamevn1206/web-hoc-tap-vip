@@ -130,6 +130,7 @@ MONETIZATION_ENABLED = os.environ.get("MONETIZATION_ENABLED", "false").lower() =
 ALLOW_THIRD_PARTY_OAUTH = os.environ.get("ALLOW_THIRD_PARTY_OAUTH", "false").strip().lower() in ("1", "true", "yes")
 ALLOW_PUBLIC_SOCIAL_FEATURES = os.environ.get("ALLOW_PUBLIC_SOCIAL_FEATURES", "false").strip().lower() in ("1", "true", "yes")
 LEGAL_CONTACT_EMAIL = os.environ.get("LEGAL_CONTACT_EMAIL", "legal@zopalish.id.vn").strip() or "legal@zopalish.id.vn"
+ALLOW_YTDLP_SCRAPING = os.environ.get("ALLOW_YTDLP_SCRAPING", "false").strip().lower() in ("1", "true", "yes")
 DB_PATH = PROJECT_ROOT / "data" / "omni_english.db"
 if os.environ.get("ZOPALISH_V09_STAGE") == "1":
     if any(os.environ.get(key) for key in ("TURSO_DATABASE_URL", "TURSO_AUTH_TOKEN", "DATABASE_URL", "GDRIVE_SERVICE_ACCOUNT_JSON")):
@@ -5097,7 +5098,12 @@ async def import_youtube(payload: YoutubeImportPayload, request: Request) -> dic
         )
         return {"lesson": lesson_obj, "video": lesson_obj, "segments": segs, "imported_count": 1, "created": True, "video_id": single_vid}
 
-    # Bulk Playlist or @Channel import via yt-dlp in threadpool
+    # Bulk Playlist or @Channel import via yt-dlp in threadpool (disabled by default for YouTube ToS compliance)
+    if not ALLOW_YTDLP_SCRAPING:
+        raise HTTPException(
+            status_code=403,
+            detail="Tính năng quét playlist/kênh YouTube ngoài API chính thức đang tắt để tuân thủ Điều khoản dịch vụ YouTube. Vui lòng dán liên kết từng video YouTube đơn lẻ.",
+        )
     target_url = f"https://www.youtube.com/{raw_url}/videos" if raw_url.startswith("@") else raw_url
 
     def _extract_playlist() -> list[dict[str, Any]]:
@@ -9952,6 +9958,7 @@ async def get_legal_contact() -> JSONResponse:
             "public_social_enabled": ALLOW_PUBLIC_SOCIAL_FEATURES,
             "monetization_enabled": MONETIZATION_ENABLED,
             "third_party_oauth_enabled": ALLOW_THIRD_PARTY_OAUTH,
+            "ytdlp_scraping_enabled": ALLOW_YTDLP_SCRAPING,
         },
         headers={"Cache-Control": "public, max-age=300"},
     )
@@ -12192,6 +12199,27 @@ if (NEXT_DIST_DIR / "index.html").is_file():
             return FileResponse(str(mf), media_type="application/manifest+json", headers=NO_CACHE_HEADERS)
         raise HTTPException(status_code=404, detail="Manifest not found")
 
+    @app.get("/favicon.ico")
+    def serve_root_favicon() -> FileResponse:
+        for cand in (
+            NEXT_DIST_DIR / "favicon.ico",
+            PROJECT_ROOT / "frontend_next" / "public" / "favicon.ico",
+            NEXT_DIST_DIR / "assets" / "brand" / "favicon.ico",
+        ):
+            if cand.is_file():
+                return FileResponse(str(cand), media_type="image/x-icon", headers={"Cache-Control": "public, max-age=86400"})
+        raise HTTPException(status_code=404, detail="Favicon not found")
+
+    @app.get("/index.html")
+    def redirect_legacy_index_html() -> RedirectResponse:
+        return RedirectResponse(url="/", status_code=302)
+
+    @app.api_route("/js/{rest:path}", methods=["GET", "HEAD"])
+    @app.api_route("/css/{rest:path}", methods=["GET", "HEAD"])
+    @app.api_route("/vendor/{rest:path}", methods=["GET", "HEAD"])
+    def legacy_portal_removed(rest: str = "") -> JSONResponse:
+        return JSONResponse(status_code=410, content={"detail": "Legacy portal removed"})
+
     @app.get("/next")
     @app.get("/next/")
     def redirect_legacy_next_root(request: Request) -> RedirectResponse:
@@ -12302,11 +12330,33 @@ _mount_multi_dir_asset("/assets/real-media", "real-media", "zopalish_real_media"
 _mount_multi_dir_asset("/assets/v43-photos", "v43-photos", "zopalish_v43_photos", cache_control="public, max-age=86400")
 _mount_multi_dir_asset("/assets/catalog", "catalog", "zopalish_dist_catalog", cache_control="public, max-age=300")
 
-if WEB_DIR.exists():
-    if not (NEXT_DIST_DIR / "index.html").is_file():
-        @app.get("/")
-        def serve_index() -> FileResponse:
-            return FileResponse(str(WEB_DIR / "index.html"), headers=NO_CACHE_HEADERS)
+if (NEXT_DIST_DIR / "index.html").is_file():
+    stage_audio = WEB_DIR / "assets/aptis-audio"
+    if stage_audio.is_dir():
+        app.mount("/stage-aptis-media", StaticFiles(directory=str(stage_audio)), name="staged_aptis_media")
+    _fallback_asset_dirs = [
+        d
+        for d in (
+            NEXT_DIST_DIR / "assets",
+            PROJECT_ROOT / "frontend_next" / "public" / "assets",
+            WEB_DIR / "assets",
+        )
+        if d.is_dir()
+    ]
+    if _fallback_asset_dirs:
+        app.mount(
+            "/assets",
+            RangeCachedStaticFiles(
+                directory=str(_fallback_asset_dirs[0]),
+                extra_directories=_fallback_asset_dirs[1:],
+                cache_control="public, max-age=86400",
+            ),
+            name="zopalish_all_assets",
+        )
+elif WEB_DIR.exists():
+    @app.get("/")
+    def serve_index() -> FileResponse:
+        return FileResponse(str(WEB_DIR / "index.html"), headers=NO_CACHE_HEADERS)
 
     stage_audio = WEB_DIR / "assets/aptis-audio"
     if stage_audio.is_dir():

@@ -2594,6 +2594,9 @@ export const WritingAiTutorPage: React.FC = () => {
                     <span>Hỏi Hybrid RAG</span>
                   </button>
                 </div>
+                <p className="text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                  Không nhập CCCD, SĐT, email hoặc thông tin cá nhân vào câu hỏi gửi AI.
+                </p>
 
                 {ragAnswer && (
                   <GlassCard level={1} className="space-y-3 p-4" data-testid="rag-tutor-answer">

@@ -1,21 +1,21 @@
 {
   "schema": "zopaupdate-manifest-v25.2",
-  "bundle_version": "ZOPALISH-V27.0-e3828a0d58",
+  "bundle_version": "ZOPALISH-V27.0-ebb284b844",
   "build_id": "ZOPALISH-V25.8.1-20261207-local-first-liquid-glass",
-  "bundle_seq": 179705303,
+  "bundle_seq": 179705416,
   "channel": "production",
-  "published_at_utc": "2026-12-12T05:23:59.344012+00:00",
+  "published_at_utc": "2026-12-12T05:42:48.307087+00:00",
   "trusted_origin": "https://zopalish.id.vn",
   "min_native_version_code": 5,
   "recommended_native_version_code": 8,
   "native_apk_release_url": "https://github.com/nonamevn1206/web-hoc-tap-vip/releases/download/android-v2.5.1-v25.8/Zopalish-Android-v2.5.1-debug.apk",
-  "sha256_tree": "e3828a0d5852d493df03ebc56b46050729b07df2fb282ab55fd2d6553c19a0bc",
-  "total_core_bytes": 4847797,
+  "sha256_tree": "ebb284b8446549f8fd7114289181107e0cc4399693c2bfd8c008c8ccae1e1825",
+  "total_core_bytes": 4851039,
   "file_count": 58,
   "files": [
     {
       "path": "/index.html",
-      "sha256": "709a478aa5c511884e6d3effba55e6438af187b0ff42ab03b70d82c3f2985edd",
+      "sha256": "78014ff2d22b95f4572047e15797fb32b44928b214db1cb1bec339d4db745308",
       "bytes": 7423,
       "immutable": false
     },
@@ -32,56 +32,56 @@
       "immutable": false
     },
     {
-      "path": "/app-assets/AdminConsolePage-BppHSwTG.js",
-      "sha256": "34e7c149dfa7c803d1ceaeabd5b82b53f4706cf5a51452f6bc3105e147057cc8",
+      "path": "/app-assets/AdminConsolePage-CrvEVark.js",
+      "sha256": "643f3790f42c46bf22384124f5a2913e4931af98406adfd68eb8fe7e9660ca4b",
       "bytes": 129342,
       "immutable": true
     },
     {
-      "path": "/app-assets/ArenaPage-BgP_Xp83.js",
-      "sha256": "208e820eaf4f7362cfb25edf4fa7448d8daef9d9f042843d6b97617f2c6194b8",
+      "path": "/app-assets/ArenaPage-BFdgc-Pi.js",
+      "sha256": "307497c2e38a3f7cd5b0fd1506431a8738edfd659e56c30daa0265140575c638",
       "bytes": 36535,
       "immutable": true
     },
     {
-      "path": "/app-assets/AuthModal-DfZEbaMZ.js",
-      "sha256": "7c9b6627ad299469dec4b3741ecc645556d862cf6525370e89e85a410112c4f4",
+      "path": "/app-assets/AuthModal-DI0xih-a.js",
+      "sha256": "808e1d7e9f72570a02afb1ed837dd12e6508cfd7bf14228258b06ca907c5d1dc",
       "bytes": 10384,
       "immutable": true
     },
     {
-      "path": "/app-assets/ExamAcademyPage-Cs6Rq-Ih.js",
-      "sha256": "4dbd940a22569a360246756db90d86346f11a3f0e35706277dcc1a076bb1beec",
+      "path": "/app-assets/ExamAcademyPage-CzP_ro1y.js",
+      "sha256": "1b9e20cf888acb8e267790f482f1cbe634f851e4816ab0f7e9a69ef316dc797f",
       "bytes": 194031,
       "immutable": true
     },
     {
-      "path": "/app-assets/GameWorldPage-B2VAtdYL.js",
-      "sha256": "141ae96301cf54a62321a93add27bc5156263018e3b1db5e6b95a8f66f5e3367",
-      "bytes": 53355,
+      "path": "/app-assets/GameWorldPage-DYye7Vqy.js",
+      "sha256": "3dd1f1af50ea1023b0351b94648447202e4e8278a6546852eb38325cc9817a75",
+      "bytes": 54863,
       "immutable": true
     },
     {
-      "path": "/app-assets/GuidedWritingStudio-CkYIcALP.js",
-      "sha256": "29c7b5a94700d1cce393b81fb8d55f12720935b0b9bf673ab4e1964dbe2de268",
+      "path": "/app-assets/GuidedWritingStudio-C8Zsh7oC.js",
+      "sha256": "42c39f9d8bcc216d02622b3546be9915af641c067ac254d6ade2a3641b13ad64",
       "bytes": 42874,
       "immutable": true
     },
     {
-      "path": "/app-assets/index-4ZkryUee.css",
-      "sha256": "64d65b2cfbed33559b9943e7d76550ab138a1cd2fad949a3734eb91658d7f4ee",
-      "bytes": 174064,
+      "path": "/app-assets/index-B-VCBGCX.css",
+      "sha256": "9ef312393914f3d6b633404a4cdaeef72a6cb280adda05d61f1d36caf11217ec",
+      "bytes": 174109,
       "immutable": true
     },
     {
-      "path": "/app-assets/index-BJBQLOCK.js",
-      "sha256": "c59cc3fb841ceb91f16db24e17ad245a381bfc0139dc6090036b7def4f96c0cf",
-      "bytes": 250602,
+      "path": "/app-assets/index-Ca15Vmoo.js",
+      "sha256": "c1f447ed172ecb4cd2168ff5ea1a0756d2eac3d833040ba10b519761182e2618",
+      "bytes": 251774,
       "immutable": true
     },
     {
-      "path": "/app-assets/K12AcademyPage-DVq7C3na.js",
-      "sha256": "d99f8cd0fa49874ce04079bf60ea4c8927812b3c1eed46251e75836d90513b76",
+      "path": "/app-assets/K12AcademyPage-B0gv9xVL.js",
+      "sha256": "babf42c82d909dc173e6cb4b41acb13f3c76cf21a884813bfd04981ea7608341",
       "bytes": 67768,
       "immutable": true
     },
@@ -92,62 +92,62 @@
       "immutable": true
     },
     {
-      "path": "/app-assets/MusicStudioPage-CMxKi7y8.js",
-      "sha256": "3606c1b0f09d33a13182f3132b269bb15a447f498dc5b9d8a4d396561bfaf528",
+      "path": "/app-assets/MusicStudioPage-BBsLv1vn.js",
+      "sha256": "4be9576513049303aba1683b4c9a10d274e8ad738c2e659ff41d5be577751a17",
       "bytes": 31115,
       "immutable": true
     },
     {
-      "path": "/app-assets/OcrScannerWorkspace-q_FowLiM.js",
-      "sha256": "cac2a4e6520ebdfa7c9860dcb08562946cd771a6b0e60ff4d7ae198ea06138cc",
-      "bytes": 47573,
+      "path": "/app-assets/OcrScannerWorkspace-C3cZqh7i.js",
+      "sha256": "7ce0202a7a8632d96faf317b4b6c0f0711132f01c425bc2e77d118e55f70d112",
+      "bytes": 47909,
       "immutable": true
     },
     {
-      "path": "/app-assets/PreschoolWorldPage-DUA8j4C9.js",
-      "sha256": "2880206050908785a76d607eb48904355bc24daccd11f8451dfd2019fdbdb291",
+      "path": "/app-assets/PreschoolWorldPage-BZIWH4Jb.js",
+      "sha256": "23b3a1da4a5a5eb58fa1092c2c1ea29a70a4080584f5f6d76dd5d8a00918e511",
       "bytes": 91477,
       "immutable": true
     },
     {
-      "path": "/app-assets/ProfileSettingsPage-DxQx4qD6.js",
-      "sha256": "917b0566150bb3aa47554994ec82bcffdce1562991495c043fa435357d9cbdd1",
+      "path": "/app-assets/ProfileSettingsPage-5sChCE2Z.js",
+      "sha256": "85d0b802cc40d2ebb8f1bd4864289776076cfcee8a57e561bd60418da1fa616d",
       "bytes": 88420,
       "immutable": true
     },
     {
-      "path": "/app-assets/PronunciationStudioPage-BKwVAItP.js",
-      "sha256": "fb9ef596702d1a5bac424dfb867f3ea989a63e9b42f2f3589c426334e4c0dfd9",
+      "path": "/app-assets/PronunciationStudioPage-DiBYXTIp.js",
+      "sha256": "8072ae5104f0acfdd0bde4c44678adc72cc665b50e50eda87a886b62c05b1394",
       "bytes": 51947,
       "immutable": true
     },
     {
-      "path": "/app-assets/RealMediaExplorer-DlY-mZsX.js",
-      "sha256": "f2823347a2a12794ec67f66a62b6498c9114cae63b8a8d9d0c079ec4bb79f601",
+      "path": "/app-assets/RealMediaExplorer-B-8OLxDO.js",
+      "sha256": "9fbd111721742372dee924d4639abc039a2467166d788f16bb49ba84f78e32c3",
       "bytes": 48476,
       "immutable": true
     },
     {
-      "path": "/app-assets/RoadmapPage-COMx4T5d.js",
-      "sha256": "622653f6c7d70fcbb877c234475be861b82ea985b13e5cd657787ccd88fbeb93",
+      "path": "/app-assets/RoadmapPage-QY-x6_G7.js",
+      "sha256": "1bf25e86387323a28c0d9c2cab12ece3d8d98d616389879d7f98c329232d8601",
       "bytes": 82647,
       "immutable": true
     },
     {
-      "path": "/app-assets/SearchModal-BLp-Qr7H.js",
-      "sha256": "fd0be84dbd2015729c7eb2fb3f8e2a85faf2022fb02250d1cd4b4240e65fbd68",
+      "path": "/app-assets/SearchModal-Candns_o.js",
+      "sha256": "db539b73bd09e4b33770156c2c0b91793921d074efa57339963d92bc7b165a28",
       "bytes": 9979,
       "immutable": true
     },
     {
-      "path": "/app-assets/SharedMusicVideoStudio-C0gpQ9H0.js",
-      "sha256": "3b335560b001b06c031328dadaa69752db078c85fe5a1fb0b2f6be620288ae4c",
+      "path": "/app-assets/SharedMusicVideoStudio-C-IkSaJ9.js",
+      "sha256": "eeb4a655e9c27a6b7aa0cc2ff8e37b32795ae40f350949a0da1c5f3c47a44978",
       "bytes": 70632,
       "immutable": true
     },
     {
-      "path": "/app-assets/SmartClassroomPage-DXjnVtYY.js",
-      "sha256": "c9cf4119c49853c4658f9c0426791a1f2b7b9f06591e3f861a725eafa4abe894",
+      "path": "/app-assets/SmartClassroomPage-CmKpwrYN.js",
+      "sha256": "3cd9b58c0b8f14afaa7d2aa0da87b280cc99ba551128ff23610b251761c09534",
       "bytes": 55653,
       "immutable": true
     },
@@ -158,8 +158,8 @@
       "immutable": true
     },
     {
-      "path": "/app-assets/StoryLibraryPage-BzMmKILa.js",
-      "sha256": "e96a8297ed056a89991fc8d10adec4acaeedd902b8b9a26e0beae492ba10dfa9",
+      "path": "/app-assets/StoryLibraryPage-DrXWmeKf.js",
+      "sha256": "04df2c16bbca8e6a7b8db63abf4ecf0f74b706d5815a66c103e880b9d46eee30",
       "bytes": 61206,
       "immutable": true
     },
@@ -188,26 +188,26 @@
       "immutable": true
     },
     {
-      "path": "/app-assets/VideoPodcastPage-BBq572K7.js",
-      "sha256": "e2cf6d6a37258459d0c78677d28de703e859c93ad66a7742ba234862b8b97181",
+      "path": "/app-assets/VideoPodcastPage-f50aAbEb.js",
+      "sha256": "d200ef4a0739ac01225010e180faaa91e8125a03c3ce338fe2f80ee3c0455e48",
       "bytes": 86919,
       "immutable": true
     },
     {
-      "path": "/app-assets/VocabGrammarPage-XlwxXU4v.js",
-      "sha256": "a5408dc97574aa156d854fdf457cbf02b85600bca0e8906302feeebf92bd789e",
+      "path": "/app-assets/VocabGrammarPage-BP0mRY37.js",
+      "sha256": "91e5797cab24ca6ffedb89ef88b10884fc50e1fd1029cab646dcca8d201e137c",
       "bytes": 57383,
       "immutable": true
     },
     {
-      "path": "/app-assets/WritingAiTutorPage-jTeRQ3kC.js",
-      "sha256": "736843bd6fb29d0aa7cfb3929e233a37687965643f4dd066fd31353cafef8ad1",
-      "bytes": 68647,
+      "path": "/app-assets/WritingAiTutorPage-nZlm0sX-.js",
+      "sha256": "1b6fddd7f4eb3eab46bfb3a332fc722949e4702ed35478efde0896571a9e0d67",
+      "bytes": 68828,
       "immutable": true
     },
     {
-      "path": "/app-assets/ZolaMascot-CU10EsNC.js",
-      "sha256": "1a76c49d121c16913b4c2b93df4209e35de2dc1367e0abe5e22f564e63dc2dcf",
+      "path": "/app-assets/ZolaMascot-C41zQkJm.js",
+      "sha256": "9b7f3b1a6397ebb79b78cd91cbe2253c6d75e6b085a4f050cca5b6185d8f8091",
       "bytes": 6898,
       "immutable": true
     },
@@ -218,20 +218,20 @@
       "immutable": true
     },
     {
-      "path": "/app-assets/ZopaCompanion-PmxRt25b.js",
-      "sha256": "f7414cf6592b6f6925f0d524d0610aa16ccf9e49a1aabb83903d3ef57b295564",
+      "path": "/app-assets/ZopaCompanion-BUHm1bNv.js",
+      "sha256": "4e58cc1f9c46b0ced741aa9a6867e975764c0c17d12f33345117902658ad550f",
       "bytes": 31169,
       "immutable": true
     },
     {
-      "path": "/app-assets/ZopaMascot3D-CWQLBoO2.js",
-      "sha256": "990a18a2b8f402a5f2192bd7e407ef2b4356c8222951f1c57f6a3cc580e555ff",
+      "path": "/app-assets/ZopaMascot3D-htqiRtOj.js",
+      "sha256": "5a4979f00e8e0e0585415f2b1b178288f16f5c7f43e3c281a9e00feaf4f17999",
       "bytes": 5714,
       "immutable": true
     },
     {
-      "path": "/app-assets/ZopaRoomPage-BHp8F4sz.js",
-      "sha256": "3b3efd6d12f0727e0bb074b267f6ac6bc36c81ca962c33472609aeae97aeec28",
+      "path": "/app-assets/ZopaRoomPage-jbg6MwNt.js",
+      "sha256": "0cd1a71bab38e51f554f288ec8a6812f0189a25287261aece8a2e44cd693c168",
       "bytes": 33516,
       "immutable": true
     },
@@ -363,7 +363,7 @@
     }
   ],
   "key_id": "zopa-ota-hmac-v1",
-  "signature": "d885d80fa2fabec6ac8331331854bca8a43b53b56ab8b069bbaa71375bf249c3",
+  "signature": "66a8f2173c3ff7537c6f18e19c0d513d6c3b25b156b92c919a50e2809c4f6641",
   "native_update_required": false,
   "native_update_recommended": true,
   "liquid_glass_version": "25.1-final",

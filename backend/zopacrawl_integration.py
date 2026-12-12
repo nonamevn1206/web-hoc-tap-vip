@@ -172,7 +172,7 @@ ZOPACRAWL_SQLITE_STATEMENTS: tuple[str, ...] = (
         last_checkpoint INTEGER NOT NULL DEFAULT 0
     )
     """,
-    "INSERT OR IGNORE INTO zc_crawl_runtime(id, enabled) VALUES (1, 1)",
+    "INSERT OR IGNORE INTO zc_crawl_runtime(id, enabled) VALUES (1, 0)",
     """
     CREATE TABLE IF NOT EXISTS zc_crawl_hosts (
         host TEXT PRIMARY KEY,
@@ -224,8 +224,8 @@ ZOPACRAWL_SQLITE_STATEMENTS: tuple[str, ...] = (
 def is_zopacrawl_env_enabled() -> bool:
     if _RUNTIME_ENABLED_OVERRIDE is not None:
         return _RUNTIME_ENABLED_OVERRIDE
-    raw = os.environ.get("ZOPACRAWL_ENABLED", "1").strip().lower()
-    return raw not in ("0", "false", "no", "off")
+    raw = os.environ.get("ZOPACRAWL_ENABLED", "0").strip().lower()
+    return raw not in ("0", "false", "no", "off", "")
 
 
 def set_active_foreground_busy(delta: int) -> int:

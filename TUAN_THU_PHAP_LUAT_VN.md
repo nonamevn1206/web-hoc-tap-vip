@@ -36,7 +36,13 @@
 
 6. **Kênh tiếp nhận & xử lý Gỡ bỏ bản quyền / Quyền riêng tư trực tuyến (Notice & Takedown 24–72h):**
    - [backend/cloud_user_db.py](backend/cloud_user_db.py) & [backend/server.py](backend/server.py): Bảng `legal_reports` + `GET /api/legal/contact`, `POST /api/legal/reports` (cấp mã hồ sơ `ZOPA-LR-...`, giới hạn tần suất chống spam), `GET /api/admin/legal/reports` (chỉ Admin xem).
-   - [LegalComplianceModal.tsx](frontend_next/src/components/LegalComplianceModal.tsx): Công khai email đầu mối (`LEGAL_CONTACT_EMAIL`, mặc định `legal@zopalish.id.vn`) và tích hợp biểu mẫu gửi yêu cầu gỡ bỏ/rà soát trực tiếp.
+   - [LegalComplianceModal.tsx](frontend_next/src/components/LegalComplianceModal.tsx): Công khai email đầu mối (`LEGAL_CONTACT_EMAIL`, mặc định `legal@zopalish.id.vn`), tích hợp biểu mẫu Notice & Takedown trực tiếp, minh bạch việc gửi dữ liệu AI/OCR ra API đám mây nước ngoài và ghi nguồn `CC-BY-SA 4.0`.
+
+7. **Khóa `yt-dlp` scraping, khóa thư mục `web_portal/` cũ, tắt `ZopaCrawl` mặc định & lọc độ tuổi/nhãn hiệu Trò chơi:**
+   - [backend/server.py](backend/server.py): Khóa trích xuất playlist/kênh YouTube bằng `yt-dlp` mặc định (`ALLOW_YTDLP_SCRAPING=false`, trả `HTTP 403`), chặn truy cập `web_portal/index.html`, `/js/*`, `/css/*`, `/vendor/*` (`302` / `410`) khi bản Next build đã sẵn sàng.
+   - [backend/zopacrawl_integration.py](backend/zopacrawl_integration.py): Đặt `ZOPACRAWL_ENABLED=0` mặc định để không tự động thu thập tài nguyên ngoài khi chưa có cấu hình chủ sở hữu.
+   - [NEW_GAME_MANIFEST.json](frontend_next/public/games/NEW_GAME_MANIFEST.json) & [GameWorldPage.tsx](frontend_next/src/pages/GameWorldPage.tsx): Gỡ nhãn hiệu bên thứ ba (*Wordle* → *5-Letter Word Puzzle*, *Tetris* → *Neon Block Stack*), mặc định lọc mục an toàn `6+` (`KID_SAFE`) và bật hộp thoại xác nhận `12+` trước khi mở các bài tương tác dành cho tuổi teen/người lớn.
+   - [OcrScannerWorkspace.tsx](frontend_next/src/components/OcrScannerWorkspace.tsx) & [WritingAiTutorPage.tsx](frontend_next/src/pages/WritingAiTutorPage.tsx): Hiển thị nhắc nhở không tải/nhập CCCD, SĐT, email hay thông tin cá nhân vào công cụ AI/OCR.
 
 ---
 
