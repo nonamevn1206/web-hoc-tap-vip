@@ -35,6 +35,7 @@ import {
 import { apiGet, apiPost } from '../lib/api';
 import { subscribeAudioState, zopaAudio, type AudioPlaybackState } from '../lib/audio';
 import { ReadingScrollBar, usePrefersReducedMotion, ZOPA_MOTION_TOKENS } from '../lib/motion';
+import { loadStaticStoriesCatalog } from '../lib/staticCatalog';
 import { GlassBottomSheet, GlassChip, GlassSurface, useSwipeNavigation } from '../components/glass';
 import { zopaBus } from '../lib/zopaBus';
 import type { PreferredAccent } from '../types';
@@ -700,10 +701,30 @@ export const StoryLibraryPage: React.FC = () => {
     });
   }, []);
 
-  // Load all stories across paginated backend pages
+  // Load all stories across paginated backend pages with instant local snapshot seed
   const loadStories = useCallback(async () => {
-    setLoading(true);
     setError(null);
+    let liveLoaded = false;
+    let staticHydrated = false;
+    const cefrUpper = cefr.trim().toUpperCase();
+    const catLower = category.trim().toLowerCase();
+    const qLower = query.trim().toLowerCase();
+
+    void loadStaticStoriesCatalog().then((catalog) => {
+      if (liveLoaded || !catalog.length) return;
+      const filtered = catalog.filter((s) => {
+        if (cefrUpper && String(s.cefr || '').toUpperCase() !== cefrUpper) return false;
+        if (catLower && !String(s.category || '').toLowerCase().includes(catLower)) return false;
+        if (qLower && !`${s.title || ''} ${s.title_vi || ''} ${s.summary_vi || ''}`.toLowerCase().includes(qLower)) {
+          return false;
+        }
+        return true;
+      });
+      staticHydrated = true;
+      setStories(filtered);
+      setLoading(false);
+    });
+
     try {
       const baseParams = new URLSearchParams({ limit: '100', page: '1' });
       if (cefr) baseParams.set('cefr', cefr);
@@ -715,7 +736,11 @@ export const StoryLibraryPage: React.FC = () => {
         items?: StorySummary[];
         total_pages?: number;
       }>(`/api/immersion/stories?${baseParams.toString()}`);
-      let all = [...(first.stories || first.items || [])];
+      const pageOne = [...(first.stories || first.items || [])];
+      liveLoaded = true;
+      setStories(pageOne);
+      setLoading(false);
+
       const pages = Math.max(1, Number(first.total_pages || 1));
       if (pages > 1) {
         const restPromises = [];
@@ -729,22 +754,29 @@ export const StoryLibraryPage: React.FC = () => {
           );
         }
         const restRes = await Promise.all(restPromises);
+        let merged = [...pageOne];
         restRes.forEach((r) => {
-          all = all.concat(r.stories || r.items || []);
+          merged = merged.concat(r.stories || r.items || []);
         });
+        setStories(merged);
       }
-      setStories(all);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể tải thư viện truyện.');
+      if (!staticHydrated) {
+        setError(err instanceof Error ? err.message : 'Không thể tải thư viện truyện.');
+      }
     } finally {
       setLoading(false);
     }
   }, [cefr, category, query]);
 
   useEffect(() => {
+    if (!query.trim()) {
+      void loadStories();
+      return;
+    }
     const t = window.setTimeout(() => void loadStories(), 120);
     return () => window.clearTimeout(t);
-  }, [loadStories]);
+  }, [loadStories, query]);
 
   const categories = useMemo(() => {
     const set = new Set<string>();

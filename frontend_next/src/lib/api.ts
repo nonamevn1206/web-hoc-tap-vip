@@ -321,11 +321,11 @@ interface CachedGetEntry {
   value: unknown;
 }
 
-const DEFAULT_GET_CACHE_TTL_MS = 4000;
+const DEFAULT_GET_CACHE_TTL_MS = 15000;
 const MAX_GET_CACHE_ENTRIES = 100;
 const NO_AUTO_CACHE_RE = /\/(jobs|attempts|health|auth|classroom|admin|progress|notifications)\b/i;
 const PERSISTENT_SWR_PREFIX = 'zopa_swr_v1:';
-const PERSISTENT_SWR_RE = /^\/api\/(exams|stories|v5\/preschool\/catalog|music\/tracks|v25\/gamehub\/catalog|v17\/cefr\/matrix|v24\/videos)(\?|$)/i;
+const PERSISTENT_SWR_RE = /^\/api\/(exams(?:\/\d+)?|stories|immersion\/stories(?:\/\d+)?|immersion\/podcasts|ipa\/phonemes|v5\/preschool\/catalog|music\/tracks|v25\/gamehub\/catalog|v17\/cefr\/matrix|v24\/videos)(\?|$)/i;
 const PERSISTENT_SWR_MAX_BYTES = 1_200_000;
 const PERSISTENT_SWR_TTL_MS = 24 * 60 * 60 * 1000;
 
