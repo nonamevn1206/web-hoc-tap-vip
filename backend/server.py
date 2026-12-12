@@ -128,6 +128,8 @@ BUILD_ID = ZOPALISH_BUILD_ID
 CEFR_LEVELS = ("PRE-A1", "A1", "A2", "B1", "B2", "C1", "C2")
 MONETIZATION_ENABLED = os.environ.get("MONETIZATION_ENABLED", "false").lower() == "true"
 ALLOW_THIRD_PARTY_OAUTH = os.environ.get("ALLOW_THIRD_PARTY_OAUTH", "false").strip().lower() in ("1", "true", "yes")
+ALLOW_PUBLIC_SOCIAL_FEATURES = os.environ.get("ALLOW_PUBLIC_SOCIAL_FEATURES", "false").strip().lower() in ("1", "true", "yes")
+LEGAL_CONTACT_EMAIL = os.environ.get("LEGAL_CONTACT_EMAIL", "legal@zopalish.id.vn").strip() or "legal@zopalish.id.vn"
 DB_PATH = PROJECT_ROOT / "data" / "omni_english.db"
 if os.environ.get("ZOPALISH_V09_STAGE") == "1":
     if any(os.environ.get(key) for key in ("TURSO_DATABASE_URL", "TURSO_AUTH_TOKEN", "DATABASE_URL", "GDRIVE_SERVICE_ACCOUNT_JSON")):
@@ -9522,15 +9524,15 @@ hub = RoomHub()
 async def ws_presence(websocket: WebSocket) -> None:
     await websocket.accept()
     uid = _resolve_ws_user_id(websocket)
-    name = (websocket.query_params.get("name") or uid)[:40]
-    hub.presence[websocket] = {"user_id": uid, "name": name}
+    anon_name = "Học viên" if not ALLOW_PUBLIC_SOCIAL_FEATURES else (websocket.query_params.get("name") or uid)[:40]
+    hub.presence[websocket] = {"user_id": "anon" if not ALLOW_PUBLIC_SOCIAL_FEATURES else uid, "name": anon_name}
     await hub.broadcast_presence()
     try:
         while True:
             raw = await websocket.receive_text()
             try:
                 data = json.loads(raw)
-                if isinstance(data, dict) and data.get("name"):
+                if ALLOW_PUBLIC_SOCIAL_FEATURES and isinstance(data, dict) and data.get("name"):
                     hub.presence[websocket]["name"] = str(data["name"])[:40]
                 if isinstance(data, dict) and data.get("type") == "ping":
                     await websocket.send_text(json.dumps({"type": "pong", "online_count": len(hub.presence)}))
@@ -9546,6 +9548,22 @@ async def ws_presence(websocket: WebSocket) -> None:
 @app.websocket("/ws/voice/{room_id}")
 async def ws_voice_room(websocket: WebSocket, room_id: str) -> None:
     await websocket.accept()
+    if not ALLOW_PUBLIC_SOCIAL_FEATURES:
+        try:
+            await websocket.send_text(
+                json.dumps(
+                    {
+                        "type": "error",
+                        "code": "PUBLIC_SOCIAL_DISABLED",
+                        "detail": "Phòng thoại và chat công khai đã tắt để tuân thủ Nghị định 147/2024/NĐ-CP và an toàn trẻ em.",
+                    },
+                    ensure_ascii=False,
+                )
+            )
+            await websocket.close(code=4403, reason="Public voice/chat rooms disabled")
+        except Exception:
+            pass
+        return
     uid = _resolve_ws_user_id(websocket)
     name = (websocket.query_params.get("name") or uid)[:40]
     room = hub.voice_rooms.setdefault(room_id, {})
@@ -9662,6 +9680,13 @@ async def ws_battle_room(websocket: WebSocket, room_id: str) -> None:
 # ---------------------------------------------------------------------------
 @app.get("/api/social/rooms")
 async def list_social_rooms() -> dict[str, Any]:
+    if not ALLOW_PUBLIC_SOCIAL_FEATURES:
+        return {
+            "rooms": [],
+            "online_total": 0,
+            "disabled": True,
+            "reason": "Phòng giao tiếp công khai đang tắt để tuân thủ Nghị định 147/2024/NĐ-CP.",
+        }
     rooms = []
     for rid, meta in hub.catalog_rooms.items():
         v_cnt = len(hub.voice_rooms.get(rid, {}))
@@ -9672,6 +9697,11 @@ async def list_social_rooms() -> dict[str, Any]:
 
 @app.post("/api/social/rooms")
 async def create_social_room(payload: RoomCreatePayload) -> dict[str, Any]:
+    if not ALLOW_PUBLIC_SOCIAL_FEATURES:
+        raise HTTPException(
+            status_code=403,
+            detail="Tính năng phòng giao tiếp công khai đang tắt để tuân thủ quy định phi mạng xã hội.",
+        )
     slug = re.sub(r"[^a-z0-9\-]+", "-", payload.name.strip().lower()).strip("-") or f"room-{uuid.uuid4().hex[:6]}"
     if slug in hub.catalog_rooms:
         slug = f"{slug}-{uuid.uuid4().hex[:4]}"
@@ -9682,6 +9712,8 @@ async def create_social_room(payload: RoomCreatePayload) -> dict[str, Any]:
 
 @app.get("/api/community/posts")
 async def list_community_posts(tag: str = Query("", max_length=40), limit: int = Query(30, ge=1, le=100)) -> dict[str, Any]:
+    if not ALLOW_PUBLIC_SOCIAL_FEATURES:
+        return {"posts": [], "count": 0, "disabled": True}
     if tag.strip():
         t = tag.strip().lower()
         if not t.startswith("#"):
@@ -9697,6 +9729,11 @@ async def list_community_posts(tag: str = Query("", max_length=40), limit: int =
 
 @app.post("/api/community/posts")
 async def create_community_post(payload: CommunityPostPayload, request: Request) -> dict[str, Any]:
+    if not ALLOW_PUBLIC_SOCIAL_FEATURES:
+        raise HTTPException(
+            status_code=403,
+            detail="Tính năng diễn đàn công khai đang tắt để tuân thủ Nghị định 147/2024/NĐ-CP.",
+        )
     uid = resolve_user_id(request)
     prof = await cloud_db.ensure_user(uid)
     author = (payload.author_name or prof.get("display_name") or prof.get("username") or "Học viên Omni").strip()[:60]
@@ -9716,6 +9753,11 @@ async def create_community_post(payload: CommunityPostPayload, request: Request)
 
 @app.post("/api/community/posts/{post_id}/like")
 async def like_community_post(post_id: int) -> dict[str, Any]:
+    if not ALLOW_PUBLIC_SOCIAL_FEATURES:
+        raise HTTPException(
+            status_code=403,
+            detail="Tính năng diễn đàn công khai đang tắt để tuân thủ Nghị định 147/2024/NĐ-CP.",
+        )
     post = await cloud_db.query_one("SELECT * FROM community_posts WHERE id = ?", (post_id,))
     if not post:
         raise HTTPException(status_code=404, detail="Post not found")
@@ -9766,6 +9808,94 @@ async def delete_note(note_id: int, request: Request) -> dict[str, Any]:
     uid = resolve_user_id(request)
     await cloud_db.execute("DELETE FROM user_notes WHERE id = ? AND user_id = ?", (note_id, uid))
     return {"ok": True, "id": note_id}
+
+
+# ---------------------------------------------------------------------------
+# Legal Notice, Copyright Takedown & Compliance Metadata (Decree 13 / 147)
+# ---------------------------------------------------------------------------
+class LegalReportPayload(BaseModel):
+    category: str = Field(default="copyright", pattern="^(copyright|privacy|child_safety|content_error)$")
+    content_url: str = Field(..., min_length=1, max_length=300)
+    description: str = Field(..., min_length=10, max_length=2000)
+    contact_channel: str = Field(default="", max_length=160)
+
+
+_LEGAL_REPORT_LOCK = threading.Lock()
+_LEGAL_REPORT_RATE: dict[str, list[float]] = {}
+
+
+def _check_legal_report_rate(client_key: str) -> None:
+    now = time.time()
+    cutoff = now - 600.0
+    with _LEGAL_REPORT_LOCK:
+        hits = [ts for ts in _LEGAL_REPORT_RATE.get(client_key, []) if ts >= cutoff]
+        if len(hits) >= 5:
+            raise HTTPException(
+                status_code=429,
+                detail="Bạn đã gửi quá nhiều yêu cầu trong 10 phút qua. Vui lòng thử lại sau.",
+            )
+        hits.append(now)
+        _LEGAL_REPORT_RATE[client_key] = hits
+        if len(_LEGAL_REPORT_RATE) > 512:
+            for k in list(_LEGAL_REPORT_RATE.keys()):
+                if not any(t >= cutoff for t in _LEGAL_REPORT_RATE[k]):
+                    _LEGAL_REPORT_RATE.pop(k, None)
+
+
+@app.get("/api/legal/contact")
+async def get_legal_contact() -> JSONResponse:
+    return JSONResponse(
+        content={
+            "contact_email": LEGAL_CONTACT_EMAIL,
+            "response_sla_hours": "24-72",
+            "public_social_enabled": ALLOW_PUBLIC_SOCIAL_FEATURES,
+            "monetization_enabled": MONETIZATION_ENABLED,
+            "third_party_oauth_enabled": ALLOW_THIRD_PARTY_OAUTH,
+        },
+        headers={"Cache-Control": "public, max-age=300"},
+    )
+
+
+@app.post("/api/legal/reports")
+async def submit_legal_report(payload: LegalReportPayload, request: Request) -> dict[str, Any]:
+    client_ip = (
+        request.headers.get("cf-connecting-ip")
+        or (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+        or (request.client.host if request.client else "unknown")
+    )
+    _check_legal_report_rate(client_ip)
+    ticket_code = f"ZOPA-LR-{datetime.now().strftime('%Y%m%d')}-{secrets.token_hex(3).upper()}"
+    await cloud_db.execute(
+        """
+        INSERT INTO legal_reports(ticket_code, category, content_url, description, contact_channel, status)
+        VALUES (?, ?, ?, ?, ?, 'pending')
+        """,
+        (
+            ticket_code,
+            payload.category.strip(),
+            payload.content_url.strip(),
+            payload.description.strip(),
+            payload.contact_channel.strip(),
+        ),
+    )
+    return {
+        "ok": True,
+        "ticket_code": ticket_code,
+        "status": "pending",
+        "sla_hours": "24-72",
+        "contact_email": LEGAL_CONTACT_EMAIL,
+    }
+
+
+@app.get("/api/admin/legal/reports")
+async def admin_list_legal_reports(request: Request, limit: int = Query(100, ge=1, le=200)) -> dict[str, Any]:
+    await require_admin(request)
+    rows = await cloud_db.query_all(
+        "SELECT id, ticket_code, category, content_url, description, contact_channel, status, created_at "
+        "FROM legal_reports ORDER BY id DESC LIMIT ?",
+        (limit,),
+    )
+    return {"ok": True, "reports": rows, "count": len(rows)}
 
 
 # ---------------------------------------------------------------------------

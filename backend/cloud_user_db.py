@@ -461,6 +461,19 @@ SQLITE_SCHEMA_STATEMENTS: list[str] = [
         PRIMARY KEY (user_id, template_id)
     )
     """,
+    """
+    CREATE TABLE IF NOT EXISTS legal_reports (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        ticket_code TEXT NOT NULL UNIQUE,
+        category TEXT NOT NULL DEFAULT 'copyright',
+        content_url TEXT NOT NULL,
+        description TEXT NOT NULL,
+        contact_channel TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'pending',
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS idx_legal_reports_status ON legal_reports(status, created_at DESC)",
 ]
 
 
