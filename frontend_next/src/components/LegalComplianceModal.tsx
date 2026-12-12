@@ -167,6 +167,9 @@ export const LegalComplianceModal: React.FC<LegalComplianceModalProps> = ({
                   <strong>Quyền xóa vĩnh viễn dữ liệu:</strong> Người học đã đăng nhập có thể tự xóa toàn bộ tài khoản, bài làm và dữ liệu học tập bất cứ lúc nào tại mục <em>Cá nhân → Cài đặt → Xóa vĩnh viễn tài khoản &amp; dữ liệu</em>.
                 </li>
                 <li>
+                  <strong>Chuyển xử lý AI/OCR qua đám mây (Nghị định 13/2023/NĐ-CP):</strong> Văn bản hoặc ảnh bài tập bạn chủ động gửi tới Gia sư AI, Writing Coach hoặc OCR sẽ được chuyển qua API xử lý ngôn ngữ của đối tác điện toán đám mây (Groq, NVIDIA, Google Gemini) chỉ nhằm mục đích phản hồi học tập. <strong>Tuyệt đối không tải ảnh CCCD, giấy tờ tùy thân, SĐT, email hay họ tên thật</strong> vào các ô OCR/AI.
+                </li>
+                <li>
                   Hạ tầng xử lý kỹ thuật (Render, Cloudflare, Turso DB) chỉ lưu dữ liệu tiến độ học gắn với mã ẩn danh. Đầu mối tiếp nhận yêu cầu về dữ liệu cá nhân:{' '}
                   <a href={`mailto:${contactEmail}`} className="font-mono font-bold text-indigo-600 underline dark:text-indigo-400">
                     {contactEmail}
@@ -232,6 +235,18 @@ export const LegalComplianceModal: React.FC<LegalComplianceModalProps> = ({
                 </li>
                 <li>
                   Không tự động sao chép sách giáo khoa, báo chí hay ngân hàng đề thương mại có bản quyền.
+                </li>
+                <li>
+                  <strong>Ghi nhận nguồn mở &amp; giấy phép CC-BY-SA 4.0:</strong> Nội dung tri thức mở tham chiếu từ cộng đồng Simple English Wikipedia, Wiktionary, Wikiversity và Wikibooks được sử dụng theo giấy phép{' '}
+                  <a
+                    href="https://creativecommons.org/licenses/by-sa/4.0/"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-semibold text-indigo-600 underline dark:text-indigo-400"
+                  >
+                    CC BY-SA 4.0
+                  </a>
+                  ; các bài tập tương tác HTML5 tuân thủ giấy phép nguồn mở đi kèm (MIT / Apache-2.0 / BSD-3-Clause / Unlicense).
                 </li>
                 <li>
                   Nếu bạn là chủ sở hữu quyền tác giả hoặc phụ huynh phát hiện nội dung cần rà soát/gỡ bỏ trên <span className="font-mono font-semibold">zopalish.id.vn</span>, vui lòng gửi yêu cầu trực tiếp qua biểu mẫu bên dưới hoặc gửi email tới{' '}

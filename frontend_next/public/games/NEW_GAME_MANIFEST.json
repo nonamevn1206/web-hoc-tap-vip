@@ -411,8 +411,8 @@
     {
       "id": "zopa_wordle_quest",
       "slug": "zopa-wordle-quest",
-      "title": "Zopa Wordle Quest: CEFR 5-Letter Vocab",
-      "subtitle": "Instant English 5-Letter Wordle · IPA, Audio Pronunciation & Hints",
+      "title": "Zopa 5-Letter Quest: CEFR Word Puzzle",
+      "subtitle": "Instant English 5-Letter Word Puzzle · IPA, Audio Pronunciation & Hints",
       "genre": "Word Puzzle",
       "category_tags": [
         "PUZZLE",
@@ -548,9 +548,9 @@
     {
       "id": "javascript_tetris",
       "slug": "javascript-tetris",
-      "title": "Neon Tetris: Classic Block Stack",
+      "title": "Neon Block Stack: Classic Polyomino",
       "subtitle": "Crisp 60fps Polyomino Block Puzzle by Jake Gordon",
-      "genre": "Classic Tetris",
+      "genre": "Classic Block Puzzle",
       "category_tags": [
         "PUZZLE",
         "LOGIC",
@@ -570,7 +570,7 @@
       "commit_sha": "jakesgordon-tetris-mit",
       "author": "Jake Gordon",
       "license": "MIT",
-      "summary_vi": "Xếp khối Tetris kinh điển 60fps sắc nét, xoay gạch chiến thuật và luyện từ vựng hình học – không gian.",
+      "summary_vi": "Xếp khối hình học kinh điển 60fps sắc nét, xoay gạch chiến thuật và luyện từ vựng hình học – không gian.",
       "controls_hint": "Trái/Phải di chuyển • Lên xoay khối • Xuống hạ nhanh • Space bắt đầu/thả",
       "touch_profile": "pointer_grid",
       "file_count": 5,

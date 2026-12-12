@@ -1038,6 +1038,9 @@ export const OcrScannerWorkspace: React.FC<OcrScannerWorkspaceProps> = ({
           </div>
 
           {/* Camera & Upload Controls */}
+          <p className="rounded-xl border border-amber-200/80 bg-amber-50/80 px-3 py-1.5 text-[11px] font-medium text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
+            Lưu ý riêng tư: Chỉ tải tài liệu học tiếng Anh. Không tải ảnh CCCD, giấy tờ cá nhân, SĐT hoặc email.
+          </p>
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
