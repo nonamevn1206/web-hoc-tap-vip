@@ -17,6 +17,7 @@ STATIC_ROOT_FILES = ("index.html", "manifest.json", "sw.js")
 CORE_DIRS = (
     "app-assets",
     "assets/brand",
+    "assets/catalog",
     "assets/zola",
 )
 CORE_SINGLE_ASSETS = (

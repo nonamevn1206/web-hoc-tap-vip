@@ -659,6 +659,16 @@ async def lifespan(app_instance: FastAPI):
                 pass
             raise
 
+    async def _prewarm_catalog_caches() -> None:
+        try:
+            await run_ro_db(_get_exam_catalog_index, exam_catalog=True)
+            await run_ro_db(_get_stories_catalog)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            pass
+
+    _catalog_prewarm_task = asyncio.create_task(_prewarm_catalog_caches())
     _bg_delay = 0.2 if os.environ.get("ZOPA_FAST_STARTUP", "") == "1" else 18.0
     _ai_warmup_task = asyncio.create_task(_delayed_bg(6.0 if _bg_delay > 1 else _bg_delay, ai_engine.warmup_groq_connection()))
     if os.environ.get("OMNI_SKIP_PREWARM", "").strip() != "1":
@@ -687,7 +697,7 @@ async def lifespan(app_instance: FastAPI):
     try:
         yield
     finally:
-        for t in (_prewarm_task, _ai_warmup_task, _watchdog_task, _janitor_task, _storage_care_task, _zopacrawl_start_task, _drive_vault_task):
+        for t in (_catalog_prewarm_task, _prewarm_task, _ai_warmup_task, _watchdog_task, _janitor_task, _storage_care_task, _zopacrawl_start_task, _drive_vault_task):
             if t and not t.done():
                 t.cancel()
         if _zopacrawl_integration is not None and hasattr(_zopacrawl_integration, "stop_zopacrawl_supervisor"):
@@ -5860,21 +5870,44 @@ def _exam_question_types(cj: dict[str, Any], qj: list[Any]) -> set[str]:
 _EXAM_CATALOG_LOCK = threading.Lock()
 _EXAM_CATALOG_CACHE: dict[str, Any] = {
     "sig": None,
+    "sig_checked_at": 0.0,
     "epoch": 0,
     "items": [],
     "by_id": {},
 }
+_EXAM_DETAIL_LOCK = threading.Lock()
+_EXAM_DETAIL_CACHE: OrderedDict[tuple[int, tuple[Any, ...]], dict[str, Any]] = OrderedDict()
+_MAX_EXAM_DETAIL_CACHE = 64
+
+_STORIES_CATALOG_LOCK = threading.Lock()
+_STORIES_CATALOG_CACHE: dict[str, Any] = {
+    "sig": None,
+    "sig_checked_at": 0.0,
+    "verified": [],
+    "legacy": [],
+}
+_STORY_DETAIL_LOCK = threading.Lock()
+_STORY_DETAIL_CACHE: OrderedDict[tuple[int, tuple[Any, ...]], dict[str, Any]] = OrderedDict()
+_MAX_STORY_DETAIL_CACHE = 48
+_CATALOG_SIG_TTL_S = 30.0
 
 
 def invalidate_exam_catalog_cache() -> None:
     with _EXAM_CATALOG_LOCK:
         _EXAM_CATALOG_CACHE["epoch"] = int(_EXAM_CATALOG_CACHE.get("epoch") or 0) + 1
         _EXAM_CATALOG_CACHE["sig"] = None
+        _EXAM_CATALOG_CACHE["sig_checked_at"] = 0.0
         _EXAM_CATALOG_CACHE["items"] = []
         _EXAM_CATALOG_CACHE["by_id"] = {}
+    with _EXAM_DETAIL_LOCK:
+        _EXAM_DETAIL_CACHE.clear()
 
 
 def _exam_db_files_sig() -> tuple[Any, ...]:
+    now = time.monotonic()
+    cached_sig = _EXAM_CATALOG_CACHE.get("sig")
+    if cached_sig is not None and (now - float(_EXAM_CATALOG_CACHE.get("sig_checked_at") or 0.0)) < _CATALOG_SIG_TTL_S:
+        return cached_sig
     sig_parts: list[Any] = [int(_EXAM_CATALOG_CACHE.get("epoch") or 0)]
     for fname in ("omni_english.db", "aptis_practice.sqlite", "ultra_exam_bank.sqlite"):
         p = PROJECT_ROOT / "data" / fname
@@ -5883,7 +5916,17 @@ def _exam_db_files_sig() -> tuple[Any, ...]:
             sig_parts.append((fname, st.st_mtime_ns, st.st_size))
         except OSError:
             sig_parts.append((fname, 0, 0))
-    return tuple(sig_parts)
+    sig_tuple = tuple(sig_parts)
+    _EXAM_CATALOG_CACHE["sig_checked_at"] = now
+    return sig_tuple
+
+
+def _get_exam_catalog_index_cached() -> tuple[list[tuple[dict[str, Any], dict[str, Any]]], dict[int, dict[str, Any]]] | None:
+    sig = _exam_db_files_sig()
+    with _EXAM_CATALOG_LOCK:
+        if _EXAM_CATALOG_CACHE["sig"] == sig and _EXAM_CATALOG_CACHE["items"]:
+            return _EXAM_CATALOG_CACHE["items"], _EXAM_CATALOG_CACHE["by_id"]
+    return None
 
 
 def _summarize_exam_row(r: sqlite3.Row) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -6084,47 +6127,7 @@ async def list_exams(
         norm_image in ("true", "false", "1", "0"),
     ))
 
-    def _q(conn: sqlite3.Connection) -> tuple[list[dict[str, Any]], int]:
-        items, by_id = _get_exam_catalog_index(conn)
-        use_sql_paging = page_size is not None and not needs_python_filter and not norm_status
-        if use_sql_paging:
-            where = [_available_exam_sql(conn)]
-            params: list[Any] = []
-            if exam_type and exam_type.upper() != "ALL":
-                where.append("upper(exam_type) = upper(?)")
-                params.append(exam_type.strip())
-            if skill:
-                where.append("lower(skill) = lower(?)")
-                params.append(skill.strip())
-            if eff_cefr in CEFR_LEVELS:
-                where.append("upper(COALESCE(cefr, '')) = ?")
-                params.append(eff_cefr)
-            elif eff_cefr == "UNCLASSIFIED":
-                where.append("trim(coalesce(cefr, '')) = ''")
-            if max_minutes is not None:
-                where.append("duration_mins <= ?")
-                params.append(max_minutes)
-            if q.strip():
-                like = f"%{q.strip()}%"
-                where.append("(title LIKE ? OR subtitle_vi LIKE ? OR difficulty_label LIKE ? OR slug LIKE ?)")
-                params.extend([like, like, like, like])
-            where_sql = " AND ".join(where)
-            order = {"id": "id", "duration": "duration_mins, id", "title": "title COLLATE NOCASE, id"}[sort]
-            total = conn.execute(f"SELECT count(*) FROM exam_sets WHERE {where_sql}", params).fetchone()[0]
-            sql_params = [*params, page_size, (page - 1) * page_size]
-            id_rows = conn.execute(
-                f"SELECT id FROM exam_sets WHERE {where_sql} ORDER BY {order} LIMIT ? OFFSET ?",
-                sql_params,
-            ).fetchall()
-            out_sql: list[dict[str, Any]] = []
-            for ir in id_rows:
-                eid = int(ir[0])
-                summary = by_id.get(eid)
-                if summary is not None:
-                    out_sql.append(dict(summary))
-            return out_sql, int(total)
-
-        # Fast in-memory cached summary filtering (zero JSON re-parsing)
+    def _q_in_ram(items: list[tuple[dict[str, Any], dict[str, Any]]]) -> tuple[list[dict[str, Any]], int]:
         out: list[dict[str, Any]] = []
         req_exam_type = exam_type.strip().upper()
         req_skill = skill.strip().lower()
@@ -6179,7 +6182,10 @@ async def list_exams(
             out.sort(key=lambda x: (str(x["title"]).lower(), int(x["id"])))
         return out, len(out)
 
-    exams, total = await run_ro_db(_q, exam_catalog=True)
+    cached_idx = _get_exam_catalog_index_cached()
+    if cached_idx is None:
+        cached_idx = await run_ro_db(_get_exam_catalog_index, exam_catalog=True)
+    exams, total = _q_in_ram(cached_idx[0])
     has_user_creds = bool(
         (request.headers.get("authorization") or "").strip()
         or request.cookies.get(AUTH_COOKIE_NAME)
@@ -6215,7 +6221,7 @@ async def list_exams(
             exams = [e for e in exams if e["attempt_count"] == 0]
             total = len(exams)
 
-    if page_size is not None and (needs_python_filter or norm_status):
+    if page_size is not None:
         total = len(exams)
         start = (page - 1) * page_size
         exams = exams[start : start + page_size]
@@ -6258,31 +6264,26 @@ async def discover_exams(
         (uid,),
     )
 
-    def _q(conn: sqlite3.Connection) -> list[dict[str, Any]]:
-        rows = conn.execute(
-            f"SELECT * FROM exam_sets WHERE {_available_exam_sql(conn)}"
-        ).fetchall()
-        out_rows: list[dict[str, Any]] = []
-        for r in rows:
-            d = dict(r)
-            cj = json.loads(d.pop("content_json", "{}") or "{}")
-            qj = json.loads(d.pop("questions_json", "[]") or "[]")
-            cj_dict = cj if isinstance(cj, dict) else {}
-            d["part"] = str(d.get("part") or cj_dict.get("part") or "")
-            d["cefr_level"] = str(d.get("cefr_level") or cj_dict.get("cefr") or "")
-            d["review_state"] = str(d.get("review_state") or "verified")
-            d["completeness_tier"] = exam_publishing_gate.classify_completeness_tier(
-                str(d.get("exam_type") or ""),
-                str(d.get("skill") or ""),
-                str(d.get("title") or ""),
-                cj_dict,
-                qj if isinstance(qj, list) else [],
-            )
-            d["question_count"] = len(qj) if isinstance(qj, list) else 0
-            out_rows.append(d)
-        return out_rows
-
-    all_rows = await run_ro_db(_q, exam_catalog=True)
+    cached_idx = _get_exam_catalog_index_cached()
+    if cached_idx is None:
+        cached_idx = await run_ro_db(_get_exam_catalog_index, exam_catalog=True)
+    all_rows = [
+        {
+            "id": s["id"],
+            "slug": s["slug"],
+            "exam_type": s["exam_type"],
+            "skill": s["skill"],
+            "title": s["title"],
+            "subtitle_vi": s["subtitle_vi"],
+            "part": s.get("part") or "",
+            "cefr_level": s.get("cefr") or "",
+            "duration_mins": s.get("duration_mins") or 30,
+            "review_state": "verified",
+            "completeness_tier": s.get("completeness_tier") or "",
+            "question_count": s.get("question_count") or 0,
+        }
+        for s, _meta in cached_idx[0]
+    ]
     discovered = smart_exam_discovery.discover_standard_exams(
         all_rows,
         weak_topics=weak_topics,
@@ -7240,67 +7241,101 @@ async def get_placement_listening_audio(
 
 
 @app.get("/api/exams/{exam_id}")
-async def get_exam_detail(exam_id: int, mode: str = Query(default="strict", pattern="^(strict|practice)$")) -> dict[str, Any]:
+async def get_exam_detail(
+    exam_id: int,
+    request: Request,
+    mode: str = Query(default="strict", pattern="^(strict|practice)$"),
+) -> Response:
     if exam_id < 0:
         gen_exam = smart_exam_discovery.get_generated_exam(exam_id)
         if not gen_exam:
             raise HTTPException(status_code=404, detail="Generated exam set expired or not found")
-        return {"exam": _apply_exam_mode_filter(gen_exam, mode)}
+        return JSONResponse(
+            content={"exam": _apply_exam_mode_filter(gen_exam, mode)},
+            headers={"Cache-Control": "private, no-store"},
+        )
 
-    def _q(conn: sqlite3.Connection) -> dict[str, Any] | None:
-        row = conn.execute(f"SELECT * FROM exam_sets WHERE id = ? AND {_available_exam_sql(conn)}", (exam_id,)).fetchone()
-        if not row:
-            return None
-        item = dict(row)
-        item["content"] = json.loads(item.pop("content_json", "{}") or "{}")
-        item["questions"] = json.loads(item.pop("questions_json", "[]") or "[]")
-        item = _normalize_exam_listening_media(_sanitize_exam_payload(item))
-        item = video_exam_normalizer.normalize_exam_payload_for_learner(item, item.get("questions"))
-        cj_det = item.get("content") if isinstance(item.get("content"), dict) else {}
-        qj_det = item.get("questions") if isinstance(item.get("questions"), list) else []
-        det_variant = exam_publishing_gate.infer_exam_variant(
-            str(item.get("exam_type") or ""),
-            str(item.get("skill") or ""),
-            str(item.get("title") or ""),
-            str(item.get("slug") or ""),
-            cj_det,
-        )
-        det_tier = exam_publishing_gate.classify_completeness_tier(
-            str(item.get("exam_type") or ""),
-            str(item.get("skill") or ""),
-            str(item.get("title") or ""),
-            cj_det,
-            qj_det,
-            variant=det_variant,
-        )
-        computed_det_q = (
-            sum(len(q["jumbled_sentences"]) if isinstance(q, dict) and q.get("item_type") == "reorder" and isinstance(q.get("jumbled_sentences"), list) else 1 for q in qj_det)
-            if cj_det.get("renderer") == "aptis_reading_parts"
-            else len(qj_det)
-        )
-        item["title"] = exam_publishing_gate.sanitize_exam_text(str(item.get("title") or ""))
-        item["subtitle_vi"] = exam_publishing_gate.sanitize_exam_text(str(item.get("subtitle_vi") or ""))
-        item["completeness_tier"] = det_tier
-        det_taxonomy = exam_publishing_gate.classify_exam_taxonomy(
-            str(item.get("exam_type") or ""),
-            str(item.get("skill") or ""),
-            str(item.get("title") or ""),
-            cj_det,
-            qj_det,
-            variant=det_variant,
-            completeness_tier=det_tier,
-        )
-        item["exam_taxonomy"] = det_taxonomy
-        item["taxonomy_label_vi"] = exam_publishing_gate.TAXONOMY_LABELS_VI.get(det_taxonomy, "")
-        item["question_count"] = computed_det_q
-        item["official_q_count"] = computed_det_q
-        item["publishing_gate_status"] = "verified"
-        return _apply_exam_mode_filter(item, mode)
+    sig = _exam_db_files_sig()
+    cache_key = (int(exam_id), sig)
+    cached_raw: dict[str, Any] | None = None
+    with _EXAM_DETAIL_LOCK:
+        hit = _EXAM_DETAIL_CACHE.get(cache_key)
+        if hit is not None:
+            _EXAM_DETAIL_CACHE.move_to_end(cache_key)
+            cached_raw = hit
 
-    exam = await run_ro_db(_q, exam_catalog=True)
-    if not exam:
-        raise HTTPException(status_code=404, detail="Exam set not found")
-    return {"exam": exam}
+    if cached_raw is None:
+        def _q(conn: sqlite3.Connection) -> dict[str, Any] | None:
+            row = conn.execute(f"SELECT * FROM exam_sets WHERE id = ? AND {_available_exam_sql(conn)}", (exam_id,)).fetchone()
+            if not row:
+                return None
+            item = dict(row)
+            item["content"] = json.loads(item.pop("content_json", "{}") or "{}")
+            item["questions"] = json.loads(item.pop("questions_json", "[]") or "[]")
+            item = _normalize_exam_listening_media(_sanitize_exam_payload(item))
+            item = video_exam_normalizer.normalize_exam_payload_for_learner(item, item.get("questions"))
+            cj_det = item.get("content") if isinstance(item.get("content"), dict) else {}
+            qj_det = item.get("questions") if isinstance(item.get("questions"), list) else []
+            det_variant = exam_publishing_gate.infer_exam_variant(
+                str(item.get("exam_type") or ""),
+                str(item.get("skill") or ""),
+                str(item.get("title") or ""),
+                str(item.get("slug") or ""),
+                cj_det,
+            )
+            det_tier = exam_publishing_gate.classify_completeness_tier(
+                str(item.get("exam_type") or ""),
+                str(item.get("skill") or ""),
+                str(item.get("title") or ""),
+                cj_det,
+                qj_det,
+                variant=det_variant,
+            )
+            computed_det_q = (
+                sum(len(q["jumbled_sentences"]) if isinstance(q, dict) and q.get("item_type") == "reorder" and isinstance(q.get("jumbled_sentences"), list) else 1 for q in qj_det)
+                if cj_det.get("renderer") == "aptis_reading_parts"
+                else len(qj_det)
+            )
+            item["title"] = exam_publishing_gate.sanitize_exam_text(str(item.get("title") or ""))
+            item["subtitle_vi"] = exam_publishing_gate.sanitize_exam_text(str(item.get("subtitle_vi") or ""))
+            item["completeness_tier"] = det_tier
+            det_taxonomy = exam_publishing_gate.classify_exam_taxonomy(
+                str(item.get("exam_type") or ""),
+                str(item.get("skill") or ""),
+                str(item.get("title") or ""),
+                cj_det,
+                qj_det,
+                variant=det_variant,
+                completeness_tier=det_tier,
+            )
+            item["exam_taxonomy"] = det_taxonomy
+            item["taxonomy_label_vi"] = exam_publishing_gate.TAXONOMY_LABELS_VI.get(det_taxonomy, "")
+            item["question_count"] = computed_det_q
+            item["official_q_count"] = computed_det_q
+            item["publishing_gate_status"] = "verified"
+            return item
+
+        cached_raw = await run_ro_db(_q, exam_catalog=True)
+        if not cached_raw:
+            raise HTTPException(status_code=404, detail="Exam set not found")
+        with _EXAM_DETAIL_LOCK:
+            _EXAM_DETAIL_CACHE[cache_key] = cached_raw
+            _EXAM_DETAIL_CACHE.move_to_end(cache_key)
+            while len(_EXAM_DETAIL_CACHE) > _MAX_EXAM_DETAIL_CACHE:
+                _EXAM_DETAIL_CACHE.popitem(last=False)
+
+    exam_cloned = json.loads(json.dumps(cached_raw, ensure_ascii=False))
+    exam_out = _apply_exam_mode_filter(exam_cloned, mode)
+    raw_bytes = json.dumps({"exam": exam_out}, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    etag = f'W/"{hashlib.sha256(raw_bytes).hexdigest()[:16]}"'
+    cache_hdr = "public, max-age=120, s-maxage=600, stale-while-revalidate=600"
+    if (request.headers.get("if-none-match") or "").strip() == etag:
+        return Response(status_code=304, headers={"ETag": etag, "Cache-Control": cache_hdr})
+    return Response(
+        content=raw_bytes,
+        media_type="application/json",
+        headers={"ETag": etag, "Cache-Control": cache_hdr},
+    )
 
 
 _IRREGULAR_KEYWORD_FORMS: dict[str, set[str]] = {
@@ -7904,116 +7939,182 @@ async def submit_exam(exam_id: int, payload: ExamSubmitPayload, request: Request
 # ---------------------------------------------------------------------------
 # Immersion Suite: Storybooks (80+), Podcasts (100+), Reels & Songs (30+)
 # ---------------------------------------------------------------------------
+def _story_db_files_sig() -> tuple[Any, ...]:
+    now = time.monotonic()
+    cached_sig = _STORIES_CATALOG_CACHE.get("sig")
+    if cached_sig is not None and (now - float(_STORIES_CATALOG_CACHE.get("sig_checked_at") or 0.0)) < _CATALOG_SIG_TTL_S:
+        return cached_sig
+    sig_parts: list[Any] = []
+    for fname in ("omni_english.db", "ultra_exam_bank.sqlite"):
+        p = PROJECT_ROOT / "data" / fname
+        try:
+            st = p.stat()
+            sig_parts.append((fname, st.st_mtime_ns, st.st_size))
+        except OSError:
+            sig_parts.append((fname, 0, 0))
+    sig_tuple = tuple(sig_parts)
+    _STORIES_CATALOG_CACHE["sig_checked_at"] = now
+    return sig_tuple
+
+
+def _get_stories_catalog_cached() -> tuple[list[dict[str, Any]], list[dict[str, Any]]] | None:
+    sig = _story_db_files_sig()
+    with _STORIES_CATALOG_LOCK:
+        if _STORIES_CATALOG_CACHE["sig"] == sig and (_STORIES_CATALOG_CACHE["verified"] or _STORIES_CATALOG_CACHE["legacy"]):
+            return _STORIES_CATALOG_CACHE["verified"], _STORIES_CATALOG_CACHE["legacy"]
+    return None
+
+
+def _get_stories_catalog(conn: sqlite3.Connection) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    sig = _story_db_files_sig()
+    with _STORIES_CATALOG_LOCK:
+        if _STORIES_CATALOG_CACHE["sig"] == sig and (_STORIES_CATALOG_CACHE["verified"] or _STORIES_CATALOG_CACHE["legacy"]):
+            return _STORIES_CATALOG_CACHE["verified"], _STORIES_CATALOG_CACHE["legacy"]
+
+    verified_items: list[dict[str, Any]] = []
+    try:
+        uconn = _open_ultra_ro()
+        try:
+            if _ro_table_exists(uconn, "v5_verified_stories"):
+                cols_info = {c[1] for c in uconn.execute("PRAGMA table_info(v5_verified_stories)").fetchall()}
+                art_col = ", artwork_url" if "artwork_url" in cols_info else ""
+                for r in uconn.execute(
+                    f"SELECT id, slug, title, title_vi, cefr, category, cover_emoji, summary_vi, word_count, created_at{art_col} FROM v5_verified_stories ORDER BY id ASC"
+                ).fetchall():
+                    d = dict(r)
+                    d["verified_v5"] = True
+                    verified_items.append(d)
+        finally:
+            uconn.close()
+    except Exception:
+        pass
+
+    legacy_items: list[dict[str, Any]] = []
+    if _ro_table_exists(conn, "storybooks"):
+        rows = conn.execute(
+            "SELECT id, slug, title, title_vi, cefr, category, cover_emoji, summary_vi, word_count, created_at FROM storybooks ORDER BY id ASC"
+        ).fetchall()
+        legacy_items = [dict(r) for r in rows]
+
+    with _STORIES_CATALOG_LOCK:
+        _STORIES_CATALOG_CACHE["sig"] = sig
+        _STORIES_CATALOG_CACHE["verified"] = verified_items
+        _STORIES_CATALOG_CACHE["legacy"] = legacy_items
+    return verified_items, legacy_items
+
+
 @app.get("/api/immersion/stories")
 async def list_stories(
+    request: Request,
     cefr: str = Query("", max_length=10),
     level: str = Query("", max_length=10),
     category: str = Query("", max_length=50),
     q: str = Query("", max_length=80),
     page: int = Query(1, ge=1),
     limit: int = Query(24, ge=1, le=100),
-) -> dict[str, Any]:
+) -> Response:
     eff_cefr = (cefr or level).strip().upper()
     cat_q = category.strip().lower()
     text_q = q.strip().lower()
 
-    def _q_all(conn: sqlite3.Connection) -> dict[str, Any]:
-        verified_items: list[dict[str, Any]] = []
-        try:
-            uconn = _open_ultra_ro()
-            try:
-                if _ro_table_exists(uconn, "v5_verified_stories"):
-                    cols_info = {c[1] for c in uconn.execute("PRAGMA table_info(v5_verified_stories)").fetchall()}
-                    art_col = ", artwork_url" if "artwork_url" in cols_info else ""
-                    for r in uconn.execute(
-                        f"SELECT id, slug, title, title_vi, cefr, category, cover_emoji, summary_vi, word_count, created_at{art_col} FROM v5_verified_stories ORDER BY id ASC"
-                    ).fetchall():
-                        d = dict(r)
-                        if eff_cefr in CEFR_LEVELS and str(d.get("cefr", "")).upper() != eff_cefr:
-                            continue
-                        if cat_q and cat_q not in str(d.get("category", "")).lower():
-                            continue
-                        if text_q and text_q not in (str(d.get("title", "")) + str(d.get("title_vi", "")) + str(d.get("summary_vi", ""))).lower():
-                            continue
-                        d["verified_v5"] = True
-                        verified_items.append(d)
-            finally:
-                uconn.close()
-        except Exception:
-            pass
+    cached_stories = _get_stories_catalog_cached()
+    if cached_stories is None:
+        cached_stories = await run_ro_db(_get_stories_catalog)
+    raw_verified, raw_legacy = cached_stories
 
-        legacy_items: list[dict[str, Any]] = []
-        if _ro_table_exists(conn, "storybooks"):
-            where = ["1=1"]
-            params: list[Any] = []
-            if eff_cefr in CEFR_LEVELS:
-                where.append("cefr = ? COLLATE NOCASE")
-                params.append(eff_cefr)
-            if cat_q:
-                where.append("lower(category) LIKE ?")
-                params.append(f"%{cat_q}%")
-            if text_q:
-                like = f"%{q.strip()}%"
-                where.append("(title LIKE ? OR title_vi LIKE ? OR summary_vi LIKE ?)")
-                params.extend([like, like, like])
-            where_sql = " AND ".join(where)
-            rows = conn.execute(
-                f"SELECT id, slug, title, title_vi, cefr, category, cover_emoji, summary_vi, word_count, created_at FROM storybooks WHERE {where_sql} ORDER BY id ASC",
-                params,
-            ).fetchall()
-            legacy_items = [dict(r) for r in rows]
+    def _matches(d: dict[str, Any]) -> bool:
+        if eff_cefr in CEFR_LEVELS and str(d.get("cefr", "")).upper() != eff_cefr:
+            return False
+        if cat_q and cat_q not in str(d.get("category", "")).lower():
+            return False
+        if text_q and text_q not in (str(d.get("title", "")) + str(d.get("title_vi", "")) + str(d.get("summary_vi", ""))).lower():
+            return False
+        return True
 
-        combined = verified_items + legacy_items
-        total = len(combined)
-        offset = (page - 1) * limit
-        return {
-            "stories": combined[offset : offset + limit],
-            "total": total,
-            "verified_count": len(verified_items),
-            "page": page,
-            "total_pages": max(1, (total + limit - 1) // limit),
-        }
-
-    return await run_ro_db(_q_all)
+    verified_items = [dict(d) for d in raw_verified if _matches(d)]
+    legacy_items = [dict(d) for d in raw_legacy if _matches(d)]
+    combined = verified_items + legacy_items
+    total = len(combined)
+    offset = (page - 1) * limit
+    payload_out = {
+        "stories": combined[offset : offset + limit],
+        "total": total,
+        "verified_count": len(verified_items),
+        "page": page,
+        "total_pages": max(1, (total + limit - 1) // limit),
+    }
+    raw_bytes = json.dumps(payload_out, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    etag = f'W/"{hashlib.sha256(raw_bytes).hexdigest()[:16]}"'
+    cache_hdr = "public, max-age=120, s-maxage=600, stale-while-revalidate=600"
+    if (request.headers.get("if-none-match") or "").strip() == etag:
+        return Response(status_code=304, headers={"ETag": etag, "Cache-Control": cache_hdr})
+    return Response(
+        content=raw_bytes,
+        media_type="application/json",
+        headers={"ETag": etag, "Cache-Control": cache_hdr},
+    )
 
 
 @app.get("/api/immersion/stories/{story_id}")
-async def get_story_detail(story_id: int) -> dict[str, Any]:
-    def _q_verified() -> dict[str, Any] | None:
-        try:
-            uconn = _open_ultra_ro()
+async def get_story_detail(story_id: int, request: Request) -> Response:
+    sig = _story_db_files_sig()
+    cache_key = (int(story_id), sig)
+    story: dict[str, Any] | None = None
+    with _STORY_DETAIL_LOCK:
+        hit = _STORY_DETAIL_CACHE.get(cache_key)
+        if hit is not None:
+            _STORY_DETAIL_CACHE.move_to_end(cache_key)
+            story = hit
+
+    if story is None:
+        def _q_verified() -> dict[str, Any] | None:
             try:
-                if _ro_table_exists(uconn, "v5_verified_stories"):
-                    row = uconn.execute("SELECT * FROM v5_verified_stories WHERE id = ?", (story_id,)).fetchone()
-                    if row:
-                        item = dict(row)
-                        item["chapters"] = json.loads(item.pop("chapters_json", "[]") or "[]")
-                        item["verified_v5"] = True
-                        return item
-            finally:
-                uconn.close()
-        except Exception:
+                uconn = _open_ultra_ro()
+                try:
+                    if _ro_table_exists(uconn, "v5_verified_stories"):
+                        row = uconn.execute("SELECT * FROM v5_verified_stories WHERE id = ?", (story_id,)).fetchone()
+                        if row:
+                            item = dict(row)
+                            item["chapters"] = json.loads(item.pop("chapters_json", "[]") or "[]")
+                            item["verified_v5"] = True
+                            return item
+                finally:
+                    uconn.close()
+            except Exception:
+                return None
             return None
-        return None
 
-    verified_story = await asyncio.to_thread(_q_verified)
-    if verified_story:
-        return {"story": verified_story}
+        story = await asyncio.to_thread(_q_verified)
+        if story is None:
+            def _q(conn: sqlite3.Connection) -> dict[str, Any] | None:
+                if not _ro_table_exists(conn, "storybooks"):
+                    return None
+                row = conn.execute("SELECT * FROM storybooks WHERE id = ?", (story_id,)).fetchone()
+                if not row:
+                    return None
+                item = dict(row)
+                item["chapters"] = json.loads(item.pop("chapters_json", "[]") or "[]")
+                return item
 
-    def _q(conn: sqlite3.Connection) -> dict[str, Any] | None:
-        if not _ro_table_exists(conn, "storybooks"):
-            return None
-        row = conn.execute("SELECT * FROM storybooks WHERE id = ?", (story_id,)).fetchone()
-        if not row:
-            return None
-        item = dict(row)
-        item["chapters"] = json.loads(item.pop("chapters_json", "[]") or "[]")
-        return item
+            story = await run_ro_db(_q)
+        if not story:
+            raise HTTPException(status_code=404, detail="Storybook not found")
+        with _STORY_DETAIL_LOCK:
+            _STORY_DETAIL_CACHE[cache_key] = story
+            _STORY_DETAIL_CACHE.move_to_end(cache_key)
+            while len(_STORY_DETAIL_CACHE) > _MAX_STORY_DETAIL_CACHE:
+                _STORY_DETAIL_CACHE.popitem(last=False)
 
-    story = await run_ro_db(_q)
-    if not story:
-        raise HTTPException(status_code=404, detail="Storybook not found")
-    return {"story": story}
+    raw_bytes = json.dumps({"story": story}, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    etag = f'W/"{hashlib.sha256(raw_bytes).hexdigest()[:16]}"'
+    cache_hdr = "public, max-age=300, s-maxage=1800, stale-while-revalidate=600"
+    if (request.headers.get("if-none-match") or "").strip() == etag:
+        return Response(status_code=304, headers={"ETag": etag, "Cache-Control": cache_hdr})
+    return Response(
+        content=raw_bytes,
+        media_type="application/json",
+        headers={"ETag": etag, "Cache-Control": cache_hdr},
+    )
 
 
 @app.get("/api/immersion/podcasts")
@@ -12199,6 +12300,7 @@ _mount_multi_dir_asset("/assets/zopa", "zopa", "zopalish_dist_zopa", cache_contr
 _mount_multi_dir_asset("/assets/zola", "zola", "zopalish_dist_zola", cache_control="public, max-age=86400")
 _mount_multi_dir_asset("/assets/real-media", "real-media", "zopalish_real_media", cache_control="public, max-age=604800")
 _mount_multi_dir_asset("/assets/v43-photos", "v43-photos", "zopalish_v43_photos", cache_control="public, max-age=86400")
+_mount_multi_dir_asset("/assets/catalog", "catalog", "zopalish_dist_catalog", cache_control="public, max-age=300")
 
 if WEB_DIR.exists():
     if not (NEXT_DIST_DIR / "index.html").is_file():

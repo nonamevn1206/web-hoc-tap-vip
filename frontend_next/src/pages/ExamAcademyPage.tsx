@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   ArrowRight,
@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { apiGet, apiPost, createAbortController } from '../lib/api';
 import { usePrefersReducedMotion } from '../lib/motion';
+import { loadStaticExamsCatalog } from '../lib/staticCatalog';
 import { zopaBus } from '../lib/zopaBus';
 import { ListeningRoom } from '../components/ListeningRoom';
 import {
@@ -304,9 +305,71 @@ export const ExamAcademyPage: React.FC<ExamAcademyPageProps> = ({ examType }) =>
     }
   };
 
+  const prefetchedIdsRef = useRef<Set<number>>(new Set());
+
+  const prefetchExam = useCallback((examId: number) => {
+    if (!examId || examId < 0 || prefetchedIdsRef.current.has(examId)) return;
+    prefetchedIdsRef.current.add(examId);
+    void apiGet<{ exam: ExamDetail }>(`/api/exams/${examId}?mode=strict`, { ttlMs: 120_000 }).catch(() => {});
+  }, []);
+
+  const filterStaticExams = useCallback(
+    (catalog: ExamSummary[]): ExamSummary[] => {
+      const qLow = query.trim().toLowerCase();
+      return catalog.filter((ex) => {
+        if (String(ex.exam_type || '').toUpperCase() !== examType) return false;
+        if (skillFilter && String(ex.skill || '').toLowerCase() !== skillFilter.toLowerCase()) return false;
+        if (variantFilter) {
+          const vLow = variantFilter.toLowerCase();
+          if (examType === 'IELTS' && (vLow === 'academic' || vLow === 'general-training')) {
+            if (resolveIeltsTrack(ex) !== vLow) return false;
+          } else if (String(ex.exam_variant || ex.variant || '').toLowerCase() !== vLow) {
+            return false;
+          }
+        }
+        if (cefrFilter) {
+          const exCefr = String(ex.cefr || '').trim().toUpperCase();
+          if (cefrFilter === 'UNCLASSIFIED') {
+            if (exCefr !== '') return false;
+          } else if (exCefr !== cefrFilter.toUpperCase()) {
+            return false;
+          }
+        }
+        if (examType === 'TOEIC' && toeicSuiteFilter !== '' && resolveToeicSuite(ex) !== toeicSuiteFilter) {
+          return false;
+        }
+        if (tierFilter) {
+          const normTier = normalizeExamTier(ex.completeness_tier);
+          if (tierFilter === 'mini_or_part') {
+            if (normTier !== 'mini_test' && normTier !== 'part_practice') return false;
+          } else if (normTier !== tierFilter) {
+            return false;
+          }
+        }
+        if (qLow) {
+          const blob = `${ex.title || ''} ${ex.subtitle_vi || ''} ${ex.part || ''} ${ex.slug || ''}`.toLowerCase();
+          if (!blob.includes(qLow)) return false;
+        }
+        return true;
+      });
+    },
+    [examType, skillFilter, tierFilter, toeicSuiteFilter, variantFilter, cefrFilter, query]
+  );
+
   const loadExams = useCallback(async (signal?: AbortSignal) => {
-    setLoading(true);
     setError(null);
+    let liveResolved = false;
+    let staticHydrated = false;
+
+    void loadStaticExamsCatalog().then((catalog) => {
+      if (signal?.aborted || liveResolved || !catalog.length) return;
+      const filtered = filterStaticExams(catalog);
+      staticHydrated = true;
+      setServerTotal(filtered.length);
+      setExamsPageItems(filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE));
+      setLoading(false);
+    });
+
     try {
       const needsClientCompositeFilter =
         tierFilter === 'mini_or_part' || (examType === 'TOEIC' && toeicSuiteFilter !== '');
@@ -328,6 +391,7 @@ export const ExamAcademyPage: React.FC<ExamAcademyPageProps> = ({ examType }) =>
         { signal }
       );
       if (signal?.aborted) return;
+      liveResolved = true;
 
       let list = [...(res.exams || res.items || [])];
       if (examType === 'TOEIC' && toeicSuiteFilter !== '') {
@@ -349,13 +413,15 @@ export const ExamAcademyPage: React.FC<ExamAcademyPageProps> = ({ examType }) =>
       }
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return;
-      setError(err instanceof Error ? err.message : 'Không thể tải danh sách đề thi.');
+      if (!staticHydrated) {
+        setError(err instanceof Error ? err.message : 'Không thể tải danh sách đề thi.');
+      }
     } finally {
       if (!signal?.aborted) {
         setLoading(false);
       }
     }
-  }, [examType, page, skillFilter, tierFilter, toeicSuiteFilter, variantFilter, cefrFilter, query]);
+  }, [examType, page, skillFilter, tierFilter, toeicSuiteFilter, variantFilter, cefrFilter, query, filterStaticExams]);
 
   const tierCounts = useMemo(() => {
     const counts = { full_exam: 0, skill_component: 0, mini_test: 0, part_practice: 0 };
@@ -383,6 +449,12 @@ export const ExamAcademyPage: React.FC<ExamAcademyPageProps> = ({ examType }) =>
 
   useEffect(() => {
     const ctrl = createAbortController(true);
+    if (!query.trim()) {
+      void loadExams(ctrl.signal);
+      return () => {
+        ctrl.abort();
+      };
+    }
     const timer = window.setTimeout(() => {
       void loadExams(ctrl.signal);
     }, 120);
@@ -390,7 +462,7 @@ export const ExamAcademyPage: React.FC<ExamAcademyPageProps> = ({ examType }) =>
       window.clearTimeout(timer);
       ctrl.abort();
     };
-  }, [loadExams]);
+  }, [loadExams, query]);
 
   const handleOpenExam = async (examId: number) => {
     setOpeningId(examId);
@@ -997,6 +1069,8 @@ export const ExamAcademyPage: React.FC<ExamAcademyPageProps> = ({ examType }) =>
               return (
                 <div
                   key={`mob-${ex.id}`}
+                  onMouseEnter={() => prefetchExam(ex.id)}
+                  onTouchStart={() => prefetchExam(ex.id)}
                   className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 space-y-2.5"
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -1090,6 +1164,8 @@ export const ExamAcademyPage: React.FC<ExamAcademyPageProps> = ({ examType }) =>
                 return (
                   <tr
                     key={ex.id}
+                    onMouseEnter={() => prefetchExam(ex.id)}
+                    onTouchStart={() => prefetchExam(ex.id)}
                     className="transition-colors hover:bg-[var(--bg)]/60"
                   >
                     <td className="px-4 py-3.5 align-middle">
