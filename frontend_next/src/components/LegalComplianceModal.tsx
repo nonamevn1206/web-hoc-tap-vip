@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Baby, BookOpen, Copyright, Scale, ShieldCheck, X } from 'lucide-react';
+import { Baby, BookOpen, CheckCircle2, Copyright, Mail, Scale, Send, ShieldCheck, X } from 'lucide-react';
+import { apiGet, apiPost } from '../lib/api';
 
 export type LegalTabId = 'privacy' | 'terms' | 'children' | 'copyright';
 
@@ -22,10 +23,69 @@ export const LegalComplianceModal: React.FC<LegalComplianceModalProps> = ({
   onClose,
 }) => {
   const [tab, setTab] = useState<LegalTabId>(initialTab);
+  const [contactEmail, setContactEmail] = useState('legal@zopalish.id.vn');
+  const [slaHours, setSlaHours] = useState('24-72');
+  const [repCategory, setRepCategory] = useState<'copyright' | 'privacy' | 'child_safety' | 'content_error'>('copyright');
+  const [repUrl, setRepUrl] = useState('');
+  const [repDesc, setRepDesc] = useState('');
+  const [repContact, setRepContact] = useState('');
+  const [repBusy, setRepBusy] = useState(false);
+  const [repError, setRepError] = useState<string | null>(null);
+  const [repTicket, setRepTicket] = useState<string | null>(null);
 
   useEffect(() => {
     setTab(initialTab);
   }, [initialTab, open]);
+
+  useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    apiGet<{ contact_email?: string; response_sla_hours?: string }>('/api/legal/contact', { ttlMs: 300_000 })
+      .then((res) => {
+        if (!alive) return;
+        if (res?.contact_email) setContactEmail(res.contact_email);
+        if (res?.response_sla_hours) setSlaHours(res.response_sla_hours);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [open]);
+
+  const handleSubmitLegalReport = async (ev: React.FormEvent) => {
+    ev.preventDefault();
+    if (repBusy) return;
+    setRepError(null);
+    setRepTicket(null);
+    const cleanUrl = repUrl.trim();
+    const cleanDesc = repDesc.trim();
+    if (!cleanUrl) {
+      setRepError('Vui lòng nhập đường dẫn hoặc tên mục nội dung cần rà soát.');
+      return;
+    }
+    if (cleanDesc.length < 10) {
+      setRepError('Vui lòng mô tả chi tiết yêu cầu (tối thiểu 10 ký tự).');
+      return;
+    }
+    setRepBusy(true);
+    try {
+      const res = await apiPost<{ ok?: boolean; ticket_code?: string; contact_email?: string }>('/api/legal/reports', {
+        category: repCategory,
+        content_url: cleanUrl,
+        description: cleanDesc,
+        contact_channel: repContact.trim(),
+      });
+      setRepTicket(res?.ticket_code || 'ZOPA-LR-RECEIVED');
+      if (res?.contact_email) setContactEmail(res.contact_email);
+      setRepUrl('');
+      setRepDesc('');
+      setRepContact('');
+    } catch (err) {
+      setRepError(err instanceof Error ? err.message : 'Không thể gửi yêu cầu lúc này.');
+    } finally {
+      setRepBusy(false);
+    }
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -107,7 +167,11 @@ export const LegalComplianceModal: React.FC<LegalComplianceModalProps> = ({
                   <strong>Quyền xóa vĩnh viễn dữ liệu:</strong> Người học đã đăng nhập có thể tự xóa toàn bộ tài khoản, bài làm và dữ liệu học tập bất cứ lúc nào tại mục <em>Cá nhân → Cài đặt → Xóa vĩnh viễn tài khoản &amp; dữ liệu</em>.
                 </li>
                 <li>
-                  Hạ tầng xử lý kỹ thuật (Render, Cloudflare, Turso DB) chỉ lưu dữ liệu tiến độ học gắn với mã ẩn danh.
+                  Hạ tầng xử lý kỹ thuật (Render, Cloudflare, Turso DB) chỉ lưu dữ liệu tiến độ học gắn với mã ẩn danh. Đầu mối tiếp nhận yêu cầu về dữ liệu cá nhân:{' '}
+                  <a href={`mailto:${contactEmail}`} className="font-mono font-bold text-indigo-600 underline dark:text-indigo-400">
+                    {contactEmail}
+                  </a>
+                  .
                 </li>
               </ul>
             </>
@@ -129,7 +193,7 @@ export const LegalComplianceModal: React.FC<LegalComplianceModalProps> = ({
                   <strong>Điểm chấm tự động / AI mang tính tham khảo:</strong> Điểm ước lượng Writing/Speaking được tính theo rubric tham chiếu phục vụ tự học, không thay thế kết quả thi chứng chỉ chính thức.
                 </li>
                 <li>
-                  <strong>Không phải mạng xã hội công cộng:</strong> Zopalish không mở diễn đàn hay phòng chat công khai giữa người lạ; tính năng lớp học chỉ dùng nội bộ theo mã lớp riêng.
+                  <strong>Không phải mạng xã hội công cộng:</strong> Zopalish đã tắt toàn bộ phòng thoại công khai (<code>/ws/voice</code>) và diễn đàn bài viết mở (<code>ALLOW_PUBLIC_SOCIAL_FEATURES=false</code>) để tuân thủ Nghị định 147/2024/NĐ-CP và an toàn trẻ em; Đấu trường chỉ cho phép chọn đáp án trắc nghiệm, không chat tự do.
                 </li>
                 <li>
                   <strong>Phân khu Trò chơi &amp; Đấu trường:</strong> Toàn bộ mini-game là bài tập tương tác ôn luyện từ vựng/ngữ pháp miễn phí, không nạp tiền và không quy đổi giá trị vật chất.
@@ -170,9 +234,87 @@ export const LegalComplianceModal: React.FC<LegalComplianceModalProps> = ({
                   Không tự động sao chép sách giáo khoa, báo chí hay ngân hàng đề thương mại có bản quyền.
                 </li>
                 <li>
-                  Nếu bạn là chủ sở hữu quyền tác giả và phát hiện nội dung cần rà soát hoặc gỡ bỏ trên <span className="font-mono font-semibold">zopalish.id.vn</span>, vui lòng gửi thông báo tới quản trị viên vận hành tên miền kèm đường dẫn và bằng chứng sở hữu; hệ thống sẽ tạm khóa hiển thị và xử lý trong vòng <strong>24–72 giờ</strong>.
+                  Nếu bạn là chủ sở hữu quyền tác giả hoặc phụ huynh phát hiện nội dung cần rà soát/gỡ bỏ trên <span className="font-mono font-semibold">zopalish.id.vn</span>, vui lòng gửi yêu cầu trực tiếp qua biểu mẫu bên dưới hoặc gửi email tới{' '}
+                  <a href={`mailto:${contactEmail}`} className="inline-flex items-center gap-1 font-mono font-bold text-indigo-600 underline dark:text-indigo-400">
+                    <Mail className="h-3 w-3" />
+                    {contactEmail}
+                  </a>
+                  ; hệ thống cam kết tiếp nhận và xử lý trong vòng <strong>{slaHours} giờ</strong>.
                 </li>
               </ul>
+
+              <form
+                onSubmit={(e) => void handleSubmitLegalReport(e)}
+                className="space-y-2.5 rounded-2xl border border-slate-200 bg-slate-50/90 p-3.5 dark:border-slate-700/80 dark:bg-slate-800/60"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold text-slate-900 dark:text-white">
+                    Gửi yêu cầu gỡ bỏ / rà soát ngay (Notice &amp; Takedown)
+                  </span>
+                  <span className="rounded-md bg-indigo-100 px-2 py-0.5 font-mono text-[10px] font-bold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
+                    SLA {slaHours}h
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <select
+                    aria-label="Loại yêu cầu pháp lý"
+                    value={repCategory}
+                    onChange={(e) => setRepCategory(e.target.value as 'copyright' | 'privacy' | 'child_safety' | 'content_error')}
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  >
+                    <option value="copyright">Khiếu nại bản quyền nội dung</option>
+                    <option value="privacy">Yêu cầu dữ liệu &amp; quyền riêng tư</option>
+                    <option value="child_safety">Báo cáo an toàn trẻ em</option>
+                    <option value="content_error">Báo lỗi học liệu / đề thi</option>
+                  </select>
+                  <input
+                    type="text"
+                    value={repUrl}
+                    onChange={(e) => setRepUrl(e.target.value)}
+                    placeholder="URL hoặc tên đề/bài cần rà soát..."
+                    maxLength={300}
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  />
+                </div>
+                <textarea
+                  rows={2}
+                  value={repDesc}
+                  onChange={(e) => setRepDesc(e.target.value)}
+                  placeholder="Mô tả nội dung cần gỡ bỏ / điều chỉnh và căn cứ sở hữu (tối thiểu 10 ký tự)..."
+                  maxLength={2000}
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                />
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <input
+                    type="text"
+                    value={repContact}
+                    onChange={(e) => setRepContact(e.target.value)}
+                    placeholder="Kênh phản hồi cho chủ bản quyền (tùy chọn)"
+                    maxLength={160}
+                    className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  />
+                  <button
+                    type="submit"
+                    disabled={repBusy}
+                    className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white hover:bg-indigo-700 disabled:opacity-60"
+                  >
+                    <Send className="h-3.5 w-3.5" />
+                    <span>{repBusy ? 'Đang gửi...' : 'Gửi yêu cầu'}</span>
+                  </button>
+                </div>
+                {repError && (
+                  <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">{repError}</p>
+                )}
+                {repTicket && (
+                  <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] font-bold text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-200">
+                    <CheckCircle2 className="h-4 w-4 shrink-0" />
+                    <span>
+                      Đã ghi nhận hồ sơ <span className="font-mono">{repTicket}</span>. Bộ phận vận hành sẽ xử lý trong {slaHours} giờ.
+                    </span>
+                  </div>
+                )}
+              </form>
+
               <div className="flex items-center gap-2 rounded-xl border border-indigo-200/80 bg-indigo-50/70 px-3 py-2 text-[11px] font-semibold text-indigo-800 dark:border-indigo-800/60 dark:bg-indigo-950/40 dark:text-indigo-200">
                 <BookOpen className="h-4 w-4 shrink-0" />
                 <span>Tài liệu kiểm định nội bộ &amp; danh sách nguồn mở được công bố minh bạch trong kho dự án.</span>

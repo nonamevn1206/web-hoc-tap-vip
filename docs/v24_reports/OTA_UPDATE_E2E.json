@@ -1,6 +1,6 @@
 {
   "schema": "zopalish-v25.2-ota-acceptance",
-  "generated_at_utc": "2026-12-11T14:02:47.486661+00:00",
+  "generated_at_utc": "2026-12-12T05:19:03.759760+00:00",
   "total_cases": 12,
   "passed_cases": 12,
   "failed_cases": 0,
@@ -8,7 +8,7 @@
     {
       "name": "01_signed_manifest_generation",
       "passed": true,
-      "detail": "bundle_version=ZOPALISH-V27.0-ddf5ec1153, files=57"
+      "detail": "bundle_version=ZOPALISH-V27.0-a602334575, files=57"
     },
     {
       "name": "02_verify_authentic_manifest",

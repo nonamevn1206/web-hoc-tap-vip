@@ -30,11 +30,19 @@
      DELETE FROM app_settings WHERE lower(key) IN ('display_name', 'email', 'phone', 'full_name', 'address', 'birthday');
      ```
 
+5. **Khóa tính năng Mạng xã hội / Voice / Diễn đàn công khai (`ALLOW_PUBLIC_SOCIAL_FEATURES=false`, Nghị định 147/2024/NĐ-CP & Luật Trẻ em 2016):**
+   - [backend/server.py](backend/server.py): Khóa `/ws/voice/{room_id}` (đóng kết nối mã `4403`), ẩn danh hóa tên hiển thị trên `/ws/presence`, trả rỗng/vô hiệu hóa `GET/POST /api/social/rooms` và `GET/POST /api/community/posts*` (`HTTP 403` cho thao tác đăng/tạo phòng).
+   - Giữ `/ws/arena/{code}` và `/ws/battle/{room_id}` ở chế độ chỉ chọn đáp án trắc nghiệm (không có chat tự do).
+
+6. **Kênh tiếp nhận & xử lý Gỡ bỏ bản quyền / Quyền riêng tư trực tuyến (Notice & Takedown 24–72h):**
+   - [backend/cloud_user_db.py](backend/cloud_user_db.py) & [backend/server.py](backend/server.py): Bảng `legal_reports` + `GET /api/legal/contact`, `POST /api/legal/reports` (cấp mã hồ sơ `ZOPA-LR-...`, giới hạn tần suất chống spam), `GET /api/admin/legal/reports` (chỉ Admin xem).
+   - [LegalComplianceModal.tsx](frontend_next/src/components/LegalComplianceModal.tsx): Công khai email đầu mối (`LEGAL_CONTACT_EMAIL`, mặc định `legal@zopalish.id.vn`) và tích hợp biểu mẫu gửi yêu cầu gỡ bỏ/rà soát trực tiếp.
+
 ---
 
 ## Phần B — Nghĩa Vụ Vận Hành Ngoài Mã Nguồn (Chủ Sở Hữu Tự Giữ)
 
 1. **Giữ trạng thái phi thương mại (`MONETIZATION_ENABLED=false`):** Nếu sau này thu phí/bán gói học, bắt buộc đăng ký hộ kinh doanh/doanh nghiệp, thực hiện thuế và thông báo/đăng ký website TMĐT tại Bộ Công Thương (`online.gov.vn`).
-2. **Không biến website thành Mạng xã hội / Trang TTĐT tổng hợp (Nghị định 147/2024/NĐ-CP):** Không mở diễn đàn hoặc chat công khai cho người lạ; không tự động sao chép lại báo chí Việt Nam, sách giáo khoa hoặc ngân hàng đề thương mại có bản quyền.
+2. **Không tự động sao chép nội dung thương mại/báo chí (Luật Sở hữu trí tuệ):** Không tự động sao chép lại báo chí Việt Nam, sách giáo khoa hoặc ngân hàng đề thương mại có bản quyền.
 3. **Trò chơi giáo dục:** Chỉ giữ mini-game luyện tiếng Anh miễn phí, không nạp tiền, không đổi thưởng.
-4. **Cập nhật kênh tiếp nhận gỡ bỏ bản quyền (Takedown):** Gắn địa chỉ liên hệ tiếp nhận phản hồi bản quyền chính thức của tên miền `zopalish.id.vn` (hoặc trang liên hệ) và phản hồi gỡ bỏ trong 24–72 giờ nếu có khiếu nại hợp lệ.
+4. **Cấu hình hộp thư tiếp nhận thực tế cho `LEGAL_CONTACT_EMAIL`:** Bật Cloudflare Email Routing cho `legal@zopalish.id.vn` về hộp thư bạn thường xuyên theo dõi (hoặc đặt biến môi trường `LEGAL_CONTACT_EMAIL` trên Render) và kiểm tra `GET /api/admin/legal/reports` để xử lý mọi khiếu nại hợp lệ trong **24–72 giờ**.
