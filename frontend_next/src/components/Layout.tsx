@@ -51,9 +51,11 @@ import {
 } from 'lucide-react';
 import { apiGet, getBackendStatus, type BackendConnectionStatus } from '../lib/api';
 import { ReadingScrollBar, RouteTransitionWrapper, ZOPA_MOTION_TOKENS } from '../lib/motion';
+import { prefetchRoute } from '../lib/routeLoaders';
 import type { AuthState, DashboardData, NavRouteId, PreferredAccent, ThemeMode, UserProfile } from '../types';
 import { AuroraBackground } from './AuroraBackground';
 import type { AuthModalMode } from './AuthModal';
+import { FocusTimerPill } from './FocusTimerPill';
 import {
   GlassBottomSheet,
   GlassCommandPalette,
@@ -1631,6 +1633,8 @@ export const Layout: React.FC<LayoutProps> = ({
                                 key={item.id}
                                 type="button"
                                 data-nav-id={item.id}
+                                onMouseEnter={() => prefetchRoute(item.route)}
+                                onTouchStart={() => prefetchRoute(item.route)}
                                 onClick={() => handleSelectItem(item)}
                                 title={item.desc || item.label}
                                 className={`relative flex min-h-[44px] w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-semibold transition-colors zopa-btn-press ${FOCUS_RING} ${
@@ -1873,6 +1877,9 @@ export const Layout: React.FC<LayoutProps> = ({
                           ⌘K
                         </kbd>
                       </button>
+
+                      {/* Pomodoro Focus Study Timer (Offline Zero-PII) */}
+                      <FocusTimerPill />
 
                       {/* Distraction-Free Workspace Toggle */}
                       <button
@@ -2484,6 +2491,8 @@ export const Layout: React.FC<LayoutProps> = ({
                             <button
                               key={item.id}
                               type="button"
+                              onMouseEnter={() => prefetchRoute(item.route)}
+                              onTouchStart={() => prefetchRoute(item.route)}
                               onClick={() => handleSelectItem(item)}
                               className={`flex min-h-[44px] items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-bold transition-colors ${FOCUS_RING} ${
                                 isCurrent
