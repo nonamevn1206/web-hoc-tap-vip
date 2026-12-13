@@ -7,6 +7,7 @@ import { apiGet, apiPost, clearAuthSession, getAuthToken, getCachedAuthUser, get
 import { zopaAudio } from './lib/audio';
 import { loadWithRetry } from './lib/chunkRecovery';
 import { RouteTransitionWrapper } from './lib/motion';
+import { ROUTE_LOADERS, scheduleIdleRoutePrefetch } from './lib/routeLoaders';
 import { zopaBus } from './lib/zopaBus';
 import { initZopaUpdate, subscribeOtaStatus } from './lib/zopaUpdate';
 import { HomePage } from './pages/HomePage';
@@ -74,67 +75,67 @@ const ProfileSettingsPage = lazyPage<{
     hasGuestProgress?: boolean;
     message?: string;
   }) => void;
-}>(() => import('./pages/ProfileSettingsPage'), 'ProfileSettingsPage');
+}>(ROUTE_LOADERS.profileSettings, 'ProfileSettingsPage');
 
 const RoadmapPage = lazyPage<{
   onNavigate: (route: any, hashQuery?: string) => void;
   onProfileRefresh?: () => void;
-}>(() => import('./pages/RoadmapPage'), 'RoadmapPage');
+}>(ROUTE_LOADERS.roadmap, 'RoadmapPage');
 
 const ExamAcademyPage = lazyPage<{ examType: 'IELTS' | 'TOEIC' | 'APTIS' | 'CAMBRIDGE' }>(
-  () => import('./pages/ExamAcademyPage'),
+  ROUTE_LOADERS.examAcademy,
   'ExamAcademyPage'
 );
 const StoryLibraryPage = lazyPage<Record<string, unknown>>(
-  () => import('./pages/StoryLibraryPage'),
+  ROUTE_LOADERS.storyLibrary,
   'StoryLibraryPage'
 );
 const MusicStudioPage = lazyPage<Record<string, unknown>>(
-  () => import('./pages/MusicStudioPage'),
+  ROUTE_LOADERS.musicStudio,
   'MusicStudioPage'
 );
 const VideoPodcastPage = lazyPage<{ mode: 'video' | 'podcast' }>(
-  () => import('./pages/VideoPodcastPage'),
+  ROUTE_LOADERS.videoPodcast,
   'VideoPodcastPage'
 );
 const PronunciationStudioPage = lazyPage<Record<string, unknown>>(
-  () => import('./pages/PronunciationStudioPage'),
+  ROUTE_LOADERS.pronunciation,
   'PronunciationStudioPage'
 );
 const GameWorldPage = lazyPage<Record<string, unknown>>(
-  () => import('./pages/GameWorldPage'),
+  ROUTE_LOADERS.gameWorld,
   'GameWorldPage'
 );
 const PreschoolWorldPage = lazyPage<Record<string, unknown>>(
-  () => import('./pages/PreschoolWorldPage'),
+  ROUTE_LOADERS.preschool,
   'PreschoolWorldPage'
 );
 const K12AcademyPage = lazyPage<Record<string, unknown>>(
-  () => import('./pages/K12AcademyPage'),
+  ROUTE_LOADERS.k12,
   'K12AcademyPage'
 );
 const VocabGrammarPage = lazyPage<Record<string, unknown>>(
-  () => import('./pages/VocabGrammarPage'),
+  ROUTE_LOADERS.vocabGrammar,
   'VocabGrammarPage'
 );
 const WritingAiTutorPage = lazyPage<Record<string, unknown>>(
-  () => import('./pages/WritingAiTutorPage'),
+  ROUTE_LOADERS.writingAiTutor,
   'WritingAiTutorPage'
 );
 const ArenaPage = lazyPage<Record<string, unknown>>(
-  () => import('./pages/ArenaPage'),
+  ROUTE_LOADERS.arena,
   'ArenaPage'
 );
 const ZopaRoomPage = lazyPage<Record<string, unknown>>(
-  () => import('./pages/ZopaRoomPage'),
+  ROUTE_LOADERS.zopaRoom,
   'ZopaRoomPage'
 );
 const AdminConsolePage = lazyPage<{ user?: UserProfile | null }>(
-  () => import('./pages/AdminConsolePage'),
+  ROUTE_LOADERS.adminConsole,
   'AdminConsolePage'
 );
 const SmartClassroomPage = lazyPage<{ user?: UserProfile | null }>(
-  () => import('./pages/SmartClassroomPage'),
+  ROUTE_LOADERS.smartClassroom,
   'SmartClassroomPage'
 );
 
@@ -357,6 +358,7 @@ export const App: React.FC = () => {
     let idleId: number | null = null;
 
     const sendVisitSignal = () => {
+      scheduleIdleRoutePrefetch();
       if (win.__zopaV24VisitSignaled) return;
       win.__zopaV24VisitSignaled = true;
       void apiPost(

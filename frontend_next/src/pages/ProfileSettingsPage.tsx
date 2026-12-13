@@ -25,6 +25,7 @@ import {
   Target,
   Trash2,
   Trophy,
+  Upload,
   UserPlus,
   Volume2,
   Waves,
@@ -1448,6 +1449,73 @@ export const ProfileSettingsPage: React.FC<ProfileSettingsPageProps> = ({
                         <span>Xóa vĩnh viễn tài khoản &amp; dữ liệu</span>
                       </button>
                     )}
+                  </div>
+
+                  {/* Portable Zero-PII Backup & Restore */}
+                  <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/60 p-3.5 text-xs dark:border-emerald-800/60 dark:bg-emerald-950/35">
+                    <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+                      <div>
+                        <p className="font-extrabold text-emerald-900 dark:text-emerald-200">
+                          Sao lưu &amp; Khôi phục tiến độ ẩn danh (Zero-PII)
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-emerald-800/85 dark:text-emerald-300/85">
+                          Xuất hoặc nạp lại thẻ SRS, ghi chú và chủ điểm ôn — tệp JSON không chứa SĐT, Email hay thông tin định danh cá nhân.
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              const data = await apiGet<Record<string, unknown>>('/api/user/export-anonymous-progress');
+                              const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+                              const url = URL.createObjectURL(blob);
+                              const a = document.createElement('a');
+                              a.href = url;
+                              a.download = 'zopalish-progress-anonymous.json';
+                              a.click();
+                              URL.revokeObjectURL(url);
+                              setAccountStatusMsg('Đã tải xuống bản sao lưu tiến độ ẩn danh (Zero-PII).');
+                            } catch (err) {
+                              setAccountStatusMsg(err instanceof Error ? err.message : 'Không thể xuất sao lưu.');
+                            }
+                          }}
+                          className={`inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-500 ${FOCUS_RING}`}
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                          <span>Xuất sao lưu (.json)</span>
+                        </button>
+                        <label
+                          className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-300 bg-white px-3 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-50 dark:border-emerald-700 dark:bg-slate-900 dark:text-emerald-200 ${FOCUS_RING}`}
+                        >
+                          <Upload className="h-3.5 w-3.5" />
+                          <span>Khôi phục từ file</span>
+                          <input
+                            type="file"
+                            accept="application/json,.json"
+                            className="hidden"
+                            onChange={async (ev) => {
+                              const f = ev.target.files?.[0];
+                              ev.currentTarget.value = '';
+                              if (!f) return;
+                              try {
+                                const parsed = JSON.parse(await f.text()) as Record<string, unknown>;
+                                const res = await apiPost<{
+                                  imported?: { srs_cards?: number; notes?: number; weak_topics?: number };
+                                }>('/api/user/import-anonymous-progress', parsed);
+                                const imp = res?.imported || {};
+                                setAccountStatusMsg(
+                                  `Đã khôi phục ẩn danh: ${imp.srs_cards || 0} thẻ SRS, ${imp.notes || 0} ghi chú, ${imp.weak_topics || 0} mục điểm yếu.`
+                                );
+                                onAuthChanged();
+                              } catch (err) {
+                                setAccountStatusMsg(err instanceof Error ? err.message : 'Tệp sao lưu không hợp lệ.');
+                              }
+                            }}
+                          />
+                        </label>
+                      </div>
+                    </div>
                   </div>
 
                   {deleteConfirmOpen && user.role !== 'admin' && (

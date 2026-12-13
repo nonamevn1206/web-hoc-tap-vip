@@ -448,6 +448,30 @@ PLACEMENT_QUESTIONS: list[dict[str, Any]] = [
 _EXAM_COLS = "id, slug, exam_type, skill, title, subtitle_vi, duration_mins, difficulty_label, content_json, questions_json, cefr"
 
 
+_RO_THREAD_LOCAL = threading.local()
+_RO_SIG_CACHE: dict[str, Any] = {"sig": None, "checked_at": 0.0}
+_RO_SIG_TTL_S = 30.0
+
+
+def _ro_db_files_sig() -> tuple[tuple[str, int, int], ...]:
+    now = time.monotonic()
+    cached = _RO_SIG_CACHE.get("sig")
+    if cached is not None and (now - float(_RO_SIG_CACHE.get("checked_at") or 0.0)) < _RO_SIG_TTL_S:
+        return cached
+    parts: list[tuple[str, int, int]] = []
+    for fname in ("omni_english.db", "aptis_practice.sqlite", "ultra_exam_bank.sqlite"):
+        p = PROJECT_ROOT / "data" / fname
+        try:
+            st = p.stat()
+            parts.append((fname, st.st_mtime_ns, st.st_size))
+        except OSError:
+            parts.append((fname, 0, 0))
+    sig = tuple(parts)
+    _RO_SIG_CACHE["sig"] = sig
+    _RO_SIG_CACHE["checked_at"] = now
+    return sig
+
+
 def _open_ro_conn(*, exam_catalog=False) -> sqlite3.Connection:
     if not DB_PATH.exists():
         raise HTTPException(status_code=503, detail="Curriculum database data/omni_english.db not found.")
@@ -487,17 +511,50 @@ def _open_ro_conn(*, exam_catalog=False) -> sqlite3.Connection:
                 UNION ALL SELECT {e_cols} FROM main.exam_sets e
                 WHERE NOT EXISTS (SELECT 1 FROM practice.exam_sets p WHERE p.id=e.id OR p.slug=e.slug)""")
     conn.execute("PRAGMA query_only = ON;")
+    conn.execute("PRAGMA temp_store = MEMORY;")
+    conn.execute("PRAGMA cache_size = -16000;")
+    conn.execute("PRAGMA mmap_size = 67108864;")
+    return conn
+
+
+def _get_thread_ro_conn(*, exam_catalog: bool = False) -> sqlite3.Connection:
+    pool: dict[bool, tuple[tuple[tuple[str, int, int], ...], sqlite3.Connection]] | None = getattr(
+        _RO_THREAD_LOCAL, "conns", None
+    )
+    if pool is None:
+        pool = {}
+        _RO_THREAD_LOCAL.conns = pool
+    sig = _ro_db_files_sig()
+    entry = pool.get(bool(exam_catalog))
+    if entry is not None and entry[0] == sig:
+        return entry[1]
+    if entry is not None:
+        try:
+            entry[1].close()
+        except Exception:
+            pass
+    conn = _open_ro_conn(exam_catalog=exam_catalog)
+    pool[bool(exam_catalog)] = (sig, conn)
     return conn
 
 
 async def run_ro_db(fn, *args, exam_catalog=False, **kwargs):
     async with _RO_DB_SEMAPHORE:
         def _runner():
-            conn = _open_ro_conn(exam_catalog=exam_catalog)
+            conn = _get_thread_ro_conn(exam_catalog=exam_catalog)
             try:
                 return fn(conn, *args, **kwargs)
-            finally:
-                conn.close()
+            except sqlite3.OperationalError:
+                pool = getattr(_RO_THREAD_LOCAL, "conns", None)
+                if isinstance(pool, dict):
+                    old = pool.pop(bool(exam_catalog), None)
+                    if old is not None:
+                        try:
+                            old[1].close()
+                        except Exception:
+                            pass
+                conn = _get_thread_ro_conn(exam_catalog=exam_catalog)
+                return fn(conn, *args, **kwargs)
 
         return await asyncio.to_thread(_runner)
 
@@ -711,6 +768,76 @@ async def lifespan(app_instance: FastAPI):
 
 
 app = FastAPI(title="OmniEnglish AI V9.0 Cloud API", version="9.0.0", lifespan=lifespan)
+
+_CURRICULUM_HTTP_CACHE_LOCK = threading.Lock()
+_CURRICULUM_HTTP_CACHE: OrderedDict[str, tuple[float, bytes, str, str]] = OrderedDict()
+_MAX_CURRICULUM_HTTP_CACHE = 160
+_CURRICULUM_HTTP_TTL_S = 300.0
+_PUBLIC_CURRICULUM_EXACT_PATHS = frozenset(
+    {
+        "/api/v17/cefr/matrix",
+        "/api/ipa/phonemes",
+        "/api/music/tracks",
+        "/api/study-guides",
+        "/api/immersion/podcasts",
+    }
+)
+
+
+@app.middleware("http")
+async def zopa_curriculum_cache_middleware(request: Request, call_next):
+    if request.method != "GET":
+        return await call_next(request)
+    path = request.url.path or ""
+    is_dict_word = path.startswith("/api/dictionary/word/") and "/" not in path[len("/api/dictionary/word/"):].strip("/")
+    if path not in _PUBLIC_CURRICULUM_EXACT_PATHS and not is_dict_word:
+        return await call_next(request)
+    # Never serve global cached dictionary in_srs state when caller is authenticated
+    has_auth = bool((request.headers.get("authorization") or "").strip() or request.cookies.get(AUTH_COOKIE_NAME))
+    if is_dict_word and has_auth:
+        return await call_next(request)
+
+    cache_key = f"{path}?{request.url.query}" if request.url.query else path
+    now = time.monotonic()
+    with _CURRICULUM_HTTP_CACHE_LOCK:
+        hit = _CURRICULUM_HTTP_CACHE.get(cache_key)
+        if hit is not None:
+            exp_ts, body_bytes, etag, cache_hdr = hit
+            if exp_ts > now:
+                _CURRICULUM_HTTP_CACHE.move_to_end(cache_key)
+                if (request.headers.get("if-none-match") or "").strip() == etag:
+                    return Response(status_code=304, headers={"ETag": etag, "Cache-Control": cache_hdr, "X-Zopa-RAM-Cache": "HIT"})
+                return Response(
+                    content=body_bytes,
+                    media_type="application/json",
+                    headers={"ETag": etag, "Cache-Control": cache_hdr, "X-Zopa-RAM-Cache": "HIT"},
+                )
+            _CURRICULUM_HTTP_CACHE.pop(cache_key, None)
+
+    resp = await call_next(request)
+    ctype = (resp.headers.get("content-type") or "").lower()
+    if resp.status_code == 200 and "application/json" in ctype:
+        chunks = [chunk async for chunk in resp.body_iterator]
+        body_bytes = b"".join(chunks)
+        etag = f'W/"{hashlib.sha256(body_bytes).hexdigest()[:16]}"'
+        cache_hdr = (
+            "public, max-age=3600, s-maxage=86400, stale-while-revalidate=600"
+            if is_dict_word
+            else "public, max-age=300, s-maxage=1800, stale-while-revalidate=600"
+        )
+        with _CURRICULUM_HTTP_CACHE_LOCK:
+            _CURRICULUM_HTTP_CACHE[cache_key] = (now + _CURRICULUM_HTTP_TTL_S, body_bytes, etag, cache_hdr)
+            _CURRICULUM_HTTP_CACHE.move_to_end(cache_key)
+            while len(_CURRICULUM_HTTP_CACHE) > _MAX_CURRICULUM_HTTP_CACHE:
+                _CURRICULUM_HTTP_CACHE.popitem(last=False)
+        headers_out = dict(resp.headers)
+        headers_out.pop("content-length", None)
+        headers_out["ETag"] = etag
+        headers_out["Cache-Control"] = cache_hdr
+        headers_out["X-Zopa-RAM-Cache"] = "MISS"
+        return Response(content=body_bytes, status_code=200, media_type="application/json", headers=headers_out)
+    return resp
+
 
 app.add_middleware(
     GZipMiddleware,
@@ -10004,6 +10131,144 @@ async def admin_list_legal_reports(request: Request, limit: int = Query(100, ge=
         (limit,),
     )
     return {"ok": True, "reports": rows, "count": len(rows)}
+
+
+# ---------------------------------------------------------------------------
+# Zero-PII Anonymous Study Progress Export & Restore (Portable Backup)
+# ---------------------------------------------------------------------------
+class AnonymousProgressImportPayload(BaseModel):
+    schema_version: str = Field(default="zopalish-anonymous-backup-v1", alias="schema")
+    cefr_level: str = Field(default="", max_length=12)
+    target_exam: str = Field(default="IELTS", max_length=24)
+    srs_cards: list[dict[str, Any]] = Field(default_factory=list, max_length=500)
+    user_notes: list[dict[str, Any]] = Field(default_factory=list, max_length=200)
+    weak_topics: list[dict[str, Any]] = Field(default_factory=list, max_length=200)
+
+
+@app.get("/api/user/export-anonymous-progress")
+async def export_anonymous_progress(request: Request) -> JSONResponse:
+    _require_not_revoked_bearer(request)
+    uid = resolve_user_id(request)
+    user = await cloud_db.ensure_user(uid)
+    srs_rows = await cloud_db.query_all(
+        "SELECT word, ease_factor, interval, repetitions, next_review_date, status FROM srs_cards WHERE user_id = ? LIMIT 500",
+        (uid,),
+    )
+    notes_rows = await cloud_db.query_all(
+        "SELECT word_or_title, content, tags, updated_at FROM user_notes WHERE user_id = ? ORDER BY updated_at DESC LIMIT 200",
+        (uid,),
+    )
+    weak_rows = await cloud_db.query_all(
+        "SELECT tag, label_vi, miss_count, total_attempts FROM weak_topics WHERE user_id = ? ORDER BY miss_count DESC LIMIT 200",
+        (uid,),
+    )
+    attempt_rows = await cloud_db.query_all(
+        "SELECT exam_id, exam_type, skill, score_raw, score_converted, created_at FROM exam_attempts WHERE user_id = ? ORDER BY id DESC LIMIT 100",
+        (uid,),
+    )
+    payload = {
+        "schema": "zopalish-anonymous-backup-v1",
+        "pii_included": False,
+        "exported_at_utc": datetime.now().strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "cefr_level": str((user or {}).get("cefr_level") or ""),
+        "target_exam": str((user or {}).get("target_exam") or "IELTS"),
+        "xp": int((user or {}).get("xp") or 0),
+        "streak_days": int((user or {}).get("streak_days") or 1),
+        "srs_cards": [dict(r) for r in srs_rows],
+        "user_notes": [dict(r) for r in notes_rows],
+        "weak_topics": [dict(r) for r in weak_rows],
+        "exam_attempts": [dict(r) for r in attempt_rows],
+    }
+    return JSONResponse(content=payload, headers={"Cache-Control": "private, no-store"})
+
+
+@app.post("/api/user/import-anonymous-progress")
+async def import_anonymous_progress(payload: AnonymousProgressImportPayload, request: Request) -> dict[str, Any]:
+    _require_not_revoked_bearer(request)
+    if payload.schema_version != "zopalish-anonymous-backup-v1":
+        raise HTTPException(status_code=400, detail="Định dạng tệp sao lưu không hợp lệ (cần schema zopalish-anonymous-backup-v1).")
+    uid = resolve_user_id(request)
+    await cloud_db.ensure_user(uid)
+
+    clean_cefr = payload.cefr_level.strip().upper()
+    if clean_cefr and clean_cefr in CEFR_LEVELS:
+        await cloud_db.execute("UPDATE users SET cefr_level = ? WHERE id = ?", (clean_cefr, uid))
+    clean_target = payload.target_exam.strip().upper()[:24]
+    if clean_target in ("IELTS", "TOEIC", "APTIS", "CAMBRIDGE", "K12", "PRESCHOOL"):
+        await cloud_db.execute("UPDATE users SET target_exam = ? WHERE id = ?", (clean_target, uid))
+
+    imported_srs = 0
+    for card in payload.srs_cards[:500]:
+        if not isinstance(card, dict):
+            continue
+        word = str(card.get("word") or "").strip()[:80]
+        if not word:
+            continue
+        ef = max(1.3, min(3.5, float(card.get("ease_factor") or 2.5)))
+        iv = max(0, min(3650, int(card.get("interval") or 0)))
+        reps = max(0, min(500, int(card.get("repetitions") or 0)))
+        nrd = str(card.get("next_review_date") or "")[:32]
+        st = str(card.get("status") or "learning")[:24]
+        await cloud_db.execute(
+            """
+            INSERT INTO srs_cards(user_id, deck_id, vocab_id, word, ease_factor, interval, repetitions, next_review_date, status)
+            VALUES (?, 1, 0, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(user_id, word) DO NOTHING
+            """,
+            (uid, word, ef, iv, reps, nrd, st),
+        )
+        imported_srs += 1
+
+    imported_notes = 0
+    now_s = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    for note in payload.user_notes[:200]:
+        if not isinstance(note, dict):
+            continue
+        title = str(note.get("word_or_title") or "").strip()[:120]
+        if not title or _looks_like_phone(title) or _looks_like_email(title):
+            continue
+        content = str(note.get("content") or "")[:4000]
+        tags = str(note.get("tags") or "")[:120]
+        exists = await cloud_db.query_one(
+            "SELECT id FROM user_notes WHERE user_id = ? AND lower(word_or_title) = ?",
+            (uid, title.lower()),
+        )
+        if not exists:
+            await cloud_db.execute(
+                "INSERT INTO user_notes(user_id, word_or_title, content, tags, updated_at) VALUES (?, ?, ?, ?, ?)",
+                (uid, title, content, tags, now_s),
+            )
+            imported_notes += 1
+
+    imported_weak = 0
+    for wt in payload.weak_topics[:200]:
+        if not isinstance(wt, dict):
+            continue
+        tag = str(wt.get("tag") or "").strip()[:80]
+        if not tag:
+            continue
+        label_vi = str(wt.get("label_vi") or tag)[:120]
+        miss_cnt = max(0, min(10000, int(wt.get("miss_count") or 0)))
+        tot_cnt = max(0, min(10000, int(wt.get("total_attempts") or 0)))
+        await cloud_db.execute(
+            """
+            INSERT INTO weak_topics(user_id, tag, label_vi, miss_count, total_attempts, last_missed_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(user_id, tag) DO NOTHING
+            """,
+            (uid, tag, label_vi, miss_cnt, tot_cnt, now_s),
+        )
+        imported_weak += 1
+
+    return {
+        "ok": True,
+        "pii_included": False,
+        "imported": {
+            "srs_cards": imported_srs,
+            "notes": imported_notes,
+            "weak_topics": imported_weak,
+        },
+    }
 
 
 # ---------------------------------------------------------------------------

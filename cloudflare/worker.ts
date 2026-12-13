@@ -12,6 +12,9 @@ const PUBLIC_EDGE_CACHE_ROUTES = [
   "/api/immersion/stories",
   "/api/immersion/podcasts",
   "/api/ipa/phonemes",
+  "/api/v17/cefr/matrix",
+  "/api/music/tracks",
+  "/api/study-guides",
   "/api/v26/writing/templates",
   "/api/v26/writing/plan-40d",
   "/api/v26/skills/registry",
@@ -75,6 +78,9 @@ function isPublicCacheableGet(request: Request, pathname: string): boolean {
     return false;
   }
   if (/^\/api\/(?:exams|immersion\/stories)\/\d+$/.test(pathname)) {
+    return true;
+  }
+  if (/^\/api\/dictionary\/word\/[^/]+$/.test(pathname)) {
     return true;
   }
   return PUBLIC_EDGE_CACHE_ROUTES.some((p) => pathname === p);
