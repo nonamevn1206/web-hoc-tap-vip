@@ -3,9 +3,12 @@ import ReactDOM from 'react-dom/client';
 import App from './App';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { installGlobalChunkErrorHandlers } from './lib/chunkRecovery';
+import { installLiquidSpecular } from './lib/liquidSpecular';
 import './index.css';
+import './styles/tahoe-glass.css';
 
 installGlobalChunkErrorHandlers();
+installLiquidSpecular();
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import {
   Activity,
@@ -1292,6 +1292,75 @@ export const Layout: React.FC<LayoutProps> = ({
 
   const isOnHome = normalizeRouteKey(activeRoute) === 'home';
   const showDesktopSidebar = !strictExam && !distractionFree;
+
+  // AIN Korea-inspired gliding glass segmented nav for desktop xl+
+  const tahoeHubs = useMemo(
+    () =>
+      (['home', 'learning', 'library', 'exams', 'games'] as const)
+        .map((gid) => {
+          const g = NAV_GROUPS.find((ng) => ng.id === gid);
+          if (!g || !g.items[0]) return null;
+          return { id: gid, label: g.shortTitle || g.title, item: g.items[0] };
+        })
+        .filter(
+          (
+            x
+          ): x is {
+            id: 'home' | 'learning' | 'library' | 'exams' | 'games';
+            label: string;
+            item: (typeof NAV_GROUPS)[number]['items'][number];
+          } => x !== null
+        ),
+    []
+  );
+  const activeHubId =
+    activeGroup.id === 'home' ||
+    activeGroup.id === 'learning' ||
+    activeGroup.id === 'library' ||
+    activeGroup.id === 'exams' ||
+    activeGroup.id === 'games'
+      ? activeGroup.id
+      : null;
+  const tahoeNavRef = useRef<HTMLDivElement | null>(null);
+  const tahoeBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [tahoeActiveLens, setTahoeActiveLens] = useState<{ x: number; w: number; ready: boolean }>({
+    x: 0,
+    w: 0,
+    ready: false,
+  });
+  const [tahoeHoverLens, setTahoeHoverLens] = useState<{ x: number; w: number; visible: boolean }>({
+    x: 0,
+    w: 0,
+    visible: false,
+  });
+
+  const measureTahoeActive = useCallback(() => {
+    if (!activeHubId) {
+      setTahoeActiveLens((prev) => (prev.ready ? { ...prev, ready: false } : prev));
+      return;
+    }
+    const btn = tahoeBtnRefs.current[activeHubId];
+    if (!btn) return;
+    setTahoeActiveLens({ x: btn.offsetLeft, w: btn.offsetWidth, ready: true });
+  }, [activeHubId]);
+
+  useLayoutEffect(() => {
+    measureTahoeActive();
+  }, [measureTahoeActive, showDesktopSidebar, sidebarCollapsed]);
+
+  useEffect(() => {
+    const onResize = () => measureTahoeActive();
+    window.addEventListener('resize', onResize);
+    const ro =
+      tahoeNavRef.current && typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => measureTahoeActive())
+        : null;
+    if (ro && tahoeNavRef.current) ro.observe(tahoeNavRef.current);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      ro?.disconnect();
+    };
+  }, [measureTahoeActive]);
   const displayUserName =
     effectiveAuthState !== 'SIGNED_OUT' &&
     effectiveAuthState !== 'GUEST' &&
@@ -1656,7 +1725,7 @@ export const Layout: React.FC<LayoutProps> = ({
                                       aria-hidden="true"
                                       data-liquid-pill="sidebar-active-liquid-pill"
                                       transition={ZOPA_MOTION_TOKENS.spring.liquidPill}
-                                      className="pointer-events-none absolute inset-0 rounded-xl border border-[#d5e3fc] bg-[#edf4ff] dark:border-[#30425d] dark:bg-[#203a61]"
+                                      className="pointer-events-none absolute inset-0 rounded-xl border border-blue-200/80 bg-gradient-to-b from-white to-blue-50/90 shadow-[inset_0_1px_0_#fff,0_3px_10px_-4px_rgba(23,97,230,0.22)] dark:border-blue-400/35 dark:from-blue-500/25 dark:to-blue-600/20"
                                     />
                                   ))}
                                 <ItemIcon className={`relative z-10 h-3.5 w-3.5 shrink-0 ${item.accentClass}`} />
@@ -1743,584 +1812,646 @@ export const Layout: React.FC<LayoutProps> = ({
 
           {/* Main Content Shell */}
           <div className="flex min-w-0 flex-1 flex-col">
-            {/* Compact Non-Duplicated Floating Liquid Glass Top Bar */}
+            {/* Floating 52px macOS Tahoe Crystal Liquid Glass Header Pill */}
             {!strictExam && (
-              <header
-                className={`sticky top-0 z-40 border-b border-[var(--line)] bg-[var(--bg)]/85 backdrop-blur-lg pt-[env(safe-area-inset-top)] transition-all duration-200 ${
-                  scrollCompact ? 'shadow-sm' : ''
-                }`}
-              >
-                <div className="mx-auto max-w-[1440px] px-2.5 sm:px-5 lg:px-6">
-                  <div
-                    className={`flex items-center justify-between gap-2 transition-all duration-200 ${
-                      scrollCompact ? 'min-h-[44px] lg:min-h-[48px]' : 'min-h-[50px] lg:min-h-[54px]'
-                    }`}
-                  >
-                    {/* Left: Sidebar/Drawer Toggle + Contextual Back & Clean Direct Title */}
-                    <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2 overflow-hidden">
-                      {/* Desktop Sidebar Collapse / Restore Toggle */}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (distractionFree) {
-                            setDistractionFree(false);
-                          } else {
-                            setSidebarCollapsed(!sidebarCollapsed);
-                          }
-                        }}
-                        title={
-                          distractionFree
-                            ? 'Hiện thanh điều hướng bên trái'
-                            : sidebarCollapsed
-                              ? 'Mở rộng thanh điều hướng'
-                              : 'Thu gọn thanh điều hướng'
-                        }
-                        aria-label="Chuyển đổi thanh điều hướng bên trái"
-                        className={`hidden h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#202C49] transition-colors hover:bg-slate-200/60 lg:inline-flex dark:text-slate-200 dark:hover:bg-slate-800/70 zopa-btn-press ${FOCUS_RING}`}
-                      >
-                        {distractionFree || sidebarCollapsed ? (
-                          <PanelLeftOpen className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
-                        ) : (
-                          <PanelLeftClose className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
-                        )}
-                      </button>
-
-                      {/* Mobile Drawer Button (< lg) — borderless >=44x44 touch target */}
-                      <button
-                        type="button"
-                        onClick={() => setMobileSheetOpen(true)}
-                        aria-label="Mở danh mục học tập"
-                        className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--ink)] transition-colors hover:bg-[var(--soft)] lg:hidden zopa-btn-press ${FOCUS_RING}`}
-                      >
-                        <Menu className="h-5 w-5 text-[var(--blue)]" />
-                      </button>
-
-                      {/* Contextual Back Button */}
-                      {(!isOnHome || historyStack.length > 0) && (
-                        <button
-                          type="button"
-                          onClick={handleBack}
-                          aria-label="Quay lại"
-                          className={`hidden sm:inline-flex h-11 min-w-[44px] shrink-0 items-center justify-center gap-1 rounded-full px-2 sm:px-2.5 lg:h-8 lg:min-w-0 text-xs font-bold text-[var(--ink)] transition-colors hover:bg-[var(--soft)] zopa-btn-press ${FOCUS_RING}`}
-                        >
-                          <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
-                          <span className="hidden xl:inline">Quay lại</span>
-                        </button>
-                      )}
-
-                      {/* Direct Single-Row Header Title (zero nested pill container) */}
-                      <nav
-                        aria-label="Đường dẫn trang hiện tại"
-                        className="flex min-w-0 max-w-full items-center gap-1.5 overflow-hidden text-sm"
-                      >
-                        {activeRoute === 'admin' ? (
-                          <span className="max-w-full truncate font-extrabold text-rose-700 dark:text-rose-200">
-                            Quản trị hệ thống
-                          </span>
-                        ) : (
-                          <>
-                            <span className="hidden truncate text-xs font-semibold text-[#52607D] xl:inline dark:text-slate-400">
-                              {activeGroup.title}
-                            </span>
-                            {activeGroup.id !== 'home' && (
-                              <ChevronRight className="hidden h-3.5 w-3.5 shrink-0 text-slate-400 xl:inline" />
-                            )}
-                            <span
-                              aria-current="page"
-                              className="max-w-full truncate text-[15px] font-bold tracking-tight text-[var(--ink)] lg:text-xs lg:font-extrabold"
-                            >
-                              {activeItem.label}
-                            </span>
-                          </>
-                        )}
-                      </nav>
-                    </div>
-
-                    {/* Right: Backend Status, Search, Distraction-Free, Notifications, Motion, Accent, Theme, Age Profile, User */}
-                    <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
-                      {backendStatus !== 'online' && (
-                        <div
-                          role="status"
-                          aria-live="polite"
-                          data-backend-status={backendStatus}
-                          title={
-                            backendStatus === 'offline'
-                              ? 'Đang dùng dữ liệu offline đã lưu'
-                              : 'Đang đánh thức máy chủ trong nền — các bài học đã lưu vẫn mở bình thường'
-                          }
-                          className="inline-flex h-7 max-w-[140px] items-center gap-1.5 rounded-full border border-amber-300/80 bg-amber-50/90 px-2 text-[10px] font-bold text-amber-800 shadow-xs dark:border-amber-500/40 dark:bg-amber-950/75 dark:text-amber-200 sm:max-w-none"
-                        >
-                          <span
-                            aria-hidden="true"
-                            className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                              backendStatus === 'offline'
-                                ? 'bg-slate-400'
-                                : 'animate-pulse bg-amber-500'
-                            }`}
-                          />
-                          <span className="truncate">
-                            {backendStatus === 'offline' ? 'Đang dùng dữ liệu offline' : 'Đang đánh thức máy chủ...'}
-                          </span>
-                        </div>
-                      )}
-                      {/* Global Search Trigger (Ctrl+K / Cmd+K) — clean borderless on mobile */}
-                      <button
-                        type="button"
-                        onClick={onOpenSearch}
-                        className={`inline-flex h-11 w-11 items-center justify-center gap-1.5 rounded-full text-xs font-medium text-[var(--muted)] transition-colors hover:bg-[var(--soft)] hover:text-[var(--ink)] lg:h-8 lg:w-auto lg:border lg:border-[var(--line)] lg:bg-[var(--surface)] lg:px-2.5 zopa-btn-press ${FOCUS_RING}`}
-                        aria-label="Mở bảng lệnh & tìm kiếm nhanh"
-                        title="Tìm kiếm & lệnh nhanh (Ctrl+K)"
-                      >
-                        <Search className="h-[18px] w-[18px] shrink-0 text-[var(--ink)] lg:h-3.5 lg:w-3.5 lg:text-[var(--blue)]" />
-                        <span className="hidden xl:inline">Tìm nhanh</span>
-                        <kbd className="hidden rounded-md border border-[var(--line)] bg-[var(--bg)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--muted)] lg:inline">
-                          ⌘K
-                        </kbd>
-                      </button>
-
-                      {/* Pomodoro Focus Study Timer (Offline Zero-PII) */}
-                      <FocusTimerPill />
-
-                      {/* Distraction-Free Workspace Toggle */}
-                      <button
-                        type="button"
-                        onClick={() => setDistractionFree(!distractionFree)}
-                        aria-pressed={distractionFree}
-                        title={
-                          distractionFree
-                            ? 'Thoát chế độ tập trung (Ctrl+\\)'
-                            : 'Chế độ tập trung — ẩn thanh bên (Ctrl+\\)'
-                        }
-                        aria-label="Bật hoặc tắt chế độ tập trung"
-                        className={`hidden h-8 items-center gap-1 rounded-full border px-2 text-xs font-bold transition-colors lg:inline-flex zopa-btn-press ${FOCUS_RING} ${
-                          distractionFree
-                            ? 'border-indigo-400 bg-indigo-600 text-white shadow-sm'
-                            : 'border-slate-200/80 bg-white/75 text-[#52607D] hover:border-indigo-300 hover:bg-white hover:text-[#202C49] dark:border-slate-700/70 dark:bg-slate-800/75 dark:text-slate-300 dark:hover:text-white'
-                        }`}
-                      >
-                        {distractionFree ? (
-                          <Minimize2 className="h-3.5 w-3.5" />
-                        ) : (
-                          <Maximize2 className="h-3.5 w-3.5" />
-                        )}
-                        <span className="hidden 2xl:inline">
-                          {distractionFree ? 'Thoát tập trung' : 'Tập trung'}
-                        </span>
-                      </button>
-
-                      {/* Interactive Notifications Popover (shown >= sm; mobile uses drawer) */}
-                      <div ref={notifDropdownRef} className="relative hidden sm:block">
+              <>
+                <ReadingScrollBar />
+                <header className="sticky top-0 z-40 bg-transparent pb-1.5 pt-[max(8px,env(safe-area-inset-top))] transition-all duration-200">
+                  <div className="mx-auto max-w-[1440px] px-2.5 sm:px-5 lg:px-6">
+                    <div
+                      data-liquid=""
+                      className={`tahoe-header-pill liquid-glass ${scrollCompact ? 'is-compact' : ''}`}
+                    >
+                      {/* Left: Toggle + Brand (when sidebar hidden / Home mobile) OR Contextual Back + Page Title */}
+                      <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2 overflow-hidden xl:flex-none">
+                        {/* Desktop Sidebar Collapse / Restore Toggle */}
                         <button
                           type="button"
                           onClick={() => {
-                            const next = !notifOpen;
-                            setNotifOpen(next);
-                            if (next) refreshNotifications();
+                            if (distractionFree) {
+                              setDistractionFree(false);
+                            } else {
+                              setSidebarCollapsed(!sidebarCollapsed);
+                            }
                           }}
-                          aria-expanded={notifOpen}
-                          aria-label="Thông báo & nhắc học tập"
-                          title="Nhắc học tập & SRS"
-                          className={`relative inline-flex h-11 w-11 items-center justify-center rounded-full border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] transition-colors hover:border-[var(--blue)] lg:h-8 lg:w-8 zopa-btn-press ${FOCUS_RING}`}
+                          title={
+                            distractionFree
+                              ? 'Hiện thanh điều hướng bên trái'
+                              : sidebarCollapsed
+                                ? 'Mở rộng thanh điều hướng'
+                                : 'Thu gọn thanh điều hướng'
+                          }
+                          aria-label="Chuyển đổi thanh điều hướng bên trái"
+                          className={`tahoe-orb-btn hidden h-8 w-8 shrink-0 items-center justify-center rounded-full lg:inline-flex zopa-btn-press ${FOCUS_RING}`}
                         >
-                          <Bell className="h-4 w-4 text-[var(--blue)] lg:h-3.5 lg:w-3.5" />
-                          {activeNotifCount > 0 && (
-                            <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 font-mono text-[9px] font-extrabold text-white shadow-sm">
-                              {activeNotifCount}
-                            </span>
+                          {distractionFree || sidebarCollapsed ? (
+                            <PanelLeftOpen className="h-4 w-4 text-[var(--fl-accent)]" />
+                          ) : (
+                            <PanelLeftClose className="h-4 w-4 text-[var(--fl-accent)]" />
                           )}
                         </button>
 
-                        {notifOpen && (
-                          <div
-                            role="dialog"
-                            aria-label="Thông báo học tập"
-                            className="aurora-glass-popover fixed right-3 top-16 z-50 w-[min(92vw,340px)] rounded-2xl p-3 sm:absolute sm:right-0 sm:top-full sm:mt-2"
-                          >
-                            <div className="mb-2 flex items-center justify-between border-b border-slate-200/70 pb-2 dark:border-slate-700/70">
-                              <span className="text-xs font-extrabold text-[#202C49] dark:text-white">
-                                Nhắc nhở học tập
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => setNotifSeen(true)}
-                                className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-semibold text-indigo-600 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-indigo-950/60 ${FOCUS_RING}`}
-                              >
-                                <CheckCheck className="h-3.5 w-3.5" />
-                                <span>Đã xem</span>
-                              </button>
-                            </div>
-
-                            <div className="space-y-1.5">
-                              {notifications.map((n) => {
-                                const targetItem =
-                                  ALL_NAV_ITEMS.find((it) => it.id === n.itemId) ||
-                                  ALL_NAV_ITEMS[0];
-                                const badgeTone =
-                                  n.tone === 'emerald'
-                                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                                    : n.tone === 'amber'
-                                      ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                                      : n.tone === 'teal'
-                                        ? 'bg-teal-500/15 text-teal-700 dark:text-teal-300'
-                                        : 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300';
-                                return (
-                                  <button
-                                    key={n.id}
-                                    type="button"
-                                    onClick={() => {
-                                      setNotifSeen(true);
-                                      handleSelectItem({
-                                        ...targetItem,
-                                        anchorId: n.anchorId ?? targetItem.anchorId,
-                                      });
-                                    }}
-                                    className={`flex w-full flex-col gap-1 rounded-xl border border-transparent bg-white/65 p-2.5 text-left transition-colors hover:border-indigo-200 hover:bg-white dark:bg-slate-800/60 dark:hover:border-indigo-500/40 dark:hover:bg-slate-800 ${FOCUS_RING}`}
-                                  >
-                                    <div className="flex items-center justify-between gap-2">
-                                      <span className="truncate text-xs font-bold text-[#202C49] dark:text-white">
-                                        {n.title}
-                                      </span>
-                                      <span
-                                        className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-extrabold ${badgeTone}`}
-                                      >
-                                        {n.badge}
-                                      </span>
-                                    </div>
-                                    <p className="text-[11px] leading-snug text-[#52607D] dark:text-slate-400">
-                                      {n.desc}
-                                    </p>
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Motion Toggle */}
-                      <button
-                        type="button"
-                        onClick={() => setReducedMotion(!reducedMotion)}
-                        title={motionTitle}
-                        aria-label={motionTitle}
-                        aria-pressed={effectiveReducedMotion}
-                        className={`hidden h-8 w-8 items-center justify-center rounded-full border text-[11px] font-bold transition-colors xl:inline-flex zopa-btn-press ${FOCUS_RING} ${
-                          effectiveReducedMotion
-                            ? 'border-amber-400/70 bg-amber-50/90 text-amber-800 dark:border-amber-500/50 dark:bg-amber-950/60 dark:text-amber-200'
-                            : 'border-slate-200/80 bg-white/75 text-[#202C49] hover:border-indigo-300 dark:border-slate-700/70 dark:bg-slate-800/75 dark:text-slate-200'
-                        }`}
-                      >
-                        <Activity className="h-3.5 w-3.5 text-indigo-500 dark:text-indigo-400" />
-                      </button>
-
-                      {/* Accent Switcher (>= sm; mobile uses drawer/settings) */}
-                      <button
-                        type="button"
-                        onClick={onToggleAccent}
-                        title="Đổi giọng phát âm ưu tiên (UK / US)"
-                        aria-label={`Giọng phát âm ${accent}`}
-                        className={`hidden sm:inline-flex h-11 min-w-[44px] items-center justify-center gap-1 rounded-full border border-[var(--line)] bg-[var(--surface)] px-2 sm:px-2.5 lg:h-8 lg:min-w-0 font-mono text-xs font-bold text-[var(--ink)] transition-colors hover:border-[var(--blue)] zopa-btn-press ${FOCUS_RING}`}
-                      >
-                        <Volume2 className="hidden h-3.5 w-3.5 text-[var(--blue)] sm:inline" />
-                        <span>{accent}</span>
-                      </button>
-
-                      {/* Theme Toggle (>= sm; mobile uses drawer/settings) */}
-                      <button
-                        type="button"
-                        onClick={onToggleTheme}
-                        title={theme === 'dark' ? 'Chuyển giao diện Sáng' : 'Chuyển giao diện Tối'}
-                        className={`hidden sm:inline-flex h-11 w-11 items-center justify-center rounded-full border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] transition-colors hover:border-[var(--blue)] dark:text-amber-300 lg:h-8 lg:w-8 zopa-btn-press ${FOCUS_RING}`}
-                        aria-label="Đổi giao diện Sáng / Tối"
-                      >
-                        {theme === 'dark' ? (
-                          <Sun className="h-4 w-4" />
-                        ) : (
-                          <Moon className="h-4 w-4" />
-                        )}
-                      </button>
-
-                      {/* Age-Profile Quick Switcher */}
-                      <div ref={ageDropdownRef} className="relative hidden xl:block">
+                        {/* Mobile Drawer Button (< lg) — borderless >=44x44 touch target */}
                         <button
                           type="button"
-                          onClick={() => setAgeMenuOpen((v) => !v)}
-                          aria-expanded={ageMenuOpen}
-                          className={`inline-flex h-8 items-center gap-1 rounded-full border border-indigo-200/70 bg-white/75 px-2.5 text-[11px] font-bold text-indigo-700 transition-colors hover:bg-white dark:border-indigo-500/30 dark:bg-slate-800/75 dark:text-indigo-200 ${FOCUS_RING}`}
-                          title="Đổi hồ sơ độ tuổi"
+                          onClick={() => setMobileSheetOpen(true)}
+                          aria-label="Mở danh mục học tập"
+                          className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--fl-ink)] transition-colors hover:bg-[var(--fl-accent-soft)] lg:hidden zopa-btn-press ${FOCUS_RING}`}
                         >
-                          <span className="max-w-[110px] truncate">
-                            {AGE_PROFILE_META[ageProfile].shortLabel}
-                          </span>
-                          <ChevronDown className="h-3 w-3 shrink-0 opacity-70" />
+                          <Menu className="h-5 w-5 text-[var(--fl-accent)]" />
                         </button>
 
-                        {ageMenuOpen && (
-                          <div className="aurora-glass-popover absolute right-0 top-full z-50 mt-2 w-64 rounded-2xl p-2">
-                            <p className="px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                              Hồ sơ độ tuổi
-                            </p>
-                            <div className="mt-1 space-y-1">
-                              {(Object.keys(AGE_PROFILE_META) as AgeProfile[]).map((k) => {
-                                const meta = AGE_PROFILE_META[k];
-                                const active = ageProfile === k;
-                                return (
-                                  <button
-                                    key={k}
-                                    type="button"
-                                    onClick={() => {
-                                      setAgeProfile(k);
-                                      setAgeMenuOpen(false);
-                                    }}
-                                    className={`flex w-full flex-col rounded-xl px-2.5 py-2 text-left transition-colors ${FOCUS_RING} ${
-                                      active
-                                        ? 'bg-indigo-500/12 text-indigo-800 dark:bg-indigo-400/20 dark:text-indigo-200'
-                                        : 'hover:bg-slate-100/80 dark:hover:bg-slate-800/70'
-                                    }`}
-                                  >
-                                    <span className="text-xs font-bold">{meta.label}</span>
-                                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                                      {meta.desc}
-                                    </span>
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          </div>
+                        {/* Brand mark when sidebar is hidden or on mobile Home */}
+                        {(!showDesktopSidebar || isOnHome) && (
+                          <button
+                            type="button"
+                            onClick={() => handleSelectItem(NAV_GROUPS[0].items[0], false)}
+                            className={`flex shrink-0 items-center gap-2 rounded-full pr-1 text-left ${
+                              !showDesktopSidebar ? 'inline-flex' : 'inline-flex lg:hidden'
+                            } ${FOCUS_RING}`}
+                            title="Zopalish — Trang chủ"
+                          >
+                            <ZopalishLogo variant="icon" size={28} />
+                            <span className="text-[15px] font-bold tracking-[-0.03em] text-[var(--fl-ink)]">
+                              Zopalish
+                            </span>
+                            <span className="tahoe-brand-kicker hidden xl:inline">english studio</span>
+                          </button>
                         )}
+
+                        {/* Contextual Back Button */}
+                        {(!isOnHome || historyStack.length > 0) && (
+                          <button
+                            type="button"
+                            onClick={handleBack}
+                            aria-label="Quay lại"
+                            className={`tahoe-orb-btn hidden h-8 shrink-0 items-center justify-center gap-1 rounded-full px-2.5 text-xs font-semibold sm:inline-flex zopa-btn-press ${FOCUS_RING}`}
+                          >
+                            <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
+                            <span className="hidden 2xl:inline">Quay lại</span>
+                          </button>
+                        )}
+
+                        {/* Direct Single-Row Header Title (hidden on mobile Home where Brand is shown) */}
+                        <nav
+                          aria-label="Đường dẫn trang hiện tại"
+                          className={`min-w-0 max-w-full items-center gap-1.5 overflow-hidden text-sm ${
+                            isOnHome ? 'hidden lg:flex' : 'flex'
+                          } ${!showDesktopSidebar && isOnHome ? 'xl:hidden' : ''}`}
+                        >
+                          {activeRoute === 'admin' ? (
+                            <span className="max-w-full truncate text-xs font-bold text-rose-700 dark:text-rose-200">
+                              Quản trị hệ thống
+                            </span>
+                          ) : (
+                            <span
+                              aria-current="page"
+                              className="max-w-[180px] truncate text-[14.5px] font-bold tracking-[-0.02em] text-[var(--fl-ink)] sm:max-w-[240px] lg:text-[13px] lg:font-semibold"
+                            >
+                              {activeItem.label}
+                            </span>
+                          )}
+                        </nav>
                       </div>
 
-                      {/* Account & Auth Menu */}
-                      <div ref={accountDropdownRef} className="relative flex items-center gap-1.5">
-                        {effectiveAuthState === 'SIGNED_OUT' ? (
-                          <>
+                      {/* Center (xl+): AIN Korea Gliding Crystal Segmented Nav */}
+                      <div
+                        ref={tahoeNavRef}
+                        role="navigation"
+                        aria-label="Điều hướng chính nhanh"
+                        onMouseLeave={() => setTahoeHoverLens((h) => ({ ...h, visible: false }))}
+                        className="tahoe-segmented hidden shrink-0 xl:flex"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={`tahoe-nav-hover-lens ${tahoeHoverLens.visible ? 'is-visible' : ''}`}
+                          style={{
+                            transform: `translate3d(${tahoeHoverLens.x}px, 0, 0)`,
+                            width: `${tahoeHoverLens.w}px`,
+                          }}
+                        />
+                        {tahoeActiveLens.ready && (
+                          <span
+                            aria-hidden="true"
+                            className="tahoe-nav-lens"
+                            style={{
+                              transform: `translate3d(${tahoeActiveLens.x}px, 0, 0)`,
+                              width: `${tahoeActiveLens.w}px`,
+                            }}
+                          />
+                        )}
+                        {tahoeHubs.map((hub) => {
+                          const isCurrent = activeHubId === hub.id;
+                          return (
                             <button
+                              key={hub.id}
+                              ref={(el) => {
+                                tahoeBtnRefs.current[hub.id] = el;
+                              }}
                               type="button"
-                              onClick={() =>
-                                onOpenAuth
-                                  ? onOpenAuth('login')
-                                  : handleSelectItem(
-                                      ALL_NAV_ITEMS.find((i) => i.id === 'me-settings') || ALL_NAV_ITEMS[0]
-                                    )
-                              }
-                              data-testid="header-login-btn"
-                              aria-label="Đăng nhập"
-                              className={`inline-flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-full bg-[var(--blue)] px-2.5 sm:px-3.5 lg:h-8 lg:min-w-0 text-xs font-bold text-white shadow-sm transition hover:brightness-110 zopa-btn-press ${FOCUS_RING}`}
+                              onMouseEnter={(e) => {
+                                prefetchRoute(hub.item.route);
+                                const t = e.currentTarget;
+                                setTahoeHoverLens({ x: t.offsetLeft, w: t.offsetWidth, visible: true });
+                              }}
+                              onTouchStart={() => prefetchRoute(hub.item.route)}
+                              onClick={() => handleSelectItem(hub.item)}
+                              aria-current={isCurrent ? 'page' : undefined}
+                              className={`tahoe-nav-link ${isCurrent ? 'is-active' : ''}`}
                             >
-                              <LogIn className="h-4 w-4 lg:h-3.5 lg:w-3.5" />
-                              <span className="hidden sm:inline">Đăng nhập</span>
+                              <span>{hub.label}</span>
                             </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                onOpenAuth
-                                  ? onOpenAuth('register')
-                                  : handleSelectItem(
-                                      ALL_NAV_ITEMS.find((i) => i.id === 'me-settings') || ALL_NAV_ITEMS[0]
-                                    )
-                              }
-                              data-testid="header-register-btn"
-                              className={`hidden xl:inline-flex h-8 items-center gap-1 rounded-full border border-slate-200/80 bg-white/85 px-2.5 text-xs font-semibold text-[#202C49] transition hover:border-indigo-300 dark:border-slate-700/70 dark:bg-slate-800/85 dark:text-slate-200 zopa-btn-press ${FOCUS_RING}`}
-                            >
-                              <UserPlus className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
-                              <span>Đăng ký</span>
-                            </button>
-                          </>
-                        ) : effectiveAuthState === 'GUEST' ? (
-                          <div className="relative">
-                            <button
-                              type="button"
-                              onClick={() => setAccountMenuOpen((o) => !o)}
-                              data-testid="header-account-btn"
-                              aria-label="Tài khoản Khách"
-                              aria-expanded={accountMenuOpen}
-                              className={`inline-flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-full border border-amber-300/80 bg-amber-50/90 px-2 sm:px-2.5 lg:h-8 lg:min-w-0 text-xs font-bold text-amber-800 shadow-sm transition hover:border-amber-400 dark:border-amber-600/50 dark:bg-amber-950/60 dark:text-amber-200 zopa-btn-press ${FOCUS_RING}`}
-                            >
-                              <User className="h-4 w-4 shrink-0 lg:h-3.5 lg:w-3.5" />
-                              <span className="hidden max-w-[140px] truncate sm:inline">
-                                Khách — Chưa đăng nhập
-                              </span>
-                              <ChevronDown className="hidden h-3 w-3 opacity-75 sm:inline" />
-                            </button>
+                          );
+                        })}
+                      </div>
 
-                            {accountMenuOpen && (
-                              <div
-                                role="menu"
-                                className="aurora-glass-popover fixed right-3 top-16 z-50 w-[260px] rounded-2xl p-2.5 sm:absolute sm:right-0 sm:top-full sm:mt-2"
-                              >
-                                <div className="mb-2 rounded-xl border border-amber-200/80 bg-amber-50/80 px-3 py-2 text-[11px] dark:border-amber-700/50 dark:bg-amber-950/50">
-                                  <p className="font-extrabold text-amber-900 dark:text-amber-200">
-                                    Khách — Chưa đăng nhập
-                                  </p>
-                                  <p className="mt-0.5 text-amber-800/90 dark:text-amber-300/90">
-                                    Tiến độ hiện lưu cục bộ. Đăng nhập hoặc đăng ký để đồng bộ vĩnh viễn.
-                                  </p>
-                                </div>
-                                <div className="space-y-1">
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setAccountMenuOpen(false);
-                                      if (onOpenAuth) onOpenAuth('login');
-                                      else
-                                        handleSelectItem(
-                                          ALL_NAV_ITEMS.find((i) => i.id === 'me-settings') || ALL_NAV_ITEMS[0]
-                                        );
-                                    }}
-                                    className="flex w-full items-center gap-2 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-700"
-                                  >
-                                    <LogIn className="h-3.5 w-3.5" />
-                                    <span>Đăng nhập & Lưu tiến độ</span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setAccountMenuOpen(false);
-                                      if (onOpenAuth) onOpenAuth('register');
-                                    }}
-                                    className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
-                                  >
-                                    <UserPlus className="h-3.5 w-3.5 text-indigo-500" />
-                                    <span>Tạo tài khoản mới</span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setAccountMenuOpen(false);
-                                      onLogout?.();
-                                    }}
-                                    className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/50"
-                                  >
-                                    <LogOut className="h-3.5 w-3.5" />
-                                    <span>Thoát chế độ Khách</span>
-                                  </button>
-                                </div>
-                              </div>
-                            )}
+                      {/* Right: Backend Status, Search, Timer, Focus, Notifications, Motion, Accent, Theme, Age, Auth */}
+                      <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+                        {backendStatus !== 'online' && (
+                          <div
+                            role="status"
+                            aria-live="polite"
+                            data-backend-status={backendStatus}
+                            title={
+                              backendStatus === 'offline'
+                                ? 'Đang dùng dữ liệu offline đã lưu'
+                                : 'Đang đánh thức máy chủ trong nền — các bài học đã lưu vẫn mở bình thường'
+                            }
+                            className="inline-flex h-7 max-w-[120px] items-center gap-1.5 rounded-full border border-amber-300/80 bg-amber-50/90 px-2 text-[10px] font-bold text-amber-800 dark:border-amber-500/40 dark:bg-amber-950/75 dark:text-amber-200 sm:max-w-none"
+                          >
+                            <span
+                              aria-hidden="true"
+                              className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                                backendStatus === 'offline'
+                                  ? 'bg-slate-400'
+                                  : 'animate-pulse bg-amber-500'
+                              }`}
+                            />
+                            <span className="truncate">
+                              {backendStatus === 'offline' ? 'Offline' : 'Đang kết nối...'}
+                            </span>
                           </div>
-                        ) : (
-                          <div className="relative">
-                            <button
-                              type="button"
-                              onClick={() => setAccountMenuOpen((o) => !o)}
-                              data-testid="header-account-btn"
-                              aria-label="Hồ sơ & Tài khoản"
-                              aria-expanded={accountMenuOpen}
-                              className={`inline-flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] p-1 sm:pr-2.5 lg:h-8 lg:min-w-0 text-xs font-semibold text-[var(--ink)] shadow-sm transition-colors hover:border-[var(--blue)] zopa-btn-press ${FOCUS_RING}`}
-                            >
-                              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-[11px] font-bold text-white">
-                                {displayUserName.slice(0, 1).toUpperCase()}
-                              </span>
-                              <span className="hidden max-w-[96px] truncate sm:inline">
-                                {displayUserName}
-                              </span>
-                              <ChevronDown className="h-3 w-3 opacity-70" />
-                            </button>
+                        )}
 
-                            {accountMenuOpen && (
-                              <div
-                                role="menu"
-                                className="aurora-glass-popover fixed right-3 top-16 z-50 w-[240px] rounded-2xl p-2.5 sm:absolute sm:right-0 sm:top-full sm:mt-2"
-                              >
-                                <div className="mb-2 border-b border-slate-200/70 pb-2 dark:border-slate-700/70">
-                                  <p className="truncate text-xs font-extrabold text-slate-900 dark:text-white">
-                                    {displayUserName}
-                                  </p>
-                                  <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
-                                    @{currentUser?.username} ·{' '}
-                                    {effectiveAuthState === 'ADMIN' ? 'Quản trị viên' : 'Đã đăng nhập'}
-                                  </p>
-                                </div>
-                                <div className="space-y-1">
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setAccountMenuOpen(false);
-                                      handleSelectItem(
+                        {/* Global Search Trigger (Ctrl+K / Cmd+K) */}
+                        <button
+                          type="button"
+                          onClick={onOpenSearch}
+                          className={`inline-flex h-10 w-10 items-center justify-center gap-1.5 rounded-full text-xs font-medium text-[var(--fl-ink)] transition-colors hover:bg-[var(--fl-accent-soft)] lg:h-8 lg:w-auto lg:border lg:border-[var(--fl-line)] lg:bg-white/75 lg:px-2.5 lg:hover:border-blue-400/35 lg:hover:bg-white dark:lg:bg-white/10 dark:lg:hover:bg-white/15 zopa-btn-press ${FOCUS_RING}`}
+                          aria-label="Mở bảng lệnh & tìm kiếm nhanh"
+                          title="Tìm kiếm & lệnh nhanh (Ctrl+K)"
+                        >
+                          <Search className="h-[18px] w-[18px] shrink-0 lg:h-3.5 lg:w-3.5 lg:text-[var(--fl-accent)]" />
+                          <kbd className="hidden rounded-md border border-[var(--fl-line)] bg-white/60 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--fl-muted)] dark:bg-white/10 2xl:inline">
+                            ⌘K
+                          </kbd>
+                        </button>
+
+                        {/* Pomodoro Focus Study Timer (Offline Zero-PII) */}
+                        <FocusTimerPill />
+
+                        {/* Distraction-Free Workspace Toggle */}
+                        <button
+                          type="button"
+                          onClick={() => setDistractionFree(!distractionFree)}
+                          aria-pressed={distractionFree}
+                          title={
+                            distractionFree
+                              ? 'Thoát chế độ tập trung (Ctrl+\\)'
+                              : 'Chế độ tập trung — ẩn thanh bên (Ctrl+\\)'
+                          }
+                          aria-label="Bật hoặc tắt chế độ tập trung"
+                          className={`hidden h-8 w-8 items-center justify-center rounded-full lg:inline-flex zopa-btn-press ${FOCUS_RING} ${
+                            distractionFree
+                              ? 'tahoe-cta-pill'
+                              : 'tahoe-orb-btn'
+                          }`}
+                        >
+                          {distractionFree ? (
+                            <Minimize2 className="h-3.5 w-3.5" />
+                          ) : (
+                            <Maximize2 className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+
+                        {/* Interactive Notifications Popover (shown >= sm; mobile uses drawer) */}
+                        <div ref={notifDropdownRef} className="relative hidden sm:block">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const next = !notifOpen;
+                              setNotifOpen(next);
+                              if (next) refreshNotifications();
+                            }}
+                            aria-expanded={notifOpen}
+                            aria-label="Thông báo & nhắc học tập"
+                            title="Nhắc học tập & SRS"
+                            className={`tahoe-orb-btn relative inline-flex h-8 w-8 items-center justify-center rounded-full zopa-btn-press ${FOCUS_RING}`}
+                          >
+                            <Bell className="h-3.5 w-3.5 text-[var(--fl-accent)]" />
+                            {activeNotifCount > 0 && (
+                              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 font-mono text-[9px] font-extrabold text-white shadow-sm">
+                                {activeNotifCount}
+                              </span>
+                            )}
+                          </button>
+
+                          {notifOpen && (
+                            <div
+                              role="dialog"
+                              aria-label="Thông báo học tập"
+                              className="aurora-glass-popover fixed right-3 top-16 z-50 w-[min(92vw,340px)] rounded-2xl p-3 sm:absolute sm:right-0 sm:top-full sm:mt-2"
+                            >
+                              <div className="mb-2 flex items-center justify-between border-b border-slate-200/70 pb-2 dark:border-slate-700/70">
+                                <span className="text-xs font-extrabold text-[#202C49] dark:text-white">
+                                  Nhắc nhở học tập
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => setNotifSeen(true)}
+                                  className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-semibold text-indigo-600 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-indigo-950/60 ${FOCUS_RING}`}
+                                >
+                                  <CheckCheck className="h-3.5 w-3.5" />
+                                  <span>Đã xem</span>
+                                </button>
+                              </div>
+
+                              <div className="space-y-1.5">
+                                {notifications.map((n) => {
+                                  const targetItem =
+                                    ALL_NAV_ITEMS.find((it) => it.id === n.itemId) ||
+                                    ALL_NAV_ITEMS[0];
+                                  const badgeTone =
+                                    n.tone === 'emerald'
+                                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                      : n.tone === 'amber'
+                                        ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                        : n.tone === 'teal'
+                                          ? 'bg-teal-500/15 text-teal-700 dark:text-teal-300'
+                                          : 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300';
+                                  return (
+                                    <button
+                                      key={n.id}
+                                      type="button"
+                                      onClick={() => {
+                                        setNotifSeen(true);
+                                        handleSelectItem({
+                                          ...targetItem,
+                                          anchorId: n.anchorId ?? targetItem.anchorId,
+                                        });
+                                      }}
+                                      className={`flex w-full flex-col gap-1 rounded-xl border border-transparent bg-white/65 p-2.5 text-left transition-colors hover:border-blue-200 hover:bg-white dark:bg-slate-800/60 dark:hover:border-blue-500/40 dark:hover:bg-slate-800 ${FOCUS_RING}`}
+                                    >
+                                      <div className="flex items-center justify-between gap-2">
+                                        <span className="truncate text-xs font-bold text-[#202C49] dark:text-white">
+                                          {n.title}
+                                        </span>
+                                        <span
+                                          className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-extrabold ${badgeTone}`}
+                                        >
+                                          {n.badge}
+                                        </span>
+                                      </div>
+                                      <p className="text-[11px] leading-snug text-[#52607D] dark:text-slate-400">
+                                        {n.desc}
+                                      </p>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Motion Toggle */}
+                        <button
+                          type="button"
+                          onClick={() => setReducedMotion(!reducedMotion)}
+                          title={motionTitle}
+                          aria-label={motionTitle}
+                          aria-pressed={effectiveReducedMotion}
+                          className={`hidden h-8 w-8 items-center justify-center rounded-full text-[11px] font-bold 2xl:inline-flex zopa-btn-press ${FOCUS_RING} ${
+                            effectiveReducedMotion
+                              ? 'border border-amber-400/70 bg-amber-50/90 text-amber-800 dark:border-amber-500/50 dark:bg-amber-950/60 dark:text-amber-200'
+                              : 'tahoe-orb-btn'
+                          }`}
+                        >
+                          <Activity className="h-3.5 w-3.5 text-[var(--fl-accent)]" />
+                        </button>
+
+                        {/* Accent Switcher (>= sm; mobile uses drawer/settings) */}
+                        <button
+                          type="button"
+                          onClick={onToggleAccent}
+                          title="Đổi giọng phát âm ưu tiên (UK / US)"
+                          aria-label={`Giọng phát âm ${accent}`}
+                          className={`tahoe-orb-btn hidden h-8 items-center justify-center gap-1 rounded-full px-2.5 font-mono text-[11px] font-bold sm:inline-flex zopa-btn-press ${FOCUS_RING}`}
+                        >
+                          <Volume2 className="hidden h-3 w-3 text-[var(--fl-accent)] md:inline" />
+                          <span>{accent}</span>
+                        </button>
+
+                        {/* Theme Toggle (>= sm; mobile uses drawer/settings) */}
+                        <button
+                          type="button"
+                          onClick={onToggleTheme}
+                          title={theme === 'dark' ? 'Chuyển giao diện Sáng' : 'Chuyển giao diện Tối'}
+                          className={`tahoe-orb-btn hidden h-8 w-8 items-center justify-center rounded-full dark:text-amber-300 sm:inline-flex zopa-btn-press ${FOCUS_RING}`}
+                          aria-label="Đổi giao diện Sáng / Tối"
+                        >
+                          {theme === 'dark' ? (
+                            <Sun className="h-3.5 w-3.5" />
+                          ) : (
+                            <Moon className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+
+                        {/* Age-Profile Quick Switcher */}
+                        <div ref={ageDropdownRef} className="relative hidden 2xl:block">
+                          <button
+                            type="button"
+                            onClick={() => setAgeMenuOpen((v) => !v)}
+                            aria-expanded={ageMenuOpen}
+                            className={`tahoe-orb-btn inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold text-[var(--fl-accent)] ${FOCUS_RING}`}
+                            title="Đổi hồ sơ độ tuổi"
+                          >
+                            <span className="max-w-[100px] truncate">
+                              {AGE_PROFILE_META[ageProfile].shortLabel}
+                            </span>
+                            <ChevronDown className="h-3 w-3 shrink-0 opacity-70" />
+                          </button>
+
+                          {ageMenuOpen && (
+                            <div className="aurora-glass-popover absolute right-0 top-full z-50 mt-2 w-64 rounded-2xl p-2">
+                              <p className="px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                Hồ sơ độ tuổi
+                              </p>
+                              <div className="mt-1 space-y-1">
+                                {(Object.keys(AGE_PROFILE_META) as AgeProfile[]).map((k) => {
+                                  const meta = AGE_PROFILE_META[k];
+                                  const active = ageProfile === k;
+                                  return (
+                                    <button
+                                      key={k}
+                                      type="button"
+                                      onClick={() => {
+                                        setAgeProfile(k);
+                                        setAgeMenuOpen(false);
+                                      }}
+                                      className={`flex w-full flex-col rounded-xl px-2.5 py-2 text-left transition-colors ${FOCUS_RING} ${
+                                        active
+                                          ? 'bg-blue-500/12 text-blue-800 dark:bg-blue-400/20 dark:text-blue-200'
+                                          : 'hover:bg-slate-100/80 dark:hover:bg-slate-800/70'
+                                      }`}
+                                    >
+                                      <span className="text-xs font-bold">{meta.label}</span>
+                                      <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                                        {meta.desc}
+                                      </span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Account & Auth Menu */}
+                        <div ref={accountDropdownRef} className="relative flex items-center gap-1.5">
+                          {effectiveAuthState === 'SIGNED_OUT' ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onOpenAuth
+                                    ? onOpenAuth('login')
+                                    : handleSelectItem(
                                         ALL_NAV_ITEMS.find((i) => i.id === 'me-settings') || ALL_NAV_ITEMS[0]
-                                      );
-                                    }}
-                                    className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
-                                  >
-                                    <Settings className="h-3.5 w-3.5 text-indigo-500" />
-                                    <span>Hồ sơ & Cài đặt</span>
-                                  </button>
-                                  {onOpenAuth && (
+                                      )
+                                }
+                                data-testid="header-login-btn"
+                                aria-label="Đăng nhập"
+                                className={`tahoe-cta-pill inline-flex h-9 min-w-[38px] items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold lg:h-[36px] lg:px-3.5 zopa-btn-press ${FOCUS_RING}`}
+                              >
+                                <LogIn className="h-3.5 w-3.5" />
+                                <span className="hidden sm:inline">Đăng nhập</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onOpenAuth
+                                    ? onOpenAuth('register')
+                                    : handleSelectItem(
+                                        ALL_NAV_ITEMS.find((i) => i.id === 'me-settings') || ALL_NAV_ITEMS[0]
+                                      )
+                                }
+                                data-testid="header-register-btn"
+                                className={`tahoe-orb-btn hidden h-[34px] items-center gap-1 rounded-full px-2.5 text-xs font-semibold 2xl:inline-flex zopa-btn-press ${FOCUS_RING}`}
+                              >
+                                <UserPlus className="h-3.5 w-3.5 text-[var(--fl-accent)]" />
+                                <span>Đăng ký</span>
+                              </button>
+                            </>
+                          ) : effectiveAuthState === 'GUEST' ? (
+                            <div className="relative">
+                              <button
+                                type="button"
+                                onClick={() => setAccountMenuOpen((o) => !o)}
+                                data-testid="header-account-btn"
+                                aria-label="Tài khoản Khách"
+                                aria-expanded={accountMenuOpen}
+                                className={`inline-flex h-9 min-w-[38px] items-center justify-center gap-1.5 rounded-full border border-amber-300/80 bg-amber-50/90 px-2.5 text-xs font-bold text-amber-800 shadow-sm transition hover:border-amber-400 dark:border-amber-600/50 dark:bg-amber-950/60 dark:text-amber-200 lg:h-[34px] zopa-btn-press ${FOCUS_RING}`}
+                              >
+                                <User className="h-3.5 w-3.5 shrink-0" />
+                                <span className="hidden max-w-[120px] truncate sm:inline">
+                                  Khách
+                                </span>
+                                <ChevronDown className="hidden h-3 w-3 opacity-75 sm:inline" />
+                              </button>
+
+                              {accountMenuOpen && (
+                                <div
+                                  role="menu"
+                                  className="aurora-glass-popover fixed right-3 top-16 z-50 w-[260px] rounded-2xl p-2.5 sm:absolute sm:right-0 sm:top-full sm:mt-2"
+                                >
+                                  <div className="mb-2 rounded-xl border border-amber-200/80 bg-amber-50/80 px-3 py-2 text-[11px] dark:border-amber-700/50 dark:bg-amber-950/50">
+                                    <p className="font-extrabold text-amber-900 dark:text-amber-200">
+                                      Khách — Chưa đăng nhập
+                                    </p>
+                                    <p className="mt-0.5 text-amber-800/90 dark:text-amber-300/90">
+                                      Tiến độ hiện lưu cục bộ. Đăng nhập hoặc đăng ký để đồng bộ vĩnh viễn.
+                                    </p>
+                                  </div>
+                                  <div className="space-y-1">
                                     <button
                                       type="button"
                                       onClick={() => {
                                         setAccountMenuOpen(false);
-                                        onOpenAuth('login');
+                                        if (onOpenAuth) onOpenAuth('login');
+                                        else
+                                          handleSelectItem(
+                                            ALL_NAV_ITEMS.find((i) => i.id === 'me-settings') || ALL_NAV_ITEMS[0]
+                                          );
+                                      }}
+                                      className="tahoe-cta-pill flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold text-white"
+                                    >
+                                      <LogIn className="h-3.5 w-3.5" />
+                                      <span>Đăng nhập &amp; Lưu tiến độ</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setAccountMenuOpen(false);
+                                        if (onOpenAuth) onOpenAuth('register');
                                       }}
                                       className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
                                     >
-                                      <LogIn className="h-3.5 w-3.5 text-teal-600" />
-                                      <span>Chuyển tài khoản</span>
+                                      <UserPlus className="h-3.5 w-3.5 text-blue-500" />
+                                      <span>Tạo tài khoản mới</span>
                                     </button>
-                                  )}
-                                  <button
-                                    type="button"
-                                    data-testid="header-logout-btn"
-                                    onClick={() => {
-                                      setAccountMenuOpen(false);
-                                      onLogout?.();
-                                    }}
-                                    className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/50"
-                                  >
-                                    <LogOut className="h-3.5 w-3.5" />
-                                    <span>Đăng xuất</span>
-                                  </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setAccountMenuOpen(false);
+                                        onLogout?.();
+                                      }}
+                                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/50"
+                                    >
+                                      <LogOut className="h-3.5 w-3.5" />
+                                      <span>Thoát chế độ Khách</span>
+                                    </button>
+                                  </div>
                                 </div>
-                              </div>
-                            )}
-                          </div>
-                        )}
+                              )}
+                            </div>
+                          ) : (
+                            <div className="relative">
+                              <button
+                                type="button"
+                                onClick={() => setAccountMenuOpen((o) => !o)}
+                                data-testid="header-account-btn"
+                                aria-label="Hồ sơ & Tài khoản"
+                                aria-expanded={accountMenuOpen}
+                                className={`tahoe-orb-btn inline-flex h-9 min-w-[38px] items-center justify-center gap-1.5 rounded-full p-1 text-xs font-semibold sm:pr-2.5 lg:h-[34px] zopa-btn-press ${FOCUS_RING}`}
+                              >
+                                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--fl-accent)] text-[11px] font-bold text-white">
+                                  {displayUserName.slice(0, 1).toUpperCase()}
+                                </span>
+                                <span className="hidden max-w-[92px] truncate sm:inline">
+                                  {displayUserName}
+                                </span>
+                                <ChevronDown className="hidden h-3 w-3 opacity-70 sm:inline" />
+                              </button>
+
+                              {accountMenuOpen && (
+                                <div
+                                  role="menu"
+                                  className="aurora-glass-popover fixed right-3 top-16 z-50 w-[240px] rounded-2xl p-2.5 sm:absolute sm:right-0 sm:top-full sm:mt-2"
+                                >
+                                  <div className="mb-2 border-b border-slate-200/70 pb-2 dark:border-slate-700/70">
+                                    <p className="truncate text-xs font-extrabold text-slate-900 dark:text-white">
+                                      {displayUserName}
+                                    </p>
+                                    <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                                      @{currentUser?.username} ·{' '}
+                                      {effectiveAuthState === 'ADMIN' ? 'Quản trị viên' : 'Đã đăng nhập'}
+                                    </p>
+                                  </div>
+                                  <div className="space-y-1">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setAccountMenuOpen(false);
+                                        handleSelectItem(
+                                          ALL_NAV_ITEMS.find((i) => i.id === 'me-settings') || ALL_NAV_ITEMS[0]
+                                        );
+                                      }}
+                                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                                    >
+                                      <Settings className="h-3.5 w-3.5 text-blue-500" />
+                                      <span>Hồ sơ &amp; Cài đặt</span>
+                                    </button>
+                                    {onOpenAuth && (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setAccountMenuOpen(false);
+                                          onOpenAuth('login');
+                                        }}
+                                        className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                                      >
+                                        <LogIn className="h-3.5 w-3.5 text-teal-600" />
+                                        <span>Chuyển tài khoản</span>
+                                      </button>
+                                    )}
+                                    <button
+                                      type="button"
+                                      data-testid="header-logout-btn"
+                                      onClick={() => {
+                                        setAccountMenuOpen(false);
+                                        onLogout?.();
+                                      }}
+                                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/50"
+                                    >
+                                      <LogOut className="h-3.5 w-3.5" />
+                                      <span>Đăng xuất</span>
+                                    </button>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
                       </div>
                     </div>
                   </div>
-                </div>
-                <ReadingScrollBar />
-              </header>
+                </header>
+              </>
             )}
 
             {/* Main Viewport */}
-            <main className="mx-auto w-full max-w-[1440px] min-w-0 flex-1 px-3.5 pb-28 pt-4 sm:px-5 lg:px-6 lg:pb-24 lg:pt-5">
+            <main className="mx-auto w-full max-w-[1440px] min-w-0 flex-1 px-3.5 pb-28 pt-3 sm:px-5 sm:pt-4 lg:px-6 lg:pb-20 lg:pt-5">
               <RouteTransitionWrapper routeKey={activeRoute}>{children}</RouteTransitionWrapper>
               {!strictExam && !distractionFree && (
-                <footer className="mt-10 border-t border-slate-200/70 pt-4 text-[11px] text-slate-500 dark:border-slate-800/80 dark:text-slate-400">
-                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                    <span>
-                      Zopalish · Nền tảng tự học tiếng Anh miễn phí, phi thương mại · Không thu thập SĐT, Email hay CCCD.
-                    </span>
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-semibold">
-                      <button
-                        type="button"
-                        onClick={() => setLegalModalTab('privacy')}
-                        className="hover:text-indigo-600 hover:underline dark:hover:text-indigo-400"
-                      >
-                        Bảo mật &amp; Dữ liệu
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setLegalModalTab('terms')}
-                        className="hover:text-indigo-600 hover:underline dark:hover:text-indigo-400"
-                      >
-                        Điều khoản &amp; Thương hiệu
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setLegalModalTab('children')}
-                        className="hover:text-indigo-600 hover:underline dark:hover:text-indigo-400"
-                      >
-                        An toàn trẻ em
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setLegalModalTab('copyright')}
-                        className="hover:text-indigo-600 hover:underline dark:hover:text-indigo-400"
-                      >
-                        Bản quyền &amp; Gỡ bỏ
-                      </button>
+                <footer className="mt-10 pb-2">
+                  <div className="tahoe-footer-glass liquid-glass p-4 sm:px-6 sm:py-5">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="flex items-center gap-2.5 text-[12px] text-[var(--fl-muted)]">
+                        <ZopalishLogo variant="icon" size={24} />
+                        <span>
+                          <strong className="font-semibold text-[var(--fl-ink)]">Zopalish</strong> · Nền tảng tự học tiếng Anh miễn phí, phi thương mại · Không thu thập SĐT, Email hay CCCD.
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setLegalModalTab('privacy')}
+                          className="tahoe-footer-pill"
+                        >
+                          Bảo mật &amp; Dữ liệu
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setLegalModalTab('terms')}
+                          className="tahoe-footer-pill"
+                        >
+                          Điều khoản &amp; Thương hiệu
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setLegalModalTab('children')}
+                          className="tahoe-footer-pill"
+                        >
+                          An toàn trẻ em
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setLegalModalTab('copyright')}
+                          className="tahoe-footer-pill"
+                        >
+                          Bản quyền &amp; Gỡ bỏ
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </footer>

@@ -77,10 +77,10 @@ export const FocusTimerPill: React.FC = () => {
         onClick={() => setOpen((v) => !v)}
         title="Đồng hồ tập trung Pomodoro (Offline 100%)"
         aria-label="Đồng hồ tập trung Pomodoro"
-        className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-bold transition-colors zopa-btn-press ${
+        className={`inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold zopa-btn-press ${
           running
-            ? 'border-emerald-400 bg-emerald-500/15 text-emerald-700 dark:border-emerald-500/50 dark:text-emerald-300'
-            : 'border-slate-200/80 bg-white/75 text-[#52607D] hover:border-indigo-300 hover:bg-white hover:text-[#202C49] dark:border-slate-700/70 dark:bg-slate-800/75 dark:text-slate-300 dark:hover:text-white'
+            ? 'border border-emerald-400/70 bg-emerald-500/15 text-emerald-700 dark:border-emerald-500/50 dark:text-emerald-300'
+            : 'tahoe-orb-btn'
         }`}
       >
         <Timer className={`h-3.5 w-3.5 ${running ? 'animate-pulse' : ''}`} />
@@ -88,7 +88,7 @@ export const FocusTimerPill: React.FC = () => {
       </button>
 
       {open && (
-        <div className="absolute right-0 top-10 z-50 w-60 rounded-2xl border border-slate-200 bg-white/95 p-3.5 shadow-xl backdrop-blur-md dark:border-slate-700 dark:bg-slate-900/95">
+        <div className="liquid-glass absolute right-0 top-10 z-50 w-60 rounded-2xl p-3.5">
           <div className="flex items-center justify-between text-xs font-extrabold text-slate-800 dark:text-slate-100">
             <span>Đồng hồ Tập trung</span>
             <span className="font-mono text-indigo-600 dark:text-indigo-400">{minutes}p</span>

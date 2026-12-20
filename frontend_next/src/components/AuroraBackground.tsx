@@ -5,16 +5,19 @@ interface AuroraBackgroundProps {
 }
 
 /**
- * Clean Busuu/Linear crisp neutral backdrop.
- * Zero heavy off-screen blur blobs or distracting background animations.
+ * macOS Tahoe 26 soft studio skylight backdrop.
+ * Lightweight two-orb radial ambient stage so crystal Liquid Glass surfaces
+ * refract genuine subtle color depth in both Light and Dark modes.
  */
 export const AuroraBackground: React.FC<AuroraBackgroundProps> = ({ className = '' }) => {
   return (
     <div
       aria-hidden="true"
-      data-aurora-paused="true"
-      className={`pointer-events-none fixed inset-0 -z-10 bg-[var(--bg)] transition-colors duration-200 ${className}`.trim()}
-    />
+      className={`zopa-ambient-stage ${className}`.trim()}
+    >
+      <span className="zopa-liquid-orb orb-sky" />
+      <span className="zopa-liquid-orb orb-mint" />
+    </div>
   );
 };
 
