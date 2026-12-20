@@ -4,16 +4,16 @@
 
 @layer base {
   :root {
-    /* V24 Busuu Primary + Linear Crisp Surface Tokens (Light) */
-    --bg: #f5f7fa;
+    /* macOS Tahoe 26 Crystal Liquid Glass + Zopalish Sapphire Blue (Light) */
+    --bg: #f8fafc;
     --surface: #ffffff;
-    --ink: #12233f;
-    --muted: #64748b;
-    --line: rgba(15, 23, 42, 0.08);
+    --ink: #0f1b33;
+    --muted: #52647d;
+    --line: rgba(15, 36, 78, 0.09);
     --blue: #1761e6;
-    --navy: #152e58;
-    --soft: #edf4ff;
-    --green: #24855c;
+    --navy: #0f2554;
+    --soft: #eaf2ff;
+    --green: #1f9d57;
 
     --zopa-bg: var(--bg);
     --zopa-surface: var(--surface);
@@ -72,31 +72,31 @@
 
     /* Mobile-First Android Design Tokens & High-Fidelity Crystal Liquid Glass Optics */
     --touch-min: 48px;
-    --zopa-tint-light: rgba(255, 255, 255, 0.72);
-    --zopa-tint-strong: rgba(255, 255, 255, 0.88);
+    --zopa-tint-light: rgba(255, 255, 255, 0.74);
+    --zopa-tint-strong: rgba(255, 255, 255, 0.9);
     --zopa-lens-fill: radial-gradient(
       140% 110% at 50% 18%,
-      rgba(255, 255, 255, 0.14) 0%,
-      rgba(255, 255, 255, 0.02) 62%,
-      rgba(56, 189, 248, 0.09) 100%
+      rgba(255, 255, 255, 0.22) 0%,
+      rgba(255, 255, 255, 0.04) 62%,
+      rgba(56, 189, 248, 0.1) 100%
     );
-    --zopa-rim-top: rgba(255, 255, 255, 0.88);
-    --zopa-rim-bottom: rgba(15, 23, 42, 0.12);
-    --zopa-inner-specular: inset 0 1px 0 rgba(255, 255, 255, 0.92), inset 0 -1px 0 rgba(15, 23, 42, 0.07);
-    --zopa-glass-shadow: 0 12px 30px -8px rgba(15, 23, 42, 0.18), 0 2px 6px rgba(15, 23, 42, 0.06);
+    --zopa-rim-top: rgba(255, 255, 255, 0.92);
+    --zopa-rim-bottom: rgba(15, 36, 78, 0.1);
+    --zopa-inner-specular: inset 0 1px 0 rgba(255, 255, 255, 0.98), inset 0 -0.5px 0 rgba(15, 36, 78, 0.05);
+    --zopa-glass-shadow: 0 20px 44px -26px rgba(15, 36, 78, 0.18), 0 0 0 1px rgba(15, 36, 78, 0.045);
   }
 
   .dark {
-    /* V24 Busuu Primary + Linear Crisp Surface Tokens (Dark) */
-    --bg: #101b2d;
-    --surface: #17263b;
-    --ink: #e7efff;
-    --muted: #a6b7cf;
-    --line: rgba(148, 163, 184, 0.18);
-    --blue: #477ef2;
-    --navy: #101b2d;
-    --soft: #203a61;
-    --green: #34a875;
+    /* macOS Tahoe 26 Crystal Liquid Glass + Space Obsidian Sapphire (Dark) */
+    --bg: #0b111e;
+    --surface: #121b2e;
+    --ink: #f2f6ff;
+    --muted: #9fb3d1;
+    --line: rgba(219, 234, 254, 0.12);
+    --blue: #3b82f6;
+    --navy: #0b111e;
+    --soft: #1a2d4d;
+    --green: #30d158;
 
     --zopa-bg: var(--bg);
     --zopa-surface: var(--surface);
@@ -146,18 +146,18 @@
     --shadow-elevated: 0 6px 20px rgba(4, 10, 22, 0.42);
     --shadow-floating: 0 14px 32px -4px rgba(4, 10, 22, 0.56);
 
-    --zopa-tint-light: rgba(16, 26, 44, 0.62);
-    --zopa-tint-strong: rgba(18, 30, 52, 0.78);
+    --zopa-tint-light: rgba(15, 24, 42, 0.68);
+    --zopa-tint-strong: rgba(18, 29, 50, 0.84);
     --zopa-lens-fill: radial-gradient(
       140% 110% at 50% 18%,
-      rgba(255, 255, 255, 0.09) 0%,
+      rgba(255, 255, 255, 0.1) 0%,
       rgba(255, 255, 255, 0.015) 64%,
-      rgba(56, 189, 248, 0.11) 100%
+      rgba(59, 130, 246, 0.14) 100%
     );
-    --zopa-rim-top: rgba(255, 255, 255, 0.34);
-    --zopa-rim-bottom: rgba(0, 0, 0, 0.38);
-    --zopa-inner-specular: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -1px 0 rgba(0, 0, 0, 0.32);
-    --zopa-glass-shadow: 0 12px 30px -6px rgba(2, 6, 20, 0.56), 0 2px 6px rgba(2, 6, 20, 0.28);
+    --zopa-rim-top: rgba(219, 234, 254, 0.22);
+    --zopa-rim-bottom: rgba(0, 0, 0, 0.42);
+    --zopa-inner-specular: inset 0 1px 0 rgba(219, 234, 254, 0.22), inset 0 -1px 0 rgba(0, 0, 0, 0.34);
+    --zopa-glass-shadow: 0 22px 46px -24px rgba(0, 0, 0, 0.72), 0 2px 6px rgba(2, 6, 20, 0.32);
   }
 
   html {

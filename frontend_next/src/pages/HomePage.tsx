@@ -39,7 +39,6 @@ import {
   AccordionContent,
   AnimatedSkillRing,
   CountUpNumber,
-  HighlightSweep,
   LiquidGlassCard,
   MaskReveal,
   ScrollRevealBlock,
@@ -863,25 +862,21 @@ export const HomePage: React.FC<HomePageProps> = ({
         </div>
       )}
 
-      {/* Busuu Primary Hero + Immediate Continue Learning CTA + Age Track Switcher */}
-      <LiquidGlassCard className="relative overflow-hidden p-4 sm:p-6">
-        <div className="relative flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
-          <div className="min-w-0 space-y-2">
-            <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#505F7D] dark:text-slate-300">
-              <HighlightSweep className="rounded-full">
-                <span className="liquid-glass-pill inline-flex items-center gap-1.5 px-2.5 py-0.5 font-bold text-indigo-700 dark:text-sky-200">
-                  <Sparkles className="h-3 w-3 text-indigo-600 dark:text-sky-300" />
-                  <span>{getGentleGreeting()}</span>
-                </span>
-              </HighlightSweep>
-              <span className="liquid-glass-pill inline-flex items-center px-2 py-0.5 font-mono font-bold text-[#1A2642] dark:text-slate-100">
-                {currentCefr}
-              </span>
-              <span className="inline-flex items-center gap-1 font-semibold text-teal-700 dark:text-teal-300">
+      {/* macOS Tahoe Crystal Hero + Immediate Continue Learning CTA + Age Track Switcher */}
+      <LiquidGlassCard className="relative overflow-hidden p-5 sm:p-7">
+        <div className="relative flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
+          <div className="min-w-0 space-y-2.5">
+            <div className="liquid-glass inline-flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl px-3.5 py-2 text-xs text-[var(--fl-muted)] sm:rounded-full sm:py-1.5">
+              <span className="tahoe-live-dot" aria-hidden="true" />
+              <span className="tahoe-editorial-kicker text-[12.5px]">{getGentleGreeting()}</span>
+              <span className="opacity-45" aria-hidden="true">·</span>
+              <span className="font-mono font-bold text-[var(--fl-ink)]">{currentCefr}</span>
+              <span className="opacity-45" aria-hidden="true">·</span>
+              <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-300">
                 <Calendar className="h-3.5 w-3.5" />
                 <CountUpNumber value={profile?.streak_days ?? 0} suffix=" ngày" />
               </span>
-              <span className="font-mono font-semibold text-[#1A2642] dark:text-slate-200">
+              <span className="font-mono font-semibold text-[var(--fl-ink)]">
                 · <CountUpNumber value={profile?.xp ?? 0} suffix=" XP" />
               </span>
             </div>
@@ -889,12 +884,12 @@ export const HomePage: React.FC<HomePageProps> = ({
             <WordStagger
               as="h1"
               text={`Không gian học tập của ${getSafeLearnerName(profile)}`}
-              className="text-xl font-extrabold tracking-tight text-[#1A2642] sm:text-3xl dark:text-white"
+              className="tahoe-hero-title text-2xl font-bold tracking-[-0.03em] sm:text-[34px] sm:leading-[1.12]"
             />
-            <p className="max-w-2xl text-xs text-[#505F7D] sm:text-sm dark:text-slate-300">
+            <p className="max-w-2xl text-xs leading-relaxed text-[var(--fl-muted)] sm:text-[14.5px]">
               Học đều đặn theo nhịp độ thoải mái của riêng bạn — không áp lực điểm số hay đồng hồ đếm ngược.
             </p>
-            <div className="pt-1">
+            <div className="flex flex-wrap items-center gap-2.5 pt-1">
               <MagneticGlassButton
                 variant="primary"
                 size="md"
@@ -905,6 +900,15 @@ export const HomePage: React.FC<HomePageProps> = ({
                 <Play className="h-4 w-4" />
                 <span>Tiếp tục học ngay</span>
                 <ArrowRight className="h-4 w-4" />
+              </MagneticGlassButton>
+              <MagneticGlassButton
+                variant="glass"
+                size="md"
+                onClick={() => onNavigate('companion')}
+                className="min-h-[44px]"
+              >
+                <Sparkles className="h-4 w-4 text-[var(--fl-accent)]" />
+                <span>Phòng {companionName}</span>
               </MagneticGlassButton>
             </div>
           </div>
@@ -919,7 +923,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               ariaLabel="Chọn hồ sơ độ tuổi"
               size="md"
             />
-            <p className="text-left text-[11px] text-[#505F7D] lg:text-right dark:text-slate-400">
+            <p className="text-left text-[11px] text-[var(--fl-muted)] lg:text-right">
               {AGE_PROFILE_META[ageProfile].desc}
             </p>
           </div>

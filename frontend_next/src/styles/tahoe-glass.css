@@ -1,0 +1,625 @@
+/* =========================================================================
+   ZOPALISH — macOS TAHOE 26 CRYSTAL LIQUID GLASS (SAPPHIRE OCEAN EDITION)
+   Ported from AIN_Korea_Comic_Lab flagship-redesign.css, adapted to Zopalish
+   Sapphire Blue palette, Tailwind .dark class, and Zero-PII / Strict Exam rules.
+   ========================================================================= */
+
+:root {
+  --font-editorial: 'Playfair Display', 'Newsreader', Georgia, serif;
+
+  --fl-bg: #f8fafc;
+  --fl-surface: #ffffff;
+  --fl-linen: #eef3fa;
+  --fl-line: rgba(15, 36, 78, 0.09);
+  --fl-line-strong: rgba(15, 36, 78, 0.16);
+  --fl-ink: #0f1b33;
+  --fl-muted: #52647d;
+  --fl-soft: #6f819b;
+  --fl-accent: #1761e6;
+  --fl-accent-bright: #2b78ff;
+  --fl-accent-deep: #0f47b8;
+  --fl-accent-soft: rgba(23, 97, 230, 0.09);
+  --fl-live: #209d56;
+}
+
+.dark {
+  --fl-bg: #0b111e;
+  --fl-surface: #121b2e;
+  --fl-linen: #182338;
+  --fl-line: rgba(219, 234, 254, 0.12);
+  --fl-line-strong: rgba(219, 234, 254, 0.22);
+  --fl-ink: #f2f6ff;
+  --fl-muted: #9fb3d1;
+  --fl-soft: #7f97ba;
+  --fl-accent: #3b82f6;
+  --fl-accent-bright: #60a5fa;
+  --fl-accent-deep: #2563eb;
+  --fl-accent-soft: rgba(59, 130, 246, 0.16);
+  --fl-live: #30d158;
+}
+
+body {
+  font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  background-color: var(--fl-bg);
+  color: var(--fl-ink);
+}
+
+/* ================= AMBIENT STUDIO SKYLIGHT BACKDROP ================= */
+@keyframes zopa-skylight-a {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(34px, 22px, 0) scale(1.05);
+  }
+}
+
+@keyframes zopa-skylight-b {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-30px, -20px, 0) scale(1.04);
+  }
+}
+
+@keyframes zopa-live-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(32, 157, 86, 0.42);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(32, 157, 86, 0);
+  }
+}
+
+.zopa-ambient-stage {
+  position: fixed;
+  inset: 0;
+  z-index: -10;
+  pointer-events: none;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 78% 12%, rgba(147, 197, 253, 0.34) 0%, transparent 46%),
+    radial-gradient(circle at 16% 84%, rgba(165, 243, 252, 0.28) 0%, transparent 44%),
+    radial-gradient(circle at 48% 40%, rgba(255, 255, 255, 0.72) 0%, transparent 52%),
+    var(--fl-bg);
+}
+
+.dark .zopa-ambient-stage {
+  background:
+    radial-gradient(circle at 78% 12%, rgba(37, 99, 235, 0.24) 0%, transparent 48%),
+    radial-gradient(circle at 16% 82%, rgba(14, 165, 233, 0.16) 0%, transparent 48%),
+    radial-gradient(circle at 50% 42%, rgba(30, 58, 138, 0.14) 0%, transparent 54%),
+    #0b111e;
+}
+
+.zopa-liquid-orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(84px);
+  opacity: 0.46;
+  will-change: transform;
+}
+
+.dark .zopa-liquid-orb {
+  opacity: 0.28;
+}
+
+.zopa-liquid-orb.orb-sky {
+  width: 560px;
+  height: 560px;
+  top: -190px;
+  right: -90px;
+  background: radial-gradient(circle, rgba(96, 165, 250, 0.56) 0%, transparent 70%);
+  animation: zopa-skylight-a 18s ease-in-out infinite;
+}
+
+.zopa-liquid-orb.orb-mint {
+  width: 500px;
+  height: 500px;
+  bottom: -170px;
+  left: -120px;
+  background: radial-gradient(circle, rgba(103, 232, 249, 0.46) 0%, transparent 70%);
+  animation: zopa-skylight-b 22s ease-in-out infinite;
+}
+
+.dark .zopa-liquid-orb.orb-sky {
+  background: radial-gradient(circle, rgba(59, 130, 246, 0.46) 0%, transparent 70%);
+}
+
+.dark .zopa-liquid-orb.orb-mint {
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.34) 0%, transparent 70%);
+}
+
+/* ================= TRUE CRYSTAL LIQUID GLASS MATERIAL ================= */
+.liquid-glass {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.58) 100%);
+  backdrop-filter: blur(28px) saturate(200%);
+  -webkit-backdrop-filter: blur(28px) saturate(200%);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow:
+    0 0 0 1px rgba(15, 36, 78, 0.045),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98),
+    inset 0 -0.5px 0 rgba(15, 36, 78, 0.04),
+    0 20px 44px -26px rgba(15, 36, 78, 0.16);
+}
+
+.dark .liquid-glass {
+  background: linear-gradient(180deg, rgba(24, 37, 62, 0.74) 0%, rgba(14, 22, 38, 0.6) 100%);
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  border: 1px solid rgba(219, 234, 254, 0.16);
+  box-shadow:
+    0 0 0 1px rgba(15, 23, 42, 0.36),
+    inset 0 1px 0 rgba(219, 234, 254, 0.22),
+    0 22px 46px -24px rgba(0, 0, 0, 0.72);
+}
+
+/* Global crystal upgrade for existing Zopalish card / popover / sidebar classes */
+.liquid-glass-card,
+.aurora-glass,
+.zopa-card {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.86) 0%, rgba(248, 251, 255, 0.74) 100%);
+  backdrop-filter: blur(20px) saturate(175%);
+  -webkit-backdrop-filter: blur(20px) saturate(175%);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 22px;
+  box-shadow:
+    0 0 0 1px rgba(15, 36, 78, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98),
+    0 14px 32px -24px rgba(15, 36, 78, 0.18);
+  color: var(--fl-ink);
+}
+
+.dark .liquid-glass-card,
+.dark .aurora-glass,
+.dark .zopa-card {
+  background: linear-gradient(180deg, rgba(24, 36, 59, 0.8) 0%, rgba(15, 23, 39, 0.68) 100%);
+  backdrop-filter: blur(20px) saturate(170%);
+  -webkit-backdrop-filter: blur(20px) saturate(170%);
+  border: 1px solid rgba(219, 234, 254, 0.14);
+  box-shadow:
+    0 0 0 1px rgba(2, 6, 23, 0.35),
+    inset 0 1px 0 rgba(219, 234, 254, 0.14),
+    0 18px 38px -22px rgba(0, 0, 0, 0.68);
+  color: var(--fl-ink);
+}
+
+.zopa-card-elevated {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.9) 0%, rgba(246, 250, 255, 0.8) 100%);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  border-radius: 22px;
+  box-shadow:
+    0 0 0 1px rgba(15, 36, 78, 0.06),
+    inset 0 1px 0 #ffffff,
+    0 18px 38px -20px rgba(15, 36, 78, 0.22);
+}
+
+.dark .zopa-card-elevated {
+  background: linear-gradient(180deg, rgba(28, 42, 68, 0.84) 0%, rgba(17, 26, 44, 0.74) 100%);
+  border-color: rgba(219, 234, 254, 0.18);
+  box-shadow:
+    inset 0 1px 0 rgba(219, 234, 254, 0.18),
+    0 20px 42px -20px rgba(0, 0, 0, 0.72);
+}
+
+.aurora-glass-popover,
+.zopa-floating {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(246, 250, 255, 0.82) 100%);
+  backdrop-filter: blur(28px) saturate(195%);
+  -webkit-backdrop-filter: blur(28px) saturate(195%);
+  border: 1px solid rgba(255, 255, 255, 0.94);
+  box-shadow:
+    0 0 0 1px rgba(15, 36, 78, 0.06),
+    inset 0 1px 0 #ffffff,
+    0 24px 48px -18px rgba(15, 36, 78, 0.24);
+}
+
+.dark .aurora-glass-popover,
+.dark .zopa-floating {
+  background: linear-gradient(180deg, rgba(24, 36, 60, 0.88) 0%, rgba(14, 22, 38, 0.84) 100%);
+  border-color: rgba(219, 234, 254, 0.18);
+  box-shadow:
+    inset 0 1px 0 rgba(219, 234, 254, 0.2),
+    0 24px 48px -18px rgba(0, 0, 0, 0.78);
+}
+
+.aurora-glass-sidebar {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.76) 0%, rgba(244, 248, 255, 0.64) 100%);
+  backdrop-filter: blur(26px) saturate(190%);
+  -webkit-backdrop-filter: blur(26px) saturate(190%);
+  border-right: 1px solid rgba(15, 36, 78, 0.08);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.72);
+}
+
+.dark .aurora-glass-sidebar {
+  background: linear-gradient(180deg, rgba(16, 25, 43, 0.78) 0%, rgba(11, 18, 32, 0.68) 100%);
+  border-right: 1px solid rgba(219, 234, 254, 0.1);
+  box-shadow: inset -1px 0 0 rgba(219, 234, 254, 0.06);
+}
+
+.aurora-glass-pill {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.82) 0%, rgba(248, 251, 255, 0.68) 100%);
+  backdrop-filter: blur(18px) saturate(185%);
+  -webkit-backdrop-filter: blur(18px) saturate(185%);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow:
+    0 0 0 1px rgba(15, 36, 78, 0.05),
+    inset 0 1px 0 #ffffff,
+    0 8px 20px -12px rgba(15, 36, 78, 0.18);
+}
+
+.dark .aurora-glass-pill {
+  background: rgba(24, 36, 59, 0.74);
+  border-color: rgba(219, 234, 254, 0.16);
+  box-shadow: inset 0 1px 0 rgba(219, 234, 254, 0.16), 0 8px 22px -12px rgba(0, 0, 0, 0.62);
+}
+
+/* ================= POINTER SPECULAR GLINT (ZERO RE-RENDERS) ================= */
+[data-liquid] {
+  position: relative;
+}
+
+[data-liquid]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  opacity: 0;
+  z-index: 1;
+  background: radial-gradient(
+    240px circle at var(--lx, 50%) var(--ly, 0%),
+    rgba(255, 255, 255, 0.44) 0%,
+    transparent 65%
+  );
+  transition: opacity 0.22s ease;
+}
+
+.dark [data-liquid]::after {
+  background: radial-gradient(
+    240px circle at var(--lx, 50%) var(--ly, 0%),
+    rgba(147, 197, 253, 0.16) 0%,
+    transparent 65%
+  );
+}
+
+[data-liquid].is-liquid-hover::after {
+  opacity: 1;
+}
+
+[data-liquid] > * {
+  position: relative;
+  z-index: 2;
+}
+
+/* Spring card elevation hover */
+@media (hover: hover) {
+  .zopa-card-interactive {
+    transition:
+      transform 0.26s cubic-bezier(0.34, 1.56, 0.64, 1),
+      box-shadow 0.24s ease,
+      border-color 0.2s ease;
+  }
+
+  .zopa-card-interactive:hover {
+    transform: translateY(-3px);
+    box-shadow:
+      0 0 0 1px rgba(23, 97, 230, 0.14),
+      inset 0 1px 0 #ffffff,
+      0 22px 42px -20px rgba(23, 97, 230, 0.24);
+  }
+
+  .dark .zopa-card-interactive:hover {
+    box-shadow:
+      0 0 0 1px rgba(96, 165, 250, 0.22),
+      inset 0 1px 0 rgba(219, 234, 254, 0.2),
+      0 22px 42px -20px rgba(0, 0, 0, 0.78);
+  }
+}
+
+/* ================= ULTRA-SLIM 52px FLOATING HEADER PILL ================= */
+.tahoe-header-pill {
+  height: 52px;
+  padding: 0 8px 0 10px;
+  border-radius: 9999px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  transition: height 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.tahoe-header-pill.is-compact {
+  height: 46px;
+}
+
+@media (max-width: 1023px) {
+  .tahoe-header-pill {
+    height: 48px;
+    padding: 0 6px 0 6px;
+    gap: 6px;
+  }
+  .tahoe-header-pill.is-compact {
+    height: 44px;
+  }
+}
+
+.tahoe-brand-kicker {
+  font-family: var(--font-editorial);
+  font-style: italic;
+  font-weight: 500;
+  font-size: 12px;
+  color: var(--fl-accent);
+  opacity: 0.88;
+  padding-left: 7px;
+  border-left: 1px solid var(--fl-line-strong);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* ================= GLIDING LIQUID SEGMENTED NAV ================= */
+.tahoe-segmented {
+  position: relative;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 9999px;
+  background: rgba(23, 97, 230, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+}
+
+.dark .tahoe-segmented {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(219, 234, 254, 0.12);
+}
+
+.tahoe-nav-lens,
+.tahoe-nav-hover-lens {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 0;
+  border-radius: 9999px;
+  pointer-events: none;
+  will-change: transform, width;
+}
+
+.tahoe-nav-lens {
+  z-index: 1;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(239, 246, 255, 0.92) 100%);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 3px 10px -4px rgba(15, 71, 184, 0.24),
+    0 0 0 0.5px rgba(23, 97, 230, 0.16);
+  transition:
+    transform 0.36s cubic-bezier(0.32, 1.28, 0.45, 1),
+    width 0.34s cubic-bezier(0.32, 1.28, 0.45, 1);
+}
+
+.dark .tahoe-nav-lens {
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.92) 0%, rgba(29, 78, 216, 0.88) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.36),
+    0 6px 14px -6px rgba(37, 99, 235, 0.5);
+}
+
+.tahoe-nav-hover-lens {
+  z-index: 0;
+  opacity: 0;
+  background: rgba(23, 97, 230, 0.08);
+  transition:
+    transform 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.18s ease;
+}
+
+.dark .tahoe-nav-hover-lens {
+  background: rgba(96, 165, 250, 0.16);
+}
+
+.tahoe-nav-hover-lens.is-visible {
+  opacity: 1;
+}
+
+.tahoe-nav-link {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: none;
+  background: transparent;
+  padding: 6px 13px;
+  border-radius: 9999px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--fl-muted);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.18s ease, transform 0.16s ease;
+}
+
+.tahoe-nav-link:hover {
+  color: var(--fl-accent);
+}
+
+.tahoe-nav-link:active {
+  transform: scale(0.96);
+}
+
+.tahoe-nav-link.is-active {
+  color: var(--fl-accent);
+  font-weight: 700;
+}
+
+.dark .tahoe-nav-link.is-active {
+  color: #ffffff;
+}
+
+/* ================= ORB ICON BUTTONS & SAPPHIRE PILL CTA ================= */
+.tahoe-orb-btn {
+  border: 1px solid rgba(15, 36, 78, 0.07);
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--fl-ink);
+  transition: background 0.16s ease, transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.16s ease;
+}
+
+.tahoe-orb-btn:hover {
+  background: #ffffff;
+  border-color: rgba(23, 97, 230, 0.24);
+  transform: scale(1.05);
+}
+
+.dark .tahoe-orb-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(219, 234, 254, 0.14);
+  color: var(--fl-ink);
+}
+
+.dark .tahoe-orb-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(96, 165, 250, 0.36);
+}
+
+.tahoe-cta-pill {
+  border: 1px solid rgba(255, 255, 255, 0.36);
+  background: linear-gradient(135deg, rgba(43, 120, 255, 0.96) 0%, rgba(15, 71, 184, 0.94) 100%);
+  color: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 12px 24px -10px rgba(23, 97, 230, 0.54);
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.16s ease, box-shadow 0.2s ease;
+}
+
+.tahoe-cta-pill:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px) scale(1.02);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.54),
+    0 16px 30px -10px rgba(23, 97, 230, 0.62);
+}
+
+.tahoe-cta-pill:active {
+  transform: scale(0.97);
+}
+
+/* ================= HERO STATUS PILL, LIVE DOT & DISPLAY TITLE ================= */
+.tahoe-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: var(--fl-live);
+  flex-shrink: 0;
+  animation: zopa-live-pulse 2.6s ease-in-out infinite;
+}
+
+.tahoe-editorial-kicker {
+  font-family: var(--font-editorial);
+  font-style: italic;
+  font-weight: 600;
+  color: var(--fl-accent);
+}
+
+.tahoe-hero-title {
+  background: linear-gradient(135deg, #0b1936 0%, #0f47b8 56%, #2b78ff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.dark .tahoe-hero-title {
+  background: linear-gradient(180deg, #ffffff 0%, #93c5fd 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ================= GLASS FOOTER ================= */
+.tahoe-footer-glass {
+  border-radius: 24px;
+}
+
+.tahoe-footer-pill {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 9999px;
+  border: 1px solid var(--fl-line);
+  background: rgba(255, 255, 255, 0.66);
+  color: var(--fl-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.tahoe-footer-pill:hover {
+  color: var(--fl-accent);
+  border-color: rgba(23, 97, 230, 0.28);
+  background: #ffffff;
+}
+
+.dark .tahoe-footer-pill {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(219, 234, 254, 0.14);
+  color: var(--fl-muted);
+}
+
+.dark .tahoe-footer-pill:hover {
+  color: #ffffff;
+  border-color: rgba(96, 165, 250, 0.36);
+  background: rgba(59, 130, 246, 0.18);
+}
+
+/* ================= STRICT EXAM & REDUCED TRANSPARENCY / MOTION SAFEGUARDS ================= */
+html[data-strict-exam='true'] .zopa-ambient-stage,
+html[data-reduced-transparency='true'] .zopa-liquid-orb {
+  display: none !important;
+}
+
+html[data-strict-exam='true'] .liquid-glass,
+html[data-strict-exam='true'] .liquid-glass-card,
+html[data-strict-exam='true'] .aurora-glass,
+html[data-strict-exam='true'] .aurora-glass-popover,
+html[data-strict-exam='true'] .aurora-glass-sidebar,
+html[data-strict-exam='true'] .zopa-card,
+html[data-strict-exam='true'] .zopa-card-elevated,
+html[data-strict-exam='true'] .zopa-floating,
+html[data-reduced-transparency='true'] .liquid-glass,
+html[data-reduced-transparency='true'] .liquid-glass-card,
+html[data-reduced-transparency='true'] .aurora-glass,
+html[data-reduced-transparency='true'] .aurora-glass-popover,
+html[data-reduced-transparency='true'] .aurora-glass-sidebar,
+html[data-reduced-transparency='true'] .zopa-card,
+html[data-reduced-transparency='true'] .zopa-card-elevated,
+html[data-reduced-transparency='true'] .zopa-floating,
+html[data-reduced-transparency='true'] .aurora-glass-pill {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: var(--fl-surface) !important;
+}
+
+html[data-strict-exam='true'] [data-liquid]::after {
+  display: none !important;
+}
+
+html.zopa-reduced-motion .zopa-liquid-orb,
+html.zopa-reduced-motion .tahoe-live-dot,
+html.zopa-reduced-motion .tahoe-nav-lens,
+html.zopa-reduced-motion .tahoe-nav-hover-lens,
+html.zopa-reduced-motion [data-liquid]::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zopa-liquid-orb,
+  .tahoe-live-dot,
+  .tahoe-nav-lens,
+  .tahoe-nav-hover-lens,
+  [data-liquid]::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

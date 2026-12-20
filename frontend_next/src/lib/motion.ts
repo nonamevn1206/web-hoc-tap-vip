@@ -400,7 +400,7 @@ export const LiquidGlassCard: React.FC<LiquidGlassCardProps> = ({
     }
   }, []);
 
-  const baseClass = `liquid-glass-card rounded-2xl transition-[box-shadow,transform,border-color] duration-200 ${
+  const baseClass = `liquid-glass-card rounded-[22px] transition-[box-shadow,transform,border-color] duration-200 ${
     interactive && !reduced ? 'zopa-card-interactive' : ''
   } ${onClick ? 'cursor-pointer' : ''} ${className}`.trim();
 
@@ -411,6 +411,7 @@ export const LiquidGlassCard: React.FC<LiquidGlassCardProps> = ({
       id,
       role,
       'aria-label': ariaLabel,
+      'data-liquid': '',
       className: baseClass,
       onClick,
       onMouseMove: enableSheen ? handleMouseMove : undefined,
@@ -664,12 +665,12 @@ export const MagneticGlassButton: React.FC<MagneticGlassButtonProps> = ({
 
   const variantClass =
     variant === 'primary'
-      ? 'border border-indigo-400/60 bg-indigo-600 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_6px_18px_-4px_rgba(79,70,229,0.45)] hover:bg-indigo-700 dark:border-sky-400/40 dark:bg-gradient-to-r dark:from-sky-500 dark:to-indigo-600 dark:hover:from-sky-400 dark:hover:to-indigo-500'
+      ? 'tahoe-cta-pill'
       : variant === 'ocean'
-        ? 'border border-sky-300/70 bg-gradient-to-r from-sky-500 to-indigo-600 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_8px_22px_-4px_rgba(56,189,248,0.4)] hover:brightness-105'
+        ? 'border border-sky-300/60 bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_10px_24px_-8px_rgba(23,97,230,0.46)] hover:brightness-105'
         : variant === 'ghost'
-          ? 'border border-transparent bg-transparent text-[#1A2642] hover:bg-white/60 dark:text-slate-200 dark:hover:bg-white/10'
-          : 'liquid-glass-pill text-[#1A2642] hover:border-sky-300/80 dark:text-white dark:hover:border-sky-400/50';
+          ? 'border border-transparent bg-transparent text-[var(--fl-ink)] hover:bg-white/60 dark:hover:bg-white/10'
+          : 'liquid-glass text-[var(--fl-ink)] hover:border-blue-400/45 dark:hover:border-sky-400/40';
 
   const sharedClass = `relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-full font-extrabold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${sizeClass} ${variantClass} ${className}`.trim();
 
@@ -1107,11 +1108,10 @@ export const ReadingScrollBar: React.FC<ReadingScrollBarProps> = ({
       'aria-valuemin': 0,
       'aria-valuemax': 100,
       'aria-valuenow': pct,
-      className: `pointer-events-none h-[3px] w-full overflow-hidden bg-transparent ${className}`.trim(),
+      className: `pointer-events-none fixed left-0 right-0 top-0 z-50 h-[2px] w-full overflow-hidden bg-transparent ${className}`.trim(),
     },
     React.createElement('div', {
-      className:
-        'h-full bg-gradient-to-r from-indigo-500 via-sky-400 to-emerald-400 transition-[width] duration-75',
+      className: 'h-full bg-[var(--fl-accent)] transition-[width] duration-75',
       style: { width: `${fraction * 100}%` },
     })
   );
