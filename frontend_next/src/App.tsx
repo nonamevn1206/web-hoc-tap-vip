@@ -52,11 +52,6 @@ const SearchModal = lazyPage<{
   preferredAccent: PreferredAccent;
 }>(() => import('./components/SearchModal'), 'SearchModal');
 
-const ZopaCompanion = lazyPage<Record<string, unknown>>(
-  () => import('./components/ZopaCompanion'),
-  'ZopaCompanion'
-);
-
 const ProfileSettingsPage = lazyPage<{
   initialTab?: 'profile' | 'notebook' | 'achievements' | 'settings';
   user: UserProfile | null;
@@ -126,10 +121,6 @@ const ArenaPage = lazyPage<Record<string, unknown>>(
   ROUTE_LOADERS.arena,
   'ArenaPage'
 );
-const ZopaRoomPage = lazyPage<Record<string, unknown>>(
-  ROUTE_LOADERS.zopaRoom,
-  'ZopaRoomPage'
-);
 const AdminConsolePage = lazyPage<{ user?: UserProfile | null }>(
   ROUTE_LOADERS.adminConsole,
   'AdminConsolePage'
@@ -180,8 +171,8 @@ const HASH_ALIASES: Record<string, NavRouteId> = {
   ai_tutor: 'ai_tutor',
   'ai-tutor': 'ai_tutor',
   'ai-clinic': 'ai_tutor',
-  companion: 'companion',
-  zopa: 'companion',
+  companion: 'home',
+  zopa: 'home',
   'zopa-ai': 'ai_tutor',
   classroom: 'classroom',
   'smart-classroom': 'classroom',
@@ -583,7 +574,15 @@ export const App: React.FC = () => {
       case 'arena':
         return <ArenaPage />;
       case 'companion':
-        return <ZopaRoomPage />;
+        return (
+          <HomePage
+            onNavigate={navigate}
+            user={user}
+            authState={authState}
+            onOpenAuth={openAuthModal}
+            onEnterGuest={handleEnterGuest}
+          />
+        );
       case 'classroom':
         return <SmartClassroomPage user={user} />;
       case 'notebook':
@@ -768,11 +767,6 @@ export const App: React.FC = () => {
           </Suspense>
         </AppErrorBoundary>
       )}
-      <AppErrorBoundary scope="widget" silent>
-        <Suspense fallback={null}>
-          <ZopaCompanion />
-        </Suspense>
-      </AppErrorBoundary>
     </div>
   );
 };

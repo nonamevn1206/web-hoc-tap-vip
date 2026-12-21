@@ -11,7 +11,6 @@ import {
   Gamepad2,
   GraduationCap,
   Headphones,
-  Heart,
   Layers,
   LogIn,
   PenTool,
@@ -22,7 +21,6 @@ import {
   Volume2,
 } from 'lucide-react';
 import type { AuthModalMode } from '../components/AuthModal';
-import { ZolaLivingVector } from '../components/ZolaLivingVector';
 import {
   AGE_PROFILE_META,
   useAgeProfile,
@@ -34,7 +32,6 @@ import {
   MagneticGlassButton,
 } from '../components/LiquidGlassControls';
 import { apiGet } from '../lib/api';
-import type { ZopaRoomThemeId } from '../lib/zopaBus';
 import {
   AccordionContent,
   AnimatedSkillRing,
@@ -53,26 +50,6 @@ interface HomePageProps {
   authState?: AuthState;
   onOpenAuth?: (mode?: AuthModalMode) => void;
   onEnterGuest?: () => void;
-}
-
-interface CompanionState {
-  nickname?: string;
-  xp?: number;
-  level?: number;
-  friendship_pts?: number;
-  friendship_tier?: string;
-  current_mood?: string;
-  equipped_accessory?: string;
-  room_theme?: ZopaRoomThemeId;
-  daily_activities?: Array<{
-    id?: string;
-    title_vi?: string;
-    done?: boolean;
-  }>;
-  settings?: {
-    visible?: boolean;
-    suggestionsEnabled?: boolean;
-  };
 }
 
 interface TimelineChapter {
@@ -94,19 +71,6 @@ const FOCUS_RING =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900';
 
 const CEFR_ORDER = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const;
-
-const MOOD_LABELS: Record<string, string> = {
-  happy: 'Vui vẻ',
-  excited: 'Hào hứng',
-  curious: 'Tò mò',
-  calm: 'Thư thái',
-  idle: 'Sẵn sàng',
-  greeting: 'Chào bạn mới',
-  reading: 'Đang đọc sách',
-  listening: 'Đang lắng nghe',
-  celebrating: 'Ăn mừng',
-  encouraging: 'Cổ vũ bạn',
-};
 
 function getGentleGreeting(): string {
   const hour = new Date().getHours();
@@ -177,7 +141,6 @@ export const HomePage: React.FC<HomePageProps> = ({
   const [ageProfile, setAgeProfile] = useAgeProfile();
   const { effectiveReducedMotion } = useLearnerPreferences();
   const [data, setData] = useState<DashboardData | null>(null);
-  const [companion, setCompanion] = useState<CompanionState | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [openChapterId, setOpenChapterId] = useState<string>('ch-1');
@@ -207,23 +170,8 @@ export const HomePage: React.FC<HomePageProps> = ({
         if (alive) setLoading(false);
       });
 
-    const loadCompanionState = () => {
-      apiGet<{ companion?: CompanionState } & CompanionState>('/api/companion/state')
-        .then((res) => {
-          if (!alive || !res) return;
-          setCompanion(res.companion ?? res);
-        })
-        .catch(() => {
-          // Companion endpoint optional during offline or partial setup
-        });
-    };
-
-    loadCompanionState();
-    window.addEventListener('zopa:companion-state-updated', loadCompanionState);
-
     return () => {
       alive = false;
-      window.removeEventListener('zopa:companion-state-updated', loadCompanionState);
     };
   }, [user?.id]);
 
@@ -783,9 +731,6 @@ export const HomePage: React.FC<HomePageProps> = ({
   ]);
 
   const densityPad = ageProfile === 'preschool' ? 'p-5 sm:p-6' : 'p-4 sm:p-5';
-  const companionName = !companion?.nickname || companion.nickname === 'Zopa' ? 'Sao La ZOLA' : companion.nickname;
-  const rawCompanionMood = (companion?.current_mood || 'greeting').toLowerCase();
-  const companionMood = MOOD_LABELS[rawCompanionMood] || 'Vui vẻ';
   const ageTrackOptions = useMemo(
     () =>
       (Object.keys(AGE_PROFILE_META) as AgeProfile[]).map((key) => ({
@@ -862,18 +807,18 @@ export const HomePage: React.FC<HomePageProps> = ({
         </div>
       )}
 
-      {/* macOS Tahoe Crystal Hero + Immediate Continue Learning CTA + Age Track Switcher */}
-      <LiquidGlassCard className="relative overflow-hidden p-5 sm:p-7">
-        <div className="relative flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
+      {/* macOS Control Center Bento Row 1: Compact Welcome Hero (7 cols) + CEFR & Activity Widget (5 cols) */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <LiquidGlassCard className="relative flex flex-col justify-between gap-5 overflow-hidden p-5 sm:p-6 lg:col-span-7">
           <div className="min-w-0 space-y-2.5">
-            <div className="liquid-glass inline-flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl px-3.5 py-2 text-xs text-[var(--fl-muted)] sm:rounded-full sm:py-1.5">
+            <div className="inline-flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-full border border-[var(--fl-line)] bg-white/65 px-3 py-1 text-[11.5px] text-[var(--fl-muted)] dark:bg-white/[0.06]">
               <span className="tahoe-live-dot" aria-hidden="true" />
-              <span className="tahoe-editorial-kicker text-[12.5px]">{getGentleGreeting()}</span>
-              <span className="opacity-45" aria-hidden="true">·</span>
-              <span className="font-mono font-bold text-[var(--fl-ink)]">{currentCefr}</span>
-              <span className="opacity-45" aria-hidden="true">·</span>
+              <span className="font-semibold text-[var(--fl-accent)]">{getGentleGreeting()}</span>
+              <span className="opacity-40" aria-hidden="true">·</span>
+              <span className="font-mono font-semibold text-[var(--fl-ink)]">{currentCefr}</span>
+              <span className="opacity-40" aria-hidden="true">·</span>
               <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-300">
-                <Calendar className="h-3.5 w-3.5" />
+                <Calendar className="h-3 w-3" />
                 <CountUpNumber value={profile?.streak_days ?? 0} suffix=" ngày" />
               </span>
               <span className="font-mono font-semibold text-[var(--fl-ink)]">
@@ -884,197 +829,72 @@ export const HomePage: React.FC<HomePageProps> = ({
             <WordStagger
               as="h1"
               text={`Không gian học tập của ${getSafeLearnerName(profile)}`}
-              className="tahoe-hero-title text-2xl font-bold tracking-[-0.03em] sm:text-[34px] sm:leading-[1.12]"
+              className="tahoe-hero-title text-2xl font-bold tracking-[-0.03em] sm:text-[32px] sm:leading-[1.14]"
             />
-            <p className="max-w-2xl text-xs leading-relaxed text-[var(--fl-muted)] sm:text-[14.5px]">
+            <p className="max-w-xl text-xs leading-relaxed text-[var(--fl-muted)] sm:text-[14px]">
               Học đều đặn theo nhịp độ thoải mái của riêng bạn — không áp lực điểm số hay đồng hồ đếm ngược.
             </p>
-            <div className="flex flex-wrap items-center gap-2.5 pt-1">
+          </div>
+
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2.5">
               <MagneticGlassButton
                 variant="primary"
                 size="md"
                 onClick={() => onNavigate('roadmap')}
                 data-testid="home-continue-learning-btn"
-                className="min-h-[44px]"
+                className="min-h-[42px]"
               >
-                <Play className="h-4 w-4" />
+                <Play className="h-3.5 w-3.5" />
                 <span>Tiếp tục học ngay</span>
-                <ArrowRight className="h-4 w-4" />
+                <ArrowRight className="h-3.5 w-3.5" />
               </MagneticGlassButton>
               <MagneticGlassButton
                 variant="glass"
                 size="md"
-                onClick={() => onNavigate('companion')}
-                className="min-h-[44px]"
+                onClick={() => onNavigate('roadmap', 'tab=placement')}
+                className="min-h-[42px]"
               >
-                <Sparkles className="h-4 w-4 text-[var(--fl-accent)]" />
-                <span>Phòng {companionName}</span>
+                <Compass className="h-3.5 w-3.5 text-[var(--fl-accent)]" />
+                <span>{hasCefr ? 'Đánh giá lại' : 'Kiểm tra đầu vào'}</span>
               </MagneticGlassButton>
             </div>
-          </div>
 
-          {/* Age Track Liquid Segmented Control */}
-          <div className="min-w-0 shrink-0 space-y-2">
-            <LiquidSegmentedControl<AgeProfile>
-              options={ageTrackOptions}
-              value={ageProfile}
-              onChange={setAgeProfile}
-              layoutId="home-age-tab-pill"
-              ariaLabel="Chọn hồ sơ độ tuổi"
-              size="md"
-            />
-            <p className="text-left text-[11px] text-[var(--fl-muted)] lg:text-right">
-              {AGE_PROFILE_META[ageProfile].desc}
-            </p>
-          </div>
-        </div>
-      </LiquidGlassCard>
-
-      {/* Lightweight Zopa 2D Companion Greeting Banner (zero WebGL on boot) */}
-      <LiquidGlassCard
-        interactive
-        data-testid="home-zopa-companion-card"
-        className="relative min-h-[118px] overflow-hidden p-4 sm:p-5"
-      >
-          <div className="relative flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-            <div className="flex items-center gap-4">
-              <div className="relative flex h-[76px] w-[76px] shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--soft)] p-1">
-                <ZolaLivingVector
-                  compact
-                  size={68}
-                  expression={rawCompanionMood}
-                  interactive={false}
-                  nickname={companionName}
+            <div className="space-y-1.5 pt-1">
+              <div className="max-w-full overflow-x-auto no-scrollbar">
+                <LiquidSegmentedControl<AgeProfile>
+                  options={ageTrackOptions}
+                  value={ageProfile}
+                  onChange={setAgeProfile}
+                  layoutId="home-age-tab-pill"
+                  ariaLabel="Chọn hồ sơ độ tuổi"
+                  size="sm"
+                  wrap={false}
                 />
               </div>
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-extrabold text-[#1A2642] dark:text-white">
-                    {companionName} đang đồng hành cùng bạn
-                  </span>
-                  <span className="rounded-full bg-teal-500/15 px-2.5 py-0.5 text-[11px] font-bold text-teal-800 dark:bg-sky-400/20 dark:text-sky-200">
-                    Cấp {companion?.level ?? 1} · {companionMood}
-                  </span>
-                  {companion && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-white/70 px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#1A2642] ring-1 ring-cyan-200/70 dark:bg-slate-800/70 dark:text-cyan-200 dark:ring-cyan-700/40">
-                      <Heart className="h-3 w-3 fill-rose-400 text-rose-500" />
-                      {companion.friendship_pts ?? 0} · {companion.xp ?? 0} XP
-                    </span>
-                  )}
-                </div>
-                <p className="mt-1 text-xs leading-relaxed text-[#505F7D] dark:text-slate-300">
-                  “Hôm nay mình cùng ôn vài từ mới hoặc đọc một đoạn ngắn nhẹ nhàng nhé! Mọi bước nhỏ đều đáng quý.”
-                </p>
-              </div>
-            </div>
-
-            <MagneticGlassButton
-              variant="glass"
-              size="sm"
-              onClick={() => onNavigate('companion')}
-              className="shrink-0 border-teal-300/70 text-teal-800 dark:border-sky-400/35 dark:text-sky-200"
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>Mở phòng {companionName}</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </MagneticGlassButton>
-          </div>
-      </LiquidGlassCard>
-
-      {error && (
-        <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-300">
-          {error}
-        </div>
-      )}
-
-      {/* Top Bento Row: Continue Learning (7 cols) + Personal Progress & CEFR (5 cols) */}
-      {loading && !data ? (
-        <div className="grid grid-cols-1 gap-5 lg:min-h-[268px] lg:grid-cols-12" aria-label="Đang tải bảng điều khiển">
-          <div className="aurora-glass min-h-[250px] rounded-2xl p-6 lg:col-span-7 space-y-3">
-            <div className="zopa-skeleton h-5 w-44" />
-            <div className="zopa-skeleton h-8 w-3/4" />
-            <div className="zopa-skeleton h-4 w-full" />
-            <div className="zopa-skeleton mt-4 h-10 w-44 rounded-full" />
-          </div>
-          <div className="aurora-glass min-h-[250px] rounded-2xl p-6 lg:col-span-5 space-y-4">
-            <div className="zopa-skeleton h-5 w-36" />
-            <div className="zopa-skeleton h-10 w-full" />
-            <div className="zopa-skeleton h-16 w-full" />
-          </div>
-        </div>
-      ) : (
-      <div className="grid grid-cols-1 gap-5 lg:min-h-[268px] lg:grid-cols-12">
-        {/* Continue Learning (Busuu Hero Card) */}
-        <ScrollRevealBlock className="lg:col-span-7">
-          <div
-            id="zopa-continue-learning"
-            className="relative flex h-full flex-col justify-between rounded-2xl border border-[#d5e3fc] bg-[#eaf2ff] p-5 text-[#12233f] sm:p-7 dark:border-[#344c75] dark:bg-[#223a62] dark:text-white"
-          >
-            <div className="relative space-y-3">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/85 px-3 py-1 text-[11px] font-bold text-[#1761e6] dark:bg-[#17263b] dark:text-[#a9c8ff]">
-                <Sparkles className="h-3.5 w-3.5" />
-                {nextLesson.badge}
-              </span>
-              <MaskReveal>
-                <h2 className="text-xl font-extrabold text-[#12233f] sm:text-2xl dark:text-white">
-                  {nextLesson.title}
-                </h2>
-              </MaskReveal>
-              <p className="max-w-xl text-sm leading-relaxed text-[#394b6b] dark:text-[#cbd9f0]">
-                {nextLesson.subtitle}
+              <p className="text-[11px] text-[var(--fl-soft)]">
+                {AGE_PROFILE_META[ageProfile].desc}
               </p>
             </div>
-
-            <div className="relative mt-6 flex flex-wrap items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => onNavigate(nextLesson.route, nextLesson.hashQuery)}
-                className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#1761e6] px-5 py-2.5 text-sm font-bold text-white transition hover:brightness-110 zopa-btn-press ${FOCUS_RING}`}
-              >
-                <Play className="h-4 w-4 fill-current" />
-                <span>{nextLesson.cta}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  onNavigate(
-                    nextLesson.secondaryRoute,
-                    'secondaryQuery' in nextLesson ? nextLesson.secondaryQuery : undefined
-                  )
-                }
-                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#cbd5e1] bg-white px-4 py-2.5 text-xs font-bold text-[#12233f] transition hover:border-[#1761e6] dark:border-[#30425d] dark:bg-[#17263b] dark:text-[#e7efff] ${FOCUS_RING}`}
-              >
-                <span>{nextLesson.secondaryLabel}</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate('roadmap', 'tab=placement')}
-                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#cbd5e1] bg-white px-4 py-2.5 text-xs font-bold text-[#12233f] transition hover:border-[#1761e6] dark:border-[#30425d] dark:bg-[#17263b] dark:text-[#e7efff] ${FOCUS_RING}`}
-              >
-                <span>{hasCefr ? 'Kiểm tra lại trình độ' : 'Kiểm tra trình độ đầu vào'}</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </button>
-            </div>
           </div>
-        </ScrollRevealBlock>
+        </LiquidGlassCard>
 
-        {/* Personal Progress Bento: CEFR Scale + 7-Day Activity */}
-        <ScrollRevealBlock delay={0.07} className="lg:col-span-5">
+        {/* Right Widget: CEFR Scale + 7-Day Activity (macOS Screen Time style) */}
+        <ScrollRevealBlock delay={0.05} className="lg:col-span-5">
           <LiquidGlassCard
             id="zopa-personal-progress"
-            className="flex h-full flex-col justify-between gap-4 p-5 sm:p-6"
+            className="flex h-full flex-col justify-center gap-6 p-5 sm:p-6"
           >
             <div>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-sm font-extrabold text-[#202C49] dark:text-white">
+                <h2 className="text-[13.5px] font-bold tracking-[-0.01em] text-[var(--fl-ink)]">
                   Khung năng lực CEFR
                 </h2>
-                <span className="rounded-full bg-indigo-500/12 px-2.5 py-0.5 font-mono text-xs font-extrabold text-indigo-700 dark:bg-indigo-400/20 dark:text-indigo-200">
-                  {hasCefr ? `Hiện tại: ${currentCefr}` : 'Chưa đánh giá trình độ'}
+                <span className="rounded-full bg-[var(--fl-accent-soft)] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[var(--fl-accent)]">
+                  {hasCefr ? `Hiện tại: ${currentCefr}` : 'Chưa đánh giá'}
                 </span>
               </div>
-              <div className="mt-3 grid grid-cols-6 gap-1.5" aria-label="Thanh cấp độ CEFR">
+              <div className="mt-3.5 grid grid-cols-6 gap-1.5" aria-label="Thanh cấp độ CEFR">
                 {CEFR_ORDER.map((lvl, idx) => {
                   const reached = cefrIdx >= 0 && idx <= cefrIdx;
                   const isCurrent = cefrIdx >= 0 && idx === cefrIdx;
@@ -1083,17 +903,17 @@ export const HomePage: React.FC<HomePageProps> = ({
                       <div
                         className={`h-2 rounded-full transition-colors ${
                           isCurrent
-                            ? 'bg-indigo-600 dark:bg-indigo-400'
+                            ? 'bg-[var(--fl-accent)]'
                             : reached
-                              ? 'bg-emerald-500/80 dark:bg-emerald-400/70'
-                              : 'bg-slate-200/80 dark:bg-slate-800'
+                              ? 'bg-emerald-500/80 dark:bg-emerald-400/75'
+                              : 'bg-slate-200/80 dark:bg-white/[0.08]'
                         }`}
                       />
                       <span
                         className={`block font-mono text-[10px] font-bold ${
                           isCurrent
-                            ? 'text-indigo-700 dark:text-indigo-300'
-                            : 'text-[#52607D] dark:text-slate-400'
+                            ? 'text-[var(--fl-accent)]'
+                            : 'text-[var(--fl-muted)]'
                         }`}
                       >
                         {lvl}
@@ -1106,7 +926,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigate('roadmap', 'tab=placement')}
-                  className={`inline-flex items-center gap-1 text-xs font-bold text-indigo-600 hover:underline dark:text-indigo-300 ${FOCUS_RING}`}
+                  className={`inline-flex items-center gap-1 text-xs font-semibold text-[var(--fl-accent)] hover:underline ${FOCUS_RING}`}
                 >
                   <span>{hasCefr ? 'Kiểm tra lại trình độ' : 'Kiểm tra trình độ đầu vào'}</span>
                   <ArrowRight className="h-3 w-3" />
@@ -1114,20 +934,20 @@ export const HomePage: React.FC<HomePageProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigate('roadmap')}
-                  className={`text-xs font-bold text-teal-700 hover:underline dark:text-teal-300 ${FOCUS_RING}`}
+                  className={`text-xs font-semibold text-[var(--fl-muted)] hover:text-[var(--fl-ink)] hover:underline ${FOCUS_RING}`}
                 >
-                  Lộ trình học cá nhân hóa →
+                  Lộ trình →
                 </button>
               </div>
             </div>
 
-            <div className="border-t border-slate-200/70 pt-3.5 dark:border-slate-700/70">
+            <div className="border-t border-[var(--fl-line)] pt-3.5">
               <div className="flex items-center justify-between text-xs">
-                <span className="inline-flex items-center gap-1.5 font-bold text-[#202C49] dark:text-slate-200">
-                  <Calendar className="h-3.5 w-3.5 text-indigo-500" />
+                <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--fl-ink)]">
+                  <Calendar className="h-3.5 w-3.5 text-[var(--fl-accent)]" />
                   Nhịp học 7 ngày qua
                 </span>
-                <span className="font-mono text-[11px] font-semibold text-[#52607D] dark:text-slate-400">
+                <span className="font-mono text-[11px] font-semibold text-[var(--fl-muted)]">
                   <CountUpNumber value={weeklyMinutes} suffix=" phút" />
                 </span>
               </div>
@@ -1138,10 +958,10 @@ export const HomePage: React.FC<HomePageProps> = ({
                     title={`${pill.key}: ${pill.minutes} phút`}
                     className={`flex flex-col items-center rounded-xl border px-1 py-2 text-center transition-colors ${
                       pill.active
-                        ? 'border-emerald-300/80 bg-emerald-50/85 text-emerald-800 dark:border-emerald-700/70 dark:bg-emerald-950/50 dark:text-emerald-200'
+                        ? 'border-emerald-300/70 bg-emerald-50/80 text-emerald-800 dark:border-emerald-700/60 dark:bg-emerald-950/45 dark:text-emerald-200'
                         : pill.isToday
-                          ? 'border-indigo-300/80 bg-indigo-50/60 text-indigo-700 dark:border-indigo-700/70 dark:bg-indigo-950/35 dark:text-indigo-300'
-                          : 'border-white/70 bg-white/60 text-[#52607D] dark:border-slate-800 dark:bg-slate-800/45 dark:text-slate-400'
+                          ? 'border-blue-300/80 bg-[var(--fl-accent-soft)] text-[var(--fl-accent)]'
+                          : 'border-[var(--fl-line)] bg-white/55 text-[var(--fl-muted)] dark:bg-white/[0.04]'
                     }`}
                   >
                     <span className="text-[10px] font-bold">{pill.label}</span>
@@ -1155,6 +975,118 @@ export const HomePage: React.FC<HomePageProps> = ({
           </LiquidGlassCard>
         </ScrollRevealBlock>
       </div>
+
+      {error && (
+        <div className="rounded-2xl border border-rose-200 bg-rose-50/90 px-4 py-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-300">
+          {error}
+        </div>
+      )}
+
+      {/* Row 2: Resume Feature Card (7 cols) + macOS Control Center 2x2 Launchpad (5 cols) */}
+      {loading && !data ? (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12" aria-label="Đang tải bảng điều khiển">
+          <div className="aurora-glass min-h-[200px] rounded-[18px] p-6 lg:col-span-7 space-y-3">
+            <div className="zopa-skeleton h-5 w-44" />
+            <div className="zopa-skeleton h-8 w-3/4" />
+            <div className="zopa-skeleton h-4 w-full" />
+            <div className="zopa-skeleton mt-4 h-10 w-44 rounded-full" />
+          </div>
+          <div className="aurora-glass min-h-[200px] rounded-[18px] p-6 lg:col-span-5 space-y-3">
+            <div className="zopa-skeleton h-5 w-32" />
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="zopa-skeleton h-16 rounded-xl" />
+              <div className="zopa-skeleton h-16 rounded-xl" />
+              <div className="zopa-skeleton h-16 rounded-xl" />
+              <div className="zopa-skeleton h-16 rounded-xl" />
+            </div>
+          </div>
+        </div>
+      ) : (
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        {/* Continue Learning (macOS App Store Today tint glass card) */}
+        <ScrollRevealBlock className="lg:col-span-7">
+          <div
+            id="zopa-continue-learning"
+            data-liquid=""
+            className="macos-feature-tint liquid-glass relative flex h-full flex-col justify-between overflow-hidden rounded-[20px] p-5 sm:p-6"
+          >
+            <div className="relative space-y-2.5">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/70 bg-white/80 px-3 py-1 text-[11px] font-bold text-[var(--fl-accent)] dark:border-white/15 dark:bg-white/10">
+                <Sparkles className="h-3.5 w-3.5" />
+                {nextLesson.badge}
+              </span>
+              <MaskReveal>
+                <h2 className="text-xl font-bold tracking-[-0.02em] text-[var(--fl-ink)] sm:text-2xl">
+                  {nextLesson.title}
+                </h2>
+              </MaskReveal>
+              <p className="max-w-xl text-sm leading-relaxed text-[var(--fl-muted)]">
+                {nextLesson.subtitle}
+              </p>
+            </div>
+
+            <div className="relative mt-5 flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => onNavigate(nextLesson.route, nextLesson.hashQuery)}
+                className={`tahoe-cta-pill inline-flex min-h-[40px] items-center gap-2 rounded-full px-5 py-2 text-xs font-semibold text-white zopa-btn-press ${FOCUS_RING}`}
+              >
+                <Play className="h-3.5 w-3.5 fill-current" />
+                <span>{nextLesson.cta}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  onNavigate(
+                    nextLesson.secondaryRoute,
+                    'secondaryQuery' in nextLesson ? nextLesson.secondaryQuery : undefined
+                  )
+                }
+                className={`tahoe-orb-btn inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold zopa-btn-press ${FOCUS_RING}`}
+              >
+                <span>{nextLesson.secondaryLabel}</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        </ScrollRevealBlock>
+
+        {/* Control Center 2x2 Quick Launchpad */}
+        <LiquidGlassCard className="flex flex-col justify-between p-5 lg:col-span-5">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-[13.5px] font-bold tracking-[-0.01em] text-[var(--fl-ink)]">
+              Khám phá nhanh
+            </h2>
+            <span className="text-[11px] font-medium text-[var(--fl-muted)]">Phân hệ chính</span>
+          </div>
+          <div className="grid grid-cols-2 gap-2.5">
+            {[
+              { label: 'Đọc truyện', sub: 'Song ngữ & tra từ', route: 'stories' as const, icon: BookOpen, tone: 'is-sapphire' },
+              { label: 'Nghe & xem', sub: 'Nhạc & Video', route: 'music' as const, icon: Headphones, tone: 'is-sky' },
+              { label: 'Luyện đề', sub: 'IELTS · TOEIC · Aptis', route: 'ielts' as const, icon: Award, tone: 'is-cobalt' },
+              { label: 'Trò chơi', sub: 'Phiêu lưu từ vựng', route: 'games' as const, icon: Gamepad2, tone: 'is-pearl' },
+            ].map((tile) => {
+              const TileIcon = tile.icon;
+              return (
+                <button
+                  key={tile.label}
+                  type="button"
+                  onClick={() => onNavigate(tile.route)}
+                  className={`group flex items-center gap-3 rounded-[16px] border border-[var(--fl-line)] bg-white/75 p-3 text-left transition hover:border-blue-400/35 hover:bg-white dark:bg-white/[0.05] dark:hover:bg-white/[0.1] ${FOCUS_RING}`}
+                >
+                  <span className={`macos-dock-squircle ${tile.tone} !h-9 !w-9 shrink-0 !rounded-[10px]`}>
+                    <TileIcon className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <span className="block truncate text-xs font-bold text-[var(--fl-ink)]">{tile.label}</span>
+                    <span className="block truncate text-[10.5px] text-[var(--fl-muted)]">{tile.sub}</span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </LiquidGlassCard>
+      </div>
       )}
 
       {showPlacementOnboarding && (
@@ -1167,8 +1099,8 @@ export const HomePage: React.FC<HomePageProps> = ({
               <Sparkles className="h-3 w-3" />
               <span>Gợi ý khởi đầu nhẹ nhàng</span>
             </span>
-            <h2 className="text-sm font-extrabold text-[#1A2642] sm:text-base dark:text-white">
-              Bạn chưa đánh giá trình độ tiếng Anh — kiểm tra nhanh 5 phút để Zopa tạo lộ trình riêng nhé!
+            <h2 className="text-sm font-extrabold text-[var(--fl-ink)] sm:text-base">
+              Bạn chưa đánh giá trình độ tiếng Anh — kiểm tra nhanh 5 phút để tạo lộ trình riêng nhé!
             </h2>
             <p className="text-xs text-[#505F7D] dark:text-slate-300">
               Không bắt buộc và không giới hạn thời gian — bạn có thể làm ngay hoặc bỏ qua để tự do khám phá.
@@ -1203,54 +1135,32 @@ export const HomePage: React.FC<HomePageProps> = ({
         </LiquidGlassCard>
       )}
 
-      {/* Apple Editorial Exploration Rail + Brilliant Interactive Micro-Lesson */}
-      <section aria-label="Khám phá nhanh" className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 lg:col-span-7">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-base font-extrabold text-[var(--ink)]">Khám phá</h2>
-            <span className="text-xs font-medium text-[var(--muted)]">Chọn nhanh học liệu yêu thích</span>
+      {/* Row 3: Quick Daily Micro-Lesson (compact full-width macOS card) */}
+      <LiquidGlassCard className="p-5">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="space-y-1">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--fl-accent)]">
+              Luyện nhanh mỗi ngày
+            </p>
+            <h3 className="text-sm font-bold text-[var(--fl-ink)]">
+              Chọn câu tự nhiên nhất trong giao tiếp:
+            </h3>
+            {quickQuizPick && (
+              <p className="text-xs font-medium text-[var(--fl-muted)]">
+                {quickQuizPick === 'yes'
+                  ? 'Chính xác — trạng từ tần suất (usually) đứng trước động từ thường.'
+                  : 'Thử lại — trong tiếng Anh, trạng từ tần suất đứng trước động từ thường (go).'}
+              </p>
+            )}
           </div>
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-            {[
-              { label: 'Đọc truyện', sub: 'Song ngữ & tra từ', route: 'stories' as const, icon: BookOpen },
-              { label: 'Nghe và xem', sub: 'Nhạc & Video', route: 'music' as const, icon: Headphones },
-              { label: 'Luyện đề', sub: 'IELTS · TOEIC · Aptis', route: 'ielts' as const, icon: Award },
-              { label: 'Khám phá game', sub: 'Phiêu lưu từ vựng', route: 'games' as const, icon: Gamepad2 },
-            ].map((tile) => {
-              const TileIcon = tile.icon;
-              return (
-                <button
-                  key={tile.label}
-                  type="button"
-                  onClick={() => onNavigate(tile.route)}
-                  className={`flex min-h-[72px] flex-col justify-between rounded-xl border border-[#d5e3fc] bg-[var(--soft)] p-3 text-left transition hover:border-[var(--blue)] dark:border-[#30425d] ${FOCUS_RING}`}
-                >
-                  <TileIcon className="h-4 w-4 text-[var(--blue)]" />
-                  <div>
-                    <span className="block text-xs font-extrabold text-[var(--blue)]">{tile.label}</span>
-                    <span className="block text-[11px] text-[var(--muted)]">{tile.sub}</span>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 lg:col-span-5">
-          <p className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--blue)]">
-            Luyện nhanh mỗi ngày
-          </p>
-          <h3 className="mt-1 text-sm font-extrabold text-[var(--ink)]">
-            Chọn câu tự nhiên nhất trong giao tiếp:
-          </h3>
-          <div className="mt-2.5 space-y-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:w-[52%] lg:shrink-0">
             <button
               type="button"
               onClick={() => setQuickQuizPick('yes')}
-              className={`min-h-[44px] w-full rounded-xl border px-3 py-2 text-left text-xs font-semibold transition ${FOCUS_RING} ${
+              className={`min-h-[42px] rounded-xl border px-3.5 py-2 text-left text-xs font-semibold transition ${FOCUS_RING} ${
                 quickQuizPick === 'yes'
-                  ? 'border-[#24855c] bg-emerald-50 text-[#24855c] dark:bg-emerald-950/40 dark:text-emerald-300'
-                  : 'border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--blue)]'
+                  ? 'border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+                  : 'border-[var(--fl-line-strong)] bg-white/70 text-[var(--fl-ink)] hover:border-[var(--fl-accent)] dark:bg-white/[0.05]'
               }`}
             >
               I usually go to school by bus.
@@ -1258,24 +1168,17 @@ export const HomePage: React.FC<HomePageProps> = ({
             <button
               type="button"
               onClick={() => setQuickQuizPick('no')}
-              className={`min-h-[44px] w-full rounded-xl border px-3 py-2 text-left text-xs font-semibold transition ${FOCUS_RING} ${
+              className={`min-h-[42px] rounded-xl border px-3.5 py-2 text-left text-xs font-semibold transition ${FOCUS_RING} ${
                 quickQuizPick === 'no'
                   ? 'border-rose-400 bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'
-                  : 'border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--blue)]'
+                  : 'border-[var(--fl-line-strong)] bg-white/70 text-[var(--fl-ink)] hover:border-[var(--fl-accent)] dark:bg-white/[0.05]'
               }`}
             >
               I go usually to school by bus.
             </button>
           </div>
-          {quickQuizPick && (
-            <p className="mt-2 text-xs font-medium text-[var(--muted)]">
-              {quickQuizPick === 'yes'
-                ? 'Chính xác — trạng từ tần suất (usually) đứng trước động từ thường.'
-                : 'Thử lại — trong tiếng Anh, trạng từ tần suất đứng trước động từ thường (go).'}
-            </p>
-          )}
         </div>
-      </section>
+      </LiquidGlassCard>
 
       {/* Recommendations Row (Gợi ý học tập) */}
       <section id="zopa-recommendations" className="space-y-3">

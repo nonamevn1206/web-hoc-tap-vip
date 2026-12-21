@@ -755,7 +755,7 @@ export const SharedMusicVideoStudio: React.FC<SharedMusicVideoStudioProps> = ({
     const setupVinyl = async () => {
       const localUrl = String(activeLocalAudioUrl || '').trim();
       const q = `yt_id=${encodeURIComponent(ytId)}&title=${encodeURIComponent(activeTrackTitle)}&artist=${encodeURIComponent(activeTrackArtist)}`;
-      let art = ytId ? `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg` : '/assets/brand/zopa-official-avatar.png';
+      let art = ytId ? `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg` : '';
       let hasAudio = Boolean(localUrl);
       if (!hasAudio) {
         try {

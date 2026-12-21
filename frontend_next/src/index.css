@@ -4,16 +4,16 @@
 
 @layer base {
   :root {
-    /* macOS Tahoe 26 Crystal Liquid Glass + Zopalish Sapphire Blue (Light) */
-    --bg: #f8fafc;
+    /* macOS Tahoe 26 Crystal Liquid Glass + Apple System Blue (Light) */
+    --bg: #eef3fb;
     --surface: #ffffff;
-    --ink: #0f1b33;
-    --muted: #52647d;
-    --line: rgba(15, 36, 78, 0.09);
-    --blue: #1761e6;
+    --ink: #111827;
+    --muted: #516078;
+    --line: rgba(15, 28, 56, 0.085);
+    --blue: #007aff;
     --navy: #0f2554;
-    --soft: #eaf2ff;
-    --green: #1f9d57;
+    --soft: #ebf3ff;
+    --green: #248a3d;
 
     --zopa-bg: var(--bg);
     --zopa-surface: var(--surface);
@@ -87,14 +87,14 @@
   }
 
   .dark {
-    /* macOS Tahoe 26 Crystal Liquid Glass + Space Obsidian Sapphire (Dark) */
-    --bg: #0b111e;
-    --surface: #121b2e;
-    --ink: #f2f6ff;
-    --muted: #9fb3d1;
-    --line: rgba(219, 234, 254, 0.12);
-    --blue: #3b82f6;
-    --navy: #0b111e;
+    /* macOS Tahoe 26 Crystal Liquid Glass + Space Obsidian Blue (Dark) */
+    --bg: #070b14;
+    --surface: #141c2c;
+    --ink: #f5f7fc;
+    --muted: #9eb0cb;
+    --line: rgba(226, 236, 255, 0.1);
+    --blue: #0a84ff;
+    --navy: #070b14;
     --soft: #1a2d4d;
     --green: #30d158;
 

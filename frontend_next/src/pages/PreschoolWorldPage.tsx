@@ -1321,7 +1321,7 @@ export const PreschoolWorldPage: React.FC = () => {
               <span>Khu vực Mầm non · Học cùng phụ huynh/người giám hộ · Không thu thập thông tin cá nhân của trẻ em.</span>
             </div>
             <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-              Học cùng Sao La <strong>ZOLA</strong> với tranh minh họa chuẩn ngữ nghĩa, giọng đọc chậm{' '}
+              Khám phá tranh minh họa chuẩn ngữ nghĩa, giọng đọc chậm{' '}
               <strong>0.65x</strong> phân biệt <strong>Tên chữ cái</strong> và <strong>Âm vị Phonics</strong>, tập tô đủ{' '}
               <strong>52 mặt chữ A–Z / a–z</strong>, <strong>105 truyện kể minh họa (TTS chậm)</strong>,{' '}
               <strong>bài hát thiếu nhi có giọng hát thật</strong> và <strong>giai điệu Karaoke WebAudio</strong>.
