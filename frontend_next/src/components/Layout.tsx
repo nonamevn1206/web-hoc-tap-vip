@@ -1300,6 +1300,95 @@ export const Layout: React.FC<LayoutProps> = ({
     [activeGroup.id, activeItem.id, isOnHome]
   );
 
+  // Authentic macOS Tahoe Dock Cosine-Wave Magnification + App-Launch Bounce (zero React re-renders)
+  const dockRef = useRef<HTMLDivElement | null>(null);
+  const dockItemRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const dockBounceTimers = useRef<Record<number, number>>({});
+
+  useEffect(() => {
+    const dock = dockRef.current;
+    if (!dock || strictExam || effectiveReducedMotion || typeof window === 'undefined') return;
+    const coarse =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(pointer: coarse)').matches;
+    if (coarse) return;
+
+    const MAG_RADIUS = 128;
+    let rafId = 0;
+    let pointerX = 0;
+    let hovering = false;
+
+    const applyMagnify = () => {
+      rafId = 0;
+      const items = dockItemRefs.current;
+      for (let i = 0; i < items.length; i += 1) {
+        const btn = items[i];
+        if (!btn) continue;
+        if (!hovering) {
+          btn.style.transform = '';
+          btn.style.zIndex = '';
+          continue;
+        }
+        const rect = btn.getBoundingClientRect();
+        const centerX = rect.left + rect.width / 2;
+        const d = Math.abs(pointerX - centerX);
+        if (d < MAG_RADIUS) {
+          const factor = Math.cos((d / MAG_RADIUS) * (Math.PI / 2));
+          const scale = 1 + 0.42 * factor;
+          const lift = (scale - 1) * -26;
+          btn.style.transform = `translate3d(0, ${lift.toFixed(1)}px, 0) scale(${scale.toFixed(3)})`;
+          btn.style.zIndex = String(Math.round(10 * factor));
+        } else {
+          btn.style.transform = '';
+          btn.style.zIndex = '';
+        }
+      }
+    };
+
+    const onMove = (e: PointerEvent) => {
+      pointerX = e.clientX;
+      hovering = true;
+      if (!rafId) rafId = window.requestAnimationFrame(applyMagnify);
+    };
+
+    const onLeave = () => {
+      hovering = false;
+      if (!rafId) rafId = window.requestAnimationFrame(applyMagnify);
+    };
+
+    dock.addEventListener('pointermove', onMove, { passive: true });
+    dock.addEventListener('pointerleave', onLeave, { passive: true });
+    return () => {
+      dock.removeEventListener('pointermove', onMove);
+      dock.removeEventListener('pointerleave', onLeave);
+      if (rafId) window.cancelAnimationFrame(rafId);
+      Object.values(dockBounceTimers.current).forEach((id) => window.clearTimeout(id));
+      dockItemRefs.current.forEach((btn) => {
+        if (btn) {
+          btn.style.transform = '';
+          btn.style.zIndex = '';
+        }
+      });
+    };
+  }, [strictExam, effectiveReducedMotion, distractionFree]);
+
+  const triggerDockBounce = useCallback(
+    (idx: number) => {
+      if (effectiveReducedMotion) return;
+      const btn = dockItemRefs.current[idx];
+      if (!btn) return;
+      btn.classList.remove('is-bouncing');
+      void btn.offsetWidth;
+      btn.classList.add('is-bouncing');
+      const prev = dockBounceTimers.current[idx];
+      if (prev) window.clearTimeout(prev);
+      dockBounceTimers.current[idx] = window.setTimeout(() => {
+        btn.classList.remove('is-bouncing');
+      }, 500);
+    },
+    [effectiveReducedMotion]
+  );
+
   // macOS Tahoe gliding glass segmented control for window toolbar (xl+)
   const tahoeHubs = useMemo(
     () =>
@@ -2273,17 +2362,23 @@ export const Layout: React.FC<LayoutProps> = ({
               aria-label="Thanh Dock nhanh"
               className="macos-dock-shell hidden lg:block"
             >
-              <div className="macos-dock">
-                {macosDockApps.map((app) => {
+              <div ref={dockRef} className="macos-dock">
+                {macosDockApps.map((app, idx) => {
                   const Icon = app.icon;
                   const target = ALL_NAV_ITEMS.find((i) => i.id === app.navId);
                   if (!target) return null;
                   return (
                     <button
                       key={app.id}
+                      ref={(el) => {
+                        dockItemRefs.current[idx] = el;
+                      }}
                       type="button"
                       onMouseEnter={() => prefetchRoute(target.route)}
-                      onClick={() => handleSelectItem(target)}
+                      onClick={() => {
+                        triggerDockBounce(idx);
+                        handleSelectItem(target);
+                      }}
                       aria-label={app.label}
                       aria-current={app.activeMatch ? 'page' : undefined}
                       className={`macos-dock-item ${app.activeMatch ? 'is-active' : ''}`}
@@ -2298,8 +2393,14 @@ export const Layout: React.FC<LayoutProps> = ({
                 })}
                 <span className="macos-dock-divider" aria-hidden="true" />
                 <button
+                  ref={(el) => {
+                    dockItemRefs.current[macosDockApps.length] = el;
+                  }}
                   type="button"
-                  onClick={onOpenSearch}
+                  onClick={() => {
+                    triggerDockBounce(macosDockApps.length);
+                    onOpenSearch();
+                  }}
                   aria-label="Tìm kiếm nhanh"
                   className="macos-dock-item"
                 >
@@ -2310,8 +2411,14 @@ export const Layout: React.FC<LayoutProps> = ({
                   <span className="macos-dock-dot" aria-hidden="true" />
                 </button>
                 <button
+                  ref={(el) => {
+                    dockItemRefs.current[macosDockApps.length + 1] = el;
+                  }}
                   type="button"
-                  onClick={() => onNavigate('settings')}
+                  onClick={() => {
+                    triggerDockBounce(macosDockApps.length + 1);
+                    onNavigate('settings');
+                  }}
                   aria-label="Cài đặt"
                   aria-current={normalizeRouteKey(activeRoute) === 'settings' ? 'page' : undefined}
                   className={`macos-dock-item ${normalizeRouteKey(activeRoute) === 'settings' ? 'is-active' : ''}`}

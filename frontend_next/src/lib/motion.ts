@@ -361,6 +361,8 @@ export interface LiquidGlassCardProps {
   className?: string;
   interactive?: boolean;
   sheen?: boolean;
+  dataTilt?: 'hero' | 'soft';
+  dataReveal?: boolean;
   onClick?: () => void;
   id?: string;
   role?: string;
@@ -372,57 +374,38 @@ export const LiquidGlassCard: React.FC<LiquidGlassCardProps> = ({
   className = '',
   interactive = false,
   sheen,
+  dataTilt,
+  dataReveal = false,
   onClick,
   id,
   role,
   'aria-label': ariaLabel,
 }) => {
   const reduced = usePrefersReducedMotion();
-  const cardRef = useRef<HTMLDivElement | null>(null);
-  const sheenRef = useRef<HTMLDivElement | null>(null);
   const enableSheen = !reduced && (sheen ?? interactive);
 
-  const handleMouseMove = useCallback(
-    (e: React.MouseEvent<HTMLDivElement>) => {
-      if (!enableSheen || !cardRef.current || !sheenRef.current) return;
-      const rect = cardRef.current.getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      const y = e.clientY - rect.top;
-      sheenRef.current.style.opacity = '1';
-      sheenRef.current.style.background = `radial-gradient(280px circle at ${x}px ${y}px, rgba(56, 189, 248, 0.14), rgba(139, 92, 246, 0.07) 42%, transparent 72%)`;
-    },
-    [enableSheen]
-  );
-
-  const handleMouseLeave = useCallback(() => {
-    if (sheenRef.current) {
-      sheenRef.current.style.opacity = '0';
-    }
-  }, []);
-
-  const baseClass = `liquid-glass-card rounded-[22px] transition-[box-shadow,transform,border-color] duration-200 ${
-    interactive && !reduced ? 'zopa-card-interactive' : ''
-  } ${onClick ? 'cursor-pointer' : ''} ${className}`.trim();
+  const baseClass = `liquid-glass-card overflow-hidden rounded-[22px] ${
+    enableSheen ? 'zopa-sheen-host' : ''
+  } ${interactive && !reduced ? 'zopa-card-interactive' : ''} ${
+    onClick ? 'cursor-pointer zopa-press-spring' : ''
+  } ${className}`.trim();
 
   return React.createElement(
     'div',
     {
-      ref: cardRef,
       id,
       role,
       'aria-label': ariaLabel,
       'data-liquid': '',
+      'data-tilt': !reduced && dataTilt ? dataTilt : undefined,
+      'data-reveal': dataReveal ? '' : undefined,
       className: baseClass,
       onClick,
-      onMouseMove: enableSheen ? handleMouseMove : undefined,
-      onMouseLeave: enableSheen ? handleMouseLeave : undefined,
     },
     enableSheen
-      ? React.createElement('div', {
-          ref: sheenRef,
+      ? React.createElement('span', {
           'aria-hidden': 'true',
-          className:
-            'pointer-events-none absolute inset-0 rounded-[inherit] opacity-0 transition-opacity duration-300',
+          className: 'zopa-sheen-bar',
         })
       : null,
     children

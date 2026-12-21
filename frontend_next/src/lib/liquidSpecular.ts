@@ -1,57 +1,119 @@
 /**
- * Lightweight macOS Tahoe 26 / iOS 26 Liquid Glass specular glint tracker.
- * Uses a single rAF-throttled pointermove listener (zero React re-renders).
+ * Lightweight macOS Tahoe 26 / iOS 26 Liquid Glass Optical Engine.
+ * - Single rAF-throttled pointermove listener (ZERO React re-renders).
+ * - Computes --lx/--ly (%) specular hotspot, --la (deg) rotating conic rim angle,
+ *   and optional 3D perspective micro-tilt (--rx/--ry) on [data-tilt] surfaces.
+ * - Provides installScrollReveal() using IntersectionObserver + MutationObserver
+ *   with a safety fallback so elements never stay hidden.
  */
-export function installLiquidSpecular(): () => void {
-  if (typeof window === 'undefined' || typeof document === 'undefined') {
-    return () => {};
-  }
-  const hasReducedClass = document.documentElement.classList.contains('zopa-reduced-motion');
+function isReducedOrCoarse(): boolean {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return true;
+  if (document.documentElement.classList.contains('zopa-reduced-motion')) return true;
   const reduced =
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const coarse =
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(pointer: coarse)').matches;
-  if (hasReducedClass || reduced || coarse) {
+  return reduced || coarse;
+}
+
+export function installLiquidSpecular(): () => void {
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return () => {};
+  }
+  if (isReducedOrCoarse()) {
     return () => {};
   }
 
   let rafId = 0;
-  let lastEl: HTMLElement | null = null;
+  let lastLiquidEl: HTMLElement | null = null;
+  let lastTiltEl: HTMLElement | null = null;
   let pendingX = 0;
   let pendingY = 0;
-  let pendingTarget: HTMLElement | null = null;
+  let pendingLiquid: HTMLElement | null = null;
+  let pendingTilt: HTMLElement | null = null;
+
+  const resetAll = () => {
+    if (lastLiquidEl) {
+      lastLiquidEl.classList.remove('is-liquid-hover');
+      lastLiquidEl = null;
+    }
+    if (lastTiltEl) {
+      lastTiltEl.classList.remove('is-tilting');
+      lastTiltEl.style.setProperty('--rx', '0deg');
+      lastTiltEl.style.setProperty('--ry', '0deg');
+      lastTiltEl = null;
+    }
+  };
 
   const flush = () => {
     rafId = 0;
-    const el = pendingTarget;
-    if (lastEl && lastEl !== el) {
-      lastEl.classList.remove('is-liquid-hover');
-    }
-    if (!el) {
-      lastEl = null;
+    if (
+      document.documentElement.getAttribute('data-strict-exam') === 'true' ||
+      document.documentElement.classList.contains('zopa-reduced-motion')
+    ) {
+      resetAll();
       return;
     }
-    const rect = el.getBoundingClientRect();
-    if (rect.width > 0 && rect.height > 0) {
-      const px = Math.max(0, Math.min(100, ((pendingX - rect.left) / rect.width) * 100));
-      const py = Math.max(0, Math.min(100, ((pendingY - rect.top) / rect.height) * 100));
-      el.style.setProperty('--lx', `${px.toFixed(1)}%`);
-      el.style.setProperty('--ly', `${py.toFixed(1)}%`);
+
+    // 1. Prismatic specular hotspot + conic rim angle on [data-liquid]
+    const el = pendingLiquid;
+    if (lastLiquidEl && lastLiquidEl !== el) {
+      lastLiquidEl.classList.remove('is-liquid-hover');
     }
-    if (lastEl !== el) {
-      el.classList.add('is-liquid-hover');
-      lastEl = el;
+    if (el) {
+      const rect = el.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        const px = Math.max(0, Math.min(100, ((pendingX - rect.left) / rect.width) * 100));
+        const py = Math.max(0, Math.min(100, ((pendingY - rect.top) / rect.height) * 100));
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const angle = (Math.atan2(pendingY - cy, pendingX - cx) * 180) / Math.PI + 90;
+        el.style.setProperty('--lx', `${px.toFixed(1)}%`);
+        el.style.setProperty('--ly', `${py.toFixed(1)}%`);
+        el.style.setProperty('--la', `${angle.toFixed(1)}deg`);
+      }
+      if (lastLiquidEl !== el) {
+        el.classList.add('is-liquid-hover');
+        lastLiquidEl = el;
+      }
+    } else {
+      lastLiquidEl = null;
+    }
+
+    // 2. Smooth 3D perspective micro-tilt on [data-tilt]
+    const tiltEl = pendingTilt;
+    if (lastTiltEl && lastTiltEl !== tiltEl) {
+      lastTiltEl.classList.remove('is-tilting');
+      lastTiltEl.style.setProperty('--rx', '0deg');
+      lastTiltEl.style.setProperty('--ry', '0deg');
+    }
+    if (tiltEl) {
+      const rect = tiltEl.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        const mode = tiltEl.getAttribute('data-tilt');
+        const maxDeg = mode === 'hero' ? 2.4 : 1.6;
+        const nx = (pendingX - (rect.left + rect.width / 2)) / (rect.width / 2);
+        const ny = (pendingY - (rect.top + rect.height / 2)) / (rect.height / 2);
+        const clampedX = Math.max(-1, Math.min(1, nx));
+        const clampedY = Math.max(-1, Math.min(1, ny));
+        tiltEl.style.setProperty('--rx', `${(-clampedY * maxDeg).toFixed(2)}deg`);
+        tiltEl.style.setProperty('--ry', `${(clampedX * maxDeg).toFixed(2)}deg`);
+      }
+      if (lastTiltEl !== tiltEl) {
+        tiltEl.classList.add('is-tilting');
+        lastTiltEl = tiltEl;
+      }
+    } else {
+      lastTiltEl = null;
     }
   };
 
   const onPointerMove = (e: PointerEvent) => {
-    if (document.documentElement.getAttribute('data-strict-exam') === 'true') {
-      return;
-    }
     const raw = e.target;
-    pendingTarget = raw instanceof Element ? raw.closest<HTMLElement>('[data-liquid]') : null;
+    pendingLiquid = raw instanceof Element ? raw.closest<HTMLElement>('[data-liquid]') : null;
+    pendingTilt = raw instanceof Element ? raw.closest<HTMLElement>('[data-tilt]') : null;
     pendingX = e.clientX;
     pendingY = e.clientY;
     if (!rafId) {
@@ -59,20 +121,96 @@ export function installLiquidSpecular(): () => void {
     }
   };
 
-  const onPointerLeave = () => {
-    if (lastEl) {
-      lastEl.classList.remove('is-liquid-hover');
-      lastEl = null;
-    }
-  };
-
   document.addEventListener('pointermove', onPointerMove, { passive: true });
-  document.addEventListener('pointerleave', onPointerLeave, { passive: true });
+  document.addEventListener('pointerleave', resetAll, { passive: true });
+  window.addEventListener('blur', resetAll);
 
   return () => {
     document.removeEventListener('pointermove', onPointerMove);
-    document.removeEventListener('pointerleave', onPointerLeave);
+    document.removeEventListener('pointerleave', resetAll);
+    window.removeEventListener('blur', resetAll);
     if (rafId) window.cancelAnimationFrame(rafId);
-    if (lastEl) lastEl.classList.remove('is-liquid-hover');
+    resetAll();
+  };
+}
+
+/**
+ * Apple Keynote scroll-reveal choreography.
+ * Adds .is-revealed to [data-reveal] elements as they enter the viewport.
+ */
+export function installScrollReveal(): () => void {
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return () => {};
+  }
+
+  const revealAll = () => {
+    document.querySelectorAll<HTMLElement>('[data-reveal]').forEach((el) => {
+      el.classList.add('is-revealed');
+    });
+  };
+
+  const hasReducedClass = document.documentElement.classList.contains('zopa-reduced-motion');
+  const osReduced =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (hasReducedClass || osReduced || typeof IntersectionObserver === 'undefined') {
+    revealAll();
+    return () => {};
+  }
+
+  const observed = new WeakSet<Element>();
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-revealed');
+          observer.unobserve(entry.target);
+        }
+      }
+    },
+    { threshold: 0.06, rootMargin: '0px 0px -20px 0px' }
+  );
+
+  const scan = () => {
+    const vh = window.innerHeight || 900;
+    document.querySelectorAll<HTMLElement>('[data-reveal]:not(.is-revealed)').forEach((el) => {
+      if (observed.has(el)) return;
+      const rect = el.getBoundingClientRect();
+      if (rect.top < vh * 1.05) {
+        el.classList.add('is-revealed');
+        return;
+      }
+      observed.add(el);
+      observer.observe(el);
+    });
+  };
+
+  scan();
+
+  const mo =
+    typeof MutationObserver !== 'undefined'
+      ? new MutationObserver(() => {
+          scan();
+        })
+      : null;
+  if (mo && document.body) {
+    mo.observe(document.body, { childList: true, subtree: true });
+  }
+
+  const safetyTimer = window.setInterval(() => {
+    const vh = window.innerHeight || 900;
+    document.querySelectorAll<HTMLElement>('[data-reveal]:not(.is-revealed)').forEach((el) => {
+      const rect = el.getBoundingClientRect();
+      if (rect.top < vh + 48 && rect.bottom >= -48) {
+        el.classList.add('is-revealed');
+        observer.unobserve(el);
+      }
+    });
+  }, 600);
+
+  return () => {
+    observer.disconnect();
+    mo?.disconnect();
+    window.clearInterval(safetyTimer);
   };
 }
