@@ -59,6 +59,7 @@ import { FocusTimerPill } from './FocusTimerPill';
 import {
   GlassBottomSheet,
   GlassCommandPalette,
+  GlassScrollEdge,
   GlassTabBar,
 } from './glass';
 import { NowPlayingBar } from './NowPlayingBar';
@@ -1405,12 +1406,14 @@ export const Layout: React.FC<LayoutProps> = ({
         <div className="relative flex min-h-screen w-full flex-col overflow-x-clip text-[var(--fl-ink)]">
           <AuroraBackground />
 
-          {/* Clean Single Floating 52px Pill Header (exact AIN Korea flagship-header-pill) */}
+          {/* Clean Single Floating Pill Header (iOS 26 mobile / AIN Korea desktop) */}
           {!strictExam && (
             <>
+              <GlassScrollEdge edge="top" heightClass="h-[72px]" className="lg:hidden" />
+              <GlassScrollEdge edge="bottom" heightClass="h-[104px]" className="lg:hidden" />
               <ReadingScrollBar />
-              <header className="sticky top-0 z-40 bg-transparent pb-2 pt-[max(10px,env(safe-area-inset-top))] transition-all duration-200">
-                <div className="mx-auto max-w-[1440px] px-2.5 sm:px-5 lg:px-6">
+              <header className="sticky top-0 z-40 bg-transparent pb-1.5 pt-[max(8px,env(safe-area-inset-top))] transition-all duration-200 lg:pb-2 lg:pt-[max(10px,env(safe-area-inset-top))]">
+                <div className="mx-auto max-w-[1440px] px-3 sm:px-5 lg:px-6">
                   <div
                     data-liquid=""
                     className={`tahoe-header-pill liquid-glass ${scrollCompact ? 'is-compact' : ''}`}
@@ -1447,20 +1450,20 @@ export const Layout: React.FC<LayoutProps> = ({
                         type="button"
                         onClick={() => setMobileSheetOpen(true)}
                         aria-label="Mở danh mục học tập"
-                        className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--fl-ink)] transition-colors hover:bg-[var(--fl-accent-soft)] lg:hidden zopa-btn-press ${FOCUS_RING}`}
+                        className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--fl-ink)] transition-colors hover:bg-[var(--fl-accent-soft)] lg:hidden zopa-btn-press ${FOCUS_RING}`}
                       >
-                        <Menu className="h-5 w-5 text-[var(--fl-accent)]" />
+                        <Menu className="h-[19px] w-[19px] text-[var(--fl-accent)]" />
                       </button>
 
                       <button
                         type="button"
                         onClick={() => handleSelectItem(NAV_GROUPS[0].items[0], false)}
-                        className={`flex shrink-0 items-center gap-2 rounded-full pr-1 text-left ${
+                        className={`flex shrink-0 items-center gap-1.5 rounded-full pr-1 text-left sm:gap-2 ${
                           isOnHome ? 'inline-flex' : 'hidden lg:inline-flex'
                         } ${FOCUS_RING}`}
                         title="Zopalish — Trang chủ"
                       >
-                        <ZopalishLogo variant="icon" size={26} />
+                        <ZopalishLogo variant="icon" size={24} />
                         <span className="text-[15px] font-bold tracking-[-0.03em] text-[var(--fl-ink)]">
                           Zopalish
                         </span>
@@ -1684,10 +1687,10 @@ export const Layout: React.FC<LayoutProps> = ({
                               }
                               data-testid="header-login-btn"
                               aria-label="Đăng nhập"
-                              className={`tahoe-cta-pill inline-flex h-9 min-w-[38px] items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold lg:h-[36px] lg:px-3.5 zopa-btn-press ${FOCUS_RING}`}
+                              className={`tahoe-cta-pill inline-flex h-[34px] min-w-[34px] items-center justify-center gap-1.5 rounded-full px-3 text-[11.5px] font-semibold lg:h-[36px] lg:px-3.5 lg:text-xs zopa-btn-press ${FOCUS_RING}`}
                             >
                               <LogIn className="h-3.5 w-3.5" />
-                              <span className="hidden sm:inline">Đăng nhập</span>
+                              <span className="hidden min-[360px]:inline">Đăng nhập</span>
                             </button>
                             <button
                               type="button"
@@ -1849,7 +1852,7 @@ export const Layout: React.FC<LayoutProps> = ({
           )}
 
           {/* Open Floating Grid Shell (EXACT AIN Korea aesthetic — zero outer window box border!) */}
-          <div className="mx-auto flex w-full max-w-[1440px] flex-1 items-start gap-5 px-3.5 pt-2 sm:px-5 lg:px-6 lg:pt-3">
+          <div className="mx-auto flex w-full max-w-[1440px] flex-1 items-start gap-5 px-3.5 pt-1 sm:px-5 lg:px-6 lg:pt-3">
           {/* Floating Frosted Porcelain Left Rail Card (matches AIN Korea filter-rail!) */}
           {showDesktopSidebar && (
             <aside
@@ -2214,7 +2217,7 @@ export const Layout: React.FC<LayoutProps> = ({
           {/* Main Content Shell */}
           <div className="flex min-w-0 flex-1 flex-col">
             {/* Main Viewport */}
-            <main className="w-full min-w-0 flex-1 pb-28 pt-0 lg:pb-28">
+            <main className="w-full min-w-0 flex-1 pb-[calc(94px+env(safe-area-inset-bottom))] pt-0 lg:pb-28">
               <RouteTransitionWrapper routeKey={activeRoute}>{children}</RouteTransitionWrapper>
               {!strictExam && !distractionFree && (
                 <footer className="mt-10 pb-2">
@@ -2351,7 +2354,7 @@ export const Layout: React.FC<LayoutProps> = ({
           {!strictExam && (
             <nav
               aria-label="Thanh điều hướng nhanh di động"
-              className={`pointer-events-none fixed inset-x-3 bottom-[max(0.6rem,env(safe-area-inset-bottom))] z-40 mx-auto max-w-[400px] transition-transform duration-200 lg:hidden ${
+              className={`pointer-events-none fixed inset-x-4 bottom-[max(12px,env(safe-area-inset-bottom))] z-40 mx-auto max-w-[392px] transition-transform duration-200 lg:hidden ${
                 scrollCompact && activeRoute === 'stories' ? 'translate-y-1 opacity-95' : 'translate-y-0 opacity-100'
               }`}
             >

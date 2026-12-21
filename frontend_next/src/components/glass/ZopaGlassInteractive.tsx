@@ -295,11 +295,13 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
       <GlassSurface
         level={3}
         rounded="rounded-full"
-        radiusPx={30}
-        bevelDepth={16}
-        refractionScale={dragging || lifted ? 26 : 18}
-        aberration={dragging ? 3.4 : 2.2}
-        className={`min-w-0 flex-1 px-1 transition-all duration-200 ${compact ? 'py-0.5' : 'py-1'}`}
+        radiusPx={32}
+        bevelDepth={14}
+        refractionScale={dragging || lifted ? 22 : 13}
+        aberration={dragging ? 2.2 : 1.0}
+        className={`zopa-ios-tabbar min-w-0 flex-1 px-[5px] transition-all duration-200 ${
+          compact ? 'py-[3px]' : 'py-[4px]'
+        }`}
       >
         <div
           ref={trackRef}
@@ -313,7 +315,7 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
           style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}
           className="relative grid touch-none select-none items-center"
         >
-          {/* Base crisp tab track */}
+          {/* Base crisp iOS 26 tab track */}
           {items.map((tab, idx) => {
             const Icon = tab.icon;
             const active = tab.id === activeId;
@@ -330,23 +332,23 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
                 onClick={() => {
                   if (!suppressClickRef.current && !dragging) tab.onSelect();
                 }}
-                className={`relative z-[1] flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-0.5 py-1 text-[10px] sm:text-[11px] font-bold leading-none transition-opacity duration-150 ${
+                className={`relative z-[1] flex min-h-[50px] min-w-0 flex-col items-center justify-center gap-[3px] rounded-full px-0.5 py-[6px] text-[10px] font-semibold leading-none tracking-[-0.01em] transition-opacity duration-150 ${
                   active && !dragging
                     ? 'opacity-0'
-                    : 'text-[var(--ink)]/78 opacity-85 dark:text-slate-300'
+                    : 'text-[#1c263a]/75 opacity-90 dark:text-slate-300/85'
                 }`}
               >
-                <Icon className="h-[18px] w-[18px] shrink-0" />
+                <Icon className="h-[19px] w-[19px] shrink-0 stroke-[1.85]" />
                 {!compact && <span className="whitespace-nowrap">{tab.label}</span>}
               </button>
             );
           })}
 
-          {/* Crystal Magnifying Optical Liquid Glass Lens + Refracted Bright Blue Twin Grid */}
+          {/* iOS 26 Liquid Glass Active Lens Capsule */}
           <div
             ref={lensWrapperRef}
             aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 left-0 z-[5] overflow-hidden rounded-full"
+            className="pointer-events-none absolute inset-y-[1px] left-0 z-[5] overflow-hidden rounded-full"
             style={{
               width: `${activeWidth}px`,
               transform: `translate3d(${activeLeft}px, 0, 0)`,
@@ -354,7 +356,11 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
                 'transform 320ms cubic-bezier(0.22, 1.18, 0.36, 1), width 260ms cubic-bezier(0.22, 1, 0.36, 1)',
             }}
           >
-            <GlassLens lifted={lifted || dragging} stretching={velocityX} className="absolute inset-0 h-full w-full" />
+            <GlassLens
+              lifted={lifted || dragging}
+              stretching={velocityX}
+              className="zopa-ios-tab-lens absolute inset-0 h-full w-full"
+            />
             <div
               ref={lensMirrorRef}
               className="absolute inset-y-0 left-0 z-[6] grid items-center"
@@ -362,8 +368,7 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
                 width: `${trackWidthPx}px`,
                 gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))`,
                 transform: `translate3d(${-activeLeft}px, 0, 0)`,
-                transition:
-                  'transform 320ms cubic-bezier(0.22, 1.18, 0.36, 1)',
+                transition: 'transform 320ms cubic-bezier(0.22, 1.18, 0.36, 1)',
               }}
             >
               {items.map((tab) => {
@@ -371,13 +376,13 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
                 return (
                   <div
                     key={`lens-${tab.id}`}
-                    className="flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-0.5 px-0.5 py-1 text-[10px] sm:text-[11px] font-extrabold leading-none text-blue-600 drop-shadow-[0_1px_6px_rgba(37,99,235,0.28)] dark:text-sky-400"
+                    className="flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-[3px] px-0.5 py-[5px] text-[10px] font-bold leading-none tracking-[-0.01em] text-[var(--fl-accent,#1463e8)] dark:text-white"
                     style={{
-                      transform: lifted || dragging ? 'scale(1.16)' : 'scale(1.08)',
+                      transform: lifted || dragging ? 'scale(1.07)' : 'scale(1)',
                       transition: 'transform 160ms cubic-bezier(0.22, 1, 0.36, 1)',
                     }}
                   >
-                    <Icon className="h-[19px] w-[19px] shrink-0 stroke-[2.3]" />
+                    <Icon className="h-[19px] w-[19px] shrink-0 stroke-[2.2]" />
                     {!compact && <span className="whitespace-nowrap">{tab.label}</span>}
                   </div>
                 );

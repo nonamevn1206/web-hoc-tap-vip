@@ -735,50 +735,60 @@ export const HomePage: React.FC<HomePageProps> = ({
     () =>
       (Object.keys(AGE_PROFILE_META) as AgeProfile[]).map((key) => ({
         value: key,
-        label: AGE_PROFILE_META[key].shortLabel,
+        label:
+          key === 'adult' ? (
+            <>
+              <span className="sm:hidden">ĐH &amp; Thi</span>
+              <span className="hidden sm:inline">{AGE_PROFILE_META[key].shortLabel}</span>
+            </>
+          ) : (
+            AGE_PROFILE_META[key].shortLabel
+          ),
         title: AGE_PROFILE_META[key].label,
       })),
     []
   );
 
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="space-y-3 sm:space-y-6">
       {(authState === 'SIGNED_OUT' || authState === 'GUEST') && (
         <div
           data-testid="home-auth-banner"
-          className="liquid-glass-card flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5 sm:px-5 sm:py-3"
+          className="liquid-glass-card flex items-center justify-between gap-2 !rounded-[20px] px-3 py-2 sm:!rounded-[22px] sm:flex-wrap sm:gap-2.5 sm:px-5 sm:py-3"
         >
           <div className="flex min-w-0 items-center gap-2 text-xs sm:text-sm">
-            <span className="inline-flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-full bg-indigo-500/15 text-indigo-600 dark:text-sky-300">
+            <span className="hidden h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--fl-accent-soft)] text-[var(--fl-accent)] sm:inline-flex sm:h-8 sm:w-8">
               <UserCheck className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             </span>
             {authState === 'SIGNED_OUT' ? (
               <div className="min-w-0">
-                <p className="truncate font-extrabold text-[#1A2642] dark:text-white">
-                  Chào mừng đến Zopalish · Chưa đăng nhập
+                <p className="truncate font-bold text-[var(--fl-ink)]">
+                  <span className="sm:hidden">Chưa đăng nhập</span>
+                  <span className="hidden sm:inline">Chào mừng đến Zopalish · Chưa đăng nhập</span>
                 </p>
-                <p className="hidden text-[11px] text-[#505F7D] sm:block dark:text-slate-300">
+                <p className="hidden text-[11px] text-[var(--fl-muted)] sm:block">
                   Đăng nhập để đồng bộ lộ trình, SRS và ghi chú cá nhân, hoặc trải nghiệm thử ngay không cần tài khoản.
                 </p>
               </div>
             ) : (
               <div className="min-w-0">
-                <p className="truncate font-extrabold text-amber-800 dark:text-amber-200">
-                  Khách — Chưa đăng nhập
+                <p className="truncate font-bold text-amber-800 dark:text-amber-200">
+                  <span className="sm:hidden">Chế độ Khách</span>
+                  <span className="hidden sm:inline">Khách — Chưa đăng nhập</span>
                 </p>
-                <p className="hidden text-[11px] text-[#505F7D] sm:block dark:text-slate-300">
+                <p className="hidden text-[11px] text-[var(--fl-muted)] sm:block">
                   Tiến độ học thử đang lưu tạm trên trình duyệt này. Đăng nhập hoặc tạo tài khoản để đồng bộ lâu dài.
                 </p>
               </div>
             )}
           </div>
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {onOpenAuth && (
               <>
                 <button
                   type="button"
                   onClick={() => onOpenAuth('login')}
-                  className="inline-flex min-h-[38px] sm:min-h-[44px] items-center gap-1.5 rounded-xl bg-[#1761e6] px-3 py-1.5 sm:px-4 sm:py-2 text-xs font-bold text-white shadow-sm hover:brightness-110"
+                  className="tahoe-cta-pill inline-flex min-h-[34px] items-center gap-1 rounded-full px-2.5 py-1.5 text-[11.5px] font-semibold whitespace-nowrap sm:min-h-[38px] sm:gap-1.5 sm:px-4 sm:text-xs"
                 >
                   <LogIn className="h-3.5 w-3.5" />
                   <span>Đăng nhập</span>
@@ -786,9 +796,9 @@ export const HomePage: React.FC<HomePageProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenAuth('register')}
-                  className="hidden sm:inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3.5 py-2 text-xs font-bold text-[var(--ink)] hover:border-[var(--blue)]"
+                  className="zopa-outline-pill hidden min-h-[38px] items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold sm:inline-flex"
                 >
-                  <UserPlus className="h-3.5 w-3.5 text-[var(--blue)]" />
+                  <UserPlus className="h-3.5 w-3.5 text-[var(--fl-accent)]" />
                   <span>Đăng ký</span>
                 </button>
               </>
@@ -797,7 +807,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               <button
                 type="button"
                 onClick={onEnterGuest}
-                className="inline-flex min-h-[38px] sm:min-h-[44px] items-center gap-1.5 rounded-xl border border-[#d5e3fc] bg-[#edf4ff] px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs font-bold text-[#1761e6] hover:bg-blue-100 dark:border-[#30425d] dark:bg-[#203a61] dark:text-[#e7efff]"
+                className="zopa-outline-pill inline-flex min-h-[34px] items-center gap-1 rounded-full px-2.5 py-1.5 text-[11.5px] font-semibold whitespace-nowrap text-[var(--fl-accent)] sm:min-h-[38px] sm:px-3.5 sm:text-xs"
               >
                 <Sparkles className="h-3.5 w-3.5" />
                 <span>Học thử</span>
@@ -807,15 +817,18 @@ export const HomePage: React.FC<HomePageProps> = ({
         </div>
       )}
 
-      {/* macOS Control Center Bento Row 1: Compact Welcome Hero (7 cols) + CEFR & Activity Widget (5 cols) */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <LiquidGlassCard className="relative flex flex-col justify-between gap-5 overflow-hidden p-5 sm:p-6 lg:col-span-7">
-          <div className="min-w-0 space-y-2.5">
-            <div className="inline-flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-full border border-[var(--fl-line)] bg-white/65 px-3 py-1 text-[11.5px] text-[var(--fl-muted)] dark:bg-white/[0.06]">
+      {/* Bento Row 1: Compact Welcome Hero (7 cols) + CEFR & Activity Widget (5 cols) */}
+      <div className="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-12">
+        <LiquidGlassCard className="relative flex flex-col justify-between gap-3.5 overflow-hidden !rounded-[24px] p-4 sm:gap-5 sm:p-6 lg:col-span-7">
+          <div className="min-w-0 space-y-2 sm:space-y-2.5">
+            <div className="inline-flex max-w-full flex-nowrap items-center gap-x-1.5 overflow-x-auto no-scrollbar rounded-full border border-[var(--fl-line)] bg-white/70 px-2.5 py-1 text-[11px] whitespace-nowrap text-[var(--fl-muted)] sm:gap-x-2 sm:px-3 sm:text-[11.5px] dark:bg-white/[0.06]">
               <span className="tahoe-live-dot" aria-hidden="true" />
-              <span className="font-semibold text-[var(--fl-accent)]">{getGentleGreeting()}</span>
-              <span className="opacity-40" aria-hidden="true">·</span>
-              <span className="font-mono font-semibold text-[var(--fl-ink)]">{currentCefr}</span>
+              <span className="font-semibold text-[var(--fl-accent)]">
+                <span className="sm:hidden">Hôm nay</span>
+                <span className="hidden sm:inline">{getGentleGreeting()}</span>
+              </span>
+              <span className="hidden opacity-40 sm:inline" aria-hidden="true">·</span>
+              <span className="hidden font-mono font-semibold text-[var(--fl-ink)] sm:inline">{currentCefr}</span>
               <span className="opacity-40" aria-hidden="true">·</span>
               <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-300">
                 <Calendar className="h-3 w-3" />
@@ -829,61 +842,63 @@ export const HomePage: React.FC<HomePageProps> = ({
             <WordStagger
               as="h1"
               text={`Không gian học tập của ${getSafeLearnerName(profile)}`}
-              className="tahoe-hero-title text-2xl font-bold tracking-[-0.03em] sm:text-[32px] sm:leading-[1.14]"
+              className="tahoe-hero-title text-[24px] leading-[1.16] font-bold tracking-[-0.032em] [text-wrap:balance] sm:text-[32px] sm:leading-[1.14]"
             />
-            <p className="max-w-xl text-xs leading-relaxed text-[var(--fl-muted)] sm:text-[14px]">
+            <p className="max-w-xl text-[13px] leading-[1.45] text-[var(--fl-muted)] sm:text-[14px] sm:leading-relaxed">
               Học đều đặn theo nhịp độ thoải mái của riêng bạn — không áp lực điểm số hay đồng hồ đếm ngược.
             </p>
           </div>
 
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center gap-2.5">
+          <div className="space-y-2.5 sm:space-y-3">
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5">
               <MagneticGlassButton
                 variant="primary"
                 size="md"
                 onClick={() => onNavigate('roadmap')}
                 data-testid="home-continue-learning-btn"
-                className="min-h-[42px]"
+                className="min-h-[42px] whitespace-nowrap !px-3 !text-[12.5px] sm:!px-4 sm:!text-sm"
               >
-                <Play className="h-3.5 w-3.5" />
-                <span>Tiếp tục học ngay</span>
-                <ArrowRight className="h-3.5 w-3.5" />
+                <Play className="h-3.5 w-3.5 shrink-0" />
+                <span className="sm:hidden">Tiếp tục học</span>
+                <span className="hidden sm:inline">Tiếp tục học ngay</span>
+                <ArrowRight className="hidden h-3.5 w-3.5 sm:inline" />
               </MagneticGlassButton>
               <MagneticGlassButton
                 variant="glass"
                 size="md"
                 onClick={() => onNavigate('roadmap', 'tab=placement')}
-                className="min-h-[42px]"
+                className="min-h-[42px] whitespace-nowrap !px-3 !text-[12.5px] sm:!px-4 sm:!text-sm"
               >
-                <Compass className="h-3.5 w-3.5 text-[var(--fl-accent)]" />
-                <span>{hasCefr ? 'Đánh giá lại' : 'Kiểm tra đầu vào'}</span>
+                <Compass className="h-3.5 w-3.5 shrink-0 text-[var(--fl-accent)]" />
+                <span className="sm:hidden">{hasCefr ? 'Đánh giá lại' : 'Đầu vào'}</span>
+                <span className="hidden sm:inline">{hasCefr ? 'Đánh giá lại' : 'Kiểm tra đầu vào'}</span>
               </MagneticGlassButton>
             </div>
 
-            <div className="space-y-1.5 pt-1">
-              <div className="max-w-full overflow-x-auto no-scrollbar">
-                <LiquidSegmentedControl<AgeProfile>
-                  options={ageTrackOptions}
-                  value={ageProfile}
-                  onChange={setAgeProfile}
-                  layoutId="home-age-tab-pill"
-                  ariaLabel="Chọn hồ sơ độ tuổi"
-                  size="sm"
-                  wrap={false}
-                />
-              </div>
-              <p className="text-[11px] text-[var(--fl-soft)]">
+            <div className="space-y-1.5 pt-0.5 sm:pt-1">
+              <LiquidSegmentedControl<AgeProfile>
+                options={ageTrackOptions}
+                value={ageProfile}
+                onChange={setAgeProfile}
+                layoutId="home-age-tab-pill"
+                ariaLabel="Chọn hồ sơ độ tuổi"
+                size="sm"
+                wrap={false}
+                className="w-full sm:w-auto"
+                buttonClassName="flex-1 sm:flex-none"
+              />
+              <p className="text-[11px] leading-snug text-[var(--fl-soft)]">
                 {AGE_PROFILE_META[ageProfile].desc}
               </p>
             </div>
           </div>
         </LiquidGlassCard>
 
-        {/* Right Widget: CEFR Scale + 7-Day Activity (macOS Screen Time style) */}
+        {/* Right Widget: CEFR Scale + 7-Day Activity */}
         <ScrollRevealBlock delay={0.05} className="lg:col-span-5">
           <LiquidGlassCard
             id="zopa-personal-progress"
-            className="flex h-full flex-col justify-center gap-6 p-5 sm:p-6"
+            className="flex h-full flex-col justify-center gap-4 !rounded-[24px] p-4 sm:gap-6 sm:p-6"
           >
             <div>
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -951,12 +966,12 @@ export const HomePage: React.FC<HomePageProps> = ({
                   <CountUpNumber value={weeklyMinutes} suffix=" phút" />
                 </span>
               </div>
-              <div className="mt-2.5 grid grid-cols-7 gap-1.5">
+              <div className="mt-2.5 grid grid-cols-7 gap-1 sm:gap-1.5">
                 {activityPills.map((pill) => (
                   <div
                     key={pill.key}
                     title={`${pill.key}: ${pill.minutes} phút`}
-                    className={`flex flex-col items-center rounded-xl border px-1 py-2 text-center transition-colors ${
+                    className={`flex flex-col items-center rounded-[13px] border px-0.5 py-1.5 text-center transition-colors sm:rounded-xl sm:px-1 sm:py-2 ${
                       pill.active
                         ? 'border-emerald-300/70 bg-emerald-50/80 text-emerald-800 dark:border-emerald-700/60 dark:bg-emerald-950/45 dark:text-emerald-200'
                         : pill.isToday
@@ -1002,13 +1017,13 @@ export const HomePage: React.FC<HomePageProps> = ({
           </div>
         </div>
       ) : (
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        {/* Continue Learning (macOS App Store Today tint glass card) */}
+      <div className="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-12">
+        {/* Continue Learning (App Store Today tint glass card) */}
         <ScrollRevealBlock className="lg:col-span-7">
           <div
             id="zopa-continue-learning"
             data-liquid=""
-            className="macos-feature-tint liquid-glass relative flex h-full flex-col justify-between overflow-hidden rounded-[20px] p-5 sm:p-6"
+            className="macos-feature-tint liquid-glass relative flex h-full flex-col justify-between overflow-hidden rounded-[24px] p-4 sm:rounded-[22px] sm:p-6"
           >
             <div className="relative space-y-2.5">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-white/70 bg-white/80 px-3 py-1 text-[11px] font-bold text-[var(--fl-accent)] dark:border-white/15 dark:bg-white/10">
@@ -1052,14 +1067,14 @@ export const HomePage: React.FC<HomePageProps> = ({
         </ScrollRevealBlock>
 
         {/* Control Center 2x2 Quick Launchpad */}
-        <LiquidGlassCard className="flex flex-col justify-between p-5 lg:col-span-5">
-          <div className="mb-3 flex items-center justify-between">
+        <LiquidGlassCard className="flex flex-col justify-between !rounded-[24px] p-4 sm:p-5 lg:col-span-5">
+          <div className="mb-2.5 flex items-center justify-between sm:mb-3">
             <h2 className="text-[13.5px] font-bold tracking-[-0.01em] text-[var(--fl-ink)]">
               Khám phá nhanh
             </h2>
             <span className="text-[11px] font-medium text-[var(--fl-muted)]">Phân hệ chính</span>
           </div>
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
             {[
               { label: 'Đọc truyện', sub: 'Song ngữ & tra từ', route: 'stories' as const, icon: BookOpen, tone: 'is-sapphire' },
               { label: 'Nghe & xem', sub: 'Nhạc & Video', route: 'music' as const, icon: Headphones, tone: 'is-sky' },
@@ -1072,7 +1087,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                   key={tile.label}
                   type="button"
                   onClick={() => onNavigate(tile.route)}
-                  className={`group flex items-center gap-3 rounded-[16px] border border-[var(--fl-line)] bg-white/75 p-3 text-left transition hover:border-blue-400/35 hover:bg-white dark:bg-white/[0.05] dark:hover:bg-white/[0.1] ${FOCUS_RING}`}
+                  className={`group flex items-center gap-2.5 rounded-[16px] border border-[var(--fl-line)] bg-white/75 p-2.5 text-left transition hover:border-blue-400/35 hover:bg-white sm:gap-3 sm:p-3 dark:bg-white/[0.05] dark:hover:bg-white/[0.1] ${FOCUS_RING}`}
                 >
                   <span className={`macos-dock-squircle ${tile.tone} !h-9 !w-9 shrink-0 !rounded-[10px]`}>
                     <TileIcon className="h-4 w-4" />
