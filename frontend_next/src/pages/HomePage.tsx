@@ -819,7 +819,7 @@ export const HomePage: React.FC<HomePageProps> = ({
 
       {/* Bento Row 1: Compact Welcome Hero (7 cols) + CEFR & Activity Widget (5 cols) */}
       <div className="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-12">
-        <LiquidGlassCard className="relative flex flex-col justify-between gap-3.5 overflow-hidden !rounded-[24px] p-4 sm:gap-5 sm:p-6 lg:col-span-7">
+        <LiquidGlassCard dataTilt="hero" sheen className="relative flex flex-col justify-between gap-3.5 overflow-hidden !rounded-[24px] p-4 sm:gap-5 sm:p-6 lg:col-span-7">
           <div className="min-w-0 space-y-2 sm:space-y-2.5">
             <div className="inline-flex max-w-full flex-nowrap items-center gap-x-1.5 overflow-x-auto no-scrollbar rounded-full border border-[var(--fl-line)] bg-white/70 px-2.5 py-1 text-[11px] whitespace-nowrap text-[var(--fl-muted)] sm:gap-x-2 sm:px-3 sm:text-[11.5px] dark:bg-white/[0.06]">
               <span className="tahoe-live-dot" aria-hidden="true" />
@@ -898,6 +898,8 @@ export const HomePage: React.FC<HomePageProps> = ({
         <ScrollRevealBlock delay={0.05} className="lg:col-span-5">
           <LiquidGlassCard
             id="zopa-personal-progress"
+            dataTilt="soft"
+            sheen
             className="flex h-full flex-col justify-center gap-4 !rounded-[24px] p-4 sm:gap-6 sm:p-6"
           >
             <div>
@@ -1023,8 +1025,10 @@ export const HomePage: React.FC<HomePageProps> = ({
           <div
             id="zopa-continue-learning"
             data-liquid=""
+            data-tilt="soft"
             className="macos-feature-tint liquid-glass relative flex h-full flex-col justify-between overflow-hidden rounded-[24px] p-4 sm:rounded-[22px] sm:p-6"
           >
+            <span aria-hidden="true" className="zopa-sheen-bar" />
             <div className="relative space-y-2.5">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-white/70 bg-white/80 px-3 py-1 text-[11px] font-bold text-[var(--fl-accent)] dark:border-white/15 dark:bg-white/10">
                 <Sparkles className="h-3.5 w-3.5" />
@@ -1067,7 +1071,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         </ScrollRevealBlock>
 
         {/* Control Center 2x2 Quick Launchpad */}
-        <LiquidGlassCard className="flex flex-col justify-between !rounded-[24px] p-4 sm:p-5 lg:col-span-5">
+        <LiquidGlassCard dataTilt="soft" className="flex flex-col justify-between !rounded-[24px] p-4 sm:p-5 lg:col-span-5">
           <div className="mb-2.5 flex items-center justify-between sm:mb-3">
             <h2 className="text-[13.5px] font-bold tracking-[-0.01em] text-[var(--fl-ink)]">
               Khám phá nhanh
@@ -1086,8 +1090,9 @@ export const HomePage: React.FC<HomePageProps> = ({
                 <button
                   key={tile.label}
                   type="button"
+                  data-liquid=""
                   onClick={() => onNavigate(tile.route)}
-                  className={`group flex items-center gap-2.5 rounded-[16px] border border-[var(--fl-line)] bg-white/75 p-2.5 text-left transition hover:border-blue-400/35 hover:bg-white sm:gap-3 sm:p-3 dark:bg-white/[0.05] dark:hover:bg-white/[0.1] ${FOCUS_RING}`}
+                  className={`group zopa-press-spring flex items-center gap-2.5 rounded-[16px] border border-[var(--fl-line)] bg-white/75 p-2.5 text-left transition hover:-translate-y-0.5 hover:border-blue-400/35 hover:bg-white hover:shadow-sm sm:gap-3 sm:p-3 dark:bg-white/[0.05] dark:hover:bg-white/[0.1] ${FOCUS_RING}`}
                 >
                   <span className={`macos-dock-squircle ${tile.tone} !h-9 !w-9 shrink-0 !rounded-[10px]`}>
                     <TileIcon className="h-4 w-4" />
@@ -1151,7 +1156,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       )}
 
       {/* Row 3: Quick Daily Micro-Lesson (compact full-width macOS card) */}
-      <LiquidGlassCard className="p-5">
+      <LiquidGlassCard dataReveal className="p-4 sm:p-5">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-1">
             <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--fl-accent)]">
@@ -1213,6 +1218,8 @@ export const HomePage: React.FC<HomePageProps> = ({
               <ScrollRevealBlock key={rec.id} delay={Math.min(idx * 0.04, 0.16)}>
                 <LiquidGlassCard
                   interactive
+                  sheen
+                  dataTilt="soft"
                   onClick={() => onNavigate(rec.route, rec.hashQuery)}
                   className="flex h-full flex-col justify-between p-4"
                 >
