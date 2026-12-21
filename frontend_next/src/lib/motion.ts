@@ -473,7 +473,7 @@ export function LiquidSegmentedControl<T extends string = string>({
 
   const sizeClasses =
     size === 'sm'
-      ? 'px-2.5 py-1 text-[11px]'
+      ? 'px-2 sm:px-2.5 py-1 text-[10.5px] sm:text-[11px]'
       : size === 'lg'
         ? 'px-3.5 py-2 text-xs sm:text-sm'
         : 'px-2.5 sm:px-3 py-1.5 text-xs';
@@ -508,8 +508,8 @@ export function LiquidSegmentedControl<T extends string = string>({
   };
 
   const containerClass = `liquid-glass-surface inline-flex max-w-full ${
-    wrap ? 'flex-wrap' : 'flex-nowrap overflow-x-auto'
-  } items-center gap-1 rounded-2xl p-1 ${className}`.trim();
+    wrap ? 'flex-wrap' : 'flex-nowrap overflow-x-auto no-scrollbar'
+  } items-center gap-0.5 sm:gap-1 rounded-2xl p-1 ${className}`.trim();
 
   const pillClass = `liquid-glass-pill pointer-events-none absolute inset-0 rounded-xl border border-white/90 bg-white/95 shadow-[inset_0_1px_0_rgba(255,255,255,0.98),0_2px_10px_-2px_rgba(32,44,73,0.12)] dark:border-sky-300/30 dark:bg-gradient-to-b dark:from-[#38BDF8]/25 dark:to-[#8B5CF6]/20 dark:shadow-[inset_0_1px_0_rgba(186,230,253,0.34),0_4px_14px_-2px_rgba(2,8,23,0.55)] ${pillClassName}`.trim();
 
@@ -522,9 +522,11 @@ export function LiquidSegmentedControl<T extends string = string>({
     },
     ...options.map((opt, idx) => {
       const active = opt.value === value;
-      const btnClass = `relative inline-flex items-center justify-center gap-1.5 rounded-xl font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-45 ${sizeClasses} ${
+      const btnClass = `relative inline-flex items-center justify-center gap-1.5 rounded-xl font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-45 ${
+        wrap ? '' : 'whitespace-nowrap shrink-0'
+      } ${sizeClasses} ${
         active
-          ? 'text-indigo-800 dark:text-white'
+          ? 'text-[var(--fl-accent,#1463e8)] dark:text-white'
           : 'text-[#505F7D] hover:text-[#1A2642] dark:text-slate-300 dark:hover:text-white'
       } ${buttonClassName}`.trim();
 

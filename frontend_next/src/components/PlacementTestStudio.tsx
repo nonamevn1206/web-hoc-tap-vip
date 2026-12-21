@@ -264,7 +264,7 @@ const BUILTIN_PRESCHOOL_ITEMS: PreschoolItem[] = [
     id: 'pre_item_2',
     emoji: '🐶',
     spoken_text: 'Happy dog',
-    prompt: 'Nghe bạn Sao La ZOLA đọc thật chậm và chọn bạn Cún con (Dog) nhé!',
+    prompt: 'Nghe thật chậm và chọn bạn Cún con (Dog) nhé!',
     options: ['🐱 Cat', '🐶 Dog', '🐟 Fish'],
   },
   {
@@ -1111,12 +1111,8 @@ export const PlacementTestStudio: React.FC<PlacementTestStudioProps> = ({
         >
           <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
             <div className="flex items-center gap-4">
-              <div className="flex h-[84px] w-[94px] shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-teal-500/25 to-indigo-500/25 ring-1 ring-white/70">
-                <img
-                  src="/assets/brand/zopa-official-cutout.png"
-                  alt="Linh vật Zopa"
-                  className="h-16 w-16 object-contain drop-shadow-md"
-                />
+              <div className="flex h-[72px] w-[72px] shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-md">
+                <Award className="h-9 w-9" />
               </div>
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">

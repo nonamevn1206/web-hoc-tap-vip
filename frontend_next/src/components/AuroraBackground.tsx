@@ -5,19 +5,16 @@ interface AuroraBackgroundProps {
 }
 
 /**
- * macOS Tahoe 26 soft studio skylight backdrop.
- * Lightweight two-orb radial ambient stage so crystal Liquid Glass surfaces
- * refract genuine subtle color depth in both Light and Dark modes.
+ * Authentic macOS Tahoe 26 / Sequoia desktop wallpaper backdrop.
+ * Smooth luminous alpine sky-porcelain gradients in Light Mode and deep
+ * midnight sapphire waves in Dark Mode — calm, crisp, zero distracting blobs.
  */
 export const AuroraBackground: React.FC<AuroraBackgroundProps> = ({ className = '' }) => {
   return (
     <div
       aria-hidden="true"
-      className={`zopa-ambient-stage ${className}`.trim()}
-    >
-      <span className="zopa-liquid-orb orb-sky" />
-      <span className="zopa-liquid-orb orb-mint" />
-    </div>
+      className={`zopa-ambient-stage zopa-macos-wallpaper ${className}`.trim()}
+    />
   );
 };
 

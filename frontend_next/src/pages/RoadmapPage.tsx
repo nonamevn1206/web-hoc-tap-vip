@@ -7,7 +7,6 @@ import {
   Circle,
   ClipboardCheck,
   Clock,
-  Heart,
   History,
   Layers,
   Loader2,
@@ -112,7 +111,6 @@ export const RoadmapPage: React.FC<RoadmapPageProps> = ({ onNavigate, onProfileR
   const [latestPlacement, setLatestPlacement] = useState<PlacementRecord | null>(null);
   const [placementHistory, setPlacementHistory] = useState<PlacementRecord[]>([]);
   const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [companionName, setCompanionName] = useState('Zopa');
   const [loading, setLoading] = useState(true);
   const [savingPlan, setSavingPlan] = useState(false);
   const [planNotice, setPlanNotice] = useState<string | null>(null);
@@ -267,12 +265,6 @@ export const RoadmapPage: React.FC<RoadmapPageProps> = ({ onNavigate, onProfileR
 
   useEffect(() => {
     loadRoadmap();
-    apiGet<{ companion?: { nickname?: string }; nickname?: string }>('/api/companion/state')
-      .then((res) => {
-        const nick = res?.companion?.nickname || res?.nickname;
-        if (nick) setCompanionName(nick);
-      })
-      .catch(() => {});
 
     const onSubnav = () => setActiveTab(parseTabFromHash());
     window.addEventListener('zopa:subnav', onSubnav);
@@ -413,16 +405,6 @@ export const RoadmapPage: React.FC<RoadmapPageProps> = ({ onNavigate, onProfileR
                 <CalendarDays className="h-3.5 w-3.5" />
                 <span>Lộ trình học cá nhân hóa ({totalPlanDays} ngày)</span>
               </span>
-              {onNavigate && (
-                <button
-                  type="button"
-                  onClick={() => onNavigate('companion')}
-                  className={`inline-flex items-center gap-1.5 rounded-full bg-teal-500/12 px-3 py-1 text-xs font-bold text-teal-800 transition-colors hover:bg-teal-500/20 dark:bg-teal-400/15 dark:text-teal-200 ${FOCUS_RING}`}
-                >
-                  <Heart className="h-3 w-3" />
-                  <span>{companionName} đang cổ vũ bạn</span>
-                </button>
-              )}
             </div>
 
             <SplitRevealHeading
@@ -1072,8 +1054,8 @@ export const RoadmapPage: React.FC<RoadmapPageProps> = ({ onNavigate, onProfileR
                       )}
 
                       {day.zopa_tip_vi && (
-                        <p className="mt-2.5 rounded-xl bg-teal-50/75 px-3 py-1.5 text-[11px] font-medium text-teal-800 dark:bg-teal-950/40 dark:text-teal-200">
-                          {companionName}: “{day.zopa_tip_vi}”
+                        <p className="mt-2.5 rounded-xl bg-blue-50/75 px-3 py-1.5 text-[11px] font-medium text-blue-900 dark:bg-blue-950/40 dark:text-blue-200">
+                          Gợi ý: “{day.zopa_tip_vi}”
                         </p>
                       )}
                     </div>

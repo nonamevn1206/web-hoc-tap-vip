@@ -69,40 +69,43 @@ export const ZopalishLogo: React.FC<ZopalishLogoProps> = ({
   const crestFillClass = isMono ? 'fill-current' : 'fill-[#38BDF8]';
   const bodyFillClass = isMono ? 'fill-current' : 'fill-white';
 
-  const renderMark = (px: number) =>
-    isMono ? (
-      <svg
-        width={px}
-        height={px}
-        viewBox="0 0 64 64"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-        aria-hidden="true"
-        className="shrink-0"
-      >
-        <rect
-          x="2"
-          y="2"
-          width="60"
-          height="60"
-          rx="16"
-          strokeWidth={2.5}
-          className={badgeFillClass}
-        />
-        <path d={TOP_CREST_FIN_PATH} className={crestFillClass} />
-        <path d={LOWER_Z_BODY_PATH} className={bodyFillClass} />
-        <path d={WAVE_SUBTLE_PATH} className={crestFillClass} opacity={0.75} />
-      </svg>
-    ) : (
-      <img
-        src="/assets/brand/icon-192.png?v=zola268"
-        alt={variant === 'icon' ? 'Zopalish' : ''}
-        width={px}
-        height={px}
-        style={{ width: px, height: px }}
-        className="shrink-0 rounded-xl object-cover shadow-xs ring-1 ring-emerald-300/60 dark:ring-emerald-500/40"
+  const renderMark = (px: number) => (
+    <svg
+      width={px}
+      height={px}
+      viewBox="0 0 64 64"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden={variant === 'icon' ? undefined : true}
+      role={variant === 'icon' ? 'img' : undefined}
+      aria-label={variant === 'icon' ? 'Zopalish' : undefined}
+      className="shrink-0"
+    >
+      {!isMono && (
+        <defs>
+          <linearGradient id="zopalish-sq-grad" x1="4" y1="2" x2="60" y2="62" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#3B82F6" />
+            <stop offset="55%" stopColor="#1761E6" />
+            <stop offset="100%" stopColor="#0F47B8" />
+          </linearGradient>
+        </defs>
+      )}
+      <rect
+        x="2"
+        y="2"
+        width="60"
+        height="60"
+        rx="16"
+        strokeWidth={isMono ? 2.5 : 1}
+        fill={isMono ? 'transparent' : 'url(#zopalish-sq-grad)'}
+        stroke={isMono ? 'currentColor' : 'rgba(255,255,255,0.28)'}
+        className={isMono ? badgeFillClass : undefined}
       />
-    );
+      <path d={TOP_CREST_FIN_PATH} fill={isMono ? 'currentColor' : '#BAE6FD'} />
+      <path d={LOWER_Z_BODY_PATH} fill={isMono ? 'currentColor' : '#FFFFFF'} />
+      <path d={WAVE_SUBTLE_PATH} fill={isMono ? 'currentColor' : '#BAE6FD'} opacity={0.78} />
+    </svg>
+  );
 
   if (variant === 'icon') {
     return (

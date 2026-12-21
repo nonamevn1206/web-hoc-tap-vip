@@ -30,7 +30,7 @@ const MEDIA_KIND_META: Record<MediaKind, { label: string; badgeClass: string }> 
     badgeClass: 'bg-emerald-500/15 text-emerald-700 dark:bg-emerald-400/20 dark:text-emerald-200',
   },
   companion: {
-    label: 'Zopa',
+    label: 'Hướng dẫn',
     badgeClass: 'bg-cyan-500/15 text-cyan-700 dark:bg-cyan-400/20 dark:text-cyan-200',
   },
 };

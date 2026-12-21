@@ -561,11 +561,9 @@ export const GamePlayerHost: React.FC<GamePlayerHostProps> = ({
               data-testid="v25-game-boot-veil"
               className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-[#091529]/92 text-white backdrop-blur-md transition-opacity duration-300"
             >
-              <img
-                src="/assets/brand/zopa-official-avatar.png"
-                alt="Zopa"
-                className="h-14 w-14 animate-bounce rounded-2xl object-cover shadow-lg ring-2 ring-sky-300/60"
-              />
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-lg ring-1 ring-white/25">
+                <Gamepad2 className="h-7 w-7" />
+              </div>
               <div className="text-sm font-black tracking-tight text-sky-100">{game.title}</div>
               <div className="h-1.5 w-36 overflow-hidden rounded-full bg-white/15">
                 <div className="h-full w-2/3 animate-pulse rounded-full bg-gradient-to-r from-sky-400 to-amber-300" />

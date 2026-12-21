@@ -28,7 +28,6 @@ import {
   Upload,
   UserPlus,
   Volume2,
-  Waves,
   Wifi,
   WifiOff,
 } from 'lucide-react';
@@ -44,17 +43,9 @@ import {
   apiDelete,
   apiGet,
   apiPost,
-  apiPut,
   clearAuthSession,
 } from '../lib/api';
 import { usePrefersReducedMotion } from '../lib/motion';
-import {
-  loadStoredZopaSettings,
-  zopaBus,
-  type ZopaDisplaySettings,
-  type ZopaIntensity,
-  type ZopaSettingsPatch,
-} from '../lib/zopaBus';
 import { zopaAudio } from '../lib/audio';
 import {
   analyzeAndCleanStorage,
@@ -271,11 +262,6 @@ export const ProfileSettingsPage: React.FC<ProfileSettingsPageProps> = ({
   const [prefsBusy, setPrefsBusy] = useState(false);
   const [prefsSaved, setPrefsSaved] = useState(false);
   const [prefsError, setPrefsError] = useState<string | null>(null);
-  const [zopaSettings, setZopaSettings] = useState<ZopaDisplaySettings>(() =>
-    loadStoredZopaSettings()
-  );
-  const [zopaSaving, setZopaSaving] = useState(false);
-  const [zopaSavedMsg, setZopaSavedMsg] = useState<string | null>(null);
 
   // Learner Automatic Storage Care (strictly local browser storage; zero admin server controls)
   const [storagePolicy, setStoragePolicy] = useState<StorageCarePolicy>(() =>
@@ -334,12 +320,6 @@ export const ProfileSettingsPage: React.FC<ProfileSettingsPageProps> = ({
   }, [user?.id]);
 
   useEffect(() => {
-    return zopaBus.subscribe((snap) => {
-      setZopaSettings(snap.settings);
-    });
-  }, []);
-
-  useEffect(() => {
     if (tab === 'notebook') {
       setNotesLoading(true);
       Promise.all([
@@ -378,14 +358,6 @@ export const ProfileSettingsPage: React.FC<ProfileSettingsPageProps> = ({
           }
           if (s.language === 'en' || s.language === 'vi') {
             setUiLanguage(s.language);
-          }
-        })
-        .catch(() => {});
-      apiGet<{ settings?: Partial<ZopaDisplaySettings> }>('/api/companion/state')
-        .then((res) => {
-          if (res?.settings) {
-            const merged = zopaBus.setSettings(res.settings);
-            setZopaSettings(merged);
           }
         })
         .catch(() => {});
@@ -478,22 +450,6 @@ export const ProfileSettingsPage: React.FC<ProfileSettingsPageProps> = ({
       );
     } finally {
       setPrefsBusy(false);
-    }
-  };
-
-  const handleUpdateZopaSetting = async (patch: ZopaSettingsPatch) => {
-    const next = zopaBus.setSettings(patch);
-    setZopaSettings(next);
-    setZopaSaving(true);
-    setZopaSavedMsg(null);
-    try {
-      await apiPut('/api/companion/customize', { settings: next });
-      window.dispatchEvent(new CustomEvent('zopa:companion-state-updated'));
-      setZopaSavedMsg('Đã lưu cài đặt Zopa.');
-    } catch {
-      setZopaSavedMsg('Đã lưu trên thiết bị.');
-    } finally {
-      setZopaSaving(false);
     }
   };
 
@@ -1600,208 +1556,6 @@ export const ProfileSettingsPage: React.FC<ProfileSettingsPageProps> = ({
               )}
               </div>
 
-              {/* Trợ lý Sao La ZOLA Settings */}
-              <div className="zopa-card space-y-4 p-5 sm:p-6">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <Waves className="h-5 w-5 text-emerald-500" />
-                    <div>
-                      <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
-                        Trợ lý Sao La ZOLA
-                      </h2>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                        Tùy chỉnh hiển thị, chuyển động, âm thanh và gợi ý của bạn đồng hành ZOLA.
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      window.location.hash = '#companion';
-                    }}
-                    className={`rounded-xl bg-teal-50 px-3 py-1.5 text-[11px] font-bold text-teal-700 hover:bg-teal-100 dark:bg-teal-950/60 dark:text-teal-300 ${FOCUS_RING}`}
-                  >
-                    Mở phòng Zopa
-                  </button>
-                </div>
-
-                <div className="space-y-2.5">
-                  <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs dark:border-slate-700 dark:bg-slate-800/60">
-                    <div>
-                      <div className="font-bold text-slate-800 dark:text-slate-100">
-                        1. Hiển thị Zopa trên màn hình học
-                      </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                        Zopa luôn tự động ẩn khi bạn làm bài Thi thật (Strict Exam).
-                      </div>
-                    </div>
-                    <input
-                      type="checkbox"
-                      data-zopa-setting="visible"
-                      checked={zopaSettings.visible}
-                      onChange={(e) =>
-                        handleUpdateZopaSetting({
-                          visible: e.target.checked,
-                          enabled: e.target.checked,
-                        })
-                      }
-                      className="h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
-                    />
-                  </label>
-
-                  <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs dark:border-slate-700 dark:bg-slate-800/60">
-                    <div>
-                      <div className="font-bold text-slate-800 dark:text-slate-100">
-                        2. Âm thanh &amp; Giọng đọc cổ vũ Zopa
-                      </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                        Bật tiếng chạm bóng nước, chuông cổ vũ và giọng đọc nhẹ nhàng.
-                      </div>
-                    </div>
-                    <input
-                      type="checkbox"
-                      data-zopa-setting="soundEnabled"
-                      checked={zopaSettings.soundEnabled}
-                      onChange={(e) =>
-                        handleUpdateZopaSetting({ soundEnabled: e.target.checked })
-                      }
-                      className="h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
-                    />
-                  </label>
-
-                  <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs dark:border-slate-700 dark:bg-slate-800/60">
-                    <div>
-                      <div className="font-bold text-slate-800 dark:text-slate-100">
-                        3. Bóng nước tương tác nổi
-                      </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                        Hiện bóng nước quanh Zopa để chạm vỡ nhận XP; tắt sẽ ẩn ngay.
-                      </div>
-                    </div>
-                    <input
-                      type="checkbox"
-                      data-zopa-setting="bubblesEnabled"
-                      checked={zopaSettings.bubblesEnabled}
-                      onChange={(e) =>
-                        handleUpdateZopaSetting({ bubblesEnabled: e.target.checked })
-                      }
-                      className="h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
-                    />
-                  </label>
-
-                  <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs dark:border-slate-700 dark:bg-slate-800/60">
-                    <div>
-                      <div className="font-bold text-slate-800 dark:text-slate-100">
-                        4. Gợi ý học tập theo ngữ cảnh
-                      </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                        Hiển thị mẹo học theo từng phân hệ khi chạm vào Zopa.
-                      </div>
-                    </div>
-                    <input
-                      type="checkbox"
-                      data-zopa-setting="suggestionsEnabled"
-                      checked={zopaSettings.suggestionsEnabled}
-                      onChange={(e) =>
-                        handleUpdateZopaSetting({ suggestionsEnabled: e.target.checked })
-                      }
-                      className="h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
-                    />
-                  </label>
-
-                  <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs dark:border-slate-700 dark:bg-slate-800/60">
-                    <div>
-                      <div className="font-bold text-slate-800 dark:text-slate-100">
-                        5. Cho phép kéo thả vị trí Zopa
-                      </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                        Tắt để cố định Zopa tại chỗ và chỉ tương tác bằng cách nhấn.
-                      </div>
-                    </div>
-                    <input
-                      type="checkbox"
-                      data-zopa-setting="draggingEnabled"
-                      checked={zopaSettings.draggingEnabled}
-                      onChange={(e) =>
-                        handleUpdateZopaSetting({ draggingEnabled: e.target.checked })
-                      }
-                      className="h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
-                    />
-                  </label>
-
-                  <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs dark:border-slate-700 dark:bg-slate-800/60">
-                    <div>
-                      <div className="font-bold text-slate-800 dark:text-slate-100">
-                        6. Giảm chuyển động Zopa
-                      </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                        Giữ Zopa đứng yên dịu mắt khi đọc văn bản dài.
-                      </div>
-                    </div>
-                    <input
-                      type="checkbox"
-                      data-zopa-setting="reducedMotion"
-                      checked={zopaSettings.reducedMotion}
-                      onChange={(e) =>
-                        handleUpdateZopaSetting({ reducedMotion: e.target.checked })
-                      }
-                      className="h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
-                    />
-                  </label>
-                </div>
-
-                <div className="space-y-1.5">
-                  <span className="block text-xs font-bold text-slate-700 dark:text-slate-200">
-                    7. Cường độ hoạt động Zopa
-                  </span>
-                  <div
-                    className="grid grid-cols-3 gap-1 rounded-2xl border border-slate-200/80 bg-slate-100/80 p-1 dark:border-slate-700/80 dark:bg-slate-800/75"
-                    data-zopa-setting="intensity"
-                  >
-                    {(
-                      [
-                        { id: 'gentle', label: 'Nhẹ nhàng', activeMatch: ['gentle'] },
-                        { id: 'normal', label: 'Cân bằng', activeMatch: ['normal', 'standard'] },
-                        { id: 'playful', label: 'Sinh động', activeMatch: ['playful', 'lively'] },
-                      ] as Array<{
-                        id: ZopaIntensity;
-                        label: string;
-                        activeMatch: ZopaIntensity[];
-                      }>
-                    ).map((opt) => {
-                      const isActive = opt.activeMatch.includes(zopaSettings.intensity);
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => handleUpdateZopaSetting({ intensity: opt.id })}
-                          className={`relative rounded-xl px-3 py-2 text-xs font-bold transition-colors ${FOCUS_RING} ${
-                            isActive
-                              ? 'text-white'
-                              : 'text-slate-700 dark:text-slate-300'
-                          }`}
-                        >
-                          {isActive && (
-                            <LiquidTabPill
-                              layoutId="settings-zopa-intensity-liquid-pill"
-                              reducedMotion={motionReduced}
-                              className="pointer-events-none absolute inset-0 rounded-xl bg-teal-600 shadow-sm"
-                            />
-                          )}
-                          <span className="relative z-10">{opt.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {(zopaSaving || zopaSavedMsg) && (
-                  <p className="text-[11px] font-semibold text-teal-600 dark:text-teal-300">
-                    {zopaSaving ? 'Đang lưu cài đặt Zopa...' : zopaSavedMsg}
-                  </p>
-                )}
-              </div>
-
               {/* Bộ nhớ và tối ưu tự động (Learner-safe browser storage care) */}
               <div
                 className="zopa-card space-y-4 p-5 sm:p-6"
@@ -2180,7 +1934,7 @@ export const ProfileSettingsPage: React.FC<ProfileSettingsPageProps> = ({
                     <li>Tài khoản, phiên đăng nhập, ghi chú cá nhân và thẻ từ vựng SRS</li>
                     <li>Kết quả xếp lớp CEFR, bài thi thử và bản nháp đang làm</li>
                     <li>Hàng đợi chờ đồng bộ ngoại tuyến (<code>zopa_pending_sync_*</code>)</li>
-                    <li>Tiến trình linh vật ZOLA, gói tải ngoại tuyến và media bạn tự lưu</li>
+                    <li>Gói tải ngoại tuyến và media bạn tự lưu</li>
                   </ul>
                 </div>
 
