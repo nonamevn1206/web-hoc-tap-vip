@@ -478,6 +478,11 @@ def _open_ro_conn(*, exam_catalog=False) -> sqlite3.Connection:
     uri = f"file:{DB_PATH.resolve().as_posix()}?mode=ro"
     conn = sqlite3.connect(uri, uri=True, timeout=15.0, check_same_thread=False)
     conn.row_factory = sqlite3.Row
+    # Set PRAGMA temp_store BEFORE creating any TEMP VIEW; SQLite wipes temp
+    # schema objects when temp_store changes on a connection.
+    conn.execute("PRAGMA temp_store = MEMORY;")
+    conn.execute("PRAGMA cache_size = -16000;")
+    conn.execute("PRAGMA mmap_size = 67108864;")
     if exam_catalog:
         catalog = PROJECT_ROOT / "data" / "aptis_practice.sqlite"
         conn.execute("ATTACH DATABASE ? AS practice", (catalog.resolve().as_uri() + "?mode=ro",))
@@ -511,9 +516,6 @@ def _open_ro_conn(*, exam_catalog=False) -> sqlite3.Connection:
                 UNION ALL SELECT {e_cols} FROM main.exam_sets e
                 WHERE NOT EXISTS (SELECT 1 FROM practice.exam_sets p WHERE p.id=e.id OR p.slug=e.slug)""")
     conn.execute("PRAGMA query_only = ON;")
-    conn.execute("PRAGMA temp_store = MEMORY;")
-    conn.execute("PRAGMA cache_size = -16000;")
-    conn.execute("PRAGMA mmap_size = 67108864;")
     return conn
 
 

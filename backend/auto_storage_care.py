@@ -1151,19 +1151,19 @@ def build_storage_inventory_sync(
             }
         )
 
-    # Scan regenerable & quarantine roots
+    # Scan regenerable & quarantine roots (prioritize transient temp/zopacrawl/failed-dl ahead of bulk TTS/OCR cache)
     scan_roots: list[Path] = [
-        CACHE_TTS_DIR,
-        CACHE_OCR_DIR,
-        CACHE_UPLOADS_TMP_DIR,
-        CACHE_TMP_DIR,
         CACHE_ZOPACRAWL_DIR,
         CACHE_ZOPACRAWL_DL_DIR,
         CACHE_FAILED_DL_DIR,
-        CACHE_LOGS_DIR,
-        LOGS_DIR,
+        CACHE_UPLOADS_TMP_DIR,
+        CACHE_TMP_DIR,
         CACHE_QUARANTINE_DIR,
         CACHE_STAGING_DIR,
+        CACHE_TTS_DIR,
+        CACHE_OCR_DIR,
+        CACHE_LOGS_DIR,
+        LOGS_DIR,
         Path(tempfile.gettempdir()),
     ]
     for er in extra_roots or []:
