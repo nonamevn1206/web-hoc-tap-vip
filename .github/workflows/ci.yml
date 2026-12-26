@@ -101,7 +101,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '20'
           cache: 'npm'
@@ -118,7 +118,7 @@ jobs:
         run: python3 scripts/check_frontend_budget.py
 
       - name: Upload verified frontend dist artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: frontend-dist
           path: frontend_next/dist
@@ -266,7 +266,7 @@ jobs:
           sha256sum android_app/Zopalish-Android-v2.5.1-debug.apk
 
       - name: Upload built Android APK artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: zopalish-android-apk
           path: android_app/Zopalish-Android-v2.5.1-debug.apk
