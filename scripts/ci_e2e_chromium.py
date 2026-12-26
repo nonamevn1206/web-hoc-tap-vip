@@ -180,6 +180,10 @@ def verify_chromium(base: str) -> dict[str, Any]:
 
             for gid in ("hellshard", "embervale"):
                 page.locator(f'[data-testid="v25-launch-{gid}"]').first.click()
+                if gid == "hellshard":
+                    age_dialog = page.locator('[role="dialog"][aria-label="Xác nhận độ tuổi 12+"]')
+                    age_dialog.wait_for(state="visible", timeout=5000)
+                    age_dialog.locator("button", has_text="Tôi từ 12+").first.click()
                 frame_el = page.wait_for_selector("iframe", timeout=15000)
                 page.wait_for_timeout(1500)
                 fr = page.locator("iframe").first
