@@ -108,6 +108,9 @@ def check_games(errors: list[str]) -> int:
         ]
         if not lic_candidates or max(f.stat().st_size for f in lic_candidates) == 0:
             fail(errors, f"Missing LICENSE file inside game folder: {entry.name}")
+        for stale in ("package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml"):
+            if (entry / stale).exists():
+                fail(errors, f"Unused upstream dev manifest {stale} inside static game folder: {entry.name}")
         checked += 1
     if checked < 19:
         fail(errors, f"Expected >= 19 licensed game folders, found {checked}")
