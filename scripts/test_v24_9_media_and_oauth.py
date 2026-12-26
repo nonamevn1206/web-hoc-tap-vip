@@ -163,7 +163,17 @@ def check_oauth_validation_and_health() -> dict[str, object]:
 
     old_cid = os.environ.get("GOOGLE_CLIENT_ID")
     old_sec = os.environ.get("GOOGLE_CLIENT_SECRET")
+    old_oauth = srv.ALLOW_THIRD_PARTY_OAUTH
     try:
+        # Verify default-OFF Zero-PII OAuth lock first
+        srv.ALLOW_THIRD_PARTY_OAUTH = False
+        with TestClient(srv.app) as client_off:
+            st_off = client_off.get("/api/auth/google/start", follow_redirects=False)
+            assert st_off.status_code == 302
+            assert "oauth_disabled=zero_pii" in (st_off.headers.get("location") or "")
+
+        # Enable explicitly only for client-ID format validation assertions
+        srv.ALLOW_THIRD_PARTY_OAUTH = True
         os.environ["GOOGLE_CLIENT_ID"] = "://broken.googleusercontent.com"
         os.environ["GOOGLE_CLIENT_SECRET"] = "dummy-secret"
         with TestClient(srv.app) as client:
@@ -188,6 +198,7 @@ def check_oauth_validation_and_health() -> dict[str, object]:
             assert hj2["google_oauth_enabled"] is True
             assert hj2["error"] is None
     finally:
+        srv.ALLOW_THIRD_PARTY_OAUTH = old_oauth
         if old_cid is None:
             os.environ.pop("GOOGLE_CLIENT_ID", None)
         else:

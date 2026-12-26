@@ -57,9 +57,11 @@ OPEN_SRC = Source(
 
 class V243ZopaCrawlIntegrationTests(unittest.TestCase):
     def setUp(self) -> None:
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.tmp_path = Path(self.tmp.name)
         self.user_db_path = self.tmp_path / "turso_sim.sqlite"
+        # Opt into runtime enablement for isolated unit tests while keeping ZOPACRAWL_ENABLED=0 default in prod
+        zc_int._RUNTIME_ENABLED_OVERRIDE = True
 
     def tearDown(self) -> None:
         zc_int._RUNTIME_ENABLED_OVERRIDE = None
@@ -84,6 +86,7 @@ class V243ZopaCrawlIntegrationTests(unittest.TestCase):
                 await db1.init()
             s1 = zc_int.TursoZopaCrawlStore(db1)
             await s1.ensure_tables()
+            await s1.set_enabled(True)
             await s1.seed([OPEN_SRC], now=1000)
             await s1.presence(ttl=90, now=1000)
 
@@ -168,6 +171,7 @@ class V243ZopaCrawlIntegrationTests(unittest.TestCase):
                 await db.init()
             store = zc_int.TursoZopaCrawlStore(db)
             await store.ensure_tables()
+            await store.set_enabled(True)
             await store.seed([OPEN_SRC], now=1000)
 
             # Inactive pause (no active users)
@@ -327,6 +331,7 @@ class V243ZopaCrawlIntegrationTests(unittest.TestCase):
             try:
                 store = zc_int.TursoZopaCrawlStore(db)
                 await store.ensure_tables()
+                await store.set_enabled(True)
                 manifest_out = self.tmp_path / "ZOPACRAWL_SOURCE_MANIFEST.json"
 
                 def mock_oer(url: str) -> Response:

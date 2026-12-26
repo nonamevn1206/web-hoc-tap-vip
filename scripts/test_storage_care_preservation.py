@@ -363,10 +363,10 @@ def run_suite() -> dict[str, Any]:
             rejected_403 = exc.status_code == 403
 
         sanitized = admin_console_routes.sanitize_learner_settings_payload(
-            {"display_name": "Alice", "theme": "dark"},
+            {"display_name": "Alice", "accent": "UK", "theme": "dark"},
             is_admin=False,
         )
-        sanitization_ok = rejected_403 and set(sanitized.keys()) == {"display_name", "theme"}
+        sanitization_ok = rejected_403 and set(sanitized.keys()) == {"accent", "theme"}
 
         contracts = _verify_web_and_android_contracts()
 
