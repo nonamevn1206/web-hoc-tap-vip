@@ -2,6 +2,13 @@
   "name": "zopalish-next",
   "private": true,
   "version": "5.3.0",
+  "license": "MIT",
+  "description": "Zopalish — Free, open-source, zero-PII English learning studio",
+  "homepage": "https://zopalish.id.vn",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nonamevn1206/web-hoc-tap-vip.git"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",

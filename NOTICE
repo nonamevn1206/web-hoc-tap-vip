@@ -1,0 +1,50 @@
+Zopalish
+Copyright (c) 2026 nonamevn1206 (Zopalish Contributors)
+
+This product includes original software developed for Zopalish and licensed
+under the MIT License (see LICENSE in the repository root):
+  - backend/
+  - frontend_next/src/
+  - cloudflare/
+  - android_app/
+  - ZopaCrawl/ (also includes ZopaCrawl/LICENSE)
+  - ZopaSpeech/ (also includes ZopaSpeech/LICENSE)
+  - scripts/
+  - Native HTML5 educational games: zopa-sky-voyage, zopa-wordle-quest,
+    zopa-match3-reef, and zopa-bubble-words
+
+------------------------------------------------------------------------------
+THIRD-PARTY SOFTWARE, GAMES, AND DATASETS
+------------------------------------------------------------------------------
+
+Bundled third-party components, HTML5 games, and open datasets retain their
+respective upstream licenses and copyright notices. They are NOT relicensed
+under the root MIT License unless originally distributed under MIT.
+
+See THIRD_PARTY_LICENSES.md for the consolidated inventory (including all 19
+verified HTML5 games) and docs/DEPENDENCY_LICENSE_SBOM.md /
+LICENSES_AND_DEPENDENCIES.md for the full software and media SBOM.
+
+Summary of third-party licenses used in this repository:
+  - MIT License (core runtime libraries and multiple bundled HTML5 games)
+  - Apache License 2.0 (chess-ai, AndroidX, bcrypt, python-multipart, TypeScript)
+  - BSD 3-Clause License (t-rex-runner, uvicorn, httpx, websockets)
+  - ISC License (lucide-react, lucide.min.js)
+  - Unlicense / Public Domain equivalent (astray)
+  - CC0 / Public Domain / CC BY / CC BY-SA 4.0 (curated photos and open
+    encyclopedia/Wiktionary references; Wikimedia & Openverse attributions are
+    preserved in web_portal/assets/v43-photos/photos_manifest.json)
+  - GNU GPL v3.0 (GPL-3.0) — strictly isolated as a separate open dictionary
+    data file (data/vocab_vi_overlay.sqlite.gz, sourced from OVDP
+    TudienAnhViet anhviet.txt with per-row source_license='GPL-3.0'). No
+    GPL-3.0 source code is linked into the frontend bundle or core server.
+    Copyleft games (e.g. hextris, clumsy_bird) are explicitly excluded.
+
+------------------------------------------------------------------------------
+TRADEMARK DISCLAIMER
+------------------------------------------------------------------------------
+
+IELTS®, TOEIC®, ETS®, Aptis®, British Council®, and Cambridge English® are
+registered trademarks of their respective owners. Zopalish is an independent,
+free, non-commercial educational project and is not affiliated with, endorsed
+by, or sponsored by any of those testing organizations.
