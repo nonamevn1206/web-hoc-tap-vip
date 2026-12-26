@@ -99,16 +99,22 @@ See [`SECURITY.md`](SECURITY.md) for vulnerability reporting and [`TUAN_THU_PHAP
 
 ---
 
-## Contributing
+## Contributing & Governance
 
-Contributions, bug reports, curriculum improvements, and license audits are welcome! Please read:
+Contributions, bug reports, curriculum improvements, and license audits are welcome! Please review:
 - [`CONTRIBUTING.md`](CONTRIBUTING.md)
 - [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md)
+- [`GOVERNANCE.md`](GOVERNANCE.md)
+- [`SUPPORT.md`](SUPPORT.md)
+- [`CHANGELOG.md`](CHANGELOG.md)
+- [`CITATION.cff`](CITATION.cff)
 
 ---
 
 ## License & Third-Party Notices
 
 - **Original Zopalish source code:** Licensed under the **[MIT License](LICENSE)** — Copyright (c) 2026 `nonamevn1206` (Zopalish Contributors).
+- **Full verbatim license texts:** [`LICENSES/`](LICENSES/) (`MIT`, `Apache-2.0`, `BSD-3-Clause`, `ISC`, `Unlicense`, `CC0-1.0`, `CC-BY-4.0`, `CC-BY-SA-4.0`, `GPL-3.0-only`).
+- **Database licenses & GPL-3.0 overlay notice:** [`data/README_LICENSES.md`](data/README_LICENSES.md).
 - **Third-party notices & trademark disclaimers:** See [`NOTICE`](NOTICE), [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md), and [`docs/DEPENDENCY_LICENSE_SBOM.md`](docs/DEPENDENCY_LICENSE_SBOM.md).
 - *IELTS®, TOEIC®, ETS®, Aptis®, British Council®, and Cambridge English® are trademarks of their respective owners. Zopalish is an independent, free, non-commercial educational project.*

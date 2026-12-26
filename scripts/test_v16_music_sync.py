@@ -23,9 +23,17 @@ def main() -> int:
         assert len(tracks) >= 86, f"Expected >= 86 music tracks (82 legacy + 4 V16 full), got {len(tracks)}"
 
         verified = [t for t in tracks if t.get("timing_status") == "VERIFIED_SYNCED"]
-        partial = [t for t in tracks if t.get("timing_status") == "PARTIAL"]
-        assert len(verified) >= 5, f"Expected >= 5 VERIFIED_SYNCED tracks, got {len(verified)}"
-        assert len(partial) >= 19, f"Expected >= 19 PARTIAL excerpt/uncalibrated tracks, got {len(partial)}"
+        commercial = [t for t in tracks if t.get("license_type") == "commercial_embed_only"]
+        assert len(verified) >= 8, f"Expected >= 8 VERIFIED_SYNCED PD/Original tracks, got {len(verified)}"
+        for vt in verified:
+            assert vt.get("license_type") in ("original_zopalish", "public_domain"), (
+                f"VERIFIED_SYNCED track must be PD/Original, got {vt}"
+            )
+        assert len(commercial) >= 80, f"Expected >= 80 commercial_embed_only tracks, got {len(commercial)}"
+        for ct in commercial:
+            assert ct.get("line_count") == 0, f"Commercial track must not store lyrics: {ct}"
+            assert ct.get("timing_status") == "UNTIMED", f"Commercial track must be UNTIMED: {ct}"
+            assert ct.get("review_state") == "rights_redacted_commercial", ct
 
         # Check our 125s (2:05) full-length song specifically
         voyage = next((t for t in tracks if t["slug"] == "aurora-ocean-voyage-v16"), None)
@@ -49,11 +57,12 @@ def main() -> int:
             prev_end = ln["end_ms"]
         assert prev_end <= voyage["duration_sec"] * 1000
 
-        # Check honest PARTIAL classification on Bohemian Rhapsody (3-line excerpt)
+        # Check copyright-compliant redaction on Bohemian Rhapsody (YouTube embed only)
         bohemian = next((t for t in tracks if "Bohemian Rhapsody" in t["title"]), None)
         assert bohemian is not None
-        assert bohemian["timing_status"] == "PARTIAL", f"Bohemian Rhapsody should be PARTIAL, got {bohemian}"
-        assert bohemian["coverage_ratio"] < 0.50
+        assert bohemian["license_type"] == "commercial_embed_only", bohemian
+        assert bohemian["timing_status"] == "UNTIMED", bohemian
+        assert bohemian["line_count"] == 0, bohemian
 
         print(
             json.dumps(
@@ -61,7 +70,7 @@ def main() -> int:
                     "ok": True,
                     "total_tracks": len(tracks),
                     "verified_synced_count": len(verified),
-                    "partial_count": len(partial),
+                    "commercial_redacted_count": len(commercial),
                     "voyage_lines": len(lines),
                     "voyage_coverage": voyage["coverage_ratio"],
                 },

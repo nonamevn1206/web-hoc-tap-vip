@@ -1,9 +1,13 @@
 # Third-Party Licenses & Attributions
 
-Zopalish's original source code is licensed under the [MIT License](LICENSE). Bundled third-party libraries, HTML5 games, and open datasets retain their respective upstream licenses listed below.
+Zopalish's original source code is licensed under the [MIT License](LICENSE). Bundled third-party libraries, HTML5 games, media, and open datasets retain their respective upstream licenses listed below.
 
-For the full Python, npm, Android Gradle, and media file inventory, see:
+Full verbatim license texts are bundled in [`LICENSES/`](LICENSES/):
+[`MIT.txt`](LICENSES/MIT.txt) · [`Apache-2.0.txt`](LICENSES/Apache-2.0.txt) · [`BSD-3-Clause.txt`](LICENSES/BSD-3-Clause.txt) · [`ISC.txt`](LICENSES/ISC.txt) · [`Unlicense.txt`](LICENSES/Unlicense.txt) · [`CC0-1.0.txt`](LICENSES/CC0-1.0.txt) · [`CC-BY-4.0.txt`](LICENSES/CC-BY-4.0.txt) · [`CC-BY-SA-4.0.txt`](LICENSES/CC-BY-SA-4.0.txt) · [`GPL-3.0-only.txt`](LICENSES/GPL-3.0-only.txt)
+
+For the full Python, npm, Android Gradle, database, and media file inventory, see:
 - [`docs/DEPENDENCY_LICENSE_SBOM.md`](docs/DEPENDENCY_LICENSE_SBOM.md)
+- [`data/README_LICENSES.md`](data/README_LICENSES.md)
 - [`LICENSES_AND_DEPENDENCIES.md`](LICENSES_AND_DEPENDENCIES.md)
 - [`docs/v24_reports/GAME_LICENSE_MANIFEST.json`](docs/v24_reports/GAME_LICENSE_MANIFEST.json)
 
@@ -11,7 +15,7 @@ For the full Python, npm, Android Gradle, and media file inventory, see:
 
 ## 1. Bundled HTML5 Games (19 Verified Games)
 
-All bundled games live in `frontend_next/public/games/` (with a matching `LICENSE` file in each folder) and run inside a sandboxed opaque-origin iframe.
+All bundled games live in `frontend_next/public/games/` (with a matching `LICENSE` file in each folder) and run inside a sandboxed opaque-origin iframe (`sandbox="allow-scripts"`).
 
 | Game ID | Genre | Author / Maintainer | Upstream / Source | Commit / Tag | License |
 |---|---|---|---|---|---|
@@ -41,12 +45,17 @@ All bundled games live in `frontend_next/public/games/` (with a matching `LICENS
 
 ---
 
-## 2. Open Lexical, Literary & Media Datasets
+## 2. Open Lexical, Literary, Audio & Media Datasets
 
 | Dataset / Asset | Location | License | Notes |
 |---|---|---|---|
-| OVDP TudienAnhViet (`anhviet.txt`) | `data/vocab_vi_overlay.sqlite.gz` | **GPL-3.0** | Stored strictly as a separate read-only SQLite data overlay with per-row `source_license='GPL-3.0'`; not linked into core code or the frontend bundle. |
-| Project Gutenberg Literary Classics | `data/omni_english.db` (`immersion_stories`) | **Public Domain** | Attribution preserved per story record. |
+| OVDP TudienAnhViet (`anhviet.txt`) | `data/vocab_vi_overlay.sqlite.gz` | **GPL-3.0-only** | Strictly isolated read-only SQLite overlay (`source_license='GPL-3.0'` per row). Full license text in [`LICENSES/GPL-3.0-only.txt`](LICENSES/GPL-3.0-only.txt); Corresponding Source notice in [`data/README_LICENSES.md`](data/README_LICENSES.md). |
+| Real-Media Animal & Environment Library (640 files) | `web_portal/assets/real-media/` | **CC0 / Public Domain / CC BY / CC BY-SA** | Sourced from Wikimedia Commons & Openverse (`CC BY-SA 4.0`: 252, `CC BY-SA 3.0`: 120, `Public domain`: 115, `CC0`: 73, `CC BY 3.0`: 46, `CC BY 4.0`: 45, `CC BY 2.0`: 31, `CC BY-SA 2.5`: 1; **0 NC/ND**). Per-file creator & source URL in [`docs/MEDIA_PROVENANCE_MANIFEST.json`](docs/MEDIA_PROVENANCE_MANIFEST.json). |
+| Quaternius 3D GLB Models (28 models) | `frontend_next/public/assets/zopa/glb/` | **CC0-1.0 Universal** | Public Domain 3D models by Quaternius; inventory in [`docs/ZOPA_ASSET_LICENSE_MANIFEST.json`](docs/ZOPA_ASSET_LICENSE_MANIFEST.json). |
+| Historic & USAF Band Vocal Recordings (4 files) | `frontend_next/public/assets/music_vocals/` | **Public Domain** | Archival vocal recordings: Enrico Caruso (*Over There*, 1918), Ernestine Schumann-Heink (*Danny Boy*, 1917), USAF Singing Sergeants (*America the Beautiful*), and USAF Starlifter & Roots in Blue (*Auld Lang Syne*). |
+| Project Gutenberg Literary Classics (`56` works) | `data/omni_english.db` (`storybooks`) | **Public Domain** | Attribution preserved per story record (`pg-*` slugs). |
+| BBC Learning English Podcasts (`83` episodes) | `data/omni_english.db` (`podcasts`) | **BBC Public RSS Metadata** | Attributed to BBC Learning English; audio streams directly from official BBC URLs without redistributing MP3 files in the repo. |
+| Music Tracks (`90` entries) | `data/omni_english.db` (`music_tracks`) | **8 PD/Original · 82 Embed-Only** | `8` Public Domain / Zopalish Original tracks carry synced lyrics; all `82` commercial songs have **lyrics redacted** (`lines: []`, `review_state='rights_redacted_commercial'`) and play strictly via official YouTube embed. |
 | Wikimedia Open Knowledge References | Simple English Wikipedia, Wiktionary, Wikiversity, Wikibooks | **CC BY-SA 4.0** | Educational reference attribution preserved in app legal notices (`LegalComplianceModal.tsx`). |
 | V4.3 Real Scene Photographs (36 images) | `web_portal/assets/v43-photos/` | **CC0 / Public Domain / CC BY / CC BY-SA** | Creator, license, `source_url`, and SHA-256 recorded in `web_portal/assets/v43-photos/photos_manifest.json`. NC/ND licenses excluded. |
 | Practice Photographs (`v05`, `master-practice`) | `web_portal/assets/v05/`, `web_portal/assets/master-practice/` | **CC0-1.0 / Public Domain (NASA)** | Credited in `web_portal/assets/master-practice/photos.json`. |

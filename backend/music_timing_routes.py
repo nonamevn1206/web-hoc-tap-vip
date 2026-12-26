@@ -24,12 +24,14 @@ ALLOWED_REVIEW_STATES = {
     "verified_pd_original",
     "auto_normalized_needs_review",
     "user_calibrated",
+    "rights_redacted_commercial",
 }
 ALLOWED_TIMING_SOURCES = {
     "manual_calibrated_v56",
     "beat_grid_webaudio_v16",
     "lrc_imported_end_normalized",
     "user_calibrated",
+    "rights_redacted_commercial",
 }
 
 

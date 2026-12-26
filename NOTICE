@@ -2,7 +2,7 @@ Zopalish
 Copyright (c) 2026 nonamevn1206 (Zopalish Contributors)
 
 This product includes original software developed for Zopalish and licensed
-under the MIT License (see LICENSE in the repository root):
+under the MIT License (see LICENSE in the repository root and LICENSES/MIT.txt):
   - backend/
   - frontend_next/src/
   - cloudflare/
@@ -14,31 +14,52 @@ under the MIT License (see LICENSE in the repository root):
     zopa-match3-reef, and zopa-bubble-words
 
 ------------------------------------------------------------------------------
-THIRD-PARTY SOFTWARE, GAMES, AND DATASETS
+THIRD-PARTY SOFTWARE, GAMES, MEDIA, AND DATASETS
 ------------------------------------------------------------------------------
 
-Bundled third-party components, HTML5 games, and open datasets retain their
-respective upstream licenses and copyright notices. They are NOT relicensed
-under the root MIT License unless originally distributed under MIT.
+Bundled third-party components, HTML5 games, media, and open datasets retain
+their respective upstream licenses and copyright notices. They are NOT
+relicensed under the root MIT License unless originally distributed under MIT.
+
+Full verbatim license texts are archived in the LICENSES/ directory:
+  - LICENSES/MIT.txt
+  - LICENSES/Apache-2.0.txt
+  - LICENSES/BSD-3-Clause.txt
+  - LICENSES/ISC.txt
+  - LICENSES/Unlicense.txt
+  - LICENSES/CC0-1.0.txt
+  - LICENSES/CC-BY-4.0.txt
+  - LICENSES/CC-BY-SA-4.0.txt
+  - LICENSES/GPL-3.0-only.txt
 
 See THIRD_PARTY_LICENSES.md for the consolidated inventory (including all 19
-verified HTML5 games) and docs/DEPENDENCY_LICENSE_SBOM.md /
-LICENSES_AND_DEPENDENCIES.md for the full software and media SBOM.
+verified HTML5 games, Wikimedia/Openverse media, Quaternius 3D models, Public
+Domain vocal recordings, BBC RSS podcast links, and redacted commercial music
+tracks), data/README_LICENSES.md for SQLite database notices and GPL-3.0
+Corresponding Source details, and docs/DEPENDENCY_LICENSE_SBOM.md for the full
+software and media SBOM.
 
-Summary of third-party licenses used in this repository:
-  - MIT License (core runtime libraries and multiple bundled HTML5 games)
-  - Apache License 2.0 (chess-ai, AndroidX, bcrypt, python-multipart, TypeScript)
-  - BSD 3-Clause License (t-rex-runner, uvicorn, httpx, websockets)
-  - ISC License (lucide-react, lucide.min.js)
-  - Unlicense / Public Domain equivalent (astray)
-  - CC0 / Public Domain / CC BY / CC BY-SA 4.0 (curated photos and open
-    encyclopedia/Wiktionary references; Wikimedia & Openverse attributions are
-    preserved in web_portal/assets/v43-photos/photos_manifest.json)
-  - GNU GPL v3.0 (GPL-3.0) — strictly isolated as a separate open dictionary
-    data file (data/vocab_vi_overlay.sqlite.gz, sourced from OVDP
-    TudienAnhViet anhviet.txt with per-row source_license='GPL-3.0'). No
-    GPL-3.0 source code is linked into the frontend bundle or core server.
-    Copyleft games (e.g. hextris, clumsy_bird) are explicitly excluded.
+Summary of third-party assets and datasets in this repository:
+  - MIT / Apache-2.0 / BSD-3-Clause / ISC / Unlicense libraries and HTML5 games
+    (copyleft games hextris and clumsy_bird are explicitly excluded).
+  - Real-media animal & environment library (web_portal/assets/real-media/,
+    640 files): Wikimedia Commons & Openverse CC0 / Public Domain / CC BY /
+    CC BY-SA (0 NC/ND); per-file attribution in docs/MEDIA_PROVENANCE_MANIFEST.json.
+  - Quaternius 3D GLB assets (frontend_next/public/assets/zopa/glb/, 28 models):
+    CC0-1.0 Universal (docs/ZOPA_ASSET_LICENSE_MANIFEST.json).
+  - Historical & USAF Band vocal recordings (frontend_next/public/assets/music_vocals/,
+    4 recordings): Public Domain.
+  - Curated scene photos (web_portal/assets/v43-photos/): CC0 / Public Domain /
+    CC BY / CC BY-SA (0 NC/ND; web_portal/assets/v43-photos/photos_manifest.json).
+  - BBC Learning English podcasts (83 RSS episode summaries/links in omni_english.db):
+    attributed to BBC Learning English; audio streams directly from official BBC URLs.
+  - Music tracks (90 entries in omni_english.db): 8 Public Domain / Zopalish
+    Original synced tracks + 82 commercial YouTube-embed-only entries with
+    copyrighted lyrics redacted (lines: []).
+  - GNU GPL v3.0 (GPL-3.0-only) — strictly isolated as a separate read-only
+    open dictionary data file (data/vocab_vi_overlay.sqlite.gz, sourced from
+    OVDP TudienAnhViet anhviet.txt with per-row source_license='GPL-3.0').
+    No GPL-3.0 source code is linked into the frontend bundle or core server.
 
 ------------------------------------------------------------------------------
 TRADEMARK DISCLAIMER
