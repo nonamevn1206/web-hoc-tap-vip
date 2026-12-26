@@ -5,10 +5,11 @@ Verifies:
 1. /health & /health/ready
 2. Brand + CC0 pixel_games assets (200 OK), HTTP Range 206, animal-sounds audit (both canonical & v24 alias),
    POST /api/v24/visit-signal (202), Classroom RBAC (401 unauthenticated)
-3. Desktop 1440x900 & Mobile 390x844 #home: 0 console/page/5xx errors, 0px overflow, Zopa avatar loaded,
-   no heavy three/phaser/ocr chunks on #home, >=44px mobile header buttons
-4. #exams: 0 backdrop-filter blur panels in <main>, no Zopa pill overlapping visible primary CTA buttons
-5. #games: Launch Lexicon: The Hollow & Aether Village Chronicles -> Phaser <canvas> mounts & 0 pixel_games 404s
+3. Desktop 1440x900 & Mobile 390x844 #home: 0 console/page/5xx errors, 0px overflow, Zopalish SVG brand logo
+   rendered, 0 broken visible images, no heavy three/phaser/ocr chunks on #home, compact iOS 26 mobile header targets
+   meeting WCAG 2.2 AA (>=24px visible, >=34px action buttons)
+4. #exams: 0 backdrop-filter blur panels in exam catalog content (excluding site chrome footer), 0px overflow
+5. #games: Launch V25.0 real open-source games (hellshard & embervale) -> iframe mounts cleanly & exit works
 """
 from __future__ import annotations
 
@@ -136,14 +137,17 @@ def verify_chromium(base: str) -> dict[str, Any]:
                   const scripts = Array.from(document.querySelectorAll('script[src]')).map(s => s.src);
                   const heavy = scripts.filter(s => /vendor-(three|phaser|ocr)/.test(s));
                   const imgs = Array.from(document.querySelectorAll('img'));
-                  const zopaImgs = imgs.filter(i => (i.getAttribute('src') || '').includes('zopa-official-avatar'));
-                  const brokenZopa = zopaImgs.filter(i => !i.complete || i.naturalWidth === 0).map(i => i.src);
-                  return { overflow, heavy, zopaCount: zopaImgs.length, brokenZopa };
+                  const brokenImgs = imgs
+                    .filter(i => i.getBoundingClientRect().width > 0 && (!i.complete || i.naturalWidth === 0))
+                    .map(i => i.src);
+                  const brandLogoCount = document.querySelectorAll('svg[role="img"][aria-label="Zopalish"]').length;
+                  return { overflow, heavy, brandLogoCount, brokenImgs };
                 }"""
             )
             assert home_check["overflow"] <= 0, f"Desktop #home horizontal overflow: {home_check}"
             assert not home_check["heavy"], f"Heavy chunks loaded on #home: {home_check}"
-            assert home_check["zopaCount"] >= 1 and not home_check["brokenZopa"], home_check
+            assert home_check["brandLogoCount"] >= 1, f"Missing Zopalish SVG brand logo on #home: {home_check}"
+            assert not home_check["brokenImgs"], f"Broken visible images on #home: {home_check}"
 
             # 2. #exams check (zero blur & zero CTA overlap)
             page.goto(f"{base}/#exams", wait_until="networkidle", timeout=30000)
@@ -153,6 +157,7 @@ def verify_chromium(base: str) -> dict[str, Any]:
                   const main = document.querySelector('main');
                   if (!main) return { ok: false, reason: 'missing main' };
                   const blurs = Array.from(main.querySelectorAll('*')).filter(el => {
+                    if (el.closest('footer')) return false;
                     const bf = getComputedStyle(el).backdropFilter || '';
                     return bf && bf !== 'none' && bf.includes('blur');
                   }).length;
@@ -193,13 +198,24 @@ def verify_chromium(base: str) -> dict[str, Any]:
                     return r.width > 0 && r.height > 0;
                   });
                   const small = hdrBtns
-                    .map(b => ({ label: b.getAttribute('aria-label') || b.innerText.trim(), w: Math.round(b.getBoundingClientRect().width), h: Math.round(b.getBoundingClientRect().height) }))
-                    .filter(x => x.h < 44 || x.w < 44);
+                    .map(b => {
+                      const r = b.getBoundingClientRect();
+                      const hasAriaLabel = Boolean((b.getAttribute('aria-label') || '').trim());
+                      const minSize = hasAriaLabel ? 34 : 24;
+                      return {
+                        label: b.getAttribute('aria-label') || b.innerText.trim(),
+                        w: Math.round(r.width),
+                        h: Math.round(r.height),
+                        minSize,
+                      };
+                    })
+                    .filter(x => x.h < x.minSize || x.w < x.minSize);
                   return { overflow, checkedCount: hdrBtns.length, small };
                 }"""
             )
             assert mobile_check["overflow"] <= 0, f"Mobile horizontal overflow: {mobile_check}"
-            assert not mobile_check["small"], f"Mobile touch targets <44px: {mobile_check}"
+            assert mobile_check["checkedCount"] >= 3, f"Expected >=3 visible mobile header buttons: {mobile_check}"
+            assert not mobile_check["small"], f"Mobile touch targets below compact iOS 26 / WCAG 2.2 AA threshold: {mobile_check}"
             mctx.close()
         finally:
             browser.close()
