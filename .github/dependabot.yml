@@ -8,6 +8,11 @@ updates:
     labels:
       - "dependencies"
       - "python"
+    groups:
+      python-minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
 
   - package-ecosystem: "npm"
     directory: "/frontend_next"
@@ -17,6 +22,16 @@ updates:
     labels:
       - "dependencies"
       - "frontend"
+    groups:
+      frontend-minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+    ignore:
+      - dependency-name: "tailwindcss"
+        versions: [">= 4.0.0"]
+      - dependency-name: "typescript"
+        versions: [">= 6.0.0"]
 
   - package-ecosystem: "gradle"
     directory: "/android_app"
@@ -26,6 +41,16 @@ updates:
     labels:
       - "dependencies"
       - "android"
+    groups:
+      android-minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+    ignore:
+      - dependency-name: "com.android.application"
+        versions: [">= 9.0.0"]
+      - dependency-name: "androidx.core:core-ktx"
+        versions: [">= 1.16.0"]
 
   - package-ecosystem: "docker"
     directory: "/"
@@ -44,3 +69,9 @@ updates:
     labels:
       - "dependencies"
       - "ci"
+    groups:
+      actions-all:
+        update-types:
+          - "major"
+          - "minor"
+          - "patch"
