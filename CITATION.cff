@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+message: "If you use Zopalish or reference its open educational architecture in research or coursework, please cite it using the metadata below."
+title: "Zopalish: Open-Source, Zero-PII English Learning Platform for Vietnamese Learners"
+version: 27.0.0
+date-released: 2026-12-26
+authors:
+  - alias: "nonamevn1206"
+    name: "Zopalish Contributors"
+repository-code: "https://github.com/nonamevn1206/web-hoc-tap-vip"
+url: "https://zopalish.id.vn"
+license: MIT
+abstract: >-
+  Zopalish is a free, non-commercial, zero-PII, MIT-licensed English learning
+  platform combining structured CEFR Pre-A1 to C2 curricula, simulated exam
+  prep, unified media synchronization, sandboxed open-source educational games,
+  and a local-first Android wrapper with signed OTA updates.
+keywords:
+  - open-source
+  - education
+  - english-learning
+  - vietnamese
+  - zero-pii
+  - spaced-repetition
+  - fastapi
+  - react
+  - android

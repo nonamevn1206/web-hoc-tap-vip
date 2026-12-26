@@ -3,12 +3,12 @@
 - **Project:** Zopalish ULTRA (`V5.6`)
 - **Inventory Date:** `2026-12-04`
 - **Sources Parsed:**
-  - [`requirements.txt`](file:///e:/Zopalish_ULTRA/requirements.txt)
-  - [`frontend_next/package.json`](file:///e:/Zopalish_ULTRA/frontend_next/package.json)
-  - [`android_app/app/build.gradle.kts`](file:///e:/Zopalish_ULTRA/android_app/app/build.gradle.kts)
-  - [`docs/GAME_LICENSE_REGISTRY.json`](file:///e:/Zopalish_ULTRA/docs/GAME_LICENSE_REGISTRY.json) & [`docs/GAME_CANDIDATE_EVALUATION.md`](file:///e:/Zopalish_ULTRA/docs/GAME_CANDIDATE_EVALUATION.md)
-  - [`web_portal/assets/`](file:///e:/Zopalish_ULTRA/web_portal/assets) & [`web_portal/vendor/`](file:///e:/Zopalish_ULTRA/web_portal/vendor)
-  - [`data/resource_registry.sqlite`](file:///e:/Zopalish_ULTRA/data/resource_registry.sqlite)
+  - [`requirements.txt`](../requirements.txt)
+  - [`frontend_next/package.json`](../frontend_next/package.json)
+  - [`android_app/app/build.gradle.kts`](../android_app/app/build.gradle.kts)
+  - [`GAME_LICENSE_REGISTRY.json`](GAME_LICENSE_REGISTRY.json) & [`GAME_CANDIDATE_EVALUATION.md`](GAME_CANDIDATE_EVALUATION.md)
+  - [`web_portal/assets/`](../web_portal/assets) & [`web_portal/vendor/`](../web_portal/vendor)
+  - [`data/resource_registry.sqlite`](../data/resource_registry.sqlite)
 
 ---
 
@@ -81,7 +81,7 @@
 
 ## 5. Games License & Candidate Evaluation Matrix
 
-Sources: [`docs/GAME_LICENSE_REGISTRY.json`](file:///e:/Zopalish_ULTRA/docs/GAME_LICENSE_REGISTRY.json) & [`docs/GAME_CANDIDATE_EVALUATION.md`](file:///e:/Zopalish_ULTRA/docs/GAME_CANDIDATE_EVALUATION.md).
+Sources: [`GAME_LICENSE_REGISTRY.json`](GAME_LICENSE_REGISTRY.json) & [`GAME_CANDIDATE_EVALUATION.md`](GAME_CANDIDATE_EVALUATION.md).
 All imported HTML5 games run strictly inside `SandboxedGameHost.tsx` (`sandbox="allow-scripts"`, opaque origin, `connect-src 'none'`, `media-src 'none'`, `object-src 'none'`, validated `postMessage` origin/schema).
 
 ### Imported & Evaluated Open-Source Games

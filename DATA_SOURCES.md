@@ -19,9 +19,8 @@
 
 | Status Classification | Count | License / Provenance | Honest Runtime Behavior |
 |---|---:|---|---|
-| `VERIFIED_SYNCED` (Full-length & reference) | **5** | 4 beat-locked V16 full songs (`aurora-ocean-voyage-v16` 125s/27 lines `original_zopalish`; `scarborough-fair-full-pd` 128s/20 lines, `greensleeves-full-pd` 124s/21 lines, `amazing-grace-full-pd` 120s/16 lines `public_domain`) + 1 calibrated reference (`Perfect` 263s `verified_reference`) | Full Karaoke highlight, click-to-seek, word timing, WebAudio/Media clock lock |
-| `PARTIAL` (Unverified auto-normalized or excerpt) | **81** | Legacy `auto_normalized_needs_review` (62 tracks with full draft lines, 19 tracks with 3-line `<50%` preview excerpts) | Explicit warning banner shown; auto Karaoke jumping disabled unless opened inside Calibration editor |
-| `UNTIMED` | **0** | N/A | Shows lyric text only if present |
+| `VERIFIED_SYNCED` (Full-length & archival PD/Original) | **8** | 4 beat-locked V16 full songs (`aurora-ocean-voyage-v16` `original_zopalish`; `scarborough-fair-full-pd`, `greensleeves-full-pd`, `amazing-grace-full-pd` `public_domain`) + 4 Public Domain archival/USAF Band vocals (`usaf-america-the-beautiful-vocal-v19`, `usaf-auld-lang-syne-vocal-v19`, `schumann-heink-danny-boy-1917-v19`, `enrico-caruso-over-there-1918-v19`) | Full Karaoke highlight, click-to-seek, word timing, WebAudio/Media clock lock |
+| `UNTIMED` (`rights_redacted_commercial`) | **82** | Commercial songs (`commercial_embed_only`); **copyrighted lyrics redacted** (`lines: []`, database `VACUUM`ed) | Official YouTube embed metadata only — zero copyrighted lyrics stored or served |
 
 ## 3. V17 Smart Classroom & CEFR Pre-A1–C2 Endpoints
 - **Smart Classroom LMS (`backend/smart_classroom_v17.py`, Turso/SQLite):** adds `classroom_sessions`, `classroom_assignments`, `classroom_attendance`, `classroom_attendance_audit`, `classroom_oral_rounds`, `classroom_documents`, `classroom_exam_attempts` in `CloudUserDB.init_db()`.
