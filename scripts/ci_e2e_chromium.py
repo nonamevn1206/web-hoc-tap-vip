@@ -172,6 +172,12 @@ def verify_chromium(base: str) -> dict[str, Any]:
             page.goto(f"{base}/#games", wait_until="networkidle", timeout=30000)
             page.wait_for_timeout(800)
 
+            # Verify child-safety default hides 12+ games while keeping 6+ games visible
+            assert page.locator('[data-testid="v25-launch-embervale"]').count() >= 1, "Default KID_SAFE view should show embervale"
+            assert page.locator('[data-testid="v25-launch-hellshard"]').count() == 0, "Default KID_SAFE view must hide 12+ hellshard"
+            page.locator('[data-testid="v25-genre-strip"] button', has_text="Tất cả").first.click()
+            page.wait_for_timeout(400)
+
             for gid in ("hellshard", "embervale"):
                 page.locator(f'[data-testid="v25-launch-{gid}"]').first.click()
                 frame_el = page.wait_for_selector("iframe", timeout=15000)
