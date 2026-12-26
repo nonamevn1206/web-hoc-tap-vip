@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security & Privacy Reporting (Private)
+    url: https://github.com/nonamevn1206/web-hoc-tap-vip/security/advisories
+    about: Please report security, PII, child-safety, or copyright takedown issues privately.
+  - name: Live Zopalish Portal
+    url: https://zopalish.id.vn
+    about: Free, zero-PII English learning portal.
